@@ -106,7 +106,7 @@ suite("Supabase Database Schema & Tenant Isolation", () => {
       await adminClient.from("projects").delete().eq("owner_id", userBId);
       await adminClient.auth.admin.deleteUser(userBId);
     }
-  });
+  }, 30000);
 
   it("ensures unauthenticated (anon) client cannot read from or write to any table or storage bucket", async () => {
     const { data: anonProfiles } = await anonClient.from("profiles").select("*");

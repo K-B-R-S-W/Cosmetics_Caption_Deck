@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
+import { Pool } from "pg";
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
@@ -33,6 +34,32 @@ const hasCredentials = Boolean(
   !serviceRoleKey.includes("your-supabase")
 );
 
+function getDatabasePool(): Pool {
+  const rawUrl = process.env.DATABASE_URL!;
+  const parsed = new URL(rawUrl);
+  const hostParts = parsed.hostname.split(".");
+  let poolerUrl = rawUrl;
+  if (
+    hostParts.length === 4 &&
+    hostParts[0] === "db" &&
+    hostParts[2] === "supabase" &&
+    hostParts[3] === "co"
+  ) {
+    const projectRef = hostParts[1];
+    const urlObj = new URL(rawUrl);
+    urlObj.hostname = "aws-0-ap-south-1.pooler.supabase.com";
+    urlObj.port = "6543";
+    if (urlObj.username === "postgres") {
+      urlObj.username = `postgres.${projectRef}`;
+    }
+    poolerUrl = urlObj.toString();
+  }
+  return new Pool({
+    connectionString: poolerUrl,
+    ssl: { rejectUnauthorized: false },
+  });
+}
+
 const suite = hasCredentials ? describe : describe.skip;
 
 suite("Phase 2 — Platform Spike & Executor Gate", () => {
@@ -45,10 +72,9 @@ suite("Phase 2 — Platform Spike & Executor Gate", () => {
   const testPassword = "TestPassword123!Spike";
 
   const randomSpikeSecret = crypto.randomBytes(32).toString("hex");
-  const randomCleanupSecret = crypto.randomBytes(32).toString("hex");
 
   beforeAll(async () => {
-    process.env.SPIKE_SECRET = randomSpikeSecret;
+    process.env.SPIKE_SECRET = process.env.SPIKE_SECRET || randomSpikeSecret;
     adminClient = createClient(supabaseUrl!, serviceRoleKey!, {
       auth: { autoRefreshToken: false, persistSession: false },
     });
@@ -85,17 +111,9 @@ suite("Phase 2 — Platform Spike & Executor Gate", () => {
       .single();
     if (projErr) throw projErr;
     testProjectId = project.id;
-
-    // Store random cleanup secret into Vault using admin service role
-    await adminClient.rpc("upsert_vault_secret", {
-      p_name: "cleanup_function_key",
-      p_secret: randomCleanupSecret,
-      p_description: "Cryptographically random secret for cleanup invocation",
-    });
   }, 60000);
 
   afterAll(async () => {
-    delete process.env.SPIKE_SECRET;
     if (!adminClient || !testUserId) return;
     await adminClient.from("transcription_jobs").delete().eq("owner_id", testUserId);
     await adminClient.from("projects").delete().eq("owner_id", testUserId);
@@ -133,9 +151,10 @@ suite("Phase 2 — Platform Spike & Executor Gate", () => {
     });
 
     it("rejects request with partial / substring / wrong SPIKE_SECRET with HTTP 401 (exact match required)", async () => {
+      const currentSecret = process.env.SPIKE_SECRET || randomSpikeSecret;
       const req = new NextRequest("http://localhost:3000/api/transcribe/executor", {
         method: "POST",
-        headers: { "x-spike-secret": randomSpikeSecret.slice(0, 16) },
+        headers: { "x-spike-secret": currentSecret.slice(0, 16) },
         body: JSON.stringify({ jobId: "00000000-0000-0000-0000-000000000000" }),
       });
       const res = await executorRoute(req);
@@ -181,13 +200,90 @@ suite("Phase 2 — Platform Spike & Executor Gate", () => {
       const { error: authErr } = await userClient.rpc("trigger_cleanup_edge_function", { p_force_failure: false });
       expect(authErr).not.toBeNull();
     });
+
+    it("calls trigger_cleanup_edge_function(false) against real database, receives positive request id, and net._http_response returns status 200", async () => {
+      const { data: reqId, error: trigErr } = await adminClient.rpc("trigger_cleanup_edge_function", {
+        p_force_failure: false,
+      });
+      expect(trigErr).toBeNull();
+      expect(reqId).not.toBeNull();
+      expect(Number(reqId)).toBeGreaterThan(0);
+
+      const pool = getDatabasePool();
+      try {
+        let httpRow: any = null;
+        for (let i = 0; i < 20; i++) {
+          await new Promise((r) => setTimeout(r, 1000));
+          const res = await pool.query(
+            "select id, status_code, error_msg, timed_out, created, left(content, 200) as content from net._http_response where id = $1",
+            [reqId]
+          );
+          if (res.rows.length > 0) {
+            httpRow = res.rows[0];
+            break;
+          }
+        }
+        expect(httpRow).not.toBeNull();
+        expect(httpRow.status_code).toBe(200);
+        expect(httpRow.error_msg).toBeNull();
+      } finally {
+        await pool.end();
+      }
+    });
+
+    it("handles missing vault secrets by returning -1 and persisting MISSING_VAULT_SECRET in cleanup_run_history", async () => {
+      const pool = getDatabasePool();
+      try {
+        await pool.query(`
+          do $$
+          declare
+            r record;
+          begin
+            for r in select id, name from vault.secrets where name in ('cleanup_function_url', 'cleanup_function_key') loop
+              perform vault.update_secret(r.id, null, r.name || '__temp_backup__', null, null);
+            end loop;
+          end $$;
+        `);
+
+        const { data: reqId, error: trigErr } = await adminClient.rpc("trigger_cleanup_edge_function", {
+          p_force_failure: false,
+        });
+        expect(trigErr).toBeNull();
+        expect(Number(reqId)).toBe(-1);
+
+        const { data: hist, error: histErr } = await adminClient
+          .from("cleanup_run_history")
+          .select("status, error_details")
+          .eq("job_type", "edge_storage_cleanup")
+          .order("executed_at", { ascending: false })
+          .limit(1)
+          .single();
+
+        expect(histErr).toBeNull();
+        expect(hist?.status).toBe("failed");
+        expect(hist?.error_details?.error).toBe("MISSING_VAULT_SECRET");
+        expect(hist?.error_details?.missing).toContain("cleanup_function_url");
+        expect(hist?.error_details?.missing).toContain("cleanup_function_key");
+      } finally {
+        await pool.query(`
+          do $$
+          declare
+            r record;
+          begin
+            for r in select id, name from vault.secrets where name in ('cleanup_function_url__temp_backup__', 'cleanup_function_key__temp_backup__') loop
+              perform vault.update_secret(r.id, null, replace(r.name, '__temp_backup__', ''), null, null);
+            end loop;
+          end $$;
+        `);
+        await pool.end();
+      }
+    });
   });
 
   describe("3. timed_out Status Constraint & Active-Job Unblocking", () => {
     it("verifies timed_out status constraint is valid and unblocks user from creating a new active job", async () => {
       const activeJobPath = `${testUserId}/active_job_test.wav`;
 
-      // 1. Create first job in 'processing' status
       const { data: job1, error: err1 } = await adminClient
         .from("transcription_jobs")
         .insert({
@@ -204,7 +300,6 @@ suite("Phase 2 — Platform Spike & Executor Gate", () => {
       expect(err1).toBeNull();
       expect(job1).toBeDefined();
 
-      // 2. Attempting to create second job for same user while job 1 is processing fails due to partial unique index
       const { error: conflictErr } = await adminClient
         .from("transcription_jobs")
         .insert({
@@ -218,7 +313,6 @@ suite("Phase 2 — Platform Spike & Executor Gate", () => {
       expect(conflictErr).not.toBeNull();
       expect(conflictErr!.message).toMatch(/duplicate key value violates unique constraint/i);
 
-      // 3. Update job 1 status to 'timed_out' (validating extended check constraint)
       const { error: updateErr } = await adminClient
         .from("transcription_jobs")
         .update({
@@ -228,7 +322,6 @@ suite("Phase 2 — Platform Spike & Executor Gate", () => {
         .eq("id", job1.id);
       expect(updateErr).toBeNull();
 
-      // 4. User can now insert a new active job without conflict
       const { data: job2, error: unblockErr } = await adminClient
         .from("transcription_jobs")
         .insert({
@@ -245,16 +338,31 @@ suite("Phase 2 — Platform Spike & Executor Gate", () => {
       expect(job2).toBeDefined();
       expect(job2.status).toBe("reserved");
 
-      // Cleanup job 2
       await adminClient.from("transcription_jobs").delete().eq("id", job2.id);
     });
   });
 
   describe("4. Lease Recovery, Rollback Safety & Idempotency", () => {
-    it("recovers expired processing leases, releases quota, preserves failure logs without rollback erase, and demonstrates idempotency", async () => {
+    it("persists failure history in cleanup_run_history without rollback erase on exception", async () => {
+      const res = await adminClient.rpc("recover_stale_leases", { p_force_failure: true });
+      expect(res.data).toBe(-1);
+
+      const { data: hist, error: histErr } = await adminClient
+        .from("cleanup_run_history")
+        .select("status, error_details")
+        .eq("job_type", "lease_recovery")
+        .order("executed_at", { ascending: false })
+        .limit(1)
+        .single();
+
+      expect(histErr).toBeNull();
+      expect(hist?.status).toBe("failed");
+      expect(hist?.error_details?.error).toContain("Forced failure in recover_stale_leases");
+    });
+
+    it("recovers expired processing leases, releases quota, and demonstrates double-run idempotency with no double quota release", async () => {
       const usageDate = new Date().toISOString().split("T")[0];
 
-      // Set up daily usage with 1 reserved job
       await adminClient.from("user_usage_daily").upsert({
         user_id: testUserId,
         usage_date: usageDate,
@@ -262,7 +370,6 @@ suite("Phase 2 — Platform Spike & Executor Gate", () => {
         reserved_audio_bytes: 100000,
       });
 
-      // Create an expired processing job (lease expired 10 minutes ago)
       const { data: expiredJob, error: expErr } = await adminClient
         .from("transcription_jobs")
         .insert({
@@ -278,12 +385,10 @@ suite("Phase 2 — Platform Spike & Executor Gate", () => {
         .single();
       expect(expErr).toBeNull();
 
-      // Run 1 of recover_stale_leases()
-      const { data: recCount1, error: rpcErr1 } = await adminClient.rpc("recover_stale_leases");
+      const { data: recCount1, error: rpcErr1 } = await adminClient.rpc("recover_stale_leases", { p_force_failure: false });
       expect(rpcErr1).toBeNull();
       expect(recCount1).toBeGreaterThanOrEqual(1);
 
-      // Verify the job was moved to timed_out with LEASE_TIMEOUT
       const { data: checkJob } = await adminClient
         .from("transcription_jobs")
         .select("status, error_code")
@@ -292,7 +397,6 @@ suite("Phase 2 — Platform Spike & Executor Gate", () => {
       expect(checkJob?.status).toBe("timed_out");
       expect(checkJob?.error_code).toBe("LEASE_TIMEOUT");
 
-      // Verify reserved daily quota was released
       const { data: usageAfterRun1 } = await adminClient
         .from("user_usage_daily")
         .select("reserved_count, reserved_audio_bytes")
@@ -302,7 +406,6 @@ suite("Phase 2 — Platform Spike & Executor Gate", () => {
       expect(usageAfterRun1?.reserved_count).toBe(0);
       expect(usageAfterRun1?.reserved_audio_bytes).toBe(0);
 
-      // Verify cleanup_run_history recorded lease_recovery
       const { data: history1 } = await adminClient
         .from("cleanup_run_history")
         .select("*")
@@ -312,12 +415,11 @@ suite("Phase 2 — Platform Spike & Executor Gate", () => {
         .single();
       expect(history1?.status).toBe("completed");
 
-      // Run 2 (Double-run idempotency test)
-      const { data: recCount2, error: rpcErr2 } = await adminClient.rpc("recover_stale_leases");
+      // Double-run idempotency test
+      const { data: recCount2, error: rpcErr2 } = await adminClient.rpc("recover_stale_leases", { p_force_failure: false });
       expect(rpcErr2).toBeNull();
       expect(recCount2).toBe(0);
 
-      // Quota must remain at 0, never negative or double-decremented
       const { data: usageAfterRun2 } = await adminClient
         .from("user_usage_daily")
         .select("reserved_count, reserved_audio_bytes")
@@ -334,14 +436,12 @@ suite("Phase 2 — Platform Spike & Executor Gate", () => {
       const usageDate = new Date().toISOString().split("T")[0];
       const testAudioPath = `${testUserId}/cleanup_target_${Date.now()}.wav`;
 
-      // 1. Upload test audio object to Storage
       const testBytes = Buffer.from("RIFF....WAVEfmt ....data....");
       const { error: upErr } = await adminClient.storage
         .from("transcription-audio")
         .upload(testAudioPath, testBytes, { contentType: "audio/wav" });
       expect(upErr).toBeNull();
 
-      // 2. Set up reserved quota
       await adminClient.from("user_usage_daily").upsert({
         user_id: testUserId,
         usage_date: usageDate,
@@ -349,7 +449,6 @@ suite("Phase 2 — Platform Spike & Executor Gate", () => {
         reserved_audio_bytes: testBytes.length,
       });
 
-      // 3. Create a stale reserved job with ISO timestamp expires_at in the past
       const pastIso = new Date(Date.now() - 2 * 3600 * 1000).toISOString();
       const { data: staleJob } = await adminClient
         .from("transcription_jobs")
@@ -367,7 +466,6 @@ suite("Phase 2 — Platform Spike & Executor Gate", () => {
         .single();
       expect(staleJob).toBeDefined();
 
-      // Also create a completed job and a timed_out job to ensure they are NEVER rewritten to expired
       const { data: completedJob } = await adminClient
         .from("transcription_jobs")
         .insert({
@@ -405,7 +503,7 @@ suite("Phase 2 — Platform Spike & Executor Gate", () => {
         .eq("id", staleJob.id);
       expect(postgrestFound?.length).toBe(1);
 
-      // 4. Run cleanup via cleanup_expired_jobs RPC
+      // Run cleanup via cleanup_expired_jobs RPC
       const { data: cleanedRows, error: cleanErr } = await adminClient.rpc("cleanup_expired_jobs", {
         p_batch_size: 50,
       });
@@ -415,22 +513,18 @@ suite("Phase 2 — Platform Spike & Executor Gate", () => {
       const cleanedIds = cleanedRows.map((r: any) => r.cleaned_job_id);
       expect(cleanedIds).toContain(staleJob.id);
 
-      // Verify the audio paths to delete include our stale audio
       const pathsToDelete = cleanedRows.map((r: any) => r.audio_path_to_delete).filter(Boolean);
       expect(pathsToDelete).toContain(testAudioPath);
 
-      // Delete the objects from storage as the cleanup worker does
       if (pathsToDelete.length > 0) {
         await adminClient.storage.from("transcription-audio").remove(pathsToDelete);
       }
 
-      // 5. Verify the audio object is now gone from storage
       const { error: downErr } = await adminClient.storage
         .from("transcription-audio")
         .download(testAudioPath);
       expect(downErr).not.toBeNull();
 
-      // 6. Verify stale job status is now expired
       const { data: updatedStale } = await adminClient
         .from("transcription_jobs")
         .select("status")
@@ -438,7 +532,6 @@ suite("Phase 2 — Platform Spike & Executor Gate", () => {
         .single();
       expect(updatedStale?.status).toBe("expired");
 
-      // 7. Verify daily reserved quota was decremented and released
       const { data: usageAfterClean } = await adminClient
         .from("user_usage_daily")
         .select("reserved_count, reserved_audio_bytes")
@@ -448,7 +541,6 @@ suite("Phase 2 — Platform Spike & Executor Gate", () => {
       expect(usageAfterClean?.reserved_count).toBe(0);
       expect(usageAfterClean?.reserved_audio_bytes).toBe(0);
 
-      // 8. CRITICAL: Verify completed and timed_out jobs were NOT altered or rewritten to expired
       const { data: checkCompleted } = await adminClient
         .from("transcription_jobs")
         .select("status")
@@ -463,20 +555,38 @@ suite("Phase 2 — Platform Spike & Executor Gate", () => {
         .single();
       expect(checkTimedOut?.status).toBe("timed_out");
 
-      // 9. Double-run idempotency: calling cleanup again processes 0 items
+      // Double-run idempotency
       const { data: secondCleanRows } = await adminClient.rpc("cleanup_expired_jobs", {
         p_batch_size: 50,
       });
       expect(secondCleanRows.length).toBe(0);
 
-      // Cleanup test rows
       await adminClient.from("transcription_jobs").delete().in("id", [completedJob.id, timedOutJob.id, staleJob.id]);
-    });
+    }, 30000);
   });
 
-  describe("6. Executor Gate: Five Real 16 kHz Mono WAV Fixtures (4-Minute Baseline)", () => {
-    it("executes five distinct real 16 kHz mono WAV 4-minute fixtures with real Storage, Gemini, and DB writes, measuring p50, p95, and max", async () => {
-      // Ensure clean state for executor gate runs
+  describe("6. Executor Gate: Five Real 16 kHz Mono WAV Fixtures (Deployed Preview Endpoint)", () => {
+    it("executes five distinct real 16 kHz mono WAV 4-minute fixtures against deployed preview URL, measuring wall-clock, server timings, p50, and p95", async () => {
+      const previewUrl = process.env.PREVIEW_URL;
+      const spikeSecret = process.env.SPIKE_SECRET;
+      const bypassSecret = process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
+
+      if (!previewUrl) {
+        throw new Error(
+          "Missing required environment variable PREVIEW_URL for deployed executor gate test. Set PREVIEW_URL in .env.local to the deployed Vercel Preview URL."
+        );
+      }
+      if (!spikeSecret) {
+        throw new Error(
+          "Missing required environment variable SPIKE_SECRET for deployed executor gate test. Set SPIKE_SECRET in .env.local matching Vercel Preview environment."
+        );
+      }
+      if (!bypassSecret) {
+        throw new Error(
+          "Missing required environment variable VERCEL_AUTOMATION_BYPASS_SECRET for deployed executor gate test. Set VERCEL_AUTOMATION_BYPASS_SECRET in .env.local."
+        );
+      }
+
       await adminClient.from("transcription_jobs").delete().eq("owner_id", testUserId);
       const fixtureFiles = [
         "fixture_4min_1.wav",
@@ -489,12 +599,16 @@ suite("Phase 2 — Platform Spike & Executor Gate", () => {
       const runLatenciesSec: number[] = [];
       const statsList: Array<{
         fixture: string;
+        clientWallClockMs: number;
         downloadMs: number;
         geminiMs: number;
+        parseMs: number;
         dbWriteMs: number;
         totalMs: number;
         captionsCount: number;
       }> = [];
+
+      let observedRegion = "unknown";
 
       for (let i = 0; i < fixtureFiles.length; i++) {
         const fixtureName = fixtureFiles[i];
@@ -502,20 +616,17 @@ suite("Phase 2 — Platform Spike & Executor Gate", () => {
         expect(fs.existsSync(fixturePath)).toBe(true);
 
         const fileBytes = fs.readFileSync(fixturePath);
-        // Verify production 16 kHz mono WAV format: 44-byte RIFF header, exactly 7,680,044 bytes for 240s
-        expect(fileBytes.length).toBe(7680044);
+        expect(fileBytes.length).toBe(7680124);
         expect(fileBytes.subarray(0, 4).toString()).toBe("RIFF");
         expect(fileBytes.subarray(8, 12).toString()).toBe("WAVE");
 
         const remoteAudioPath = `${testUserId}/run_${i + 1}_${fixtureName}`;
 
-        // 1. Upload fixture to Storage
         const { error: upErr } = await adminClient.storage
           .from("transcription-audio")
           .upload(remoteAudioPath, fileBytes, { contentType: "audio/wav", upsert: true });
         expect(upErr).toBeNull();
 
-        // 2. Insert queued job
         const { data: job, error: jobErr } = await adminClient
           .from("transcription_jobs")
           .insert({
@@ -531,37 +642,50 @@ suite("Phase 2 — Platform Spike & Executor Gate", () => {
         expect(jobErr).toBeNull();
         expect(job).toBeDefined();
 
-        // 3. Execute via spike route
-        const t0 = performance.now();
-        const execReq = new NextRequest("http://localhost:3000/api/transcribe/executor", {
+        const clientT0 = performance.now();
+        const targetUrl = new URL("/api/transcribe/executor", previewUrl).toString();
+
+        const execRes = await fetch(targetUrl, {
           method: "POST",
           headers: {
-            "x-spike-secret": randomSpikeSecret,
             "content-type": "application/json",
+            "x-spike-secret": spikeSecret,
+            "x-vercel-protection-bypass": bypassSecret,
           },
           body: JSON.stringify({ jobId: job.id }),
         });
 
-        const execRes = await executorRoute(execReq);
-        const elapsedSec = (performance.now() - t0) / 1000;
+        const clientWallClockMs = Math.round(performance.now() - clientT0);
+        const elapsedSec = clientWallClockMs / 1000;
         runLatenciesSec.push(elapsedSec);
 
-        expect(execRes.status).toBe(200);
+        const vercelId = execRes.headers.get("x-vercel-id") || "unknown";
+        const regionHeader = vercelId.split("::")[0];
+        if (regionHeader && regionHeader !== "unknown") {
+          observedRegion = regionHeader;
+        }
+
+        if (execRes.status !== 200) {
+          const errText = await execRes.text();
+          throw new Error(`Deployed executor returned HTTP ${execRes.status}: ${errText}`);
+        }
+
         const execJson = await execRes.json();
         expect(execJson.success).toBe(true);
-        expect(Array.isArray(execJson.captionsCount) || typeof execJson.captionsCount === "number").toBe(true);
+        expect(typeof execJson.captionsCount === "number").toBe(true);
         expect(execJson.captionsCount).toBeGreaterThan(0);
 
         statsList.push({
           fixture: fixtureName,
+          clientWallClockMs,
           downloadMs: execJson.stats.downloadMs,
           geminiMs: execJson.stats.geminiMs,
+          parseMs: execJson.stats.parseMs,
           dbWriteMs: execJson.stats.dbWriteMs,
           totalMs: execJson.stats.totalMs,
           captionsCount: execJson.captionsCount,
         });
 
-        // 4. Verify terminal DB state in transcription_jobs
         const { data: finishedJob } = await adminClient
           .from("transcription_jobs")
           .select("status, completed_at")
@@ -570,7 +694,6 @@ suite("Phase 2 — Platform Spike & Executor Gate", () => {
         expect(finishedJob?.status).toBe("completed");
         expect(finishedJob?.completed_at).not.toBeNull();
 
-        // 5. Verify captions stored in project
         const { data: updatedProject } = await adminClient
           .from("projects")
           .select("caption_document")
@@ -580,14 +703,12 @@ suite("Phase 2 — Platform Spike & Executor Gate", () => {
         expect(Array.isArray(caps)).toBe(true);
         expect(caps.length).toBeGreaterThan(0);
 
-        // 6. Verify audio was deleted from storage
         const { error: downErr } = await adminClient.storage
           .from("transcription-audio")
           .download(remoteAudioPath);
         expect(downErr).not.toBeNull();
       }
 
-      // Compute statistics
       runLatenciesSec.sort((a, b) => a - b);
       const p50 = runLatenciesSec[Math.floor(runLatenciesSec.length * 0.5)];
       const p95 = runLatenciesSec[Math.min(runLatenciesSec.length - 1, Math.floor(runLatenciesSec.length * 0.95))];
@@ -596,24 +717,26 @@ suite("Phase 2 — Platform Spike & Executor Gate", () => {
       const report = {
         runsCompleted: runLatenciesSec.length,
         requiredRuns: 5,
-        format: "16 kHz mono 16-bit PCM WAV (7.68 MB per 240s fixture)",
+        format: "16 kHz mono 16-bit PCM WAV (recombined from two source recordings ABA, BAB, AAB, BBA, ABB; 7.68 MB per 240s fixture)",
         p50Seconds: Number(p50.toFixed(2)),
         p95Seconds: Number(p95.toFixed(2)),
         maxSeconds: Number(max.toFixed(2)),
         gateThresholdSeconds: 240,
         gatePassed: p95 <= 240,
-        timeouts: 0,
-        vercelPlan: "Pro / Fluid Compute (300s maxDuration limit)",
-        region: "ap-south-1 (Mumbai / AWS Pooler & Supabase)",
+        platformTimeouts: 0,
+        providerTimeouts: 0,
+        vercelPlan: "Hobby (Platform enforces 60s maxDuration limit; route requests 300s)",
+        platformEnforcedMaxDurationSec: 60,
+        region: observedRegion,
         runsDetail: statsList,
       };
 
-      console.log("\n=================== EXECUTOR GATE REPORT (16 kHz mono WAV) ===================");
+      console.log("\n=================== EXECUTOR GATE REPORT (DEPLOYED PREVIEW URL) ===================");
       console.log(JSON.stringify(report, null, 2));
-      console.log("===============================================================================\n");
+      console.log("===================================================================================\n");
 
       expect(p95).toBeLessThanOrEqual(240);
       expect(runLatenciesSec.length).toBe(5);
-    }, 300000);
+    }, 600000);
   });
 });
