@@ -58,7 +58,8 @@ end;
 $$;
 
 grant usage on schema public to supabase_auth_admin;
-grant all on table public.profiles to supabase_auth_admin;
+revoke all on table public.profiles from supabase_auth_admin;
+grant insert on table public.profiles to supabase_auth_admin;
 grant execute on function public.handle_new_user() to supabase_auth_admin;
 
 drop trigger if exists on_auth_user_created on auth.users;

@@ -28,6 +28,7 @@ scratch/
 .DS_Store
 *.pem
 *.zip
+supabase/.temp/
 
 # debug
 npm-debug.log*
