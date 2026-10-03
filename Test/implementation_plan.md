@@ -26,6 +26,8 @@ This plan is based on:
 - `fm_font_test.html`, the reference implementation for FM/4u conversion, mixed-run rendering, paste classification, mapping warnings, and visual test sets.
 - `Test/Fonts`, containing 57 legacy font files. The current inventory has 49 byte-distinct SHA-256 hashes; 38 visual design families is a proposed grouping from earlier outline comparison and remains pending team approval. The test page exposes only 29 font choices, so its picker is not evidence that all designs were tested.
 - The 15 reference screenshots supplied on 2026-10-03.
+- `Design/DESIGN.md`, `Design/tokens.css`, and `Design/theme-toggle.js`, the source of truth for CaptionDeck's copper/sand visual system, dark/light modes, and theme behavior.
+- `Design/logo.png` plus the available `favicon-32.png`, `favicon-180.png`, and `favicon-512.png` brand assets. The design document also names 16, 48, and 192 px variants; verify or derive those missing sizes before claiming the complete favicon set.
 
 The reference screenshots show these target capabilities:
 
@@ -38,6 +40,8 @@ The reference screenshots show these target capabilities:
 - Caption entrance transitions and animation-speed controls.
 - Top, center, and bottom position presets plus X/Y positioning.
 - Export controls and a credit display. Credits are not required for the internal MVP.
+
+The screenshots are layout and interaction references from another product. Do not copy the `SinCap` name/logo, its indigo/violet palette, red playhead, product copy, or the defect where early cue chips overlap. CaptionDeck uses its own brand assets and design tokens throughout.
 
 ## 3. Feasibility conclusion
 
@@ -58,7 +62,7 @@ FM/4u/NPW legacy Sinhala fonts are feasible but require a separate rendering bou
 
 The original roadmap placed the Next.js migration after timeline and styles. The safer implementation is to introduce a minimal Next.js foundation and access gate during Phase 2, then build the timeline and style system as reusable React/TypeScript modules. Authentication must exist before a server route can spend Gemini quota; hiding the key on the server does not prevent anonymous abuse by itself. This also prevents a large plain-JavaScript timeline from being written once and rewritten immediately afterward.
 
-The phases below preserve the completed Phase 0 and Phase 1 work while adjusting the remaining order.
+The phases below preserve the completed Phase 0 and Phase 1 work while adjusting the remaining order. The cross-cutting UI design system in §6A is established before Phase 2 screen work so login, dashboard, editor, panels, and states do not diverge.
 
 ## 5. Phase 0 — risk spikes
 
@@ -106,6 +110,61 @@ Required cleanup before migration:
 - Treat the prototype as reference code, not the production application.
 - Create regression fixtures from the current test video, captions, expected export dimensions, and expected audio duration.
 
+## 6A. UI design system
+
+### 6A.1 Source of truth and visual direction
+
+- Use `Design/DESIGN.md`, `Design/tokens.css`, and `Design/theme-toggle.js` as the visual source of truth. Components consume semantic CSS custom properties only; component code contains no hardcoded hex colors.
+- Use a 60/30/10 balance of warm canvas/surfaces, text/borders, and copper accent. Copper marks the current edit, selected cue, focus, or primary action; it is not decorative.
+- Keep dark mode as the default resolved appearance for an editor, with the supplied warm light theme available. Depth comes from `canvas`, `surface-1`, `surface-2`, `surface-3`, inset `input`, and low-opacity borders. Do not stack drop shadows or add decorative gradients/glows.
+- Use CaptionDeck branding and wording only. Reference screenshots provide layout/behavior, never product identity or copy.
+
+### 6A.2 Theme, type, spacing, and motion
+
+- Provide a three-state `System / Light / Dark` segmented radiogroup. System is the default, follows OS changes live, and stores an explicit choice per browser under `captiondeck-theme`; storage failure falls back to System without breaking navigation.
+- Run the tiny theme resolver in `<head>` before first paint and set `<html data-theme>` plus `color-scheme` to prevent a flash and align native controls, caret, and scrollbars. In Next.js, set `suppressHydrationWarning` only on the root `<html>` because the pre-paint script changes its attributes before hydration. If a Content-Security-Policy is introduced, pass the request nonce to this inline script and include it in `script-src`; do not weaken CSP with `unsafe-inline`.
+- Place the mode control on the login page, projects dashboard, and editor top bar. UI theme state never enters the project document and never affects preview or exported video frames.
+- Use bundled Inter for UI text with the token scale: caption/meta 11 px, body/control 14 px, h3 18 px, h2 22 px, and h1 28 px. Use weight, size, and semantic text color together; all timestamps use tabular numbers.
+- Use the 4 px spacing grid, radii 6/10/16 px, and nested radius = inner radius + padding.
+- Keep motion below 300 ms with the supplied ease-out curve and transform/opacity only. Honor `prefers-reduced-motion` by reducing UI motion to effectively instant without removing state feedback.
+- Maintain 40–44 px pointer/touch hit areas. Required states are default, hover, active/selected, focus-visible, disabled, and loading for controls, plus loading, empty, and error for data-bearing screens.
+- Use a 2 px focus ring with a 2 px offset. Verified contrast is 7.7–9.7:1 for dark `#DCAF86` and 4.9–5.9:1 for light `#8A5A33` across the supplied surfaces. Never remove the offset: directly against a copper button the ring is only 1.7:1.
+- Never rely on color alone. Status, warning, and danger treatments combine a tinted wash with an icon and text.
+
+### 6A.3 Brand assets and metadata
+
+- Show the transparent Cosmetics.lk/CaptionDeck logo on `/login`, the projects dashboard header, and the editor top bar with useful alt text; preserve its aspect ratio and minimum clear space.
+- Set the application title to `CaptionDeck — Cosmetics.lk` through Next.js metadata.
+- Register the available 32 px browser icon, 180 px Apple touch icon, and 512 px high-resolution/PWA icon in application metadata. Verify or derive the 16, 48, and 192 px variants named by `DESIGN.md` from the approved master without changing the mark before the favicon set is considered complete.
+
+### 6A.4 Panels, dialogs, and responsive layout
+
+- Treat Captions, Styles, Display, Transitions, and Position as non-modal inspector panels. Opening one does not pause playback, trap focus, or make the timeline/transport inert. Escape and the close button close it and restore focus to its tab; keyboard users can move between the panel, timeline, cue list, transport, and preview controls.
+- On the primary desktop Chrome layout, the active sheet-style inspector docks beside the editor workspace so the complete cue track, ruler, playhead, horizontal scrollbar, and transport remain visible and operable. It scrolls internally and never overlays cue chips.
+- At narrower desktop/tablet widths below the validated responsive breakpoint, the tab bar becomes horizontally scrollable and the inspector becomes a full-width bottom-docked panel. The editor grid reserves space and pins a compact timeline plus transport immediately above it; the panel must still never cover cue selection. This is graceful narrow-width behavior, not a claim of complete mobile support.
+- The video preview remains live, keeps playing/scrubbing, and reflects edits while an inspector is open. Only the panel itself owns its scroll region.
+- True dialogs—New Project, delete confirmation, Remove All Captions confirmation, and other blocking decisions—are modal: trap focus, make the background inert, close on Escape when safe, restore invoking focus, and prevent background activation.
+
+### 6A.5 Dependencies, risks, and acceptance
+
+- Build shared token-based Button, IconButton, Input, Tabs, SegmentedControl, Card, Status, Dialog, and InspectorPanel primitives before individual screens.
+- Validate the responsive breakpoint with the actual editor, a 9:16 preview, dense timeline fixture, browser zoom at 200%, and both themes; do not choose it from a device label alone.
+- Main risks are token drift, a theme flash/hydration mismatch, an inspector covering editing controls, low-contrast cue metadata, and reference-product visual leakage. Static token checks, pre-paint initialization, layout regression tests, and brand review mitigate them.
+- Acceptance requires both themes, keyboard-only operation, visible focus, live non-modal panel editing, modal dialog isolation, no hardcoded component hex values, and no UI-theme influence on the canvas/export renderer.
+
+### 6A.6 Explicitly out of scope
+
+- Credits chips, `2x credits`, billing, pricing, or empty billing placeholders for the internal MVP.
+- The reference product's `AI Edit` tab, branding, copy, violet palette, red playhead, or overlapping cue-chip layout.
+- Claiming full mobile support before a separate mobile interaction and performance pass.
+- A `Fast` generation card unless a real measured faster processing mode exists; do not show a disabled or decorative placeholder.
+
+### 6A.7 Open design questions
+
+1. Approve the derived `/login` composition after its first dark/light visual review; no supplied screenshot defines a login screen.
+2. Approve the measured narrow-width breakpoint and the bottom-docked inspector behavior after testing the real editor layout.
+3. If a genuinely faster transcription path is implemented and measured later, should the Generate panel expose `Normal / Fast` without any credit wording?
+
 ## 7. Phase 2 — application foundation and timeline editor
 
 Status: next implementation phase.
@@ -113,6 +172,8 @@ Status: next implementation phase.
 ### 7.1 Next.js foundation
 
 - Create a Next.js App Router application using TypeScript.
+- Load the §6A token stylesheet globally, install the pre-paint theme resolver in the root layout with the scoped hydration/CSP handling defined there, and configure CaptionDeck title/logo/favicon metadata before building feature screens.
+- Build screens from the shared accessible primitives and semantic tokens; do not reproduce reference-product colors or one-off component hex values.
 - Separate the editor into video player, canvas preview, timeline, caption inspector, style inspector, position inspector, and export modules.
 - Provision and connect a real development Supabase project during Phase 2. Authentication, ownership records, quota reservation, transcription jobs, the private temporary-audio bucket, RLS, and migrations are Phase 2 dependencies; do not use a development-only authentication adapter.
 - Keep development and future production Supabase projects separate. Commit schema migrations and safe configuration examples, but never project secrets or service-role credentials.
@@ -123,7 +184,10 @@ Status: next implementation phase.
 
 This access gate is part of Phase 2 and must be completed before enabling the Gemini server route:
 
-- Add the branded `/login` page with administrator-created email/password accounts; public sign-up remains disabled.
+- Add a polished branded `/login` page with administrator-created email/password accounts; public sign-up remains disabled. Because none of the supplied screenshots covers login, treat this as a CaptionDeck-derived design requiring the §6A.7 visual review rather than claiming reference parity.
+- Use a calm single-purpose layout: logo/CaptionDeck identity, concise sign-in heading, permanently visible email and password labels, correct autocomplete attributes, show/hide-password control, primary Sign in action, and restrained help/recovery text. Put the System/Light/Dark control in the page corner without competing with the form.
+- Define inline field validation, submitting/loading, invalid-credential, rate-limit, and network/service-error states. Preserve entered email where safe, move focus to an error summary on failed submission, and never reveal whether an arbitrary email account exists.
+- Do not show a sign-up link, credits, billing language, social-login placeholders, or decorative reference-product copy.
 - For the MVP, authorized staff create, invite, disable, and reset users through the Supabase Dashboard. Do not build an in-app administrator UI in Phase 2. Document the dashboard procedure and named account owner before acceptance.
 - Establish cookie-based sessions and protect the editor plus every transcription endpoint on the server.
 - Reject missing or invalid sessions before reading an upload or calling Gemini.
@@ -185,11 +249,18 @@ Invariants:
 
 ### 7.4 Timeline interface
 
-Implement the reference workflow with:
+Implement the reference workflow inside the CaptionDeck editor shell:
+
+- Top bar with back navigation, CaptionDeck logo, editable/project title, undo/redo, System/Light/Dark control, and primary Export action. Omit the reference credits chip.
+- A vertical video preview centered on a true black media stage; the surrounding application chrome continues to use tokens. UI theme changes must not tint the footage or caption canvas.
+- Timeline toolbar with undo, redo, zoom out, zoom percentage, zoom in, `-30 ms`, `+30 ms`, Add, and selection-dependent Edit/Delete actions.
 
 - Time ruler and draggable playhead.
+- Use a 2 px copper `accent` playhead with a visible top handle; never copy the reference's red playhead.
 - Horizontal scrolling and zoom controls.
-- Caption-cue blocks sized and positioned by duration; the blocks represent the actual word groups shown in the video, not hidden sentence segments.
+- Caption-cue blocks sized and positioned by duration, numbered visibly (`#11`, `#12`, etc.); the blocks represent actual word groups, not hidden sentence segments. Default chips use `surface-2` plus border; selected chips use `accent-wash` plus a 1 px copper edge and non-color selection affordance.
+- Cue chips never overlap or stack on top of one another. Dense/short cues use the true temporal position with a minimum interactive hit target supplied through zoom and horizontal scrolling; truncate preview text with an accessible full label instead of visually widening a chip across its neighbor. The squashed overlapping first cues in the reference are explicitly a defect.
+- Cue number, text, and timing metadata must meet contrast in both themes and remain readable in selected, hover, disabled, and approximate-timing states.
 - Dragging a block to move a cue.
 - Dragging left or right handles to resize timing.
 - Enforce the 300 ms hard minimum during drag, numeric edits, import, split, and provider-result normalization; show the blocked boundary instead of silently producing an invalid cue.
@@ -200,6 +271,12 @@ Implement the reference workflow with:
 - Selection synchronized among the timeline, caption list, preview, and playhead.
 - Auto-scroll that follows playback but temporarily yields when the user manually scrolls.
 - Spacebar play/pause and documented editing shortcuts.
+- Add previous-cue, play/pause, and next-cue transport controls plus tabular elapsed/total time. Keep transport and cue selection usable while a non-modal inspector is open.
+- Use a token-styled horizontal scrollbar that matches `color-scheme`, remains visible at keyboard focus/hover, and has an adequate target. Do not copy the reference's plain white native scrollbar.
+- Provide the selection action row for Edit, Text, Split, Duplicate, and Delete without duplicating actions ambiguously when the toolbar is visible.
+- The Captions inspector contains `Editor / Generate / Import`. Editor provides caption rows with time range, Unicode text, per-row delete, Add Caption, and Remove All Captions. Remove All requires a modal confirmation and the confirmed batch deletion is one undoable command.
+- Generate provides Sinhala/English speech language selection and a single real generation action. Omit `Fast` unless a measured faster path exists, and never show `2x credits`.
+- Import exposes Unicode SRT in Phase 2; the Legacy/FM option appears only when Phase 3A is available.
 
 ### 7.5 Waveform
 
@@ -275,10 +352,15 @@ Timeout and retry behavior:
 - Unsupported HEVC or audio-codec fixtures are rejected before editing with an actionable explanation.
 - The deployed four-minute execution spike satisfies the 240-second p95 gate before the Vercel executor is accepted.
 - Closing/reloading the editor during processing recovers status/result through polling, an expired lease becomes `timed_out` within the five-minute recovery interval, and a retry cannot double-charge quota or execute twice.
+- The editor shell, timeline, toolbar, transport, action row, captions inspector, destructive confirmations, empty/loading/error states, and selected cue pass dark/light visual review and keyboard-only operation.
+- Opening any non-modal inspector keeps playback, scrubbing, cue selection, and timeline transport usable; it never covers the cue track. True dialogs trap focus and restore it on close.
+- Dense cue fixtures never render overlapping chips. Zoom/scroll exposes usable hit targets, cue numbers meet contrast, and Remove All Captions requires confirmation then undoes in one step.
 
 ## 8. Phase 3 — styles, display effects, transitions, and positioning
 
 ### 8.1 Style architecture
+
+The persistent editor tab bar contains `Captions`, `Styles`, `Display`, `Transitions`, and `Position`; `AI Edit` is not included. Each tab opens the non-modal inspector behavior defined by §6A.4, with a drag affordance/handle where resizing is supported, a clear panel title, close button, internal scroll region, and full keyboard access without disabling timeline or transport.
 
 Separate the four reference sub-tabs so their meanings are not conflated:
 
@@ -300,6 +382,10 @@ Start with a small curated set inspired by the reference screenshots:
 - Gold block.
 - Cursive mixed-language style, only if the chosen fonts fully support Sinhala glyphs.
 
+Represent these as live token-based preview cards named for CaptionDeck rather than copying reference-product copy. Include a clear None/default card and preview the actual current Sinhala/English sample with the selected font pairing where practical.
+
+The initial footage-caption colors—white with black outline, green highlight, orange emphasis, cyan box, and gold block—are proposals, not approved UI tokens. Test them on representative bright, dark, skin-tone, and product-shelf frames with Inter plus FMAbhaya at verified weight `400`; adjust the caption-style tokens if readability or brand review fails.
+
 Every preset must define fallbacks for unsupported Sinhala weights or glyphs. A legacy-font fallback is never applied silently because a different design in the middle of a word is visible.
 
 The font catalog is data-driven. Every bundled entry records `id`, display name, `clipboardFamilyNames`, normalized asset path, SHA-256 file hash, proposed design family, `encoding` (`unicode`, `fm`, or `latin`), supported weights/styles, key-level coverage, verification status, fallback ID, exclusion reason where applicable, and the recorded licensing status. `clipboardFamilyNames` contains reviewed CSS/HTML aliases such as spaced, unspaced, and approved `4u-` variants; normalize surrounding quotes, whitespace, case, and the CSS fallback list before exact alias matching, but never use fuzzy matching. File hashes identify exact binaries and cache entries; design families group duplicate or renamed designs in the picker.
@@ -315,6 +401,7 @@ The inventory currently contains 57 font files and 49 distinct SHA-256 binaries.
 
 ### 8.2 Text controls
 
+- Present these controls in the `Styles` inspector's `Styles` and `Fonts` sub-tabs, with a live preview and explicit global versus selected-cue scope.
 - Font family with a Sinhala-safe allowlist and visible Unicode/legacy status.
 - Font size, weight, italic where supported, letter spacing, line height, and alignment.
 - Text fill, outline color and width, shadow color/blur/offset.
@@ -334,6 +421,7 @@ The converter must preserve and report unsupported input rather than dropping it
 
 ### 8.3 Word display and highlighting
 
+- The `Display` inspector shows highlight color swatches, `Solid / Gradient` mode, caption word count `Auto / 2 / 3 / 4 / 5`, and active-word box controls. Swatches include text/icon selection state and accessible names; they never rely on color alone.
 - Display captions in groups of Auto, 2, 3, 4, or 5 words.
 - Use proportional timing derived from the sentence/cue interval as the default highlight timing source and show an `Approximate word timing` label in the editor.
 - Use provider word timing only when it passes the same ground-truth transcription gate as the selected production model; allow manual word-boundary correction.
@@ -356,7 +444,8 @@ Initial transition set:
 Controls:
 
 - Entrance duration.
-- Animation speed from `0.5x` to `2x`.
+- Preview cards render a short `Hello`/Sinhala sample for None, Soft rise, Fade, Pop/scale, and Slide up without copying reference-product typography or wording as product copy.
+- Animation speed slider from `0.5x` to `2x`, with current numeric value, a labeled `1x` tick, Reset action, keyboard increments, and a `Caption entrances` group label.
 - Apply globally or override per caption.
 - Reduced-motion preview option for accessibility; exported output still follows the selected effect.
 
@@ -364,6 +453,7 @@ Transitions should affect caption graphics only, never the source video frames.
 
 ### 8.5 Positioning
 
+- The `Position` inspector contains a small caption-placement preview, Top/Center/Bottom preset controls, X/Y sliders, and live percentage values.
 - Top, center, and bottom presets.
 - Default new projects to the lower safe zone, not center, so captions are less likely to cover the speaker's face.
 - X and Y sliders using normalized coordinates so settings work at different resolutions.
@@ -379,6 +469,10 @@ Transitions should affect caption graphics only, never the source video frames.
 - Global styles and per-caption overrides can be reset predictably.
 - Safe-zone warnings work at 9:16, 1:1, and 16:9 output ratios.
 - Approximate timing is visibly identified, and active-word color plus box highlighting match between preview and export.
+- Captions, Styles, Display, Transitions, and Position inspectors follow the same non-modal shell, keep timeline/transport/cue selection usable, close with Escape/button, and never cover cue chips at supported widths.
+- Every panel and nested tab has complete keyboard/focus order, required component/data states, and dark/light visual regression coverage.
+- The proposed white/green/orange/cyan/gold footage styles pass real-frame readability review with Inter and FMAbhaya at weight `400`; unverified values remain labeled experimental and cannot become immutable built-in presets.
+- Legacy-font weight controls remain disabled at `400`, and no panel applies a font/glyph fallback silently.
 
 ## 8A. Phase 3A — FM/4u legacy Sinhala font support
 
@@ -516,9 +610,9 @@ Extend the minimum Phase 2 access gate into a complete account experience with:
 - Email and password sign-in.
 - Password reset.
 - Clear loading, validation, invalid-credential, and network-error states.
-- Optional email magic link only if the team wants passwordless access.
 - Redirect to the projects dashboard after a verified session is established.
 - Sign-out from the application header.
+- Preserve the §7.2 derived branded composition: CaptionDeck/Cosmetics.lk logo, correctly labeled form, theme control in the corner, visible focus, restrained recovery action, and no public sign-up or credit/billing UI. Dark and light versions require explicit design approval because there is no reference login screenshot.
 
 Public sign-up should be disabled for an internal Cosmetics.lk tool unless self-registration is explicitly required. For the MVP, the named administrator creates/invites users, disables access, and initiates password recovery from the Supabase Dashboard using a documented checklist. An in-app administrator console is explicitly out of scope.
 
@@ -532,13 +626,14 @@ Public sign-up should be disabled for an internal Cosmetics.lk tool unless self-
 
 ### 10.3 Projects dashboard
 
-Match the useful behavior shown in the reference:
+Match the useful behavior shown in the reference using CaptionDeck branding and §6A tokens:
 
-- New Project card.
-- Local-video selection dialog with preview, detected resolution, duration, codec validation, source fingerprint, and editable project name. Clearly state that the original video is not uploaded.
+- Header with CaptionDeck/Cosmetics.lk logo, `Projects` title plus accessible count, System/Light/Dark control, and account avatar/menu. Do not render credits or billing placeholders.
+- New Project card with default/hover/focus/active/loading states and a meaningful empty dashboard composition.
+- Modal local-video New Project dialog with focus trap/restoration, video validation badge such as `1080×1920`, thumbnail preview and Play/Pause control, detected duration/codec/source fingerprint, editable project name, inline errors, and Cancel/Create actions. Clearly state that the original video remains on this device and is not uploaded.
 - Project cards with thumbnail, title, modified time, duration, and status.
 - Open, rename, duplicate, and delete actions.
-- Confirmation before deletion and clear behavior for deleting associated storage objects.
+- Confirmation before deletion, focus-safe destructive dialog behavior, and clear behavior for deleting associated storage objects.
 - Autosave indicator inside the editor.
 - Source state on every card: `Local source attached` for the current browser session or `Select original video to preview/export`. Temporary cloud media may separately show `Processing`, `Expires soon`, or `Expired`.
 
@@ -612,6 +707,9 @@ Storage-capacity controls:
 - Account, RLS, and Storage-policy tests cover positive and negative cases.
 - A retention test uses the actual Supabase Cron schedules and proves terminal transcription removes temporary audio, hourly cleanup removes a 23-hour-expired abandoned object by the 24-hour SLO under a healthy scheduler, stale leases are recovered within the five-minute interval, overdue objects trigger the admin email path, 72-hour derived media is removed, captions remain, and repeated cleanup is harmless.
 - Capacity tests reject extracted audio at or above the configured sub-50-MB ceiling and a valid temporary object that would exceed the application storage budget before upload begins.
+- The derived login, projects dashboard, account menu, project cards, empty/loading/error states, and New Project/delete dialogs pass dark/light visual review, token-only color checks, and keyboard-only operation.
+- The theme control appears on login, dashboard, and editor; System follows OS changes live, explicit choices persist per browser, and blocked storage falls back without a flash or broken controls.
+- The dashboard and dialogs use CaptionDeck logo/copy only, contain no credits/billing placeholders, and state accurately that the original video is local.
 
 ## 11. Phase 6 — production export and Vercel deployment
 
