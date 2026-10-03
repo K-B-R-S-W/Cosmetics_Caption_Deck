@@ -48,7 +48,7 @@ export function paintFrame(
   sourceH: number
 ): void {
   // Clear canvas with true black
-  ctx.fillStyle = "#000";
+  ctx.fillStyle = "black";
   ctx.fillRect(0, 0, canvasW, canvasH);
 
   // Compute layout & scaling
@@ -77,7 +77,7 @@ export function paintFrame(
   if (!activeCaption || !activeCaption.t) return;
 
   const fontSizePx = Math.round(canvasW * style.fs);
-  ctx.font = `${style.bold ? 700 : 400} ${fontSizePx}px "Noto Sans Sinhala", var(--font-ui), sans-serif`;
+  ctx.font = `${style.bold ? 700 : 400} ${fontSizePx}px "Noto Sans Sinhala", "Inter", sans-serif`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
 
@@ -155,9 +155,9 @@ export function paintSafeZone(
   ctx.fillRect(0, canvasH - bot, canvasW, bot);
 
   ctx.fillStyle = "rgba(255,255,255,0.85)";
-  ctx.font = `600 ${Math.round(canvasW * 0.024)}px var(--font-ui), system-ui, sans-serif`;
+  ctx.font = `600 ${Math.round(canvasW * 0.024)}px "Inter", sans-serif`;
   ctx.textAlign = "center";
   ctx.fillText("TikTok / Shorts / Reels Safe Area", canvasW / 2, top + canvasW * 0.04);
-  ctx.fillText("⚠️ Social Buttons & Caption Area", canvasW / 2, canvasH - bot / 2);
+  ctx.fillText("Social Buttons & Caption Area", canvasW / 2, canvasH - bot / 2);
   ctx.restore();
 }

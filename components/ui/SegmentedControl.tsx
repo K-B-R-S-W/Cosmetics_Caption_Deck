@@ -94,7 +94,7 @@ export function SegmentedControl<T extends string>({
         .cd-seg-selected {
           background-color: var(--surface-3);
           color: var(--accent-text);
-          box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+          box-shadow: var(--shadow-sm);
         }
         .cd-seg-input {
           position: absolute;

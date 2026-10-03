@@ -135,7 +135,18 @@ export function VideoStage({
 
         {!videoFile && (
           <div className="cd-stage-empty">
-            <span className="cd-empty-icon" aria-hidden="true">🎬</span>
+            <span className="cd-empty-icon" aria-hidden="true">
+              <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                <rect x="2" y="2" width="20" height="20" rx="2.18" ry="2.18" />
+                <line x1="7" y1="2" x2="7" y2="22" />
+                <line x1="17" y1="2" x2="17" y2="22" />
+                <line x1="2" y1="12" x2="22" y2="12" />
+                <line x1="2" y1="7" x2="7" y2="7" />
+                <line x1="2" y1="17" x2="7" y2="17" />
+                <line x1="17" y1="17" x2="22" y2="17" />
+                <line x1="17" y1="7" x2="22" y2="7" />
+              </svg>
+            </span>
             <p className="cd-empty-title">Select a video to edit</p>
             <p className="cd-empty-sub">MP4, MOV, or WebM (max 4 minutes). Original stays on your device.</p>
             <label className="cd-select-file-btn">
@@ -184,7 +195,7 @@ export function VideoStage({
           background-color: var(--stage-black);
           border-radius: var(--r-sm);
           cursor: ${style.lay === "over" ? "ns-resize" : "default"};
-          box-shadow: 0 4px 20px rgba(0, 0, 0, 0.6);
+          box-shadow: var(--shadow-stage);
         }
         .cd-stage-empty {
           position: absolute;
@@ -195,23 +206,26 @@ export function VideoStage({
           justify-content: center;
           text-align: center;
           padding: var(--sp-6);
-          background-color: rgba(20, 17, 14, 0.85);
+          background-color: var(--stage-empty-overlay);
           backdrop-filter: blur(4px);
           border-radius: var(--r-sm);
         }
         .cd-empty-icon {
-          font-size: 40px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          color: var(--stage-text-secondary);
           margin-bottom: var(--sp-2);
         }
         .cd-empty-title {
           font-size: var(--fs-h3);
           font-weight: 600;
-          color: var(--text-primary);
+          color: var(--stage-text-primary);
           margin: 0 0 var(--sp-1) 0;
         }
         .cd-empty-sub {
           font-size: var(--fs-caption);
-          color: var(--text-secondary);
+          color: var(--stage-text-secondary);
           max-width: 280px;
           margin: 0 0 var(--sp-4) 0;
           line-height: 1.4;

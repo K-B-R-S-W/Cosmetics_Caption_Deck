@@ -37,8 +37,14 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
             min-height: 40px;
           }
           .cd-btn:disabled {
-            opacity: 0.5;
+            opacity: 0.55;
             cursor: not-allowed;
+            pointer-events: none;
+          }
+          .cd-btn-primary:disabled {
+            background-color: var(--surface-2);
+            color: var(--text-disabled);
+            border-color: var(--border);
           }
           .cd-btn-sm {
             padding: var(--sp-1) var(--sp-2);

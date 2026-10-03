@@ -57,14 +57,25 @@ export default function LoginPage() {
           <form className="cd-login-form" onSubmit={handleSubmit} noValidate>
             {status === "error" && (
               <div className="cd-login-alert cd-alert-error" role="alert">
-                <span className="cd-alert-icon" aria-hidden="true">⚠</span>
+                <span className="cd-alert-icon" aria-hidden="true">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
+                    <line x1="12" y1="9" x2="12" y2="13" />
+                    <line x1="12" y1="17" x2="12.01" y2="17" />
+                  </svg>
+                </span>
                 <span>{errorMessage || "Invalid email or password. Please try again."}</span>
               </div>
             )}
 
             {status === "rate-limited" && (
               <div className="cd-login-alert cd-alert-warning" role="alert">
-                <span className="cd-alert-icon" aria-hidden="true">⏱</span>
+                <span className="cd-alert-icon" aria-hidden="true">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <circle cx="12" cy="12" r="10" />
+                    <polyline points="12 6 12 12 16 14" />
+                  </svg>
+                </span>
                 <span>Too many sign-in attempts. Please wait a moment and try again.</span>
               </div>
             )}
@@ -150,7 +161,7 @@ export default function LoginPage() {
           border: 1px solid var(--border);
           border-radius: var(--r-lg);
           padding: var(--sp-8);
-          box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
+          box-shadow: var(--shadow-md);
         }
         .cd-login-header {
           text-align: center;

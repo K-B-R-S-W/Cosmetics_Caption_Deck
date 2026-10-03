@@ -9,6 +9,7 @@ import { Tabs } from "@/components/ui/Tabs";
 import { Button } from "@/components/ui/Button";
 import { RenderCaption, RenderStyle } from "@/lib/renderer/canvasRenderer";
 import { exportCaptionedMp4 } from "@/lib/export/mediabunnyExporter";
+import { ensureFontsLoaded } from "@/lib/fonts/fontLoader";
 
 export default function EditorPage() {
   const [projectTitle, setProjectTitle] = useState("Untitled Caption Project");
@@ -22,6 +23,11 @@ export default function EditorPage() {
   const [isInspectorOpen, setIsInspectorOpen] = useState(true);
   const [showSafeZone, setShowSafeZone] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
+  const [exportNotice, setExportNotice] = useState<{ type: "success" | "warning"; message: string } | null>(null);
+
+  useEffect(() => {
+    ensureFontsLoaded();
+  }, []);
 
   // Default prototype captions and styles
   const [captions, setCaptions] = useState<RenderCaption[]>([
@@ -91,27 +97,45 @@ export default function EditorPage() {
   }, [handlePlayPause]);
 
   const handleExport = async () => {
-    if (!videoFile) {
-      alert("Please load a video first.");
-      return;
-    }
+    if (!videoFile) return;
     setIsExporting(true);
+    setExportNotice(null);
     try {
-      const blob = await exportCaptionedMp4({
+      const result = await exportCaptionedMp4({
         videoFile,
         captions,
         style,
         quality: "high",
       });
-      const url = URL.createObjectURL(blob);
+      const url = URL.createObjectURL(result.blob);
       const a = document.createElement("a");
       a.href = url;
       a.download = `${projectTitle || "captioned"}.mp4`;
       a.click();
       URL.revokeObjectURL(url);
+
+      if (result.audioWarning) {
+        setExportNotice({
+          type: "warning",
+          message: `Export completed with audio warning: ${result.audioWarning}. (${result.audioPacketsCopied} audio packets copied).`,
+        });
+      } else if (result.audioTrackFound) {
+        setExportNotice({
+          type: "success",
+          message: `Export completed! Audio: ${result.audioPacketsCopied} packets copied untouched.`,
+        });
+      } else {
+        setExportNotice({
+          type: "success",
+          message: "Export completed! (Source file contains no audio track)",
+        });
+      }
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : String(err);
-      alert(`Export error: ${message}`);
+      setExportNotice({
+        type: "warning",
+        message: `Export error: ${message}`,
+      });
     } finally {
       setIsExporting(false);
     }
@@ -124,7 +148,26 @@ export default function EditorPage() {
         onTitleChange={setProjectTitle}
         onExport={handleExport}
         isExporting={isExporting}
+        canExport={Boolean(videoFile)}
       />
+
+      {exportNotice && (
+        <div
+          className={`cd-export-notice cd-export-${exportNotice.type}`}
+          role="status"
+          aria-live="polite"
+        >
+          <span className="cd-notice-text">{exportNotice.message}</span>
+          <button
+            type="button"
+            className="cd-notice-dismiss"
+            onClick={() => setExportNotice(null)}
+            aria-label="Dismiss notice"
+          >
+            ✕
+          </button>
+        </div>
+      )}
 
       <div className="cd-editor-body">
         <main className="cd-editor-stage-area">
@@ -364,7 +407,7 @@ export default function EditorPage() {
           display: flex;
           flex-direction: column;
           overflow: hidden;
-          background-color: #000;
+          background-color: var(--stage-black);
         }
         .cd-editor-sidebar {
           display: flex;
@@ -380,6 +423,30 @@ export default function EditorPage() {
           display: flex;
           flex-direction: column;
           gap: var(--sp-2);
+        }
+        .cd-export-notice {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          padding: var(--sp-2) var(--sp-4);
+          font-size: var(--fs-caption);
+          border-bottom: 1px solid var(--border);
+        }
+        .cd-export-success {
+          background-color: var(--success-wash);
+          color: var(--success);
+        }
+        .cd-export-warning {
+          background-color: var(--warning-wash);
+          color: var(--warning);
+        }
+        .cd-notice-dismiss {
+          background: transparent;
+          border: none;
+          color: inherit;
+          cursor: pointer;
+          padding: var(--sp-1);
+          font-size: var(--fs-body);
         }
         .cd-timeline-toolbar {
           display: flex;

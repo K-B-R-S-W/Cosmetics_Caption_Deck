@@ -14,11 +14,21 @@ import {
   type AudioCodec,
 } from "mediabunny";
 import { paintFrame, RenderCaption, RenderStyle } from "../renderer/canvasRenderer";
+import { ensureFontsLoaded } from "../fonts/fontLoader";
 
 export interface ExportProgress {
   percent: number;
   frame: number;
   totalFrames?: number;
+}
+
+export interface ExportResult {
+  blob: Blob;
+  audioPacketsCopied: number;
+  audioTrackFound: boolean;
+  audioWarning?: string;
+  durationSec: number;
+  frameCount: number;
 }
 
 export interface ExportOptions {
@@ -35,15 +45,9 @@ export async function exportCaptionedMp4({
   style,
   quality = "high",
   onProgress,
-}: ExportOptions): Promise<Blob> {
-  // Ensure font is loaded before rendering frames
-  try {
-    if (typeof document !== "undefined" && document.fonts) {
-      await document.fonts.load('700 40px "Noto Sans Sinhala"');
-    }
-  } catch {
-    // Continue if font load API is unavailable in environment
-  }
+}: ExportOptions): Promise<ExportResult> {
+  // Ensure bundled local fonts are fully loaded before rendering frames
+  await ensureFontsLoaded();
 
   const input = new Input({
     source: new BlobSource(videoFile),
@@ -56,8 +60,11 @@ export async function exportCaptionedMp4({
   }
 
   const audioTrack = await input.getPrimaryAudioTrack();
-  const durationSec = await input.computeDuration();
+  const audioTrackFound = Boolean(audioTrack);
+  let audioPacketsCopied = 0;
+  let audioWarning: string | undefined = undefined;
 
+  const durationSec = await input.computeDuration();
   const width = videoTrack.displayWidth;
   const height = videoTrack.displayHeight;
 
@@ -91,21 +98,29 @@ export async function exportCaptionedMp4({
 
   output.addVideoTrack(canvasSource);
 
-  // Audio passthrough if available and compatible
+  // Audio passthrough setup
   let audioSource: EncodedAudioPacketSource | null = null;
   let decoderConfig: unknown = null;
-  if (audioTrack && audioTrack.codec) {
-    try {
-      audioSource = new EncodedAudioPacketSource(audioTrack.codec as AudioCodec);
-      output.addAudioTrack(audioSource);
-      decoderConfig = await audioTrack.getDecoderConfig();
-    } catch {
-      audioSource = null;
+  if (audioTrack) {
+    if (!audioTrack.codec) {
+      audioWarning = "Audio track has no detected codec";
+    } else {
+      try {
+        audioSource = new EncodedAudioPacketSource(audioTrack.codec as AudioCodec);
+        output.addAudioTrack(audioSource);
+        decoderConfig = await audioTrack.getDecoderConfig();
+      } catch (err: unknown) {
+        audioSource = null;
+        audioWarning = `Unsupported audio codec '${audioTrack.codec}' for MP4 passthrough: ${
+          err instanceof Error ? err.message : String(err)
+        }`;
+      }
     }
   }
 
   await output.start();
 
+  // Copy audio packets and track count
   if (audioTrack && audioSource) {
     try {
       for await (const packet of new EncodedPacketSink(audioTrack).packets()) {
@@ -113,11 +128,18 @@ export async function exportCaptionedMp4({
           packet,
           decoderConfig ? ({ decoderConfig } as Parameters<typeof audioSource.add>[1]) : undefined
         );
+        audioPacketsCopied++;
       }
       audioSource.close();
-    } catch {
-      // Audio passthrough non-fatal fallback
+    } catch (err: unknown) {
+      audioWarning = `Audio packet copy failed: ${
+        err instanceof Error ? err.message : String(err)
+      }`;
     }
+  }
+
+  if (audioTrackFound && audioPacketsCopied === 0 && !audioWarning) {
+    audioWarning = "No audio packets could be copied from the source video track";
   }
 
   const videoSink = new VideoSampleSink(videoTrack);
@@ -155,5 +177,13 @@ export async function exportCaptionedMp4({
   if (!buffer) {
     throw new Error("Export failed: Output buffer was empty.");
   }
-  return new Blob([buffer], { type: "video/mp4" });
+
+  return {
+    blob: new Blob([buffer], { type: "video/mp4" }),
+    audioPacketsCopied,
+    audioTrackFound,
+    audioWarning,
+    durationSec,
+    frameCount,
+  };
 }

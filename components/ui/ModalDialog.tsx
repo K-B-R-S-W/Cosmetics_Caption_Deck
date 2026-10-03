@@ -88,13 +88,13 @@ export function ModalDialog({
           background-color: var(--surface-3);
           color: var(--text-primary);
           padding: 0;
-          box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
+          box-shadow: var(--shadow-lg);
           max-width: 520px;
           width: 90vw;
           margin: auto;
         }
         .cd-dialog::backdrop {
-          background-color: rgba(16, 13, 11, 0.7);
+          background-color: var(--modal-backdrop);
           backdrop-filter: blur(2px);
         }
         .cd-dialog-content {

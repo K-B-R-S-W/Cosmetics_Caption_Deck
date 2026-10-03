@@ -44,7 +44,11 @@ export function Tabs({ items, activeId, onChange, ariaLabel, className = "" }: T
           gap: var(--sp-2);
           border-bottom: 1px solid var(--border);
           overflow-x: auto;
-          scrollbar-width: thin;
+          scrollbar-width: none;
+          -ms-overflow-style: none;
+        }
+        .cd-tabs-bar::-webkit-scrollbar {
+          display: none;
         }
         .cd-tab-item {
           display: inline-flex;

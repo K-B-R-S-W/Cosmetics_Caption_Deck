@@ -3,6 +3,23 @@
    Depth strategy: tonal surface steps + low-opacity borders (no drop-shadow stacking).
    Dark is the default: editors judge video, and a dark canvas keeps footage the brightest thing. */
 
+/* Local Bundled Typography */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('/fonts/Inter-Variable.ttf') format('truetype');
+}
+
+@font-face {
+  font-family: 'Noto Sans Sinhala';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('/fonts/NotoSansSinhala-Variable.ttf') format('truetype');
+}
+
 :root {
   /* primitives */
   --copper-500: #BA8152;  /* logo copper: fills, large UI, icons */
@@ -22,7 +39,17 @@
   --r-sm: 6px; --r-md: 10px; --r-lg: 16px;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --dur-fast: 140ms; --dur-base: 200ms;
+
+  /* Stage & Shadows */
   --stage-black: #000000;
+  --stage-empty-overlay: rgba(20, 17, 14, 0.88);
+  --stage-text-primary: #F4EDE4;
+  --stage-text-secondary: #C9BDAE;
+  --modal-backdrop: rgba(16, 13, 11, 0.75);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.12);
+  --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.18);
+  --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.42);
+  --shadow-stage: 0 4px 20px rgba(0, 0, 0, 0.65);
 }
 
 /* ---------- DARK (default) ---------- */
@@ -52,7 +79,10 @@
   --accent-wash:    rgba(186, 129, 82, 0.14); /* selected rows, active cue bg */
 
   --success: #7FB38A; --warning: #E3B15C; --danger: #E5877A; --info: #86AFCF;
-  --danger-wash: rgba(229, 135, 122, 0.14); --warning-wash: rgba(227, 177, 92, 0.14);
+  --success-wash: rgba(127, 179, 138, 0.14);
+  --warning-wash: rgba(227, 177, 92, 0.14);
+  --danger-wash:  rgba(229, 135, 122, 0.14);
+  --info-wash:    rgba(134, 175, 207, 0.14);
 }
 
 /* ---------- LIGHT ---------- */
@@ -82,7 +112,10 @@
   --accent-wash:    rgba(138, 90, 51, 0.10);
 
   --success: #2F7A4A; --warning: #8A5F00; --danger: #B3392C; --info: #2C6A94;
-  --danger-wash: rgba(179, 57, 44, 0.08); --warning-wash: rgba(138, 95, 0, 0.10);
+  --success-wash: rgba(47, 122, 74, 0.10);
+  --warning-wash: rgba(138, 95, 0, 0.10);
+  --danger-wash:  rgba(179, 57, 44, 0.08);
+  --info-wash:    rgba(44, 106, 148, 0.10);
 }
 
 /* Video caption styles (drawn on footage, not UI chrome). */

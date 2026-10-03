@@ -29,7 +29,7 @@ export function StatusBadge({ status, label, icon, className = "" }: StatusBadge
           align-items: center;
         }
         .cd-status-success {
-          background-color: rgba(127, 179, 138, 0.14);
+          background-color: var(--success-wash);
           border-color: var(--success);
           color: var(--success);
         }
@@ -44,7 +44,7 @@ export function StatusBadge({ status, label, icon, className = "" }: StatusBadge
           color: var(--danger);
         }
         .cd-status-info {
-          background-color: rgba(134, 175, 207, 0.14);
+          background-color: var(--info-wash);
           border-color: var(--info);
           color: var(--info);
         }

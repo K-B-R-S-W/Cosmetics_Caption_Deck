@@ -16,6 +16,7 @@ export interface TopBarProps {
   onRedo?: () => void;
   onExport?: () => void;
   isExporting?: boolean;
+  canExport?: boolean;
 }
 
 export function TopBar({
@@ -27,6 +28,7 @@ export function TopBar({
   onRedo,
   onExport,
   isExporting = false,
+  canExport = false,
 }: TopBarProps) {
   return (
     <header className="cd-topbar">
@@ -59,7 +61,10 @@ export function TopBar({
             disabled={!canUndo}
             onClick={onUndo}
           >
-            ↺
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M3 7v6h6" />
+              <path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13" />
+            </svg>
           </IconButton>
           <IconButton
             variant="ghost"
@@ -68,7 +73,10 @@ export function TopBar({
             disabled={!canRedo}
             onClick={onRedo}
           >
-            ↻
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M21 7v6h-6" />
+              <path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3l3 2.7" />
+            </svg>
           </IconButton>
         </div>
       </div>
@@ -79,7 +87,7 @@ export function TopBar({
           variant="primary"
           size="md"
           onClick={onExport}
-          disabled={isExporting}
+          disabled={!canExport || isExporting}
         >
           {isExporting ? "Exporting…" : "Export MP4"}
         </Button>
