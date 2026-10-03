@@ -1,0 +1,48 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>Phase 0 · MP4 export spike</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Sinhala:wght@700&display=swap" rel="stylesheet">
+<style>body{font:14px system-ui;background:#111;color:#eee;padding:16px;max-width:700px}button,input{margin:6px 0}
+button{background:#2d6cdf;color:#fff;border:0;border-radius:5px;padding:8px 14px;cursor:pointer}
+#log{color:#fc6;white-space:pre-wrap;font:12px monospace}video{max-height:70vh;max-width:100%;margin-top:10px}</style></head><body>
+<h2>Phase 0 · MP4 export spike</h2>
+<p>Pick your video. Captions (from the Flash result) are drawn with outline + shadow, <b>no box</b>. Audio is copied, not re-encoded.</p>
+<input type="file" id="f" accept="video/*"><br><button id="go">Export MP4</button><div id="log"></div><div id="out"></div>
+<script type="module">
+import {Input,ALL_FORMATS,BlobSource,VideoSampleSink,EncodedPacketSink,Output,Mp4OutputFormat,BufferTarget,CanvasSource,EncodedAudioPacketSource,QUALITY_HIGH}
+  from 'https://cdn.jsdelivr.net/npm/mediabunny/+esm';
+const $=i=>document.getElementById(i),log=m=>$('log').textContent+=m+'\n';
+const segs=[{s:0,e:3.76,t:'මේක සර්ගේ ඔඩර් එක. හැබැයි මේක සර්ට ෆ්‍රී දෙනවා මං ලස්සනයි කියලා කිව්වොත්.'},{s:3.76,e:6.32,t:'නෑ කමක් නෑ, මං pay කරන්නම්.'}];
+function wrap(ctx,text,maxW){const out=[];let cur='';for(const w of text.split(' ')){const t=cur?cur+' '+w:w;if(ctx.measureText(t).width>maxW&&cur){out.push(cur);cur=w}else cur=t}out.push(cur);return out}
+$('go').onclick=async()=>{
+  $('log').textContent='';$('out').innerHTML='';const file=$('f').files[0];if(!file)return log('Pick a video first');
+  try{
+    await document.fonts.load('700 40px "Noto Sans Sinhala"');
+    const input=new Input({source:new BlobSource(file),formats:ALL_FORMATS});
+    const vt=await input.getPrimaryVideoTrack(),at=await input.getPrimaryAudioTrack(),dur=await input.computeDuration();
+    const W=vt.displayWidth,H=vt.displayHeight;log(`Source: ${W}x${H}, ${dur.toFixed(1)}s, video codec ${vt.codec}, audio codec ${at?at.codec:'none'}`);
+    const cv=document.createElement('canvas');cv.width=W;cv.height=H;const ctx=cv.getContext('2d');
+    const output=new Output({format:new Mp4OutputFormat(),target:new BufferTarget()});
+    const vs=new CanvasSource(cv,{codec:'avc',bitrate:QUALITY_HIGH});output.addVideoTrack(vs);
+    let as,cfg;if(at){as=new EncodedAudioPacketSource(at.codec);output.addAudioTrack(as);cfg=await at.getDecoderConfig()}
+    await output.start();const t0=performance.now();
+    if(at){let n=0;for await(const p of new EncodedPacketSink(at).packets()){await as.add(p,{decoderConfig:cfg});n++}as.close();log(`Audio: ${n} packets copied untouched`)}
+    const px=Math.round(W*0.055);let frames=0;
+    for await(const s of new VideoSampleSink(vt).samples()){
+      ctx.drawImage(s.toCanvasImageSource(),0,0,W,H);
+      const seg=segs.find(x=>s.timestamp>=x.s&&s.timestamp<x.e);
+      if(seg){
+        ctx.font=`700 ${px}px "Noto Sans Sinhala",sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';
+        const L=wrap(ctx,seg.t,W*0.9),lh=px*1.35,y0=H*0.72-(L.length*lh)/2;
+        ctx.lineJoin='round';ctx.lineWidth=px*0.18;ctx.strokeStyle='#000';ctx.shadowColor='rgba(0,0,0,.6)';ctx.shadowBlur=px*0.15;ctx.fillStyle='#fff';
+        L.forEach((l,i)=>{ctx.strokeText(l,W/2,y0+lh*i+lh/2);ctx.shadowBlur=0;ctx.fillText(l,W/2,y0+lh*i+lh/2)});ctx.shadowBlur=0;
+      }
+      await vs.add(s.timestamp,s.duration);s.close();frames++;
+      if(frames%30===0)log(`…${frames} frames (${s.timestamp.toFixed(1)}s)`);
+    }
+    vs.close();await output.finalize();
+    const sec=(performance.now()-t0)/1000,buf=output.target.buffer;
+    log(`DONE: ${frames} frames in ${sec.toFixed(1)}s = ${(dur/sec).toFixed(1)}x real time · output ${(buf.byteLength/1e6).toFixed(1)} MB (source ${(file.size/1e6).toFixed(1)} MB)`);
+    const url=URL.createObjectURL(new Blob([buf],{type:'video/mp4'}));
+    $('out').innerHTML=`<video src="${url}" controls></video><br><a href="${url}" download="captioned.mp4" style="color:#6af">Download MP4</a>`;
+  }catch(e){log('ERROR: '+e.message+'\n'+(e.stack||'').split('\n').slice(0,4).join('\n'))}
+};
+</script></body></html>

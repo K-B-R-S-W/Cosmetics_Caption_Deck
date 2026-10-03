@@ -1,0 +1,229 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CaptionDeck v2</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Sinhala:wght@400;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}body{margin:0;font:13px system-ui,sans-serif;background:#111;color:#eee;display:grid;grid-template-columns:minmax(0,1fr) 420px;height:100vh}
+main{padding:12px;overflow:auto;text-align:center}aside{padding:12px;background:#1a1a1a;border-left:1px solid #333;overflow:auto}
+canvas{max-width:100%;max-height:72vh;background:#000;border-radius:6px;cursor:ns-resize}
+h3{margin:14px 0 6px;font-size:12px;color:#9ab;text-transform:uppercase;letter-spacing:.05em}
+button{background:#2d6cdf;color:#fff;border:0;border-radius:5px;padding:6px 10px;cursor:pointer;font:inherit}button.g{background:#333}button:disabled{opacity:.45}
+input[type=text],input[type=number],textarea,select{background:#222;color:#eee;border:1px solid #444;border-radius:4px;padding:5px;width:100%;font:inherit}
+.row{display:flex;gap:6px;align-items:center;margin:5px 0;flex-wrap:wrap}.row>label{flex:1;min-width:90px;font-size:12px}
+.seg{border:1px solid #333;border-radius:6px;padding:6px;margin:5px 0;transition:border-color .15s,background .15s}.seg.act{border-color:#2d6cdf;background:#1b2438}.seg input[type=number]{width:64px}
+#st{color:#fc6;font:12px monospace;white-space:pre-wrap;text-align:left;max-height:260px;overflow:auto;margin-top:6px}
+input[type=range]{flex:1}@media(max-width:900px){body{display:block;height:auto}}
+</style></head><body>
+<main><canvas id="cv" width="540" height="960" title="Drag vertically to move the caption (overlay mode)"></canvas>
+<div class="row"><button id="pp" class="g">▶</button><input id="sk" type="range" min="0" max="1" step="0.01" value="0"><span id="tm">0:00</span></div>
+<div class="row" style="justify-content:center"><button id="exp" disabled>⬇ Export MP4</button>
+<select id="q" style="width:auto"><option value="high">High</option><option value="medium">Medium</option><option value="6000000">6 Mbps</option><option value="3000000">3 Mbps</option></select>
+<button class="g" id="srt" disabled>Export SRT</button></div>
+<div class="row" style="justify-content:center"><label><input type="checkbox" id="safe"> Show Safe Zone (TikTok / Shorts / Reels)</label></div>
+<div id="st">Drop a video anywhere, or choose one →</div></main>
+<aside>
+<h3>1 · Video</h3><input type="file" id="vf" accept="video/*">
+<h3>2 · Transcribe (Gemini keys rotate)</h3>
+<textarea id="keys" rows="3" placeholder="One Gemini key per line (saved in this browser only)"></textarea>
+<div class="row"><input type="text" id="model" value="models/gemini-3.1-pro-preview"></div>
+<div class="row"><label>Temperature<select id="temp"><option value="" selected>Default (same as the first working test)</option><option value="0">0 (most stable)</option><option value="0.3">0.3</option><option value="1">1 (Gemini default)</option></select></label><label><input type="checkbox" id="norm"> Normalize volume (audio sent to Gemini only)</label></div>
+<textarea id="glos" rows="2" placeholder="Brand / product words to spell correctly, e.g. The Ordinary, Glycolic"></textarea>
+<div class="row"><label>Max chars / caption<input type="text" id="mx" value="Unlimited" placeholder="Unlimited or e.g. 50"></label><label><input type="checkbox" id="snap" checked> Snap to speech</label></div>
+<div class="row"><button id="tr" disabled>Transcribe</button><button class="g" id="spl" disabled>Auto-split</button><button class="g" id="snp" disabled>Snap timing</button><button class="g" id="hld" disabled title="Extend all captions to touch the start of the next caption">Hold all</button><button class="g" id="cmp" disabled title="Runs 4 combinations and prints each result">Compare runs</button></div>
+<h3>3 · Style</h3>
+<div class="row"><label>Layout<select id="lay"><option value="over">Overlay on video</option><option value="bar">Bar below (keeps 9:16)</option><option value="above">Bar above (keeps 9:16)</option></select></label><label>Bar height %<input type="number" id="bar" value="22" min="10" max="45"></label></div>
+<div class="row"><label>Font size %<input type="number" id="fs" value="5.5" step=".5" min="2" max="12"></label><label>Outline %<input type="number" id="sw" value="18" min="0" max="40"></label><label><input type="checkbox" id="bold" checked> Bold</label><label><input type="checkbox" id="pill"> Box pill</label></div>
+<div class="row"><label>Text<input type="color" id="fc" value="#ffffff"></label><label>Outline<input type="color" id="sc" value="#000000"></label></div>
+<h3>4 · Captions <button class="g" id="add">+ add</button></h3><div id="list"></div>
+</aside>
+<script type="module">
+import {Input,ALL_FORMATS,BlobSource,VideoSampleSink,EncodedPacketSink,Output,Mp4OutputFormat,BufferTarget,CanvasSource,EncodedAudioPacketSource,QUALITY_HIGH,QUALITY_MEDIUM} from 'https://cdn.jsdelivr.net/npm/mediabunny/+esm';
+const $=i=>document.getElementById(i),cv=$('cv'),ctx=cv.getContext('2d'),v=document.createElement('video');v.playsInline=true;
+let file=null,segs=[],vw=1080,vh=1920,Y=0.72,ki=0,busy=false;
+const say=(m,add)=>{$('st').textContent=add?$('st').textContent+'\n'+m:m;$('st').scrollTop=1e6};
+const sty=()=>({lay:$('lay').value,fs:+$('fs').value/100,fc:$('fc').value,sc:$('sc').value,sw:+$('sw').value/100,bold:$('bold').checked,bar:+$('bar').value/100,pill:$('pill').checked});
+const getModel=()=>($('model').value.trim()||'gemini-3.1-pro-preview').replace(/^models\//,'');
+try{$('keys').value=localStorage.getItem('cd_keys')||'AIzaSyBj1iSEDNIT90U2eYfr9CZL-f1kv67UT5U'}catch{};$('keys').oninput=()=>{try{localStorage.setItem('cd_keys',$('keys').value)}catch{}};
+try{const sm=localStorage.getItem('cd_model');$('model').value=(sm&&sm!=='gemini-flash-latest')?sm:'models/gemini-3.1-pro-preview'}catch{};$('model').oninput=()=>{try{localStorage.setItem('cd_model',$('model').value)}catch{}};
+const fmt=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+const parseMax=()=>{const v=parseInt($('mx').value,10);return(isNaN(v)||v<=0)?0:v};
+
+// ---------- video loading (button or drag & drop) ----------
+function load(f){if(!f||!f.type.startsWith('video/'))return;file=f;segs=[];render();v.src=URL.createObjectURL(f);
+  v.onloadedmetadata=()=>{vw=v.videoWidth;vh=v.videoHeight;cv.width=vw;cv.height=vh;$('sk').max=v.duration;['tr','exp','spl','snp','cmp','hld','srt'].forEach(i=>$(i).disabled=false);say(`Loaded ${f.name} (${vw}x${vh}, ${v.duration.toFixed(1)}s)`);v.currentTime=0}}
+$('vf').onchange=e=>load(e.target.files[0]);
+addEventListener('dragover',e=>e.preventDefault());addEventListener('drop',e=>{e.preventDefault();load(e.dataTransfer.files[0])});
+v.ontimeupdate=()=>{
+  $('sk').value=v.currentTime;$('tm').textContent=fmt(v.currentTime)+' / '+fmt(v.duration||0);
+  const cur=segs.find(x=>v.currentTime>=x.s&&v.currentTime<x.e);
+  document.querySelectorAll('.seg').forEach(el=>{
+    const act=cur&&el._seg===cur;
+    if(act&&!el.classList.contains('act')){el.classList.add('act');el.scrollIntoView({behavior:'smooth',block:'nearest'})}
+    else if(!act&&el.classList.contains('act')){el.classList.remove('act')}
+  });
+};
+$('sk').oninput=e=>v.currentTime=+e.target.value;
+$('pp').onclick=()=>{if(v.paused){v.play();$('pp').textContent='⏸'}else{v.pause();$('pp').textContent='▶'}};v.onended=()=>$('pp').textContent='▶';
+window.addEventListener('keydown',e=>{if(e.code==='Space'&&!['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName)){e.preventDefault();$('pp').click()}});
+
+// ---------- painting (used by preview AND export) ----------
+function wrap(c,text,maxW){const o=[];let cur='';for(const w of text.split(' ')){const t=cur?cur+' '+w:w;if(c.measureText(t).width>maxW&&cur){o.push(cur);cur=w}else cur=t}o.push(cur);return o}
+function paint(c,src,W,H,t,list,s,sw,sh){
+  c.fillStyle='#000';c.fillRect(0,0,W,H);
+  const bar=(s.lay==='bar'||s.lay==='above')?H*s.bar:0,k=Math.min(W/sw,(H-bar)/sh),dw=sw*k,dh=sh*k;
+  const vy=s.lay==='above'?bar:(s.lay==='bar'?0:(H-dh)/2);
+  c.drawImage(src,(W-dw)/2,vy,dw,dh);
+  const g=list.find(x=>t>=x.s&&t<x.e);if(!g||!g.t)return;
+  const px=Math.round(W*s.fs);c.font=`${s.bold?700:400} ${px}px "Noto Sans Sinhala",sans-serif`;c.textAlign='center';c.textBaseline='middle';
+  const L=wrap(c,g.t,W*.9),lh=px*1.35;
+  const cy=s.lay==='bar'?H-bar/2:(s.lay==='above'?bar/2:Y*H);
+  const y0=cy-L.length*lh/2;
+  if(s.pill){
+    const maxLineW=Math.max(...L.map(l=>c.measureText(l).width)),padX=px*.45,padY=px*.25;
+    const boxW=maxLineW+padX*2,boxH=L.length*lh+padY*2,boxX=W/2-boxW/2,boxY=y0-padY;
+    c.fillStyle='rgba(0,0,0,0.65)';
+    c.beginPath();c.roundRect?c.roundRect(boxX,boxY,boxW,boxH,px*.25):c.rect(boxX,boxY,boxW,boxH);c.fill();
+  }
+  c.lineJoin='round';c.lineWidth=px*s.sw;c.strokeStyle=s.sc;c.shadowColor='rgba(0,0,0,.55)';c.shadowBlur=px*.15;c.fillStyle=s.fc;
+  L.forEach((l,i)=>{const y=y0+lh*i+lh/2;if(s.sw>0)c.strokeText(l,W/2,y);c.fillText(l,W/2,y)});c.shadowBlur=0;
+}
+function paintSafeZone(c,W,H){
+  c.save();
+  const top=H*0.08,bot=H*0.22,right=W*0.14,left=W*0.04;
+  c.strokeStyle='rgba(255,68,68,0.75)';c.lineWidth=Math.max(2,W*0.003);c.setLineDash([W*0.015,W*0.01]);
+  c.strokeRect(left,top,W-left-right,H-top-bot);c.setLineDash([]);
+  c.fillStyle='rgba(255,68,68,0.12)';c.fillRect(W-right,top,right,H-top-bot);c.fillRect(0,H-bot,W,bot);
+  c.fillStyle='rgba(255,255,255,0.85)';c.font=`600 ${Math.round(W*0.024)}px system-ui,sans-serif`;c.textAlign='center';
+  c.fillText('TikTok / Shorts / Reels Safe Area',W/2,top+W*0.04);
+  c.fillText('⚠️ Social Buttons & Caption Area',W/2,H-bot/2);
+  c.restore();
+}
+document.fonts.load('700 30px "Noto Sans Sinhala"');
+(function loop(){
+  if(file&&v.videoWidth){
+    paint(ctx,v,vw,vh,v.currentTime,segs,sty(),vw,vh);
+    if($('safe').checked)paintSafeZone(ctx,vw,vh);
+  }else{
+    ctx.fillStyle='#000';ctx.fillRect(0,0,cv.width,cv.height);
+  }
+  requestAnimationFrame(loop);
+})();
+// drag caption vertically on the preview (overlay mode)
+let drag=false;const mv=e=>{if(drag&&$('lay').value==='over'){const r=cv.getBoundingClientRect();Y=Math.min(.95,Math.max(.08,(e.clientY-r.top)/r.height))}};
+cv.onpointerdown=e=>{drag=true;cv.setPointerCapture(e.pointerId);mv(e)};cv.onpointermove=mv;cv.onpointerup=()=>drag=false;
+
+// ---------- audio slice for per-caption re-transcription ----------
+let pcmC=null,pcmF=null;
+async function pcm16(){if(pcmF===file&&pcmC)return pcmC;const buf=await new AudioContext().decodeAudioData(await file.arrayBuffer()),off=new OfflineAudioContext(1,Math.ceil(buf.duration*16000),16000),src=off.createBufferSource();
+  src.buffer=buf;src.connect(off.destination);src.start();pcmC=(await off.startRendering()).getChannelData(0);pcmF=file;return pcmC}
+async function sliceB64(s0,e0){const p=await pcm16(),a=Math.max(0,Math.floor(s0*16000)),b=Math.min(p.length,Math.ceil(e0*16000)),x=p.subarray(a,b),dv=new DataView(new ArrayBuffer(44+x.length*2)),w=(o,t)=>[...t].forEach((c,i)=>dv.setUint8(o+i,c.charCodeAt(0)));
+  w(0,'RIFF');dv.setUint32(4,36+x.length*2,true);w(8,'WAVEfmt ');dv.setUint32(16,16,true);dv.setUint16(20,1,true);dv.setUint16(22,1,true);dv.setUint32(24,16000,true);dv.setUint32(28,32000,true);dv.setUint16(32,2,true);dv.setUint16(34,16,true);w(36,'data');dv.setUint32(40,x.length*2,true);
+  x.forEach((v,i)=>dv.setInt16(44+i*2,Math.max(-1,Math.min(1,v))*32767,true));let bb='';const u=new Uint8Array(dv.buffer);for(let i=0;i<u.length;i+=0x8000)bb+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(bb)}
+
+// ---------- caption list ----------
+function render(){const L=$('list');L.innerHTML='';segs.sort((a,b)=>a.s-b.s).forEach(g=>{
+  const d=document.createElement('div');d.className='seg';d._seg=g;
+  d.innerHTML=`<div class="row"><input type="number" step=".05"> → <input type="number" step=".05"><button class="g" data-a="p">▶</button><button class="g" data-a="h" title="Hold caption until next one starts">⏭ hold</button><button class="g" data-a="alt" title="Ask Gemini for alternative readings of just this caption">✨ alt</button><button class="g" data-a="x">+.3s</button><button class="g" data-a="d">✕</button></div><input type="text"><div class="alts"></div>`;
+  const [a,b]=d.querySelectorAll('input[type=number]'),t=d.querySelector('input[type=text]');a.value=g.s;b.value=g.e;t.value=g.t;
+  a.onchange=()=>g.s=+a.value;b.onchange=()=>g.e=+b.value;t.oninput=()=>g.t=t.value;
+  d.querySelector('[data-a=p]').onclick=()=>{v.currentTime=g.s;v.play();$('pp').textContent='⏸'};
+  d.querySelector('[data-a=h]').onclick=()=>{
+    const sorted=[...segs].sort((x,y)=>x.s-y.s),idx=sorted.indexOf(g);
+    if(idx>=0&&idx<sorted.length-1){g.e=sorted[idx+1].s;b.value=g.e}
+  };
+  d.querySelector('[data-a=x]').onclick=()=>{g.e=+(g.e+.3).toFixed(2);b.value=g.e};
+  d.querySelector('[data-a=d]').onclick=()=>{segs.splice(segs.indexOf(g),1);render()};
+  d.querySelector('[data-a=alt]').onclick=async()=>{const box=d.querySelector('.alts'),keys=$('keys').value.split('\n').map(x=>x.trim()).filter(Boolean);
+    if(!keys.length)return say('Add a Gemini key first');box.textContent='Asking Gemini for 4 readings of this clip…';
+    try{const data=await sliceB64(g.s-.25,g.e+.25),gl=$('glos').value.trim(),P='Transcribe this short audio clip exactly as spoken (Sinhala in Sinhala script, English words in English).'+(gl?` Spell these names correctly when heard: ${gl}.`:'')+' Return ONLY the transcript text.';
+      const outs=await Promise.all([0,1,2,3].map(()=>rotate(keys,k=>fetch(`https://generativelanguage.googleapis.com/v1beta/models/${getModel()}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':k},
+        body:JSON.stringify({contents:[{parts:[{text:P},{inline_data:{mime_type:'audio/wav',data}}]}]})}))));
+      const texts=[...new Set(outs.map(j=>(j.candidates?.[0]?.content?.parts||[]).map(p=>p.text||'').join('').trim()).filter(Boolean))];box.innerHTML='';
+      texts.forEach(x=>{const b=document.createElement('button');b.className='g';b.style.cssText='display:block;margin:3px 0;text-align:left;width:100%;white-space:normal';b.textContent=x;b.onclick=()=>{g.t=x;t.value=x;box.innerHTML=''};box.appendChild(b)});
+      if(!texts.length)box.textContent='No result'}catch(e){box.textContent='Error: '+e.message}};
+  L.appendChild(d)})}
+$('add').onclick=()=>{const t=+(v.currentTime||0).toFixed(2);segs.push({s:t,e:+(t+2).toFixed(2),t:'New caption'});render()};
+
+// ---------- auto-split + speech snap + hold all ----------
+function split(list,max){const o=[];for(const g of list){const ch=[];let cur=[];
+  for(const x of g.t.split(/\s+/).filter(Boolean)){if(cur.length&&(cur.join(' ')+' '+x).length>max){ch.push(cur.join(' '));cur=[x]}else cur.push(x)}
+  if(cur.length)ch.push(cur.join(' '));const tot=ch.reduce((a,c)=>a+c.length,0)||1;let t=g.s;
+  ch.forEach(c=>{const d=(g.e-g.s)*c.length/tot;o.push({s:+t.toFixed(2),e:+(t+d).toFixed(2),t:c});t+=d})}return o}
+async function snapSegs(list){
+  const buf=await new AudioContext().decodeAudioData(await file.arrayBuffer()),d=buf.getChannelData(0),hop=Math.round(buf.sampleRate*.02),n=Math.floor(d.length/hop),r=new Float32Array(n);
+  for(let i=0;i<n;i++){let e=0;for(let j=0;j<hop;j++){const x=d[i*hop+j];e+=x*x}r[i]=Math.sqrt(e/hop)}
+  const so=[...r].sort((a,b)=>a-b),thr=Math.max(so[Math.floor(n*.1)]*2,so[Math.floor(n*.95)]*.06),sp=Array.from(r,x=>x>thr),first=sp.indexOf(true),last=sp.lastIndexOf(true),gaps=[];
+  for(let i=first;i<last;){if(!sp[i]){let j=i;while(j<last&&!sp[j])j++;if((j-i)*.02>=.2)gaps.push({a:i*.02,b:j*.02});i=j}else i++}
+  const o=list.map(x=>({...x})).sort((a,b)=>a.s-b.s);if(!o.length)return o;
+  if(Math.abs(first*.02-o[0].s)<1.5)o[0].s=Math.max(0,first*.02-.1);
+  const L=o[o.length-1],lg=gaps.map(g=>({g,d:Math.abs(g.a-L.e)})).sort((x,y)=>x.d-y.d)[0];
+  if(lg&&lg.d<1.5)L.e=Math.min(lg.g.a+.4,lg.g.b);else if(Math.abs((last+1)*.02-L.e)<1.5)L.e=(last+1)*.02+.4;
+  let moved=0;for(let k=0;k<o.length-1;k++){const b=o[k].e,g=gaps.map(g=>({g,d:Math.abs((g.a+g.b)/2-b)})).sort((x,y)=>x.d-y.d)[0];
+    if(g&&g.d<1){const t=g.g.b-.1;o[k].e=Math.max(o[k].s+.2,Math.min(g.g.a+.5,t));o[k+1].s=Math.max(o[k].e,t);moved++}}
+  say(`Snapped ${moved}/${o.length-1} boundaries to real pauses`,1);return o}
+$('spl').onclick=()=>{const m=parseMax()||44;segs=split(segs,m);render();say('Split into '+segs.length+' captions (max '+m+' chars)')};
+$('snp').onclick=async()=>{try{segs=await snapSegs(segs);render()}catch(e){say('Snap error: '+e.message)}};
+$('hld').onclick=()=>{segs.sort((a,b)=>a.s-b.s);for(let i=0;i<segs.length-1;i++)segs[i].e=segs[i+1].s;render();say('Held all captions until next starts')};
+
+// ---------- Gemini transcription with key rotation ----------
+async function wav16(f,norm=$('norm').checked){const buf=await new AudioContext().decodeAudioData(await f.arrayBuffer());
+  const off=new OfflineAudioContext(1,Math.ceil(buf.duration*16000),16000),s=off.createBufferSource();s.buffer=buf;s.connect(off.destination);s.start();
+  const pcm=(await off.startRendering()).getChannelData(0),dv=new DataView(new ArrayBuffer(44+pcm.length*2)),w=(o,t)=>[...t].forEach((c,i)=>dv.setUint8(o+i,c.charCodeAt(0)));
+  w(0,'RIFF');dv.setUint32(4,36+pcm.length*2,true);w(8,'WAVEfmt ');dv.setUint32(16,16,true);dv.setUint16(20,1,true);dv.setUint16(22,1,true);dv.setUint32(24,16000,true);dv.setUint32(28,32000,true);dv.setUint16(32,2,true);dv.setUint16(34,16,true);w(36,'data');dv.setUint32(40,pcm.length*2,true);
+  let pk=0;for(const x of pcm)pk=Math.max(pk,Math.abs(x));const gn=norm&&pk>.001?Math.min(.95/pk,20):1;pcm.forEach((x,i)=>dv.setInt16(44+i*2,Math.max(-1,Math.min(1,x*gn))*32767,true));let b='';const u=new Uint8Array(dv.buffer);for(let i=0;i<u.length;i+=0x8000)b+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(b)}
+async function rotate(keys,mk){for(let n=0;n<keys.length;n++){const i=(ki+n)%keys.length;
+  try{const r=await mk(keys[i]),j=await r.json();if(r.ok){ki=i;say(`OK with key #${i+1}`,1);return j}
+    say(`Key #${i+1}: HTTP ${r.status}`,1);if(![429,403,500,502,503,504].includes(r.status))throw new Error(j.error?.message||r.status)}
+  catch(e){if(e.message&&!/^Failed to fetch/.test(e.message)&&!/HTTP/.test(e.message))throw e;say(`Key #${i+1} network error`,1)}}
+  throw new Error('All keys failed or rate-limited')}
+$('tr').onclick=async()=>{const keys=$('keys').value.split('\n').map(s=>s.trim()).filter(Boolean);if(!keys.length)return say('Add at least one Gemini key');
+  $('tr').disabled=true;try{say('Extracting audio…');const data=await wav16(file),gl=$('glos').value.trim();
+    const prompt='Transcribe this audio exactly as spoken (Sinhala in Sinhala script, English words in English).'+(gl?` Spell these names correctly when heard: ${gl}.`:'')+' Return ONLY a JSON array [{"start":0.0,"end":2.5,"text":"..."}] in seconds, 1-2 short sentences per item.';
+    say(`Transcribing with ${getModel()}, temp ${$('temp').value||'default'}, normalize ${$('norm').checked?'ON':'OFF'}…`,1);
+    const genCfg={responseMimeType:'application/json'};
+    if($('temp').value!==''){genCfg.temperature=+$('temp').value;genCfg.seed=7}
+    const j=await rotate(keys,k=>fetch(`https://generativelanguage.googleapis.com/v1beta/models/${getModel()}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':k},
+      body:JSON.stringify({contents:[{parts:[{text:prompt},{inline_data:{mime_type:'audio/wav',data}}]}],generationConfig:genCfg})}));
+    const raw=(j.candidates?.[0]?.content?.parts||[]).map(p=>p.text||'').join('').trim();
+    const match=raw.match(/\[[\s\S]*\]/);
+    const txt=match?match[0]:raw.replace(/```json|```/g,'').trim();
+    let list=JSON.parse(txt).map(x=>({s:+x.start,e:+x.end,t:String(x.text).trim()})).filter(x=>x.t);
+    const mx=parseMax();if(mx>0)list=split(list,mx);if($('snap').checked)list=await snapSegs(list);segs=list;render();say(`Done: ${segs.length} captions`,1)}
+  catch(e){say('Error: '+e.message,1)}$('tr').disabled=false};
+
+// ---------- diagnostic: same audio, models x normalize on/off, temp 0 ----------
+$('cmp').onclick=async()=>{const keys=$('keys').value.split('\n').map(x=>x.trim()).filter(Boolean);if(!keys.length)return say('Add a Gemini key first');
+  $('cmp').disabled=true;try{say('Compare using model '+getModel()+' (no splitting/snapping)…');const models=['default temp','temp 0'];
+    for(const norm of [true,false]){const data=await wav16(file,norm);for(const m of models){
+      const prompt='Transcribe this audio exactly as spoken (Sinhala in Sinhala script, English words in English). Return ONLY a JSON array [{"start":0.0,"end":2.5,"text":"..."}] in seconds, 1-2 short sentences per item.';
+      try{const genCfg={responseMimeType:'application/json'};
+        if(m==='temp 0'){genCfg.temperature=0;genCfg.seed=7}
+        const j=await rotate(keys,k=>fetch(`https://generativelanguage.googleapis.com/v1beta/models/${getModel()}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':k},
+          body:JSON.stringify({contents:[{parts:[{text:prompt},{inline_data:{mime_type:'audio/wav',data}}]}],generationConfig:genCfg})}));
+        const raw=(j.candidates?.[0]?.content?.parts||[]).map(p=>p.text||'').join('').trim();
+        const match=raw.match(/\[[\s\S]*\]/);
+        const txt=match?match[0]:raw.replace(/```json|```/g,'').trim();let out;try{out=JSON.parse(txt).map(x=>x.text).join(' / ')}catch{out=txt.slice(0,300)}
+        say(`[${m} | normalize ${norm?'ON':'OFF'}]\n${out}`,1)}catch(e){say(`[${m} | normalize ${norm?'ON':'OFF'}] error: ${e.message}`,1)}}}
+    say('Compare finished',1)}catch(e){say('Error: '+e.message,1)}$('cmp').disabled=false};
+
+// ---------- MP4 export & SRT export ----------
+$('srt').onclick=()=>{
+  if(!segs.length)return say('No captions to export');
+  const pad=(n,z=2)=>String(n).padStart(z,'0');
+  const toSRT=s=>{const h=Math.floor(s/3600),m=Math.floor((s%3600)/60),sec=Math.floor(s%60),ms=Math.floor((s%1)*1000);return `${pad(h)}:${pad(m)}:${pad(sec)},${pad(ms,3)}`};
+  const txt=[...segs].sort((a,b)=>a.s-b.s).map((g,i)=>`${i+1}\n${toSRT(g.s)} --> ${toSRT(g.e)}\n${g.t}\n`).join('\n');
+  const blob=new Blob([txt],{type:'text/plain;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');
+  a.href=url;a.download=(file?file.name.replace(/\.[^.]+$/,''):'captions')+'.srt';a.click();say('Exported SRT subtitles');
+};
+
+$('exp').onclick=async()=>{if(busy)return;busy=true;$('exp').disabled=true;v.pause();
+  try{await document.fonts.load('700 40px "Noto Sans Sinhala"');const input=new Input({source:new BlobSource(file),formats:ALL_FORMATS}),vt=await input.getPrimaryVideoTrack(),at=await input.getPrimaryAudioTrack(),dur=await input.computeDuration();
+    const W=vt.displayWidth,H=vt.displayHeight,cv2=document.createElement('canvas');cv2.width=W;cv2.height=H;const c=cv2.getContext('2d'),s=sty(),list=[...segs].sort((a,b)=>a.s-b.s);
+    const out=new Output({format:new Mp4OutputFormat(),target:new BufferTarget()}),q=$('q').value,vs=new CanvasSource(cv2,{codec:'avc',bitrate:({high:QUALITY_HIGH,medium:QUALITY_MEDIUM})[q]||+q});out.addVideoTrack(vs);
+    let as,cfg;if(at){as=new EncodedAudioPacketSource(at.codec);out.addAudioTrack(as);cfg=await at.getDecoderConfig()}
+    await out.start();const t0=performance.now();
+    if(at){for await(const p of new EncodedPacketSink(at).packets())await as.add(p,{decoderConfig:cfg});as.close()}
+    for await(const f of new VideoSampleSink(vt).samples()){paint(c,f.toCanvasImageSource(),W,H,f.timestamp,list,s,W,H);await vs.add(f.timestamp,f.duration);f.close();
+      if(Math.round(f.timestamp*10)%10===0)say(`Rendering ${Math.round(f.timestamp/dur*100)}%`)}
+    vs.close();await out.finalize();const url=URL.createObjectURL(new Blob([out.target.buffer],{type:'video/mp4'})),a=document.createElement('a');
+    a.href=url;a.download=file.name.replace(/\.[^.]+$/,'')+'_captioned.mp4';a.click();say(`Done in ${((performance.now()-t0)/1000).toFixed(1)}s · ${(out.target.buffer.byteLength/1e6).toFixed(1)} MB`)}
+  catch(e){say('Export error: '+e.message)}busy=false;$('exp').disabled=false};
+</script></body></html>

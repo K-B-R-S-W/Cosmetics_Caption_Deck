@@ -1,0 +1,68 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>Phase 0 · Transcribe spike</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Sinhala&display=swap" rel="stylesheet">
+<style>body{font:14px 'Noto Sans Sinhala',system-ui,sans-serif;background:#111;color:#eee;margin:0;padding:16px;max-width:1200px}
+textarea,input{background:#222;color:#eee;border:1px solid #444;border-radius:4px;padding:6px;width:100%;font:inherit}
+button{background:#2d6cdf;color:#fff;border:0;border-radius:5px;padding:8px 14px;cursor:pointer;margin:6px 6px 6px 0}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:12px}.box{background:#1a1a1a;border:1px solid #333;border-radius:6px;padding:10px;min-height:120px;white-space:pre-wrap;word-break:break-word}
+h3{margin:12px 0 4px;color:#9ab}#log{color:#fc6;white-space:pre-wrap;font:12px monospace}</style></head><body>
+<h2>Phase 0 · Transcription spike</h2>
+<h3>Gemini keys (one per line, they rotate on 429/403/5xx; kept in memory only)</h3>
+<textarea id="keys" rows="5" placeholder="key1&#10;key2&#10;..."></textarea>
+<div class="g"><div><h3>A · Transcribe model</h3><input id="mA" value="gemini-3.5-transcribe"></div>
+<div><h3>B · Flash model</h3><input id="mB" value="gemini-flash-latest"></div></div>
+<h3>Language hint for A (blank = auto; try si-LK to see if it is rejected)</h3><input id="lang" placeholder="si-LK">
+<h3>Video or audio file</h3><input type="file" id="f" accept="video/*,audio/*">
+<button id="go">Run A and B</button><div id="log"></div>
+<div class="g"><div><h3>A · output</h3><div class="box" id="oA"></div></div><div><h3>B · output</h3><div class="box" id="oB"></div></div></div>
+<script>
+const $=i=>document.getElementById(i),log=m=>$('log').textContent+=m+'\n';
+let keys=[],ki=0;
+async function wav(f){
+  const buf=await new AudioContext().decodeAudioData(await f.arrayBuffer());
+  const off=new OfflineAudioContext(1,Math.ceil(buf.duration*16000),16000),s=off.createBufferSource();s.buffer=buf;s.connect(off.destination);s.start();
+  const pcm=(await off.startRendering()).getChannelData(0),dv=new DataView(new ArrayBuffer(44+pcm.length*2));
+  const w=(o,t)=>[...t].forEach((c,i)=>dv.setUint8(o+i,c.charCodeAt(0)));
+  w(0,'RIFF');dv.setUint32(4,36+pcm.length*2,true);w(8,'WAVEfmt ');dv.setUint32(16,16,true);dv.setUint16(20,1,true);dv.setUint16(22,1,true);
+  dv.setUint32(24,16000,true);dv.setUint32(28,32000,true);dv.setUint16(32,2,true);dv.setUint16(34,16,true);w(36,'data');dv.setUint32(40,pcm.length*2,true);
+  pcm.forEach((x,i)=>dv.setInt16(44+i*2,Math.max(-1,Math.min(1,x))*32767,true));
+  let b='';const u=new Uint8Array(dv.buffer);for(let i=0;i<u.length;i+=0x8000)b+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(b);
+}
+// rotation: try current key, on retryable error move to next key, stop after a full cycle
+async function call(label,mk){
+  for(let n=0;n<keys.length;n++){
+    const idx=(ki+n)%keys.length;
+    try{
+      const r=await mk(keys[idx]);const j=await r.json();
+      if(r.ok){ki=idx;log(`${label}: OK with key #${idx+1}`);return j}
+      log(`${label}: key #${idx+1} → HTTP ${r.status} ${j.error?.status||''} ${j.error?.message?.slice(0,120)||''}`);
+      if(![429,403,500,502,503,504].includes(r.status))return {error:j};   // non-retryable (e.g. 400 bad request)
+    }catch(e){log(`${label}: key #${idx+1} network error ${e.message}`)}
+  }
+  return {error:'all keys failed'};
+}
+$('go').onclick=async()=>{
+  $('log').textContent='';$('oA').textContent=$('oB').textContent='';
+  keys=$('keys').value.split('\n').map(s=>s.trim()).filter(Boolean);const f=$('f').files[0];
+  if(!keys.length||!f)return log('Need at least one key and a file');
+  log('Extracting 16k mono audio…');const data=await wav(f);log('Audio base64 size: '+(data.length/1e6).toFixed(1)+' MB');
+  const base='https://generativelanguage.googleapis.com/v1beta/';
+  const lang=$('lang').value.trim();
+  // A: Interactions API + word timestamps
+  const tcfg={mode:{type:'verbatim',timestamp_granularities:['word']}};if(lang)tcfg.language_codes=[lang];
+  let t0=performance.now();
+  const A=await call('A',k=>fetch(base+'interactions',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':k},
+    body:JSON.stringify({model:$('mA').value,input:[{type:'audio',data,mime_type:'audio/wav'}],generation_config:{transcription_config:tcfg}})}));
+  if(A.error){$('oA').textContent='ERROR\n'+JSON.stringify(A.error,null,1)}
+  else{
+    const words=[];(A.steps||[]).forEach(s=>(s.content||[]).forEach(c=>(c.annotations||[]).forEach(a=>a.type==='word_info'&&words.push(a))));
+    $('oA').textContent=`(${((performance.now()-t0)/1000).toFixed(1)}s)  words with timing: ${words.length}\n\nTEXT:\n${A.output_text||''}\n\nWORDS:\n`+words.map(w=>`${w.start_offset}→${w.end_offset}  ${w.text}`).join('\n');
+    if(!words.length)$('oA').textContent+='\n\nRAW:\n'+JSON.stringify(A,null,1).slice(0,3000);
+  }
+  // B: generateContent, segment timestamps via prompt
+  t0=performance.now();
+  const prompt='Transcribe this audio exactly as spoken (Sinhala in Sinhala script, English words in English). Return ONLY a JSON array [{"start":0.0,"end":2.5,"text":"..."}] in seconds, 1-2 short sentences per item.';
+  const B=await call('B',k=>fetch(`${base}models/${$('mB').value}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':k},
+    body:JSON.stringify({contents:[{parts:[{text:prompt},{inline_data:{mime_type:'audio/wav',data}}]}]})}));
+  $('oB').textContent=B.error?'ERROR\n'+JSON.stringify(B.error,null,1):`(${((performance.now()-t0)/1000).toFixed(1)}s)\n`+(B.candidates?.[0]?.content?.parts||[]).map(p=>p.text||'').join('');
+};
+</script></body></html>
