@@ -5,11 +5,35 @@ interface CleanupPayload {
   forceFailure?: boolean;
 }
 
-Deno.serve(async (req: Request) => {
-  const authHeader = req.headers.get("Authorization");
-  const expectedSecret = Deno.env.get("CLEANUP_SECRET") || Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+function constantTimeEqual(a: string, b: string): boolean {
+  if (typeof a !== "string" || typeof b !== "string") return false;
+  const enc = new TextEncoder();
+  const aBytes = enc.encode(a);
+  const bBytes = enc.encode(b);
+  if (aBytes.byteLength !== bBytes.byteLength) return false;
+  let diff = 0;
+  for (let i = 0; i < aBytes.byteLength; i++) {
+    diff |= aBytes[i] ^ bBytes[i];
+  }
+  return diff === 0;
+}
 
-  if (!authHeader || (expectedSecret && !authHeader.includes(expectedSecret))) {
+Deno.serve(async (req: Request) => {
+  const expectedSecret = Deno.env.get("CLEANUP_SECRET");
+  if (!expectedSecret) {
+    return new Response(
+      JSON.stringify({ error: "CLEANUP_SECRET is not configured on server" }),
+      {
+        status: 500,
+        headers: { "Content-Type": "application/json" },
+      }
+    );
+  }
+
+  const authHeader = req.headers.get("Authorization");
+  const expectedBearer = `Bearer ${expectedSecret}`;
+
+  if (!authHeader || !constantTimeEqual(authHeader, expectedBearer)) {
     return new Response(JSON.stringify({ error: "Unauthorized" }), {
       status: 401,
       headers: { "Content-Type": "application/json" },
@@ -18,10 +42,26 @@ Deno.serve(async (req: Request) => {
 
   const forceFailure =
     req.headers.get("x-force-failure") === "true" ||
-    (req.method === "POST" && (await req.clone().json().catch(() => ({}))).forceFailure === true);
+    (req.method === "POST" &&
+      (await req
+        .clone()
+        .json()
+        .catch(() => ({} as CleanupPayload))
+      )?.forceFailure === true);
 
-  const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+  const supabaseUrl = Deno.env.get("SUPABASE_URL");
+  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+
+  if (!supabaseUrl || !serviceRoleKey) {
+    return new Response(
+      JSON.stringify({ error: "Supabase credentials not configured in environment" }),
+      {
+        status: 500,
+        headers: { "Content-Type": "application/json" },
+      }
+    );
+  }
+
   const supabase = createClient(supabaseUrl, serviceRoleKey);
 
   if (forceFailure) {
@@ -41,22 +81,18 @@ Deno.serve(async (req: Request) => {
   }
 
   try {
-    const { data: expiredJobs, error: fetchErr } = await supabase
-      .from("transcription_jobs")
-      .select("id, audio_path, owner_id, expected_audio_bytes, status")
-      .or("expires_at.lt.now(),status.eq.expired")
-      .neq("status", "completed");
+    const { data: cleanedJobs, error: rpcErr } = await supabase.rpc(
+      "cleanup_expired_jobs",
+      { p_batch_size: 50 }
+    );
 
-    if (fetchErr) throw fetchErr;
+    if (rpcErr) throw rpcErr;
 
     const pathsToDelete: string[] = [];
-    const jobIdsToMarkExpired: string[] = [];
-
-    for (const job of expiredJobs || []) {
-      if (job.audio_path) {
-        pathsToDelete.push(job.audio_path);
+    for (const job of cleanedJobs || []) {
+      if (job.audio_path_to_delete) {
+        pathsToDelete.push(job.audio_path_to_delete);
       }
-      jobIdsToMarkExpired.push(job.id);
     }
 
     let deletedFilesCount = 0;
@@ -72,13 +108,6 @@ Deno.serve(async (req: Request) => {
       }
     }
 
-    if (jobIdsToMarkExpired.length > 0) {
-      await supabase
-        .from("transcription_jobs")
-        .update({ status: "expired" })
-        .in("id", jobIdsToMarkExpired);
-    }
-
     await supabase.from("cleanup_run_history").insert({
       job_type: "edge_storage_cleanup",
       status: "completed",
@@ -90,7 +119,7 @@ Deno.serve(async (req: Request) => {
       JSON.stringify({
         success: true,
         items_processed: deletedFilesCount,
-        jobs_expired: jobIdsToMarkExpired.length,
+        jobs_expired: cleanedJobs?.length || 0,
       }),
       {
         status: 200,

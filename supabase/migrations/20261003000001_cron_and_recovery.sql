@@ -116,11 +116,59 @@ exception when others then
   ) values (
     'lease_recovery',
     'failed',
-    v_recovered_count,
+    0,
     jsonb_build_object('error', SQLERRM),
     now()
   );
-  raise;
+  return -1;
+end;
+$$;
+
+create or replace function public.cleanup_expired_jobs(p_batch_size integer default 50)
+returns table (
+  cleaned_job_id uuid,
+  audio_path_to_delete text,
+  previous_status text
+)
+language plpgsql
+security definer
+set search_path = public, pg_catalog, pg_temp
+as $$
+declare
+  r record;
+begin
+  for r in
+    select id, audio_path, owner_id, expected_audio_bytes, created_at, status
+    from public.transcription_jobs
+    where (
+      (status in ('reserved', 'uploading', 'queued') and (expires_at < now() or created_at < now() - interval '1 hour'))
+      or status = 'expired'
+    )
+    and status not in ('completed', 'failed', 'timed_out')
+    order by created_at asc
+    limit p_batch_size
+    for update skip locked
+  loop
+    cleaned_job_id := r.id;
+    audio_path_to_delete := r.audio_path;
+    previous_status := r.status;
+
+    update public.transcription_jobs
+    set status = 'expired',
+        updated_at = now()
+    where id = r.id;
+
+    if r.status in ('reserved', 'uploading', 'queued') then
+      update public.user_usage_daily
+      set reserved_count = greatest(0, reserved_count - 1),
+          reserved_audio_bytes = greatest(0, reserved_audio_bytes - coalesce(r.expected_audio_bytes, 0)),
+          updated_at = now()
+      where user_id = r.owner_id
+        and usage_date = (r.created_at at time zone 'utc')::date;
+    end if;
+
+    return next;
+  end loop;
 end;
 $$;
 
@@ -140,16 +188,14 @@ begin
   select decrypted_secret into v_url from vault.decrypted_secrets where name = 'cleanup_function_url' limit 1;
   select decrypted_secret into v_key from vault.decrypted_secrets where name = 'cleanup_function_key' limit 1;
 
-  if v_url is null then
-    v_url := 'https://xphjdziqkwllaamghdzd.supabase.co/functions/v1/cleanup-expired-media';
+  if v_url is null or v_key is null then
+    return null;
   end if;
 
   v_headers := jsonb_build_object(
-    'Content-Type', 'application/json'
+    'Content-Type', 'application/json',
+    'Authorization', 'Bearer ' || v_key
   );
-  if v_key is not null then
-    v_headers := v_headers || jsonb_build_object('Authorization', 'Bearer ' || v_key);
-  end if;
 
   if p_force_failure then
     v_headers := v_headers || jsonb_build_object('x-force-failure', 'true');
@@ -168,8 +214,15 @@ begin
 end;
 $$;
 
-select public.upsert_vault_secret('cleanup_function_url', 'https://xphjdziqkwllaamghdzd.supabase.co/functions/v1/cleanup-expired-media', 'Supabase Edge Function endpoint for hourly cleanup');
-select public.upsert_vault_secret('cleanup_function_key', 'captiondeck-cleanup-vault-secret', 'Bearer secret for authorized cleanup invocation');
+revoke all on function public.upsert_vault_secret(text, text, text) from public, anon, authenticated;
+revoke all on function public.recover_stale_leases() from public, anon, authenticated;
+revoke all on function public.cleanup_expired_jobs(integer) from public, anon, authenticated;
+revoke all on function public.trigger_cleanup_edge_function(boolean) from public, anon, authenticated;
+
+grant execute on function public.upsert_vault_secret(text, text, text) to service_role;
+grant execute on function public.recover_stale_leases() to service_role;
+grant execute on function public.cleanup_expired_jobs(integer) to service_role;
+grant execute on function public.trigger_cleanup_edge_function(boolean) to service_role;
 
 do $$
 begin

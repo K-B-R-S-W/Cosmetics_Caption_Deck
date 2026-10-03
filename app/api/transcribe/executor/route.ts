@@ -2,6 +2,16 @@ import { NextRequest, NextResponse } from "next/server";
 import { GoogleGenAI } from "@google/genai";
 import { createAdminClient } from "@/lib/supabase/admin";
 
+import crypto from "node:crypto";
+
+function constantTimeEqual(a: string, b: string): boolean {
+  if (typeof a !== "string" || typeof b !== "string") return false;
+  const bufA = Buffer.from(a);
+  const bufB = Buffer.from(b);
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
 export const maxDuration = 300;
 export const dynamic = "force-dynamic";
 
@@ -13,12 +23,19 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const expectedSecret = process.env.SPIKE_SECRET || "spike-test-secret-phase2";
+  const expectedSecret = process.env.SPIKE_SECRET;
+  if (!expectedSecret) {
+    return NextResponse.json(
+      { error: "Server misconfiguration: SPIKE_SECRET is not configured" },
+      { status: 500 }
+    );
+  }
+
   const authHeader = req.headers.get("authorization") || "";
   const spikeSecretHeader = req.headers.get("x-spike-secret") || "";
 
   const providedSecret = spikeSecretHeader || authHeader.replace(/^Bearer\s+/i, "");
-  if (!providedSecret || providedSecret !== expectedSecret) {
+  if (!providedSecret || !constantTimeEqual(providedSecret, expectedSecret)) {
     return NextResponse.json(
       { error: "Unauthorized: Missing or invalid SPIKE_SECRET" },
       { status: 401 }
@@ -109,7 +126,7 @@ export async function POST(req: NextRequest) {
           parts: [
             {
               inlineData: {
-                mimeType: "audio/mp4",
+                mimeType: "audio/wav",
                 data: audioBase64,
               },
             },
@@ -123,6 +140,7 @@ export async function POST(req: NextRequest) {
 
     const geminiMs = Math.round(performance.now() - geminiT0);
 
+    const parseT0 = performance.now();
     let rawText = geminiRes.text || "[]";
     rawText = rawText.trim();
     if (rawText.startsWith("```")) {
@@ -147,6 +165,7 @@ export async function POST(req: NextRequest) {
     } catch {
       parsedCaptions = [{ start: 0, end: 1, text: rawText }];
     }
+    const parseMs = Math.round(performance.now() - parseT0);
 
     const dbT0 = performance.now();
     const completedAt = new Date().toISOString();
@@ -204,6 +223,7 @@ export async function POST(req: NextRequest) {
       stats: {
         downloadMs,
         geminiMs,
+        parseMs,
         dbWriteMs,
         totalMs,
       },

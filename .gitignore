@@ -15,6 +15,7 @@ scratch/
 *.webm
 *.mov
 !tests/fixtures/**
+tests/fixtures/*.wav
 !Test/**
 
 # next.js
