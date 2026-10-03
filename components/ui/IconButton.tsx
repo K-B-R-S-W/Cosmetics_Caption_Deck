@@ -28,6 +28,14 @@ export const IconButton = React.forwardRef<HTMLButtonElement, IconButtonProps>(
                         color var(--dur-fast) var(--ease-out);
             padding: 0;
             user-select: none;
+            outline: none;
+          }
+          .cd-icon-btn:focus {
+            outline: none;
+          }
+          .cd-icon-btn:focus-visible {
+            outline: 2px solid var(--focus-ring);
+            outline-offset: 2px;
           }
           .cd-icon-btn:disabled {
             opacity: 0.45;

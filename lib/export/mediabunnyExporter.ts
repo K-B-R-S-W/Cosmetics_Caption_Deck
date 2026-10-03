@@ -20,6 +20,8 @@ export interface ExportProgress {
   percent: number;
   frame: number;
   totalFrames?: number;
+  speedMultiplier?: number;
+  fps?: number;
 }
 
 export interface ExportResult {
@@ -29,6 +31,8 @@ export interface ExportResult {
   audioWarning?: string;
   durationSec: number;
   frameCount: number;
+  elapsedSec: number;
+  speedMultiplier: number;
 }
 
 export interface ExportOptions {
@@ -36,6 +40,7 @@ export interface ExportOptions {
   captions: RenderCaption[];
   style: RenderStyle;
   quality?: "high" | "medium" | number;
+  signal?: AbortSignal;
   onProgress?: (progress: ExportProgress) => void;
 }
 
@@ -44,6 +49,7 @@ export async function exportCaptionedMp4({
   captions,
   style,
   quality = "high",
+  signal,
   onProgress,
 }: ExportOptions): Promise<ExportResult> {
   // Ensure bundled local fonts are fully loaded before rendering frames
@@ -119,64 +125,96 @@ export async function exportCaptionedMp4({
   }
 
   await output.start();
-
-  // Copy audio packets and track count
-  if (audioTrack && audioSource) {
-    try {
-      for await (const packet of new EncodedPacketSink(audioTrack).packets()) {
-        await audioSource.add(
-          packet,
-          decoderConfig ? ({ decoderConfig } as Parameters<typeof audioSource.add>[1]) : undefined
-        );
-        audioPacketsCopied++;
-      }
-      audioSource.close();
-    } catch (err: unknown) {
-      audioWarning = `Audio packet copy failed: ${
-        err instanceof Error ? err.message : String(err)
-      }`;
-    }
-  }
-
-  if (audioTrackFound && audioPacketsCopied === 0 && !audioWarning) {
-    audioWarning = "No audio packets could be copied from the source video track";
-  }
-
-  const videoSink = new VideoSampleSink(videoTrack);
+  let isFinalized = false;
+  const t0 = performance.now();
   let frameCount = 0;
 
-  for await (const sample of videoSink.samples()) {
-    const timestampSec = sample.timestamp;
+  try {
+    // Copy audio packets and track count
+    if (audioTrack && audioSource) {
+      try {
+        for await (const packet of new EncodedPacketSink(audioTrack).packets()) {
+          if (signal?.aborted) throw new Error("Export canceled by user");
+          await audioSource.add(
+            packet,
+            decoderConfig ? ({ decoderConfig } as Parameters<typeof audioSource.add>[1]) : undefined
+          );
+          audioPacketsCopied++;
+        }
+        audioSource.close();
+      } catch (err: unknown) {
+        if (signal?.aborted) throw err;
+        audioWarning = `Audio packet copy failed: ${
+          err instanceof Error ? err.message : String(err)
+        }`;
+      }
+    }
 
-    paintFrame(
-      ctx,
-      sample.toCanvasImageSource(),
-      width,
-      height,
-      timestampSec,
-      captions,
-      style,
-      width,
-      height
-    );
+    if (audioTrackFound && audioPacketsCopied === 0 && !audioWarning) {
+      audioWarning = "No audio packets could be copied from the source video track";
+    }
 
-    await canvasSource.add(sample.timestamp, sample.duration);
-    sample.close();
+    const videoSink = new VideoSampleSink(videoTrack);
 
-    frameCount++;
-    if (onProgress && durationSec > 0) {
-      const percent = Math.min(100, Math.round((timestampSec / durationSec) * 100));
-      onProgress({ percent, frame: frameCount });
+    for await (const sample of videoSink.samples()) {
+      if (signal?.aborted) {
+        sample.close();
+        throw new Error("Export canceled by user");
+      }
+
+      const timestampSec = sample.timestamp;
+
+      paintFrame(
+        ctx,
+        sample.toCanvasImageSource(),
+        width,
+        height,
+        timestampSec,
+        captions,
+        style,
+        width,
+        height
+      );
+
+      await canvasSource.add(sample.timestamp, sample.duration);
+      sample.close();
+
+      frameCount++;
+      if (onProgress && durationSec > 0) {
+        const now = performance.now();
+        const elapsedSec = Math.max(0.001, (now - t0) / 1000);
+        const speedMultiplier = Number((timestampSec / elapsedSec).toFixed(1));
+        const fps = Number((frameCount / elapsedSec).toFixed(1));
+        const percent = Math.min(100, Math.round((timestampSec / durationSec) * 100));
+        onProgress({ percent, frame: frameCount, speedMultiplier, fps });
+      }
+    }
+
+    canvasSource.close();
+    await output.finalize();
+    isFinalized = true;
+  } finally {
+    try {
+      canvasSource.close();
+    } catch {
+      // Ignored if already closed
+    }
+    if (!isFinalized && output.state !== "canceled") {
+      try {
+        await output.cancel();
+      } catch {
+        // Output cancel best-effort cleanup
+      }
     }
   }
-
-  canvasSource.close();
-  await output.finalize();
 
   const buffer = target.buffer;
   if (!buffer) {
     throw new Error("Export failed: Output buffer was empty.");
   }
+
+  const elapsedSec = Number(((performance.now() - t0) / 1000).toFixed(2));
+  const speedMultiplier = elapsedSec > 0 ? Number((durationSec / elapsedSec).toFixed(1)) : 1;
 
   return {
     blob: new Blob([buffer], { type: "video/mp4" }),
@@ -185,5 +223,7 @@ export async function exportCaptionedMp4({
     audioWarning,
     durationSec,
     frameCount,
+    elapsedSec,
+    speedMultiplier,
   };
 }

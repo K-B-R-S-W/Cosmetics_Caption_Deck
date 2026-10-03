@@ -9,6 +9,14 @@ export const Slider = React.forwardRef<HTMLInputElement, SliderProps>(
   ({ label, displayValue, id, className = "", min = 0, max = 100, step = 1, value, ...props }, ref) => {
     const sliderId = id || (label ? label.toLowerCase().replace(/\s+/g, "-") : undefined);
 
+    const numMin = Number(min);
+    const numMax = Number(max);
+    const numVal = Number(value !== undefined ? value : numMin);
+    const sliderPct =
+      numMax > numMin
+        ? Math.min(100, Math.max(0, ((numVal - numMin) / (numMax - numMin)) * 100))
+        : 0;
+
     return (
       <div className={`cd-slider-wrap ${className}`}>
         {label && (
@@ -30,6 +38,7 @@ export const Slider = React.forwardRef<HTMLInputElement, SliderProps>(
           step={step}
           value={value}
           className="cd-slider-input"
+          style={{ "--slider-pct": `${sliderPct.toFixed(2)}%`, ...(props.style || {}) } as React.CSSProperties}
           {...props}
         />
         <style jsx>{`
@@ -56,10 +65,17 @@ export const Slider = React.forwardRef<HTMLInputElement, SliderProps>(
           }
           .cd-slider-input {
             -webkit-appearance: none;
+            appearance: none;
             width: 100%;
-            height: 6px;
-            background: var(--surface-3);
-            border-radius: var(--r-sm);
+            height: 8px;
+            background: linear-gradient(
+              to right,
+              var(--track-fill) 0%,
+              var(--track-fill) var(--slider-pct, 0%),
+              var(--track-bg) var(--slider-pct, 0%),
+              var(--track-bg) 100%
+            );
+            border-radius: var(--r-full);
             outline: none;
             cursor: pointer;
             margin: var(--sp-2) 0;
@@ -73,12 +89,27 @@ export const Slider = React.forwardRef<HTMLInputElement, SliderProps>(
             background: var(--accent);
             cursor: pointer;
             border: 2px solid var(--surface-1);
+            box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+            transition: transform var(--dur-fast) var(--ease-out);
+          }
+          .cd-slider-input::-moz-range-thumb {
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: var(--accent);
+            cursor: pointer;
+            border: 2px solid var(--surface-1);
+            box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
             transition: transform var(--dur-fast) var(--ease-out);
           }
           .cd-slider-input::-webkit-slider-thumb:hover {
             transform: scale(1.15);
           }
           .cd-slider-input:focus-visible::-webkit-slider-thumb {
+            outline: 2px solid var(--focus-ring);
+            outline-offset: 2px;
+          }
+          .cd-slider-input:focus-visible::-moz-range-thumb {
             outline: 2px solid var(--focus-ring);
             outline-offset: 2px;
           }

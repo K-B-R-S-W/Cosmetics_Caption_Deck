@@ -15,8 +15,10 @@ export interface TopBarProps {
   onUndo?: () => void;
   onRedo?: () => void;
   onExport?: () => void;
+  onCancelExport?: () => void;
   isExporting?: boolean;
   canExport?: boolean;
+  exportProgressText?: string;
 }
 
 export function TopBar({
@@ -27,8 +29,10 @@ export function TopBar({
   onUndo,
   onRedo,
   onExport,
+  onCancelExport,
   isExporting = false,
   canExport = false,
+  exportProgressText,
 }: TopBarProps) {
   return (
     <header className="cd-topbar">
@@ -83,14 +87,30 @@ export function TopBar({
 
       <div className="cd-topbar-right">
         <ThemeToggle size="sm" />
-        <Button
-          variant="primary"
-          size="md"
-          onClick={onExport}
-          disabled={!canExport || isExporting}
-        >
-          {isExporting ? "Exporting…" : "Export MP4"}
-        </Button>
+        {isExporting ? (
+          <div className="cd-export-status-wrap">
+            {exportProgressText && (
+              <span className="cd-export-progress-text">{exportProgressText}</span>
+            )}
+            <Button
+              variant="danger"
+              size="md"
+              onClick={onCancelExport}
+              aria-label="Cancel export"
+            >
+              Cancel
+            </Button>
+          </div>
+        ) : (
+          <Button
+            variant="primary"
+            size="md"
+            onClick={onExport}
+            disabled={!canExport}
+          >
+            Export MP4
+          </Button>
+        )}
       </div>
 
       <style jsx>{`
@@ -149,6 +169,16 @@ export function TopBar({
           display: flex;
           align-items: center;
           gap: var(--sp-3);
+        }
+        .cd-export-status-wrap {
+          display: flex;
+          align-items: center;
+          gap: var(--sp-3);
+        }
+        .cd-export-progress-text {
+          font-size: var(--fs-caption);
+          color: var(--text-secondary);
+          white-space: nowrap;
         }
       `}</style>
     </header>

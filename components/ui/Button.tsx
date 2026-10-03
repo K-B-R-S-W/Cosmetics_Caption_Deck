@@ -35,6 +35,14 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
             text-decoration: none;
             user-select: none;
             min-height: 40px;
+            outline: none;
+          }
+          .cd-btn:focus {
+            outline: none;
+          }
+          .cd-btn:focus-visible {
+            outline: 2px solid var(--focus-ring);
+            outline-offset: 2px;
           }
           .cd-btn:disabled {
             opacity: 0.55;

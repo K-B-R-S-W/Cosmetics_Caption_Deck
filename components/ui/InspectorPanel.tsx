@@ -45,13 +45,11 @@ export function InspectorPanel({
       <div className="cd-inspector-body">{children}</div>
       <style jsx>{`
         .cd-inspector-panel {
-          width: 380px;
-          min-width: 320px;
-          max-width: 440px;
+          width: 100%;
           background-color: var(--surface-1);
-          border-left: 1px solid var(--border);
           display: flex;
           flex-direction: column;
+          flex: 1;
           height: 100%;
           overflow: hidden;
           z-index: 10;

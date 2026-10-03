@@ -25,8 +25,35 @@ export default function EditorPage() {
   const [isExporting, setIsExporting] = useState(false);
   const [exportNotice, setExportNotice] = useState<{ type: "success" | "warning"; message: string } | null>(null);
 
+  const [fontStatus, setFontStatus] = useState<"loading" | "loaded" | "error">("loading");
+
   useEffect(() => {
-    ensureFontsLoaded();
+    if (typeof window !== "undefined") {
+      (window as unknown as Window & { ensureFontsLoaded: typeof ensureFontsLoaded }).ensureFontsLoaded = ensureFontsLoaded;
+    }
+    ensureFontsLoaded()
+      .then((faces) => {
+        setFontStatus("loaded");
+        if (typeof window !== "undefined") {
+          (window as unknown as Window & {
+            __CAPTIONDECK_FONTS__: unknown;
+          }).__CAPTIONDECK_FONTS__ = {
+            status: "loaded",
+            faces,
+          };
+        }
+      })
+      .catch((err) => {
+        setFontStatus("error");
+        if (typeof window !== "undefined") {
+          (window as unknown as Window & {
+            __CAPTIONDECK_FONTS__: unknown;
+          }).__CAPTIONDECK_FONTS__ = {
+            status: "error",
+            error: err instanceof Error ? err.message : String(err),
+          };
+        }
+      });
   }, []);
 
   // Default prototype captions and styles
@@ -96,16 +123,29 @@ export default function EditorPage() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [handlePlayPause]);
 
+  const exportAbortRef = useRef<AbortController | null>(null);
+  const [exportProgressText, setExportProgressText] = useState("");
+
   const handleExport = async () => {
     if (!videoFile) return;
+    const controller = new AbortController();
+    exportAbortRef.current = controller;
     setIsExporting(true);
     setExportNotice(null);
+    setExportProgressText("Preparing…");
+
     try {
       const result = await exportCaptionedMp4({
         videoFile,
         captions,
         style,
         quality: "high",
+        signal: controller.signal,
+        onProgress: (p) => {
+          setExportProgressText(
+            `${p.percent}% · ${p.speedMultiplier || 1}x`
+          );
+        },
       });
       const url = URL.createObjectURL(result.blob);
       const a = document.createElement("a");
@@ -114,41 +154,50 @@ export default function EditorPage() {
       a.click();
       URL.revokeObjectURL(url);
 
+      const speedInfo = `${result.elapsedSec}s (${result.speedMultiplier}x real-time)`;
       if (result.audioWarning) {
         setExportNotice({
           type: "warning",
-          message: `Export completed with audio warning: ${result.audioWarning}. (${result.audioPacketsCopied} audio packets copied).`,
+          message: `Export finished in ${speedInfo} with audio warning: ${result.audioWarning}. (${result.audioPacketsCopied} audio packets copied).`,
         });
       } else if (result.audioTrackFound) {
         setExportNotice({
           type: "success",
-          message: `Export completed! Audio: ${result.audioPacketsCopied} packets copied untouched.`,
+          message: `Export finished in ${speedInfo}! Audio: ${result.audioPacketsCopied} packets copied untouched.`,
         });
       } else {
         setExportNotice({
           type: "success",
-          message: "Export completed! (Source file contains no audio track)",
+          message: `Export finished in ${speedInfo}! (Source file has no audio track)`,
         });
       }
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : String(err);
       setExportNotice({
         type: "warning",
-        message: `Export error: ${message}`,
+        message: message.includes("canceled") ? "Export canceled." : `Export error: ${message}`,
       });
     } finally {
       setIsExporting(false);
+      setExportProgressText("");
+      exportAbortRef.current = null;
     }
   };
 
+  const handleCancelExport = () => {
+    exportAbortRef.current?.abort();
+  };
+
   return (
-    <div className="cd-editor-root">
+    <div className="cd-editor-root" data-font-status={fontStatus}>
       <TopBar
         projectTitle={projectTitle}
         onTitleChange={setProjectTitle}
         onExport={handleExport}
+        onCancelExport={handleCancelExport}
         isExporting={isExporting}
         canExport={Boolean(videoFile)}
+        exportProgressText={exportProgressText}
       />
 
       {exportNotice && (
@@ -410,10 +459,14 @@ export default function EditorPage() {
           background-color: var(--stage-black);
         }
         .cd-editor-sidebar {
+          width: 380px;
+          flex-shrink: 0;
           display: flex;
           flex-direction: column;
           background-color: var(--surface-1);
           border-left: 1px solid var(--border);
+          height: 100%;
+          overflow: hidden;
         }
         .cd-timeline-shell {
           background-color: var(--surface-1);

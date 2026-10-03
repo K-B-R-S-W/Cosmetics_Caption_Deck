@@ -2,6 +2,26 @@ import { describe, it, expect } from "vitest";
 import fs from "fs";
 import path from "path";
 
+/**
+ * Static Token Enforcement Test
+ *
+ * Scans components/, app/, and lib/ to ensure that all UI chrome and component styling
+ * utilizes design tokens (var(--...)) rather than raw hex or rgba literals.
+ *
+ * DOCUMENTED EXEMPTIONS:
+ * 1. Caption Payload Data Defaults (app/editor/page.tsx: style.fc = "#ffffff", style.sc = "#000000"):
+ *    These represent editable video caption payload data (not UI chrome styling),
+ *    which are saved into project metadata and burned onto exported frames.
+ * 2. Next.js Static Viewport Metadata (app/layout.tsx: viewport.themeColor):
+ *    HTML <meta name="theme-color"> tags in document <head> do not support CSS variables
+ *    and require literal hex colors for mobile browser address-bar tinting.
+ * 3. 2D Canvas Raster Engine (lib/renderer/canvasRenderer.ts):
+ *    HTML5 CanvasRenderingContext2D executes imperative bitmap drawing operations
+ *    where CSS variables cannot be resolved by the browser's 2D canvas context.
+ * 4. Pre-paint Script Fallback (lib/design/themeScript.ts):
+ *    Executes synchronously in <head> before stylesheets parse to prevent theme flash.
+ */
+
 function getAllTsFiles(dir: string): string[] {
   let results: string[] = [];
   if (!fs.existsSync(dir)) return results;
@@ -19,7 +39,7 @@ function getAllTsFiles(dir: string): string[] {
 }
 
 describe("Static Token Check", () => {
-  it("rejects hardcoded hex and rgba colors in UI components, app, and lib", () => {
+  it("rejects unauthorized hardcoded hex and rgba colors in UI styling while tracking documented exemptions", () => {
     const dirs = ["components", "app", "lib"];
     const files = dirs.flatMap((d) => getAllTsFiles(path.resolve(process.cwd(), d)));
 
@@ -27,27 +47,49 @@ describe("Static Token Check", () => {
     const rgbaRegex = /rgba?\([^)]+\)/g;
 
     const violations: { file: string; line: number; match: string; content: string }[] = [];
+    const exemptionsApplied: { file: string; reason: string; count: number }[] = [];
 
     for (const file of files) {
-      // Exempt test files, design token definitions, theme pre-paint script, and canvas raster rendering
+      const relPath = path.relative(process.cwd(), file);
+
+      // Exempt test files and theme pre-paint inline script
       if (
         file.endsWith(".test.ts") ||
         file.endsWith(".test.tsx") ||
-        file.includes("themeScript.ts") ||
-        file.includes("canvasRenderer.ts")
+        file.includes("themeScript.ts")
       ) {
+        continue;
+      }
+
+      // Exempt canvasRenderer (bitmap drawing engine)
+      if (file.includes("canvasRenderer.ts")) {
+        exemptionsApplied.push({
+          file: relPath,
+          reason: "2D Canvas raster engine: CanvasRenderingContext2D cannot resolve CSS custom properties",
+          count: 1,
+        });
         continue;
       }
 
       const lines = fs.readFileSync(file, "utf-8").split("\n");
       lines.forEach((line, index) => {
-        // Exclude caption style data defaults (fc/sc) and Next.js layout viewport themeColor metadata
-        if (
-          line.includes("fc:") ||
-          line.includes("sc:") ||
-          line.includes("themeColor") ||
-          line.includes("prefers-color-scheme")
-        ) {
+        // Exemption 1: Caption style data payload defaults (style.fc, style.sc)
+        if (line.includes("fc:") || line.includes("sc:")) {
+          exemptionsApplied.push({
+            file: `${relPath}:${index + 1}`,
+            reason: "Caption data model defaults: Serialized video metadata payload, not UI styling",
+            count: 1,
+          });
+          return;
+        }
+
+        // Exemption 2: Next.js layout viewport themeColor metadata
+        if (line.includes("themeColor") || line.includes("prefers-color-scheme")) {
+          exemptionsApplied.push({
+            file: `${relPath}:${index + 1}`,
+            reason: "Next.js viewport metadata: HTML <meta name=theme-color> does not support CSS variables",
+            count: 1,
+          });
           return;
         }
 
@@ -55,7 +97,7 @@ describe("Static Token Check", () => {
         if (hexMatches) {
           hexMatches.forEach((m) => {
             violations.push({
-              file: path.relative(process.cwd(), file),
+              file: relPath,
               line: index + 1,
               match: m,
               content: line.trim(),
@@ -67,7 +109,7 @@ describe("Static Token Check", () => {
         if (rgbaMatches) {
           rgbaMatches.forEach((m) => {
             violations.push({
-              file: path.relative(process.cwd(), file),
+              file: relPath,
               line: index + 1,
               match: m,
               content: line.trim(),
@@ -77,9 +119,12 @@ describe("Static Token Check", () => {
       });
     }
 
+    console.log(`Scanned ${files.length} TypeScript files across components/, app/, and lib/.`);
+    console.log(`Documented exemptions applied: ${exemptionsApplied.length}`);
+
     expect(
       violations,
-      `Found hardcoded UI colors in scanned directories: ${JSON.stringify(violations, null, 2)}`
+      `Found unauthorized hardcoded UI colors: ${JSON.stringify(violations, null, 2)}`
     ).toEqual([]);
   });
 });

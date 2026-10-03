@@ -28,6 +28,9 @@ export function Transport({
     return `${mins}:${String(secs).padStart(2, "0")}`;
   };
 
+  const progressPct =
+    duration > 0 ? Math.min(100, Math.max(0, (currentTime / duration) * 100)) : 0;
+
   return (
     <div className="cd-transport">
       <div className="cd-transport-controls">
@@ -37,7 +40,9 @@ export function Transport({
           aria-label="Previous caption"
           onClick={onPrevCue}
         >
-          ⏮
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M6 6h2v12H6zm3.5 6 8.5 6V6z" />
+          </svg>
         </IconButton>
         <IconButton
           variant="secondary"
@@ -45,7 +50,15 @@ export function Transport({
           aria-label={isPlaying ? "Pause" : "Play"}
           onClick={onPlayPause}
         >
-          {isPlaying ? "⏸" : "▶"}
+          {isPlaying ? (
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z" />
+            </svg>
+          ) : (
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M8 5v14l11-7z" />
+            </svg>
+          )}
         </IconButton>
         <IconButton
           variant="ghost"
@@ -53,7 +66,9 @@ export function Transport({
           aria-label="Next caption"
           onClick={onNextCue}
         >
-          ⏭
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="m6 18 8.5-6L6 6v12zM16 6v12h2V6h-2z" />
+          </svg>
         </IconButton>
       </div>
 
@@ -67,6 +82,7 @@ export function Transport({
           onChange={(e) => onSeek(parseFloat(e.target.value))}
           className="cd-scrubber-slider"
           aria-label="Video scrubber"
+          style={{ "--scrubber-pct": `${progressPct.toFixed(2)}%` } as React.CSSProperties}
         />
       </div>
 
@@ -96,31 +112,54 @@ export function Transport({
           flex: 1;
           display: flex;
           align-items: center;
+          padding: var(--sp-1) 0;
         }
         .cd-scrubber-slider {
           -webkit-appearance: none;
+          appearance: none;
           width: 100%;
-          height: 6px;
-          background: var(--surface-3);
-          border-radius: var(--r-sm);
+          height: 8px;
+          background: linear-gradient(
+            to right,
+            var(--track-fill) 0%,
+            var(--track-fill) var(--scrubber-pct, 0%),
+            var(--track-bg) var(--scrubber-pct, 0%),
+            var(--track-bg) 100%
+          );
+          border-radius: var(--r-full);
           outline: none;
           cursor: pointer;
         }
         .cd-scrubber-slider::-webkit-slider-thumb {
           -webkit-appearance: none;
           appearance: none;
-          width: 14px;
-          height: 14px;
+          width: 16px;
+          height: 16px;
           border-radius: 50%;
           background: var(--accent);
           cursor: pointer;
           border: 2px solid var(--surface-1);
+          box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+          transition: transform var(--dur-fast) var(--ease-out);
+        }
+        .cd-scrubber-slider::-moz-range-thumb {
+          width: 16px;
+          height: 16px;
+          border-radius: 50%;
+          background: var(--accent);
+          cursor: pointer;
+          border: 2px solid var(--surface-1);
+          box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
           transition: transform var(--dur-fast) var(--ease-out);
         }
         .cd-scrubber-slider::-webkit-slider-thumb:hover {
           transform: scale(1.2);
         }
         .cd-scrubber-slider:focus-visible::-webkit-slider-thumb {
+          outline: 2px solid var(--focus-ring);
+          outline-offset: 2px;
+        }
+        .cd-scrubber-slider:focus-visible::-moz-range-thumb {
           outline: 2px solid var(--focus-ring);
           outline-offset: 2px;
         }

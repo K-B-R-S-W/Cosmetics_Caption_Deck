@@ -41,11 +41,13 @@ export function Tabs({ items, activeId, onChange, ariaLabel, className = "" }: T
         .cd-tabs-bar {
           display: flex;
           align-items: center;
-          gap: var(--sp-2);
+          gap: var(--sp-1);
           border-bottom: 1px solid var(--border);
           overflow-x: auto;
           scrollbar-width: none;
           -ms-overflow-style: none;
+          width: 100%;
+          flex-shrink: 0;
         }
         .cd-tabs-bar::-webkit-scrollbar {
           display: none;
@@ -53,8 +55,8 @@ export function Tabs({ items, activeId, onChange, ariaLabel, className = "" }: T
         .cd-tab-item {
           display: inline-flex;
           align-items: center;
-          gap: var(--sp-2);
-          padding: var(--sp-2) var(--sp-3);
+          gap: var(--sp-1);
+          padding: var(--sp-2) var(--sp-2);
           background: transparent;
           border: none;
           border-bottom: 2px solid transparent;

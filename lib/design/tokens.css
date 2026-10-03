@@ -83,6 +83,9 @@
   --warning-wash: rgba(227, 177, 92, 0.14);
   --danger-wash:  rgba(229, 135, 122, 0.14);
   --info-wash:    rgba(134, 175, 207, 0.14);
+
+  --track-bg:   #342D26;
+  --track-fill: #BA8152;
 }
 
 /* ---------- LIGHT ---------- */
@@ -116,6 +119,9 @@
   --warning-wash: rgba(138, 95, 0, 0.10);
   --danger-wash:  rgba(179, 57, 44, 0.08);
   --info-wash:    rgba(44, 106, 148, 0.10);
+
+  --track-bg:   #DCD2C5;
+  --track-fill: #8A5A33;
 }
 
 /* Video caption styles (drawn on footage, not UI chrome). */
