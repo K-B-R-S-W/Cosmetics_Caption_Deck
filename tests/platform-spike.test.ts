@@ -217,17 +217,15 @@ suite("Phase 2 — Platform Spike & Executor Gate", () => {
     });
 
     it("strictly denies anon and authenticated roles from executing trigger_cleanup_edge_function", async () => {
-      const { error: anonErr } = await anonClient.rpc("trigger_cleanup_edge_function", { p_force_failure: false });
+      const { error: anonErr } = await anonClient.rpc("trigger_cleanup_edge_function");
       expect(anonErr).not.toBeNull();
 
-      const { error: authErr } = await userClient.rpc("trigger_cleanup_edge_function", { p_force_failure: false });
+      const { error: authErr } = await userClient.rpc("trigger_cleanup_edge_function");
       expect(authErr).not.toBeNull();
     });
 
-    it("calls trigger_cleanup_edge_function(false) against real database, receives positive request id, and net._http_response returns status 200", async () => {
-      const { data: reqId, error: trigErr } = await adminClient.rpc("trigger_cleanup_edge_function", {
-        p_force_failure: false,
-      });
+    it("calls trigger_cleanup_edge_function() against real database, receives positive request id, and net._http_response returns status 200", async () => {
+      const { data: reqId, error: trigErr } = await adminClient.rpc("trigger_cleanup_edge_function");
       expect(trigErr).toBeNull();
       expect(reqId).not.toBeNull();
       expect(Number(reqId)).toBeGreaterThan(0);
@@ -268,9 +266,7 @@ suite("Phase 2 — Platform Spike & Executor Gate", () => {
           end $$;
         `);
 
-        const { data: reqId, error: trigErr } = await adminClient.rpc("trigger_cleanup_edge_function", {
-          p_force_failure: false,
-        });
+        const { data: reqId, error: trigErr } = await adminClient.rpc("trigger_cleanup_edge_function");
         expect(trigErr).toBeNull();
         expect(Number(reqId)).toBe(-1);
 
@@ -367,20 +363,57 @@ suite("Phase 2 — Platform Spike & Executor Gate", () => {
 
   describe("4. Lease Recovery, Rollback Safety & Idempotency", () => {
     it("persists failure history in cleanup_run_history without rollback erase on exception", async () => {
-      const res = await adminClient.rpc("recover_stale_leases", { p_force_failure: true });
-      expect(res.data).toBe(-1);
+      const pool = getDatabasePool();
+      const lockClient = await pool.connect();
+      let testJobId: string | null = null;
+      try {
+        const { data: job, error: jobErr } = await adminClient
+          .from("transcription_jobs")
+          .insert({
+            owner_id: testUserId,
+            project_id: testProjectId,
+            audio_path: `${testUserId}/lock_fail_test.wav`,
+            expected_audio_bytes: 1000,
+            status: "processing",
+            model: "gemini-2.5-flash",
+            lease_expiry: new Date(Date.now() - 60000).toISOString(),
+          })
+          .select("id")
+          .single();
+        expect(jobErr).toBeNull();
+        testJobId = job!.id;
 
-      const { data: hist, error: histErr } = await adminClient
-        .from("cleanup_run_history")
-        .select("status, error_details")
-        .eq("job_type", "lease_recovery")
-        .order("executed_at", { ascending: false })
-        .limit(1)
-        .single();
+        await lockClient.query("BEGIN");
+        await lockClient.query("SELECT id FROM public.transcription_jobs WHERE id = $1 FOR UPDATE", [testJobId]);
 
-      expect(histErr).toBeNull();
-      expect(hist?.status).toBe("failed");
-      expect(hist?.error_details?.error).toContain("Forced failure in recover_stale_leases");
+        const execClient = await pool.connect();
+        try {
+          await execClient.query("SET lock_timeout = '200ms'");
+          const res = await execClient.query("SELECT public.recover_stale_leases() as count");
+          expect(Number(res.rows[0].count)).toBe(-1);
+        } finally {
+          execClient.release();
+        }
+
+        const { data: hist, error: histErr } = await adminClient
+          .from("cleanup_run_history")
+          .select("status, error_details")
+          .eq("job_type", "lease_recovery")
+          .order("executed_at", { ascending: false })
+          .limit(1)
+          .single();
+
+        expect(histErr).toBeNull();
+        expect(hist?.status).toBe("failed");
+        expect(hist?.error_details?.error).toMatch(/canceling statement due to lock timeout/i);
+      } finally {
+        await lockClient.query("ROLLBACK").catch(() => {});
+        lockClient.release();
+        if (testJobId) {
+          await adminClient.from("transcription_jobs").delete().eq("id", testJobId);
+        }
+        await pool.end();
+      }
     });
 
     it("recovers expired processing leases, releases quota, and demonstrates double-run idempotency with no double quota release", async () => {
@@ -408,7 +441,7 @@ suite("Phase 2 — Platform Spike & Executor Gate", () => {
         .single();
       expect(expErr).toBeNull();
 
-      const { data: recCount1, error: rpcErr1 } = await adminClient.rpc("recover_stale_leases", { p_force_failure: false });
+      const { data: recCount1, error: rpcErr1 } = await adminClient.rpc("recover_stale_leases");
       expect(rpcErr1).toBeNull();
       expect(recCount1).toBeGreaterThanOrEqual(1);
 
@@ -439,7 +472,7 @@ suite("Phase 2 — Platform Spike & Executor Gate", () => {
       expect(history1?.status).toBe("completed");
 
       // Double-run idempotency test
-      const { data: recCount2, error: rpcErr2 } = await adminClient.rpc("recover_stale_leases", { p_force_failure: false });
+      const { data: recCount2, error: rpcErr2 } = await adminClient.rpc("recover_stale_leases");
       expect(rpcErr2).toBeNull();
       expect(recCount2).toBe(0);
 

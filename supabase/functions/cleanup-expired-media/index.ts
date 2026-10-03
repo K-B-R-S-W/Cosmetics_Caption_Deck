@@ -1,9 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
-interface CleanupPayload {
-  forceFailure?: boolean;
-}
 
 function constantTimeEqual(a: string, b: string): boolean {
   if (typeof a !== "string" || typeof b !== "string") return false;
@@ -40,15 +37,6 @@ Deno.serve(async (req: Request) => {
     });
   }
 
-  const forceFailure =
-    req.headers.get("x-force-failure") === "true" ||
-    (req.method === "POST" &&
-      (await req
-        .clone()
-        .json()
-        .catch(() => ({} as CleanupPayload))
-      )?.forceFailure === true);
-
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
 
@@ -63,22 +51,6 @@ Deno.serve(async (req: Request) => {
   }
 
   const supabase = createClient(supabaseUrl, serviceRoleKey);
-
-  if (forceFailure) {
-    await supabase.from("cleanup_run_history").insert({
-      job_type: "edge_storage_cleanup",
-      status: "failed",
-      items_processed: 0,
-      error_details: { reason: "Forced failure for recovery test" },
-    });
-    return new Response(
-      JSON.stringify({ error: "Simulated failure requested for recovery testing" }),
-      {
-        status: 500,
-        headers: { "Content-Type": "application/json" },
-      }
-    );
-  }
 
   try {
     const { data: cleanedJobs, error: rpcErr } = await supabase.rpc(
