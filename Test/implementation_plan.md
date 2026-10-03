@@ -209,17 +209,11 @@ Implement the reference workflow with:
 - Draw silence regions or speech boundaries used by snapping.
 - Keep timeline interaction responsive for a full four-minute video.
 
-### 7.6 SRT import and legacy Sinhala decision
+### 7.6 Unicode SRT import
 
-- Support Unicode SRT import in Phase 2.
-- Include explicit Legacy/FM/4u Sinhala paste and SRT conversion because the reference workflow and Cosmetics.lk's Sinhala archive make it relevant.
-- Require the user to choose `Unicode SRT` or `Legacy/FM SRT`; never guess and silently transform the file.
-- Unicode remains the only stored caption representation. Successful legacy conversion produces Unicode before captions enter the editor or project document.
-- When clipboard HTML identifies the font on individual runs, convert only runs whose declared font matches the approved FM/4u/NPW catalog; preserve other runs as English, digits, punctuation, or Unicode.
-- Plain ASCII has no certain encoding signal. When font metadata is absent, show per-word `FM` versus `English` guesses based on the `fm_font_test.html` heuristic, allow every word to be toggled, and require explicit confirmation. Treat capitalized legacy words such as `Pkao` as a known false-negative risk rather than evidence that the heuristic is authoritative.
-- For legacy input, show the original text, classified runs/words, Unicode conversion preview, unmapped characters, and selected source font before confirmation. Never convert, replace, or discard text silently.
-- Maintain explicit, versioned character-mapping fixtures supplied or approved by the team. Unmapped characters must be reported, not discarded.
-- Keep the original pasted text/imported file and classification decisions available for the current session so conversion can be cancelled or undone.
+- Phase 2 supports Unicode SRT import only, including parse validation, timing normalization, preview, and undo.
+- Preserve imported Unicode text exactly except for explicitly previewed newline/timing normalization; never reinterpret plain ASCII as legacy Sinhala in Phase 2.
+- Defer legacy FM/4u/NPW typing, paste, and SRT conversion to Phase 3A. Those paths depend on the reviewed `fm2uni()` converter, versioned mapping tables, font catalog aliases, and approved font coverage matrix and therefore cannot ship independently in Phase 2.
 
 ### 7.7 Local source, fingerprint, and upload compatibility gate
 
@@ -277,7 +271,7 @@ Timeout and retry behavior:
 - Signed-out users cannot open the editor or call the Gemini route, and authenticated users are rate/quota limited.
 - No signed audio upload URL is issued until quota and the one-active-job rule are reserved atomically.
 - User A cannot reserve, finalize, transcribe, read, or delete a job or audio object belonging to User B, even by submitting User B's job ID or object path.
-- Unicode and approved Legacy/FM SRT fixtures import without silent text loss.
+- Unicode SRT fixtures import without silent text loss. Legacy/FM SRT import is not exposed until Phase 3A passes its converter, catalog, and coverage gates.
 - Unsupported HEVC or audio-codec fixtures are rejected before editing with an actionable explanation.
 - The deployed four-minute execution spike satisfies the 240-second p95 gate before the Vercel executor is accepted.
 - Closing/reloading the editor during processing recovers status/result through polling, an expired lease becomes `timed_out` within the five-minute recovery interval, and a retry cannot double-charge quota or execute twice.
@@ -308,7 +302,7 @@ Start with a small curated set inspired by the reference screenshots:
 
 Every preset must define fallbacks for unsupported Sinhala weights or glyphs. A legacy-font fallback is never applied silently because a different design in the middle of a word is visible.
 
-The font catalog is data-driven. Every bundled entry records `id`, display name, normalized asset path, SHA-256 file hash, proposed design family, `encoding` (`unicode`, `fm`, or `latin`), supported weights/styles, key-level coverage, verification status, fallback ID, exclusion reason where applicable, and the recorded licensing status. File hashes identify exact binaries and cache entries; design families group duplicate or renamed designs in the picker.
+The font catalog is data-driven. Every bundled entry records `id`, display name, `clipboardFamilyNames`, normalized asset path, SHA-256 file hash, proposed design family, `encoding` (`unicode`, `fm`, or `latin`), supported weights/styles, key-level coverage, verification status, fallback ID, exclusion reason where applicable, and the recorded licensing status. `clipboardFamilyNames` contains reviewed CSS/HTML aliases such as spaced, unspaced, and approved `4u-` variants; normalize surrounding quotes, whitespace, case, and the CSS fallback list before exact alias matching, but never use fuzzy matching. File hashes identify exact binaries and cache entries; design families group duplicate or renamed designs in the picker.
 
 The initial catalog policy is:
 
@@ -330,11 +324,13 @@ The inventory currently contains 57 font files and 49 distinct SHA-256 binaries.
 
 Do not allow arbitrary remote font URLs. Load bundled files by asset URL through the `FontFace` API on first selection and cache the load promise/result by font ID plus file hash. Never rely on an installed-font family name, and never preload the full legacy library. Preview and export remain unavailable for that font until loading succeeds; a load failure keeps Unicode text intact and offers an explicit verified fallback.
 
+Initial legacy-weight policy: FMAbhaya and every other single-file FM font render only at their verified native `400` weight. Disable bold/weight controls while a legacy FM font is selected, render its Inter companion runs at `400`, and reject CSS/browser synthetic bold in both preview and export. A real additional-weight binary may be enabled later only as a separate hashed catalog asset after full coverage, alignment, and preview/export visual verification.
+
 Unicode remains the only caption/document/SRT representation. During layout preparation, split each line into script runs: Sinhala runs are converted to FM key codes and drawn with the selected verified FM font, while English, digits, whitespace, and punctuation are measured and drawn with bundled Inter. This is mandatory because FM punctuation keys draw Sinhala glyphs. Wrapping, editing, search, highlighting, timing, undo/redo, persistence, and SRT export continue to operate on Unicode grapheme clusters.
 
 Convert and measure only when caption text or a layout-affecting value changes, never on each video frame. Cache Unicode run boundaries, converted FM runs, measured widths, line breaks, and missing-key results using the caption text, font ID/hash, font size/style, letter spacing, outline metrics, and wrap width as inputs. A font, text, or relevant style change invalidates the affected entry; playback frames only draw the prepared runs.
 
-The converter must preserve and report unsupported input rather than dropping it. The currently unmapped Unicode characters are `ඊ ඌ ඍ ඎ ඏ ඐ ඖ ඕ ඤ ඦ ඬ ඟ`; show a cue-level warning containing the exact characters. Before drawing, compare every required FM key with the selected font's verified coverage. If a key is missing, warn and offer FMAbhaya only when both entries have a coverage-qualified compatible layout; require confirmation before changing the affected run/font.
+The converter must preserve and report unsupported input rather than dropping it. The currently unresolved Unicode mappings are `ඊ ඌ ඍ ඎ ඏ ඐ ඖ ඕ ඤ ඦ ඬ ඟ`; show a cue-level warning containing the exact characters. `ඊ` and `ඕ` are common letters and are release blockers: discover and visually verify their FMAbhaya keys against Word and the Unicode reference before Phase 3A can ship. If either has no valid FMAbhaya representation, the legacy-font feature remains QA-only rather than claiming production coverage. For any other unresolved character, require the user either to edit the caption/select a verified font or explicitly render the complete affected word with an approved bundled Unicode Sinhala fallback; preview the style change and block export until a choice is confirmed. Before drawing, compare every required FM key with the selected font's verified coverage. If a key is missing, warn and offer FMAbhaya only when both entries have a coverage-qualified compatible layout; require confirmation before changing the affected run/font.
 
 ### 8.3 Word display and highlighting
 
@@ -386,7 +382,7 @@ Transitions should affect caption graphics only, never the source video frames.
 
 ## 8A. Phase 3A — FM/4u legacy Sinhala font support
 
-This phase extends Phase 3 after the Unicode renderer and preview/export parity are stable. It does not change the canonical caption format: legacy conversion is an output adapter for canvas drawing and an explicit import tool only.
+This phase extends Phase 3 after the Unicode renderer and preview/export parity are stable. It does not change the canonical caption format: legacy conversion is a transient adapter for canvas drawing and explicitly selected typing, paste, or import input.
 
 ### 8A.1 Scope and invariants
 
@@ -395,6 +391,7 @@ This phase extends Phase 3 after the Unicode renderer and preview/export parity 
 - Produce cached render runs containing the original Unicode span, script/encoding, drawing text, font ID/hash, width, and any unmapped or uncovered keys.
 - Draw Sinhala runs with the selected FM font and all Latin, digit, and punctuation runs with bundled Inter. Preserve visual ordering and grapheme boundaries in mixed Sinhala/English lines.
 - Surface every unsupported Unicode character and every missing font key. Never silently drop, replace, auto-convert, or auto-fallback content.
+- Support an explicit `Legacy FM typing` input mode while keeping the caption document Unicode. The selected source layout is visible at all times; normal Unicode/English typing remains the default.
 
 ### 8A.2 Converter and renderer tasks
 
@@ -404,6 +401,7 @@ This phase extends Phase 3 after the Unicode renderer and preview/export parity 
 4. Prepare line wrapping and active-word geometry from Unicode grapheme data, then associate the cached FM/Inter drawing runs with those positions.
 5. Keep plain overlay marks as the default. Add a pre-joined key only after a Word/Unicode-reference visual comparison proves that overlay marks overlap or render incorrectly. Track each approved exception in the mapping data; examples requiring review include `ï = ම්`, `õ = ව්`, `ú = වි`, `ñ = මි`, `Í = රී`, `Ó = ථි`, and `Ü = ට්`.
 6. Share the same prepared-run model between live preview and export so the two paths cannot choose different mappings, fonts, line breaks, or fallbacks.
+7. Resolve and visually approve FMAbhaya mappings for common letters `ඊ` and `ඕ`; keep Phase 3A out of production if either cannot render correctly. Treat the other unresolved characters through warning plus explicit whole-word Unicode fallback or correction, never partial silent substitution.
 
 ### 8A.3 Font inventory and coverage matrix
 
@@ -421,14 +419,17 @@ This phase extends Phase 3 after the Unicode renderer and preview/export parity 
 - Show a deterministic loading/error state. Do not render or export a frame under the wrong font while a requested face is pending.
 - Run conversion and width measurement once per caption/layout change and cache the result. Playback and scrubbing reuse prepared runs rather than running conversion or `measureText()` per frame.
 - Benchmark and report converter time, run splitting, width measurement, cold first-font load, warm cache hit, and cached frame draw separately on the supported desktop/mobile test devices.
-- Performance gates: conversion plus measurement p95 is at most 5 ms for the maximum supported caption; cached legacy rendering adds at most 10% of one frame interval; and total canvas work remains at most 80% of the frame interval (about 26.7 ms at 30 fps). Cold font load is reported separately because it depends on device/storage, but it must not freeze playback and must complete or fail visibly before export.
+- Define the worst-case legacy caption fixture as 200 Unicode code points, no more than 100 grapheme clusters, up to 50 alternating Sinhala/Latin runs, and two rendered lines after wrapping. Enforce that same limit in the editor with an actionable validation message rather than silently truncating text.
+- Measure both supported playback rates: 30 fps (33.3 ms frame interval) and 60 fps (16.7 ms). Conversion plus measurement for the worst-case fixture has a p95 of at most 5 ms because it runs only after an invalidating edit. Compared with the same cached caption drawn using the normal Unicode path, cached legacy drawing may add at most 3.3 ms at 30 fps and 1.7 ms at 60 fps (10% of the relevant interval). Total canvas work must remain at or below 26.7 ms at 30 fps and 13.3 ms at 60 fps (80%). Cold font load is reported separately because it depends on device/storage, but it must not freeze playback and must complete or fail visibly before export.
 - Lazy loading keeps the initial JavaScript/font transfer unchanged except for catalog metadata; production assets include only fonts approved to ship.
 
-### 8A.5 Paste and import behavior
+### 8A.5 Typing, paste, and import behavior
 
-Implement the §7.6 confirmation flow using the same catalog and `fm2uni()` mapping:
+Implement the legacy input flows deferred by §7.6 using the Phase 3A catalog and `fm2uni()` mapping:
 
-- Clipboard HTML with a recognized legacy font name/hash may classify and convert only the matching runs; show the proposed Unicode result before commit.
+- In explicit `Legacy FM typing` mode, collect legacy keystrokes in a transient composition buffer at the caret, apply longest-match conversion, and show a live Unicode preview. Commit only Unicode on a delimiter, explicit commit, mode switch, or focus change; make the complete commit one undoable edit. Backspace edits the uncommitted buffer. Unknown sequences remain visible with a warning and cannot be committed until corrected or explicitly inserted as literal English after switching modes.
+- Display the active source layout and a clear mode toggle/keyboard shortcut. Mode state may be remembered as a user preference, but must never change the caption document encoding or reinterpret existing Unicode text.
+- Clipboard HTML with a recognized `clipboardFamilyNames` alias may classify and convert only the matching runs; inspect each CSS `font-family` list in order and use the first exact normalized catalog alias. Show the proposed Unicode result before commit; an unknown family follows the ambiguous plain-ASCII flow.
 - Plain ASCII is never converted silently. Present per-word `FM`/`English` guesses, allow every guess to be toggled, and require explicit confirmation. Treat the prototype heuristic only as a starting point; cases such as capitalized `Pkao` are known false-English guesses.
 - Imported SRT requires an explicit `Unicode` or `Legacy/FM` choice and preview. Record the selected source font/version when legacy conversion is chosen.
 - Preserve the original imported/pasted payload and the user's classification decisions until the edit is accepted or cancelled so conversion can be audited or retried.
@@ -437,6 +438,7 @@ Implement the §7.6 confirmation flow using the same catalog and `fm2uni()` mapp
 
 - Phase 3 Unicode layout, grapheme-safe wrapping/highlighting, and shared preview/export renderer must pass before integrating legacy drawing.
 - The font inventory and per-binary coverage matrix must exist before any legacy font is exposed in production.
+- FMAbhaya keys for `ඊ` and `ඕ` must be found and visually approved before production release; warning-only behavior is not sufficient for these common letters.
 - Team permission to bundle the font files is recorded as confirmed on 2026-10-03. Preserve that written confirmation and the exact approved hashes in the release record; a changed or newly added binary requires a new permission/coverage record.
 - FMAbhaya's exact binary and bundled Inter must pass cold-load, coverage, mixed-run, golden-frame, preview/export, and performance gates before initial shipping.
 - FMMalithi and all additional designs remain QA-only regardless of filename until their exact binaries pass the full matrix.
@@ -448,6 +450,7 @@ Implement the §7.6 confirmation flow using the same catalog and `fm2uni()` mapp
 - **Overlapping marks:** test `ණි`, `රු`, `ඩි`, and every consonant-plus-mark combination; add only visually justified pre-joined exceptions.
 - **Duplicate/corrupt font metadata:** identify binaries by hash and use curated catalog names rather than embedded or installed family names.
 - **False legacy detection:** keep guesses reversible and require explicit user confirmation.
+- **Ambiguous live input:** legacy typing is an explicit visible mode with a transient buffer; it never reinterprets previously stored text or guesses whether normal English keystrokes were intended.
 - **Frame-time regression:** cache conversion/layout work outside the playback loop and enforce the measured p95 budgets above.
 
 ### 8A.8 Acceptance criteria
@@ -456,10 +459,12 @@ Implement the §7.6 confirmation flow using the same catalog and `fm2uni()` mapp
 - Mixed Sinhala/English/digit/punctuation captions use FMAbhaya plus Inter runs with correct order, wrapping, alignment, highlighting, and no Sinhala substitution for Latin punctuation.
 - Editing, persistence, undo/redo, wrapping, highlighting, copy, and SRT export contain the original Unicode text; no FM key strings leak into stored/exported captions.
 - Every character without a verified mapping and every key absent from font coverage creates a visible, actionable warning and remains present in the Unicode caption.
+- `ඊ` and `ඕ` have verified FMAbhaya mappings and pass Word/Unicode-reference golden frames; otherwise Phase 3A remains QA-only. Other unresolved characters require correction or an explicitly confirmed whole-word Unicode fallback before export.
 - FMAbhaya fallback is offered only for coverage-qualified fonts and only after a warning; it is never automatic. FMMalithi and unverified fonts cannot be selected in production.
 - Fonts load only on first use from bundled assets, cache by ID/hash, and never depend on installed names. Loading/error state prevents incorrect preview/export.
 - Converter/layout and cached drawing meet the §8A.4 latency gates, with the benchmark report committed alongside the implementation evidence.
-- Paste/import never silently converts ambiguous ASCII and requires the §7.6 preview-confirm flow.
+- Paste/import never silently converts ambiguous ASCII and requires the Phase 3A preview-confirm flow deferred by §7.6.
+- Explicit legacy typing converts a transient FM buffer to Unicode as one undoable commit, handles backspace/mode changes safely, and never stores FM key strings.
 
 ### 8A.9 Out of scope
 
@@ -468,6 +473,7 @@ Implement the §7.6 confirmation flow using the same catalog and `fm2uni()` mapp
 - Shipping all 57 files, all 49 binaries, or all 38 proposed design families in the first release.
 - Shipping FMMalithi before its remaining visual QA, or repairing incomplete/decorative/corrupt font files.
 - Silent glyph substitution, silent FMAbhaya fallback, or use of locally installed fonts.
+- Browser-synthesized bold/italic for legacy fonts; only separately bundled and fully verified real style binaries may be added later.
 - Creating a general-purpose legacy-font editor or guaranteeing compatibility with unknown legacy layouts.
 
 ### 8A.10 Open questions
@@ -625,10 +631,12 @@ Storage-capacity controls:
 
 - Caption split, merge, grouping, wrapping, and SRT parsing/serialization.
 - Cue-duration normalization: reject manual durations below 300 ms and merge auto-generated/regrouped cues that cannot meet the 600 ms target.
-- Legacy/FM-to-Unicode and Unicode-to-FM conversion against the reviewed `CONS`, `IND`, `SIGN`, and approved `PRE` mappings; verify ordering, normalization, preservation, and structured warnings for `ඊ ඌ ඍ ඎ ඏ ඐ ඖ ඕ ඤ ඦ ඬ ඟ`.
+- Legacy/FM-to-Unicode and Unicode-to-FM conversion against the reviewed `CONS`, `IND`, `SIGN`, and approved `PRE` mappings; verify ordering, normalization, preservation, and structured warnings. `ඊ` and `ඕ` require verified FMAbhaya mappings before release; fixtures for `ඌ ඍ ඎ ඏ ඐ ඖ ඤ ඦ ඬ ඟ` verify warning plus explicit whole-word Unicode fallback/correction behavior.
 - Mixed-script run splitting keeps English, digits, whitespace, and punctuation in Inter runs while preserving Unicode grapheme and word boundaries.
 - Font coverage lookup reports every required-but-absent key, never drops input, and offers only a coverage-qualified explicit fallback.
 - Legacy render-cache keys and invalidation cover text, font ID/hash, size/style, spacing, outline metrics, and wrap width; repeated playback frames do not reconvert or remeasure unchanged captions.
+- Catalog alias normalization handles quoted, spaced/unspaced, case-varied, and approved `4u-` `clipboardFamilyNames` while rejecting unknown and fuzzy matches.
+- FM font styling rejects synthetic bold and fixes both FM and companion Inter runs at verified weight `400`.
 - Timeline snapping and collision rules.
 - Undo/redo command history.
 - Style inheritance and override reset.
@@ -652,9 +660,10 @@ Storage-capacity controls:
 - Project and Storage RLS ownership isolation.
 - Preview renderer and export renderer using the same project document.
 - Bundled `FontFace` loading is lazy, deduplicated by font ID/hash, handles cold success/failure and warm cache reuse, and blocks export until the selected face and prepared runs are ready.
-- Clipboard HTML converts only recognized FM font runs after preview; plain ASCII presents editable per-word guesses and cannot commit without confirmation, including a `Pkao` false-English fixture.
+- Clipboard HTML converts only recognized FM font runs after preview; plain ASCII presents editable per-word guesses and cannot commit without confirmation, including a `Pkao` `false-English guess` fixture.
 - Legacy SRT import requires an explicit source type/font, preserves the original payload through confirmation, and stores only accepted Unicode captions.
 - FMAbhaya missing-key fallback is warning-driven and confirmed; FMMalithi and all unverified catalog entries remain unavailable in production.
+- Explicit legacy typing covers longest-match buffering, live Unicode preview, backspace, caret replacement, delimiter/explicit commit, mode switch, focus change, unknown sequences, literal-English escape, and one-step undo; persisted caption text is Unicode after every commit.
 
 ### Visual and media regression tests
 
@@ -663,6 +672,7 @@ Storage-capacity controls:
 - For each candidate binary, visually compare the `ALL consonants`, `ALL vowels`, `ALL vowel signs`, `ALL conjuncts`, and `Hard cases` sets with a Unicode reference and the approved Word output. The converter round-trip test proves only self-consistency and cannot approve a glyph mapping.
 - Inspect `ණි`, `රු`, `ඩි`, and every consonant-plus-mark combination for overlap. Approve a pre-joined form only when a recorded visual comparison shows the overlay form fails.
 - Compare identical timestamps from preview and export for FMAbhaya plus Inter mixed runs, wrapping, highlighting, outlines, fallback warnings, and 9:16, 1:1, and 16:9 layouts.
+- Include everyday-word golden fixtures containing `ඊ` and `ඕ`; verify native weight `400` in preview/export and confirm that no synthetic bold is requested or drawn.
 - Export frame comparisons at selected timestamps.
 - Audio preservation and A/V duration checks.
 - Test 9:16, 1:1, and 16:9 videos, including rotated phone footage.
@@ -676,7 +686,7 @@ Storage-capacity controls:
 - Maximum expected caption and word counts.
 - Timeline drag responsiveness and waveform generation time.
 - Peak browser memory during transcription preparation and MP4 export.
-- Legacy-font benchmarks report conversion, run splitting, width measurement, cold first-font load, warm cache hit, and cached-frame drawing separately. Enforce conversion-plus-measurement p95 at or below 5 ms, cached legacy overhead at or below 10% of a frame interval, and total canvas work at or below 80% of the interval on supported devices.
+- Legacy-font benchmarks use the defined 200-code-point/100-grapheme/50-run/two-line worst-case fixture and report conversion, run splitting, width measurement, cold first-font load, warm cache hit, and cached-frame drawing separately at 30 and 60 fps. Enforce conversion-plus-measurement p95 at or below 5 ms; cached legacy overhead at or below 3.3 ms/1.7 ms; and total canvas work at or below 26.7 ms/13.3 ms respectively on supported devices.
 - Deployed Vercel executor duration for five four-minute fixtures, including Storage download, Gemini latency, parsing, and persistence; enforce the 240-second p95 gate.
 
 ## 13. Phase 2 implementation sequence
@@ -694,7 +704,7 @@ The next coding work should be delivered in this order:
 9. Add reducer/command-based editing with undo and redo.
 10. Build the timeline ruler, playhead, word-group cue selection, zoom, and scrolling.
 11. Add cue move/resize, snapping, nudging, split, merge, duplicate, and delete.
-12. Add Unicode and preview-confirmed Legacy/FM SRT import.
+12. Add Unicode SRT import only; reserve all Legacy/FM conversion paths for Phase 3A.
 13. Generate and render waveform peaks in a worker.
 14. Run Phase 1 regression tests and all Phase 2 acceptance tests, including tenant-isolation, quota-race, executor timeout/recovery, polling, actual Cron cleanup, and cue-boundary timing gates.
 
@@ -728,9 +738,12 @@ These previously reconciled safeguards remain in their authoritative plan sectio
 
 ## 16. Current Issues.md reconciliation checklist
 
-- Vercel Hobby cannot run hourly cleanup: resolved by Sections 5, 10.6, 10.7, 12, and 13. Cleanup uses Supabase Cron/`pg_cron` to invoke a bounded secured Edge Function hourly, lease recovery runs as a five-minute database job, Vault holds invocation secrets, and actual schedules must pass the Phase 0 spike. Vercel Cron is not used.
-- Undefined Gemini execution and result lifecycle: resolved by Sections 5, 7.2, 7.8, 7.9, 9, 10.4, 12, and 13. A protected Vercel Node Fluid Compute request claims a persisted lease, stays open until terminal state, and stores the result; the editor polls persisted status, Cron recovers killed/expired leases, and retry behavior is bounded and idempotent.
-- Conflicting Vercel/Supabase execution-limit claims: resolved by Sections 5, 7.8, 7.9, 9, 12, and 13. The deployed environment is measured before processor implementation; the Vercel baseline requires every run to finish and p95 no greater than 240 seconds under a verified 300-second ceiling. Failure blocks the baseline and requires a longer-running paid/external worker rather than silently relying on Supabase's 150-second free-function limit.
-- Temporary-bucket workflow complexity: accepted deliberately in Sections 7.7 and 7.8. Reserve, sign, upload, finalize, execute, and poll remain the Phase 2 baseline because they bound large request bodies and enforce ownership/quota before processing; direct compressed submission remains conditional on a later measured spike.
+- Phase-order conflict: resolved by §§7.6, 7.9, 8A.5, 8A.6, and 13. Phase 2 imports Unicode SRT only. Legacy typing, paste, and SRT conversion ship together in Phase 3A after the converter, mappings, alias catalog, and coverage matrix exist.
+- Common `ඊ`/`ඕ` mappings unresolved: resolved as a production release gate in §§8.2, 8A.2, 8A.6, 8A.8, and 12. Both mappings require Word/Unicode-reference approval for the exact FMAbhaya binary; otherwise Phase 3A remains QA-only. Other unresolved characters require correction or an explicitly confirmed whole-word Unicode fallback before export.
+- Clipboard names absent from catalog: resolved by §§8.1, 8A.3, 8A.5, and 12. Every entry has reviewed `clipboardFamilyNames`; CSS family lists use normalized exact alias matching with no fuzzy detection.
+- No FM bold rule: resolved by §§8.2, 8A.9, and 12. Initial legacy fonts and companion Inter runs use verified weight `400`; weight controls and synthetic browser bold/italic are disabled until a real separately hashed style binary passes full QA.
+- Direct FM typing unspecified: resolved by §§8A.1, 8A.2, 8A.5, 8A.8, and 12. A visible explicit legacy mode buffers keys, previews conversion, commits Unicode as one undoable edit, and prevents unknown sequences from entering silently.
+- Undefined latency terms: resolved by §§8A.4 and 12. The worst-case fixture is 200 code points/100 graphemes/50 mixed runs/two lines, measured at both 30 and 60 fps with explicit millisecond p95 limits.
+- Inconsistent `Pkao` terminology: resolved in §§8A.5 and 12. The plan consistently calls this a `false-English guess`.
 
 Every unresolved item in the current `Issues.md` is covered. Items listed there as already fixed remain in their authoritative plan sections.
