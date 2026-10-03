@@ -27,7 +27,7 @@ This plan is based on:
 - `Test/Fonts`, containing 57 legacy font files. The current inventory has 49 byte-distinct SHA-256 hashes; 38 visual design families is a proposed grouping from earlier outline comparison and remains pending team approval. The test page exposes only 29 font choices, so its picker is not evidence that all designs were tested.
 - The 15 reference screenshots supplied on 2026-10-03.
 - `Design/DESIGN.md`, `Design/tokens.css`, and `Design/theme-toggle.js`, the source of truth for CaptionDeck's copper/sand visual system, dark/light modes, and theme behavior.
-- `Design/logo.png` plus the available `favicon-32.png`, `favicon-180.png`, and `favicon-512.png` brand assets. The design document also names 16, 48, and 192 px variants; verify or derive those missing sizes before claiming the complete favicon set.
+- `Design/logo.png` plus the complete supplied `favicon-{16,32,48,180,192,512}.png` brand-asset set.
 
 The reference screenshots show these target capabilities:
 
@@ -124,7 +124,8 @@ Required cleanup before migration:
 - Provide a three-state `System / Light / Dark` segmented radiogroup. System is the default, follows OS changes live, and stores an explicit choice per browser under `captiondeck-theme`; storage failure falls back to System without breaking navigation.
 - Run the tiny theme resolver in `<head>` before first paint and set `<html data-theme>` plus `color-scheme` to prevent a flash and align native controls, caret, and scrollbars. In Next.js, set `suppressHydrationWarning` only on the root `<html>` because the pre-paint script changes its attributes before hydration. If a Content-Security-Policy is introduced, pass the request nonce to this inline script and include it in `script-src`; do not weaken CSP with `unsafe-inline`.
 - Place the mode control on the login page, projects dashboard, and editor top bar. UI theme state never enters the project document and never affects preview or exported video frames.
-- Use bundled Inter for UI text with the token scale: caption/meta 11 px, body/control 14 px, h3 18 px, h2 22 px, and h1 28 px. Use weight, size, and semantic text color together; all timestamps use tabular numbers.
+- Use bundled Inter for Latin-only UI chrome with the token scale: caption/meta 11 px, body/control 14 px, h3 18 px, h2 22 px, and h1 28 px. Use weight, size, and semantic text color together; all timestamps use tabular numbers.
+- Any interface content that can contain Sinhala—including project titles, cue chips, caption rows, template previews, search/results, warnings, and user-entered labels—uses `var(--font-sinhala)` backed by bundled Noto Sans Sinhala files with Inter as the Latin fallback. Load and verify the required UI weights from application assets; never depend on an installed Sinhala font or remote font URL, and do not allow loading behavior to show empty boxes or cause unacceptable layout shift.
 - Use the 4 px spacing grid, radii 6/10/16 px, and nested radius = inner radius + padding.
 - Keep motion below 300 ms with the supplied ease-out curve and transform/opacity only. Honor `prefers-reduced-motion` by reducing UI motion to effectively instant without removing state feedback.
 - Maintain 40–44 px pointer/touch hit areas. Required states are default, hover, active/selected, focus-visible, disabled, and loading for controls, plus loading, empty, and error for data-bearing screens.
@@ -135,7 +136,7 @@ Required cleanup before migration:
 
 - Show the transparent Cosmetics.lk/CaptionDeck logo on `/login`, the projects dashboard header, and the editor top bar with useful alt text; preserve its aspect ratio and minimum clear space.
 - Set the application title to `CaptionDeck — Cosmetics.lk` through Next.js metadata.
-- Register the available 32 px browser icon, 180 px Apple touch icon, and 512 px high-resolution/PWA icon in application metadata. Verify or derive the 16, 48, and 192 px variants named by `DESIGN.md` from the approved master without changing the mark before the favicon set is considered complete.
+- Register the supplied 16/32/48 px browser icons, 180 px Apple touch icon, and 192/512 px high-resolution/PWA icons in application metadata without altering the approved mark.
 
 ### 6A.4 Panels, dialogs, and responsive layout
 
@@ -395,6 +396,7 @@ The initial catalog policy is:
 - `FMAbhaya`: `encoding: "fm"`; the only legacy Sinhala font allowed to ship initially. Its consonants, independent vowels, vowel signs/kombuva forms, rakaransaya, yansaya, reph, conjuncts, and hard cases are verified against Word and a Unicode reference.
 - `FMMalithi`: `encoding: "fm"`; QA-only. Record consonant coverage as verified, but do not expose it to production users until vowel-sign, conjunct, and hard-case visual checks pass.
 - Other FM/4u/NPW files: hidden/QA-only until their individual coverage matrix and visual checks pass. Do not infer verification from a matching name or apparent shared layout.
+- `Noto Sans Sinhala`: bundled `encoding: "unicode"` UI font for every interface surface that may contain Sinhala. Add a font-inventory/license row containing the exact bundled files and weights, SHA-256 hashes, upstream source/version, copyright notice, and SIL Open Font License 1.1; ship the corresponding license text/attribution with third-party notices. Verification must cover UI Sinhala glyphs, shaping, and the §12 golden frames without installed-font fallback.
 - `Inter`: bundled `encoding: "latin"` companion and default for English, digits, and punctuation. Verify the shipped weights plus digit/punctuation coverage and compare weight and x-height with FMAbhaya before release. Poppins may be evaluated later as an optional brand alternative.
 
 The inventory currently contains 57 font files and 49 distinct SHA-256 binaries. The previously estimated 38 visual design families is a proposed grouping pending team approval, not a verified count, and the test-page picker contains only 29 fonts; none of those counts implies coverage approval.
@@ -610,6 +612,7 @@ Extend the minimum Phase 2 access gate into a complete account experience with:
 - Email and password sign-in.
 - Password reset.
 - Clear loading, validation, invalid-credential, and network-error states.
+- Optional email magic link only if the team later wants passwordless access; do not show it as a placeholder before that decision.
 - Redirect to the projects dashboard after a verified session is established.
 - Sign-out from the application header.
 - Preserve the §7.2 derived branded composition: CaptionDeck/Cosmetics.lk logo, correctly labeled form, theme control in the corner, visible focus, restrained recovery action, and no public sign-up or credit/billing UI. Dark and light versions require explicit design approval because there is no reference login screenshot.
@@ -727,6 +730,8 @@ Storage-capacity controls:
 
 ### Unit tests
 
+- Theme preference resolution covers System/light/dark, invalid values, blocked storage, and live OS changes only while System is selected.
+- Static token enforcement rejects hardcoded hex colors in UI components; approved literal colors remain confined to the source token file and canvas caption-style definitions.
 - Caption split, merge, grouping, wrapping, and SRT parsing/serialization.
 - Cue-duration normalization: reject manual durations below 300 ms and merge auto-generated/regrouped cues that cannot meet the 600 ms target.
 - Legacy/FM-to-Unicode and Unicode-to-FM conversion against the reviewed `CONS`, `IND`, `SIGN`, and approved `PRE` mappings; verify ordering, normalization, preservation, and structured warnings. `ඊ` and `ඕ` require verified FMAbhaya mappings before release; fixtures for `ඌ ඍ ඎ ඏ ඐ ඖ ඤ ඦ ඬ ඟ` verify warning plus explicit whole-word Unicode fallback/correction behavior.
@@ -745,6 +750,11 @@ Storage-capacity controls:
 
 ### Integration tests
 
+- Root-layout tests prove the pre-paint theme attributes hydrate without an uncontrolled mismatch, `suppressHydrationWarning` is scoped to `<html>`, and a configured CSP supplies a valid nonce rather than enabling `unsafe-inline`.
+- Next.js metadata contains `CaptionDeck — Cosmetics.lk` plus the verified favicon/Apple/PWA assets, and logo assets render on login, dashboard, and editor without layout shift.
+- Theme controls on login, dashboard, and editor stay synchronized, persist explicit choices, follow live OS changes in System mode, and fall back safely when browser storage is blocked.
+- Non-modal inspector tests keep timeline clicks, cue keyboard selection, scrubbing, transport, and playback available while a panel is open. Modal New Project/delete/Remove All dialogs trap focus, make the background inert, close safely, and restore invoking focus.
+- Remove All Captions requires confirmation and produces exactly one undo-history entry restoring the complete prior cue set.
 - Local source selection to temporary-audio upload to transcription to editable document, including terminal-state audio deletion.
 - Signed-out and over-quota transcription requests are rejected before Gemini is called.
 - Quota/storage reservation occurs before a signed upload token is issued; simultaneous reservation attempts leave one active job and consistent counters.
@@ -765,6 +775,12 @@ Storage-capacity controls:
 
 ### Visual and media regression tests
 
+- Capture `/login`, dashboard empty/populated states, New Project dialog, editor shell, Captions Editor/Generate/Import, Styles Templates/Styles/Fonts/Presets, Display, Transitions, Position, delete confirmation, and Remove All confirmation in both dark and light themes at the primary desktop viewport.
+- Add golden UI frames with approved Sinhala strings in cue chips and caption-list rows in both themes. Include a Sinhala project title and template preview in the fixture, verify the bundled Noto Sans Sinhala face/weight actually loaded, and fail if rendering uses an installed-font fallback, shows missing-glyph boxes, clips marks, changes wrapping unexpectedly, or shifts after capture readiness.
+- Add narrow-width snapshots proving the tab bar scrolls, the panel docks below, timeline/transport remain visible, cue chips remain selectable/non-overlapping, and content works at 200% browser zoom. Do not label these snapshots as full mobile acceptance.
+- Verify the documented contrast baselines in both themes, including cue numbers and panel metadata. Focus rings must retain the 2 px offset and meet at least 3:1 against every adjacent surface; include regression checks for the copper-button edge case.
+- Compare default, hover, selected/active, focus, disabled, loading, empty, validation, and error states for shared primitives and data screens. Semantic states must include icon/text, not color alone.
+- Brand review rejects SinCap naming/logo/copy, violet/indigo chrome, red playhead, reference credits, AI Edit, plain white timeline scrollbar, or overlapping cue chips.
 - Golden frames for Sinhala, English, mixed text, outlines, pills, highlighted words, positions, and each transition.
 - FMAbhaya golden frames use the ten team-approved Unicode-column sentences in `fm_font_test.html` as source. Never use its generated FM-column strings as truth because some contain missing or misordered keys.
 - For each candidate binary, visually compare the `ALL consonants`, `ALL vowels`, `ALL vowel signs`, `ALL conjuncts`, and `Hard cases` sets with a Unicode reference and the approved Word output. The converter round-trip test proves only self-consistency and cannot approve a glyph mapping.
@@ -780,6 +796,7 @@ Storage-capacity controls:
 
 ### Performance tests
 
+- Measure the inline pre-paint theme resolver separately: it must complete before first paint without a visible theme flash. Token/theme switching and inspector UI add no work to the video canvas playback loop; compare frame timing before and after UI integration.
 - Four-minute 1080x1920 video.
 - Maximum expected caption and word counts.
 - Timeline drag responsiveness and waveform generation time.
@@ -791,20 +808,21 @@ Storage-capacity controls:
 
 The next coding work should be delivered in this order:
 
-1. Scaffold Next.js and port the existing player/canvas/export behavior without feature changes.
-2. Provision the development Supabase project, establish the migration workflow, and create the Phase 2 ownership/quota/job schema plus private processing bucket.
-3. Run the deployed platform spike: prove Supabase Cron can invoke hourly cleanup and five-minute lease recovery, then prove the Vercel Fluid Compute executor meets the 240-second p95 gate. Stop before processor implementation if either gate fails and select the documented external/paid fallback.
-4. Add the real Supabase login/session gate, dashboard-based account procedure, RLS, and server-side authorization tests.
-5. Implement atomic job/quota reservation and issue signed upload tokens only for server-derived paths.
-6. Implement the protected Vercel finalize/run executor, lease recovery, retry rules, polling status endpoint, and browser-secret removal.
-7. Add local-source codec, duration, browser-decode, sampled fingerprint, persistent Chrome file handle, extracted-audio size, and export-compatibility preflight.
-8. Introduce the versioned caption-cue document with approximate word timing as the explicit default.
-9. Add reducer/command-based editing with undo and redo.
-10. Build the timeline ruler, playhead, word-group cue selection, zoom, and scrolling.
-11. Add cue move/resize, snapping, nudging, split, merge, duplicate, and delete.
-12. Add Unicode SRT import only; reserve all Legacy/FM conversion paths for Phase 3A.
-13. Generate and render waveform peaks in a worker.
-14. Run Phase 1 regression tests and all Phase 2 acceptance tests, including tenant-isolation, quota-race, executor timeout/recovery, polling, actual Cron cleanup, and cue-boundary timing gates.
+1. Scaffold Next.js, establish §6A tokens/shared primitives, install pre-paint theme handling and metadata/brand assets, then port existing player/canvas/export behavior without feature changes.
+2. Build the derived branded login shell and editor shell states before wiring authentication or editing behavior; obtain the required login visual review.
+3. Provision the development Supabase project, establish the migration workflow, and create the Phase 2 ownership/quota/job schema plus private processing bucket.
+4. Run the deployed platform spike: prove Supabase Cron can invoke hourly cleanup and five-minute lease recovery, then prove the Vercel Fluid Compute executor meets the 240-second p95 gate. Stop before processor implementation if either gate fails and select the documented external/paid fallback.
+5. Add the real Supabase login/session gate, dashboard-based account procedure, RLS, and server-side authorization tests.
+6. Implement atomic job/quota reservation and issue signed upload tokens only for server-derived paths.
+7. Implement the protected Vercel finalize/run executor, lease recovery, retry rules, polling status endpoint, and browser-secret removal.
+8. Add local-source codec, duration, browser-decode, sampled fingerprint, persistent Chrome file handle, extracted-audio size, and export-compatibility preflight.
+9. Introduce the versioned caption-cue document with approximate word timing as the explicit default.
+10. Add reducer/command-based editing with undo and redo.
+11. Build the non-overlapping timeline ruler, copper playhead, word-group cue selection, zoom, styled scrolling, transport, non-modal inspector shell, and modal dialog primitive.
+12. Add cue move/resize, snapping, nudging, split, merge, duplicate, delete, and confirmed one-step-undo Remove All.
+13. Add Unicode SRT import only; reserve all Legacy/FM conversion paths for Phase 3A.
+14. Generate and render waveform peaks in a worker.
+15. Run Phase 1 regression tests and all Phase 2 acceptance tests, including both-theme UI/accessibility regressions, tenant isolation, quota race, executor timeout/recovery, polling, actual Cron cleanup, and cue-boundary timing gates.
 
 Phase 3 should begin only after preview/export timing parity and timeline undo/redo are verified.
 
@@ -815,8 +833,12 @@ A phase is complete only when:
 - Its functionality is implemented in the production application, not only in a spike.
 - Automated checks and the phase-specific acceptance criteria pass.
 - Preview and exported media are compared where rendering is involved.
+- Every screen uses the §6A tokens and approved CaptionDeck logo/metadata; component code contains no hardcoded hex values or copied SinCap branding/copy.
+- Login, dashboard, editor shell, panels, and true dialogs pass dark/light visual regression, keyboard/focus-order, reduced-motion, required-state, and contrast checks. Focus rings keep their 2 px offset.
+- Non-modal inspectors leave timeline, cue selection, scrubbing, and transport operable and uncovered; true dialogs alone trap focus/inert the background. Dense timelines never overlap cue chips.
+- System/light/dark behavior has no first-paint flash, follows the OS live in System mode, survives or safely rejects storage access, handles Next.js hydration/CSP correctly, and never changes preview/export pixels.
 - Caption text remains Unicode through editing, storage, history, wrapping, highlighting, copy, and SRT export; legacy key strings exist only in transient prepared draw runs.
-- Every shipping legacy-font binary has a recorded hash, approved design-family entry, licensing record, complete visual coverage matrix, golden-frame evidence, and preview/export parity. The initial release exposes only FMAbhaya; FMMalithi remains QA-only until its remaining sets pass.
+- Every shipping font binary has a recorded hash, source/version, and licensing/attribution row. Legacy fonts additionally require an approved design-family entry, complete visual coverage matrix, golden-frame evidence, and preview/export parity. Noto Sans Sinhala includes its bundled SIL OFL 1.1 text and passing UI golden frames; the initial legacy release exposes only FMAbhaya, while FMMalithi remains QA-only until its remaining sets pass.
 - Legacy conversion/layout caches and lazy font loading pass their performance/error-state gates, and unsupported mappings or font keys are always visible and actionable rather than silently lost or substituted.
 - Security boundaries are tested with denied cases, not only successful cases.
 - Documentation and environment-variable examples are updated without real secrets.
