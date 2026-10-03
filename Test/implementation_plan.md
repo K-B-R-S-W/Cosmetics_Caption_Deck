@@ -7,7 +7,7 @@ CaptionDeck is a private Cosmetics.lk web application for turning short videos (
 The core workflow is:
 
 1. Sign in.
-2. Create a project and upload a video.
+2. Create a project and select a local video. The source video remains on the user's device.
 3. Generate mixed Sinhala and English captions with Gemini, or import an SRT file.
 4. Correct the text and timing without editing the source video.
 5. Apply caption styles, word highlighting, positioning, and entrance effects.
@@ -23,6 +23,8 @@ This plan is based on:
 - `captiondeck_v2 (5).html`, the active Phase 1 browser prototype.
 - `project_status.md`, the current project status and roadmap.
 - `Video-transcription-and-caption-editing-tool (1).md`, the earlier design conversation and experiments.
+- `fm_font_test.html`, the reference implementation for FM/4u conversion, mixed-run rendering, paste classification, mapping warnings, and visual test sets.
+- `Test/Fonts`, containing 57 legacy font files. The current inventory has 49 byte-distinct SHA-256 hashes; 38 visual design families is a proposed grouping from earlier outline comparison and remains pending team approval. The test page exposes only 29 font choices, so its picker is not evidence that all designs were tested.
 - The 15 reference screenshots supplied on 2026-10-03.
 
 The reference screenshots show these target capabilities:
@@ -50,6 +52,8 @@ Two technical changes are required before advanced effects are reliable:
 
 Preview and export must call the same rendering functions. A style or transition is not complete if it looks different in the downloaded MP4.
 
+FM/4u/NPW legacy Sinhala fonts are feasible but require a separate rendering boundary. Caption text remains Unicode for editing, wrapping, highlighting, persistence, search, and SRT export. When a verified legacy font is selected, Unicode Sinhala runs are converted to the font's ASCII key codes only while building cached canvas draw runs. English, digits, and punctuation remain unconverted and render with a bundled Latin font because punctuation code points inside FM fonts may display Sinhala glyphs.
+
 ## 4. Revised delivery order
 
 The original roadmap placed the Next.js migration after timeline and styles. The safer implementation is to introduce a minimal Next.js foundation and access gate during Phase 2, then build the timeline and style system as reusable React/TypeScript modules. Authentication must exist before a server route can spend Gemini quota; hiding the key on the server does not prevent anonymous abuse by itself. This also prevents a large plain-JavaScript timeline from being written once and rewritten immediately afterward.
@@ -75,7 +79,10 @@ Exit verification:
 - Record export time and memory use for representative 30-second and four-minute videos.
 - Confirm the selected Sinhala font is embedded or loaded before the first exported frame.
 - Establish an input compatibility matrix from real fixtures. The production baseline is MP4 containing H.264 video and AAC audio. Test iPhone HEVC `.mov`, rotated phone footage, WebM, missing audio, and audio codecs that cannot be copied into MP4.
-- Create a manually verified mixed Sinhala/English ground-truth transcript and record the current model's accuracy across five independent runs.
+- Create a manually verified mixed Sinhala/English ground-truth transcript with human-marked cue start/end boundaries, then record text accuracy and boundary timing accuracy across five independent runs.
+- In the actual development Supabase project, enable Supabase Cron/`pg_cron` and prove that an hourly job can invoke the secured cleanup Edge Function, record run history, and recover after one forced failure. Do not depend on Vercel Hobby cron; it supports only daily schedules with hour-level imprecision.
+- Deploy a preview Vercel Node function with Fluid Compute and explicit `maxDuration: 300`, then measure upload-finalization, Storage download, Gemini processing, parsing, and database-write time for five four-minute fixtures. Record p50, p95, maximum, platform timeouts, and provider timeouts before selecting it as the transcription executor.
+- Accept the Vercel executor only if every spike run completes and p95 is no more than 240 seconds, leaving at least 60 seconds of platform headroom. If it fails, Phase 2 must stop and choose a longer-running paid/external worker; a Supabase free Edge Function is not the fallback because its current wall-clock limit is 150 seconds.
 
 ## 6. Phase 1 — core editor prototype
 
@@ -107,7 +114,8 @@ Status: next implementation phase.
 
 - Create a Next.js App Router application using TypeScript.
 - Separate the editor into video player, canvas preview, timeline, caption inspector, style inspector, position inspector, and export modules.
-- Keep the editor usable locally with a development-only authentication adapter until Supabase is connected.
+- Provision and connect a real development Supabase project during Phase 2. Authentication, ownership records, quota reservation, transcription jobs, the private temporary-audio bucket, RLS, and migrations are Phase 2 dependencies; do not use a development-only authentication adapter.
+- Keep development and future production Supabase projects separate. Commit schema migrations and safe configuration examples, but never project secrets or service-role credentials.
 - Put Gemini access behind a server route that requires a verified signed-in session. No Gemini secret may be present in client JavaScript or browser storage.
 - Pin package versions and commit the lockfile.
 
@@ -116,13 +124,24 @@ Status: next implementation phase.
 This access gate is part of Phase 2 and must be completed before enabling the Gemini server route:
 
 - Add the branded `/login` page with administrator-created email/password accounts; public sign-up remains disabled.
+- For the MVP, authorized staff create, invite, disable, and reset users through the Supabase Dashboard. Do not build an in-app administrator UI in Phase 2. Document the dashboard procedure and named account owner before acceptance.
 - Establish cookie-based sessions and protect the editor plus every transcription endpoint on the server.
 - Reject missing or invalid sessions before reading an upload or calling Gemini.
-- Add per-user request limits, one active transcription per user, a configurable daily quota, and structured `401`, `403`, `429`, and provider-failure responses.
+- Add per-user request limits, one active transcription per user, a configurable daily quota, and structured `401`, `403`, `409`, `429`, and provider-failure responses.
 - Keep all provider and service-role secrets server-only.
 - Add negative tests proving a signed-out request and a forged project ID cannot spend Gemini quota.
 
-The complete projects dashboard, password-reset experience, persistence, and media storage remain in Phase 5, but basic authentication is no longer deferred until then.
+Create the minimum Supabase schema in Phase 2 rather than waiting for Phase 5:
+
+- `profiles`: authenticated user identity/display record.
+- `projects`: project owner and the minimum caption-document/source-metadata fields required for authorization and autosave.
+- `user_usage_daily`: `user_id`, UTC usage date, reserved/completed transcription counts, reserved/completed audio bytes, and update timestamp. Use a composite key on user/date and index the ownership/date lookup.
+- `transcription_jobs`: job ID, owner ID, project ID, server-generated audio path, expected and actual audio bytes, status, model, attempt count, lease owner/expiry, error code, and requested/uploaded/started/completed/expiry timestamps.
+- Enforce one active job per user with a database constraint or partial unique index over active states such as `reserved`, `uploading`, `queued`, and `processing`; do not rely on a client-side check.
+- Reserve quota and create the job in one server-owned database transaction before any signed upload URL is issued. A rejected reservation must not create an object path or consume quota.
+- Define a tested job state machine and idempotent terminal transitions so retries cannot double-charge quota or run Gemini twice.
+
+The complete projects dashboard, password-reset experience, and optional retained-export storage remain in Phase 5. Phase 2 already includes real authentication, minimum project persistence, quota/job persistence, and temporary-audio storage.
 
 ### 7.3 Caption document model
 
@@ -157,6 +176,7 @@ Invariants:
 
 - `startMs >= 0`.
 - `endMs > startMs`.
+- Every manually editable cue has a hard minimum duration of 300 ms. Automatically generated or regrouped cues target at least 600 ms; when the available speech interval is too short, words are merged into a neighboring cue instead of creating stacked near-zero cues.
 - Segment times cannot exceed the video duration.
 - Words remain inside their parent segment.
 - Stable IDs survive reorder, split, merge, undo, and redo.
@@ -172,6 +192,7 @@ Implement the reference workflow with:
 - Caption-cue blocks sized and positioned by duration; the blocks represent the actual word groups shown in the video, not hidden sentence segments.
 - Dragging a block to move a cue.
 - Dragging left or right handles to resize timing.
+- Enforce the 300 ms hard minimum during drag, numeric edits, import, split, and provider-result normalization; show the blocked boundary instead of silently producing an invalid cue.
 - Snapping to the playhead, neighboring captions, detected silence, and video bounds.
 - Keyboard and button nudges, initially `-30 ms` and `+30 ms`.
 - Add, edit, delete, duplicate, split-at-playhead, and merge-with-next.
@@ -191,31 +212,75 @@ Implement the reference workflow with:
 ### 7.6 SRT import and legacy Sinhala decision
 
 - Support Unicode SRT import in Phase 2.
-- Include Legacy/FM Sinhala SRT conversion because the reference workflow and Cosmetics.lk's Sinhala archive make it relevant.
+- Include explicit Legacy/FM/4u Sinhala paste and SRT conversion because the reference workflow and Cosmetics.lk's Sinhala archive make it relevant.
 - Require the user to choose `Unicode SRT` or `Legacy/FM SRT`; never guess and silently transform the file.
-- For legacy input, show a conversion preview and require confirmation before replacing project captions.
+- Unicode remains the only stored caption representation. Successful legacy conversion produces Unicode before captions enter the editor or project document.
+- When clipboard HTML identifies the font on individual runs, convert only runs whose declared font matches the approved FM/4u/NPW catalog; preserve other runs as English, digits, punctuation, or Unicode.
+- Plain ASCII has no certain encoding signal. When font metadata is absent, show per-word `FM` versus `English` guesses based on the `fm_font_test.html` heuristic, allow every word to be toggled, and require explicit confirmation. Treat capitalized legacy words such as `Pkao` as a known false-negative risk rather than evidence that the heuristic is authoritative.
+- For legacy input, show the original text, classified runs/words, Unicode conversion preview, unmapped characters, and selected source font before confirmation. Never convert, replace, or discard text silently.
 - Maintain explicit, versioned character-mapping fixtures supplied or approved by the team. Unmapped characters must be reported, not discarded.
-- Keep the original imported file available for the current session so a failed conversion can be undone.
+- Keep the original pasted text/imported file and classification decisions available for the current session so conversion can be cancelled or undone.
 
-### 7.7 Upload compatibility gate
+### 7.7 Local source, fingerprint, and upload compatibility gate
 
-- Enforce the four-minute duration limit and a configurable file-size limit, initially 250 MB.
+- Do not upload the source video to Supabase. Keep it as a local `File`/object URL for preview and client-side export, and persist only its fingerprint plus technical metadata with the caption project.
+- Because Chrome is the supported browser, store the user-approved `FileSystemFileHandle` in IndexedDB when available. On reopen, request permission once and recover the file without a new picker selection; fall back to the normal picker if the handle is unavailable, permission is denied, or the file moved.
+- Never treat an IndexedDB file handle as authorization or as a cloud backup. Clear it when the user removes the local source or deletes the project.
+- Define fingerprint version `v1` from file size, `lastModified`, duration, dimensions, detected codecs, and SHA-256 over labeled samples from the first, middle, and final 1 MiB of the file. For files smaller than the sample window, hash the available bytes once. Do not hash the complete large video during normal selection.
+- Use the sampled fingerprint only to detect likely source mismatch. It is not a cryptographic proof of file identity; an explicit replace-source workflow must revalidate captions against the replacement.
+- Enforce the four-minute duration limit. Set any additional local file-size safety limit only from Phase 0 browser memory/export stress results, not from Supabase's per-object upload limit.
 - Probe the actual video and audio codecs, dimensions, rotation, duration, and browser decodability rather than trusting the extension or MIME type.
 - Accept the production baseline MP4/H.264/AAC when decoding and export preflight both pass.
 - Reject unsupported HEVC `.mov` or incompatible audio before project creation, with a clear message and conversion instructions. Server-side conversion is a future enhancement, not an implicit MVP promise.
 - Permit audio passthrough only when the codec is compatible with MP4 output. Otherwise require a supported transcode path or stop before editing/export rather than producing a silent or corrupt file.
+- For transcription, extract 16 kHz mono audio in the browser and upload only that temporary audio object to a private processing bucket. A four-minute 16-bit PCM stream is expected to be approximately 7.7 MB; enforce an audio-object maximum below 50 MB and fail before upload if extraction exceeds it.
+- The browser must first call a protected reservation endpoint. That endpoint atomically checks the daily quota, storage budget, project ownership, and one-active-job constraint; creates the `transcription_jobs` row; derives the immutable path `user_id/project_id/job_id/audio`; and only then returns a signed upload token for that exact path.
+- The client may submit a job ID after upload but never a storage path. The server reloads the job, owner, and canonical path from the database, verifies the uploaded object size/type, and only then queues Gemini.
+- Ordinary browser credentials receive no direct list/read/write permission for the processing bucket. Signed upload capability is job-scoped; the protected Vercel executor and cleanup Edge Function read/delete objects with server-only credentials.
+- Keep direct compressed-audio submission as a future simplification only if the Phase 0 spike proves the encoded size, browser encoding support, and deployed Vercel request-body limit. It is not the baseline architecture.
+- Delete temporary audio immediately after the transcription job reaches a terminal state, with scheduled cleanup as a backstop.
 
-### 7.8 Phase 2 acceptance criteria
+### 7.8 Transcription execution and result delivery
+
+The Phase 2 baseline executor is one protected Vercel Node function using Fluid Compute. It is not a detached background task:
+
+1. After the signed audio upload, the browser calls a protected finalize/run endpoint with only the job ID.
+2. The endpoint verifies the session, job/project ownership, canonical object path, object size/type, quota reservation, and `uploaded` state.
+3. In one atomic claim, it changes the job to `processing`, increments `attempt_count`, and records a unique lease owner plus lease expiry. A unique/conditional update prevents two workers from claiming the same job.
+4. The function downloads the temporary audio from private Storage, calls Gemini, validates/normalizes the response, writes the caption result and model metadata, changes the job to `completed`, deletes the audio, and only then returns success.
+5. The HTTP response remains open until the job reaches a terminal state; no work is expected to continue after the response is sent.
+
+Editor result delivery uses polling as the reliable baseline:
+
+- Poll the authenticated job-status endpoint every two seconds while visible, then back off to a maximum of ten seconds. Stop on terminal state and resume polling when the project is reopened.
+- A successful run response may update the UI immediately, but the persisted job/result remains authoritative if the connection drops.
+- Supabase Realtime may be added later as an optimization; polling must remain as the recovery path.
+
+Timeout and retry behavior:
+
+- Set separate provider timeouts below the verified platform limit and persist a sanitized timeout/failure code whenever the function still has time to do so.
+- Supabase Cron runs a database recovery function every five minutes. It finds expired `processing` leases, changes them to `timed_out`, records the attempt, and releases the active-job constraint without deleting the project.
+- Platform termination may prevent the worker from writing its own failure; lease recovery is therefore mandatory.
+- Allow at most one user-initiated retry using the existing uploaded audio when it still exists and has not expired. The retry receives a new lease/attempt but must not reserve or charge the same daily quota twice.
+- After the retry limit or audio expiry, mark the job `failed`, delete any audio, and ask the user to start a new transcription.
+- Never expose raw provider responses, secrets, private object paths, or internal stack traces through the polling endpoint.
+
+### 7.9 Phase 2 acceptance criteria
 
 - A user can correct all caption timings without typing numeric timestamps.
 - Drag, resize, zoom, scroll, and playhead movement remain smooth on the four-minute maximum fixture.
 - Undo and redo restore exact caption text and timing.
 - No edit produces negative, zero-length, out-of-range, or accidental overlapping captions.
+- Provider responses, SRT imports, splits, and regrouping cannot create cues shorter than 300 ms; auto-generated cues target 600 ms or merge with a neighbor.
 - Preview timing and exported MP4 timing match within one output video frame.
 - Existing Phase 1 transcription, safe zone, SRT, and MP4 capabilities still pass regression tests.
 - Signed-out users cannot open the editor or call the Gemini route, and authenticated users are rate/quota limited.
+- No signed audio upload URL is issued until quota and the one-active-job rule are reserved atomically.
+- User A cannot reserve, finalize, transcribe, read, or delete a job or audio object belonging to User B, even by submitting User B's job ID or object path.
 - Unicode and approved Legacy/FM SRT fixtures import without silent text loss.
 - Unsupported HEVC or audio-codec fixtures are rejected before editing with an actionable explanation.
+- The deployed four-minute execution spike satisfies the 240-second p95 gate before the Vercel executor is accepted.
+- Closing/reloading the editor during processing recovers status/result through polling, an expired lease becomes `timed_out` within the five-minute recovery interval, and a retry cannot double-charge quota or execute twice.
 
 ## 8. Phase 3 — styles, display effects, transitions, and positioning
 
@@ -225,8 +290,10 @@ Separate the four reference sub-tabs so their meanings are not conflated:
 
 - `Templates`: complete curated combinations of typography, highlight behavior, background, position, word grouping, and transition.
 - `Styles`: manual visual controls for fill, outline, shadow, box/pill, spacing, and per-cue overrides.
-- `Fonts`: Sinhala-safe font family, weight, italic support, fallback, and preview selection.
-- `Presets`: user/team-saved configurations created from the current settings. Built-in templates remain immutable; presets are named, duplicable, and deletable by their owner.
+- `Fonts`: separate Sinhala and Latin font selectors, with Unicode/legacy encoding labels, verified coverage, weight/italic support, fallback behavior, and preview selection.
+- `Presets`: user-saved configurations created from the current settings. Built-in templates remain immutable; presets are named, duplicable, and deletable by their owner.
+
+Phase 3 adds the `caption_presets` migration before this tab ships. Each row is user-owned and stores a name plus versioned preset document; no team-sharing model is implied.
 
 Store global settings plus optional per-cue overrides. Selecting a template copies its values into the editable project configuration rather than modifying the shared template.
 
@@ -239,18 +306,35 @@ Start with a small curated set inspired by the reference screenshots:
 - Gold block.
 - Cursive mixed-language style, only if the chosen fonts fully support Sinhala glyphs.
 
-Every preset must define fallbacks for unsupported Sinhala weights or glyphs.
+Every preset must define fallbacks for unsupported Sinhala weights or glyphs. A legacy-font fallback is never applied silently because a different design in the middle of a word is visible.
+
+The font catalog is data-driven. Every bundled entry records `id`, display name, normalized asset path, SHA-256 file hash, proposed design family, `encoding` (`unicode`, `fm`, or `latin`), supported weights/styles, key-level coverage, verification status, fallback ID, exclusion reason where applicable, and the recorded licensing status. File hashes identify exact binaries and cache entries; design families group duplicate or renamed designs in the picker.
+
+The initial catalog policy is:
+
+- `FMAbhaya`: `encoding: "fm"`; the only legacy Sinhala font allowed to ship initially. Its consonants, independent vowels, vowel signs/kombuva forms, rakaransaya, yansaya, reph, conjuncts, and hard cases are verified against Word and a Unicode reference.
+- `FMMalithi`: `encoding: "fm"`; QA-only. Record consonant coverage as verified, but do not expose it to production users until vowel-sign, conjunct, and hard-case visual checks pass.
+- Other FM/4u/NPW files: hidden/QA-only until their individual coverage matrix and visual checks pass. Do not infer verification from a matching name or apparent shared layout.
+- `Inter`: bundled `encoding: "latin"` companion and default for English, digits, and punctuation. Verify the shipped weights plus digit/punctuation coverage and compare weight and x-height with FMAbhaya before release. Poppins may be evaluated later as an optional brand alternative.
+
+The inventory currently contains 57 font files and 49 distinct SHA-256 binaries. The previously estimated 38 visual design families is a proposed grouping pending team approval, not a verified count, and the test-page picker contains only 29 fonts; none of those counts implies coverage approval.
 
 ### 8.2 Text controls
 
-- Font family with a Sinhala-safe allowlist.
+- Font family with a Sinhala-safe allowlist and visible Unicode/legacy status.
 - Font size, weight, italic where supported, letter spacing, line height, and alignment.
 - Text fill, outline color and width, shadow color/blur/offset.
 - Background box or pill with color, opacity, padding, and corner radius.
 - Maximum line width and line wrapping.
 - Global apply and per-caption override/reset.
 
-Do not allow arbitrary remote font URLs. Fonts used by export must be bundled or loaded and verified before rendering begins.
+Do not allow arbitrary remote font URLs. Load bundled files by asset URL through the `FontFace` API on first selection and cache the load promise/result by font ID plus file hash. Never rely on an installed-font family name, and never preload the full legacy library. Preview and export remain unavailable for that font until loading succeeds; a load failure keeps Unicode text intact and offers an explicit verified fallback.
+
+Unicode remains the only caption/document/SRT representation. During layout preparation, split each line into script runs: Sinhala runs are converted to FM key codes and drawn with the selected verified FM font, while English, digits, whitespace, and punctuation are measured and drawn with bundled Inter. This is mandatory because FM punctuation keys draw Sinhala glyphs. Wrapping, editing, search, highlighting, timing, undo/redo, persistence, and SRT export continue to operate on Unicode grapheme clusters.
+
+Convert and measure only when caption text or a layout-affecting value changes, never on each video frame. Cache Unicode run boundaries, converted FM runs, measured widths, line breaks, and missing-key results using the caption text, font ID/hash, font size/style, letter spacing, outline metrics, and wrap width as inputs. A font, text, or relevant style change invalidates the affected entry; playback frames only draw the prepared runs.
+
+The converter must preserve and report unsupported input rather than dropping it. The currently unmapped Unicode characters are `ඊ ඌ ඍ ඎ ඏ ඐ ඖ ඕ ඤ ඦ ඬ ඟ`; show a cue-level warning containing the exact characters. Before drawing, compare every required FM key with the selected font's verified coverage. If a key is missing, warn and offer FMAbhaya only when both entries have a coverage-qualified compatible layout; require confirmation before changing the affected run/font.
 
 ### 8.3 Word display and highlighting
 
@@ -295,14 +379,106 @@ Transitions should affect caption graphics only, never the source video frames.
 
 - Sinhala, English, and mixed lines render without broken shaping or split characters.
 - Every style, highlight, position, and transition looks equivalent in preview and MP4 export.
-- Changing word grouping does not alter transcript content or word timing.
+- Changing word grouping never changes transcript token order or text. Provider/manual word timestamps remain unchanged; approximate word timestamps are intentionally recalculated inside the new cue boundaries and remain labeled `approximate`.
 - Global styles and per-caption overrides can be reset predictably.
 - Safe-zone warnings work at 9:16, 1:1, and 16:9 output ratios.
 - Approximate timing is visibly identified, and active-word color plus box highlighting match between preview and export.
 
+## 8A. Phase 3A — FM/4u legacy Sinhala font support
+
+This phase extends Phase 3 after the Unicode renderer and preview/export parity are stable. It does not change the canonical caption format: legacy conversion is an output adapter for canvas drawing and an explicit import tool only.
+
+### 8A.1 Scope and invariants
+
+- Port the tested mapping behavior from `fm_font_test.html`, keeping the `CONS`, `IND`, `SIGN`, and `PRE` tables as one reviewed source of truth for `uni2fm()`/`fm2uni()` behavior.
+- Keep Unicode in editor state, database documents, autosave, history, wrapping, highlighting, search, copy, and SRT export. Never persist converted FM key strings as caption text.
+- Produce cached render runs containing the original Unicode span, script/encoding, drawing text, font ID/hash, width, and any unmapped or uncovered keys.
+- Draw Sinhala runs with the selected FM font and all Latin, digit, and punctuation runs with bundled Inter. Preserve visual ordering and grapheme boundaries in mixed Sinhala/English lines.
+- Surface every unsupported Unicode character and every missing font key. Never silently drop, replace, auto-convert, or auto-fallback content.
+
+### 8A.2 Converter and renderer tasks
+
+1. Extract the verified mapping tables and conversion rules into a pure, versioned converter module with deterministic Unicode input/output and structured warnings.
+2. Normalize Sinhala grapheme sequences before conversion without altering the stored user text; document any canonical-equivalence behavior.
+3. Split mixed captions into Sinhala and non-Sinhala runs before FM conversion. Keep punctuation with the Inter run even when it touches Sinhala text.
+4. Prepare line wrapping and active-word geometry from Unicode grapheme data, then associate the cached FM/Inter drawing runs with those positions.
+5. Keep plain overlay marks as the default. Add a pre-joined key only after a Word/Unicode-reference visual comparison proves that overlay marks overlap or render incorrectly. Track each approved exception in the mapping data; examples requiring review include `ï = ම්`, `õ = ව්`, `ú = වි`, `ñ = මි`, `Í = රී`, `Ó = ථි`, and `Ü = ට්`.
+6. Share the same prepared-run model between live preview and export so the two paths cannot choose different mappings, fonts, line breaks, or fallbacks.
+
+### 8A.3 Font inventory and coverage matrix
+
+- Generate an inventory row for every bundled file containing normalized path, SHA-256 hash, proposed design family, encoding, and licensing record. Exact duplicate hashes share one binary/cache entry but retain aliases only when the product needs them.
+- Treat the 38-design estimate as proposed pending team approval. The 57 files, 49 distinct hashes, 38 proposed designs, and 29 test-picker entries describe different things and must remain separate in reports.
+- Record coverage at the actual FM key level and summarize it by consonants, independent vowels, vowel signs/kombuva, rakaransaya/yansaya/reph, conjuncts, hard cases, digits, and punctuation.
+- Mark FMAbhaya production-approved only while its recorded file hash matches the fully verified binary. It is the initial shipping font and the only initial missing-key fallback.
+- Keep FMMalithi QA-only: consonants and a paste flow have evidence, but vowel signs, conjuncts, and hard cases still require visual approval.
+- Keep every other FM/4u/NPW font hidden until its exact binary passes the full visual matrix. Apparent shared key layouts and renamed copies are useful for grouping, not proof of glyph coverage.
+- Exclude Araliya Spot, Warp, Shatter, Madu Cactus, `ice`, the known incomplete Anurada/Gayani/MANEL/Nadeesha/Ananda UltraBold binaries, and any other font that fails coverage. A later exact binary may be reconsidered only through the complete QA gate.
+
+### 8A.4 Loading, caching, and latency budget
+
+- Bundle approved files with the application and load a font on first selection through `FontFace`; cache its promise and loaded face by catalog ID plus SHA-256. Do not probe installed fonts and do not preload all files.
+- Show a deterministic loading/error state. Do not render or export a frame under the wrong font while a requested face is pending.
+- Run conversion and width measurement once per caption/layout change and cache the result. Playback and scrubbing reuse prepared runs rather than running conversion or `measureText()` per frame.
+- Benchmark and report converter time, run splitting, width measurement, cold first-font load, warm cache hit, and cached frame draw separately on the supported desktop/mobile test devices.
+- Performance gates: conversion plus measurement p95 is at most 5 ms for the maximum supported caption; cached legacy rendering adds at most 10% of one frame interval; and total canvas work remains at most 80% of the frame interval (about 26.7 ms at 30 fps). Cold font load is reported separately because it depends on device/storage, but it must not freeze playback and must complete or fail visibly before export.
+- Lazy loading keeps the initial JavaScript/font transfer unchanged except for catalog metadata; production assets include only fonts approved to ship.
+
+### 8A.5 Paste and import behavior
+
+Implement the §7.6 confirmation flow using the same catalog and `fm2uni()` mapping:
+
+- Clipboard HTML with a recognized legacy font name/hash may classify and convert only the matching runs; show the proposed Unicode result before commit.
+- Plain ASCII is never converted silently. Present per-word `FM`/`English` guesses, allow every guess to be toggled, and require explicit confirmation. Treat the prototype heuristic only as a starting point; cases such as capitalized `Pkao` are known false-English guesses.
+- Imported SRT requires an explicit `Unicode` or `Legacy/FM` choice and preview. Record the selected source font/version when legacy conversion is chosen.
+- Preserve the original imported/pasted payload and the user's classification decisions until the edit is accepted or cancelled so conversion can be audited or retried.
+
+### 8A.6 Dependencies and release gates
+
+- Phase 3 Unicode layout, grapheme-safe wrapping/highlighting, and shared preview/export renderer must pass before integrating legacy drawing.
+- The font inventory and per-binary coverage matrix must exist before any legacy font is exposed in production.
+- Team permission to bundle the font files is recorded as confirmed on 2026-10-03. Preserve that written confirmation and the exact approved hashes in the release record; a changed or newly added binary requires a new permission/coverage record.
+- FMAbhaya's exact binary and bundled Inter must pass cold-load, coverage, mixed-run, golden-frame, preview/export, and performance gates before initial shipping.
+- FMMalithi and all additional designs remain QA-only regardless of filename until their exact binaries pass the full matrix.
+
+### 8A.7 Risks and mitigations
+
+- **Wrong glyph despite round-trip success:** self-consistent mappings can still be visually wrong. Require Word and Unicode-reference comparison for every set and golden sentence.
+- **Mixed-font visual discontinuity:** Inter or FMAbhaya fallback can differ in weight/x-height. Verify pairings and warn before fallback; never change fonts silently.
+- **Overlapping marks:** test `ණි`, `රු`, `ඩි`, and every consonant-plus-mark combination; add only visually justified pre-joined exceptions.
+- **Duplicate/corrupt font metadata:** identify binaries by hash and use curated catalog names rather than embedded or installed family names.
+- **False legacy detection:** keep guesses reversible and require explicit user confirmation.
+- **Frame-time regression:** cache conversion/layout work outside the playback loop and enforce the measured p95 budgets above.
+
+### 8A.8 Acceptance criteria
+
+- FMAbhaya renders all approved test sets and ten golden Unicode sentences equivalently to the team-approved Word/Unicode references in preview and exported frames.
+- Mixed Sinhala/English/digit/punctuation captions use FMAbhaya plus Inter runs with correct order, wrapping, alignment, highlighting, and no Sinhala substitution for Latin punctuation.
+- Editing, persistence, undo/redo, wrapping, highlighting, copy, and SRT export contain the original Unicode text; no FM key strings leak into stored/exported captions.
+- Every character without a verified mapping and every key absent from font coverage creates a visible, actionable warning and remains present in the Unicode caption.
+- FMAbhaya fallback is offered only for coverage-qualified fonts and only after a warning; it is never automatic. FMMalithi and unverified fonts cannot be selected in production.
+- Fonts load only on first use from bundled assets, cache by ID/hash, and never depend on installed names. Loading/error state prevents incorrect preview/export.
+- Converter/layout and cached drawing meet the §8A.4 latency gates, with the benchmark report committed alongside the implementation evidence.
+- Paste/import never silently converts ambiguous ASCII and requires the §7.6 preview-confirm flow.
+
+### 8A.9 Out of scope
+
+- Storing FM/4u/NPW key strings in project documents or exporting them in SRT.
+- Claiming automatic, certain detection of plain-ASCII Sinhala.
+- Shipping all 57 files, all 49 binaries, or all 38 proposed design families in the first release.
+- Shipping FMMalithi before its remaining visual QA, or repairing incomplete/decorative/corrupt font files.
+- Silent glyph substitution, silent FMAbhaya fallback, or use of locally installed fonts.
+- Creating a general-purpose legacy-font editor or guaranteeing compatibility with unknown legacy layouts.
+
+### 8A.10 Open questions
+
+1. Does the team approve the proposed 38 design-family grouping and the user-facing family names after hashes/visual duplicates are reviewed?
+2. After FMAbhaya ships, which non-decorative families should be prioritized after FMMalithi for full visual verification?
+3. Should Poppins later be added as an optional branded Latin companion, or should Inter remain the sole Latin font for the first release?
+
 ## 9. Phase 4 — transcription hardening and secure processing
 
-- Replace client-side Gemini requests with an authenticated server endpoint.
+- Harden the authenticated Vercel finalize/run executor introduced in Phase 2; do not create a second processor or rely on work continuing after an HTTP response.
 - Validate MIME type, duration, file size, and ownership before processing.
 - Add explicit timeout, cancellation, retry, quota, and structured error handling.
 - Redesign the per-caption alternative-reading experiment before carrying it forward. Send the target cue plus at least two seconds of surrounding audio on each side where available, adjacent transcript context, and the glossary. Never auto-replace text; show alternatives as uncertain suggestions.
@@ -315,13 +491,15 @@ Transitions should affect caption graphics only, never the source video frames.
 
 Transcription release gate:
 
+- Require the deployed Phase 0 execution spike to pass: every four-minute run completes, Vercel Function p95 is no more than 240 seconds under the verified 300-second Fluid Compute ceiling, and no run loses its terminal database state.
 - Compare five independent runs against a human-approved mixed Sinhala/English ground-truth transcript.
 - Normalize whitespace and Unicode consistently, then report character error rate (CER), word error rate (WER), and exact spelling accuracy for glossary/brand terms.
+- Align normalized generated cues to the human-approved cues and score start and end boundaries separately from text. At least 95% of matched boundaries must be within `±150 ms`, and no caption may end more than 150 ms before its human-marked end on the golden fixture. Report unmatched, merged, and split cues rather than dropping them from the timing score.
 - Initial acceptance threshold: median normalized CER no greater than 15%, worst-run CER no greater than 25%, and 100% exact match for the fixture's required glossary terms.
-- Store all five scores and model/settings metadata. A single unusually good run is not release evidence.
+- Store all five text/timing scores and model/settings metadata. A single unusually good run is not release evidence.
 - If the threshold is not met, keep transcription labeled as draft and require manual review; do not weaken the score silently.
 
-The exact Gemini upload mechanism must be selected after a production spike measures Vercel request limits, execution time, and the size of extracted four-minute audio. Large media should use direct private storage upload rather than passing through a normal server-action body.
+The production path uses direct private upload of extracted audio rather than passing the source video or a large request body through a normal Vercel action. Phase 0 must confirm actual extracted-audio size and end-to-end processing time before release.
 
 ## 10. Phase 5 — complete account experience, projects, and storage
 
@@ -336,7 +514,7 @@ Extend the minimum Phase 2 access gate into a complete account experience with:
 - Redirect to the projects dashboard after a verified session is established.
 - Sign-out from the application header.
 
-Public sign-up should be disabled for an internal Cosmetics.lk tool unless self-registration is explicitly required. Accounts can initially be invited or created by an administrator.
+Public sign-up should be disabled for an internal Cosmetics.lk tool unless self-registration is explicitly required. For the MVP, the named administrator creates/invites users, disables access, and initiates password recovery from the Supabase Dashboard using a documented checklist. An in-app administrator console is explicitly out of scope.
 
 ### 10.2 Session implementation
 
@@ -351,21 +529,24 @@ Public sign-up should be disabled for an internal Cosmetics.lk tool unless self-
 Match the useful behavior shown in the reference:
 
 - New Project card.
-- Upload dialog with video preview, detected resolution, duration, file validation, and editable project name.
+- Local-video selection dialog with preview, detected resolution, duration, codec validation, source fingerprint, and editable project name. Clearly state that the original video is not uploaded.
 - Project cards with thumbnail, title, modified time, duration, and status.
 - Open, rename, duplicate, and delete actions.
 - Confirmation before deletion and clear behavior for deleting associated storage objects.
 - Autosave indicator inside the editor.
-- Media state on every card: `Available`, `Expires soon`, or `Source expired — re-upload to continue preview/export`.
+- Source state on every card: `Local source attached` for the current browser session or `Select original video to preview/export`. Temporary cloud media may separately show `Processing`, `Expires soon`, or `Expired`.
 
 Credits and billing are out of scope for the internal MVP.
 
 ### 10.4 Data model
 
-Use a small ownership-based model:
+Complete the ownership-based model begun in Phase 2:
 
 - `profiles`: one row per authenticated user for display information only.
-- `projects`: owner ID, title, source metadata, private storage path, caption/style document as `jsonb`, document version, timestamps, and processing status.
+- `projects`: owner ID, title, source fingerprint and technical metadata, caption/style document as `jsonb`, document version, timestamps, and processing status. It must not contain a cloud source-video path.
+- `user_usage_daily`: owner ID plus UTC date, reserved/completed transcription counts, reserved/completed audio bytes, and timestamps. Quota mutations are server-only and atomic.
+- `transcription_jobs`: job ID, owner/project foreign keys, canonical audio path and byte counts, state, selected model, attempt count, lease owner/expiry, error code, expiry, result reference, and lifecycle timestamps. Users may read their own sanitized status/result; only trusted server code may reserve quota, claim leases, or mutate job state.
+- `caption_presets`: owner ID, name, versioned preset document, and timestamps. Preset names are unique per user, and RLS restricts every operation to the owner.
 - `project_exports`: project ID, owner ID, output path, format, status, failure message, and timestamps, only if exported files are retained.
 
 For videos under four minutes, storing the editable caption document as versioned `jsonb` keeps autosave atomic and avoids hundreds of small row updates. Add optimistic concurrency using the document version so an old browser tab cannot silently overwrite newer edits.
@@ -377,12 +558,15 @@ Database requirements:
 - Give authenticated users access only to rows where the indexed `user_id` matches `(select auth.uid())`.
 - Give update policies both `USING` and `WITH CHECK` ownership predicates.
 - Index every foreign key and every ownership/filter column used by policies.
+- Add the partial unique/indexing strategy required for one active transcription job per user and fast expiry cleanup.
+- Keep quota counters and privileged job transitions inaccessible to direct browser writes even when users may read their own job state.
 - Use migrations committed to the repository and test both permitted and forbidden access.
 
 ### 10.5 Storage
 
-- Use a private source-video bucket, organized by `user_id/project_id/...`.
-- Use a separate private exports bucket if rendered files are retained.
+- Do not create a source-video bucket. Source video bytes remain on the user's device and are used directly for preview and client-side export.
+- Use a private temporary-processing bucket only for extracted audio and short-lived derived assets, organized by `user_id/project_id/job_id/...`.
+- Use a separate private exports bucket only if optional cloud retention of rendered files is later enabled; normal client-side downloads do not enter Supabase Storage.
 - Enforce ownership with Storage RLS for select, insert, update, and delete as required.
 - Remember that overwrite/upsert requires select and update permissions in addition to insert.
 - Use the Storage API to create and delete objects; do not mutate storage metadata tables directly.
@@ -390,21 +574,26 @@ Database requirements:
 
 Storage-capacity controls:
 
-- Keep the upload limit configurable and initially cap each source file at 250 MB in addition to the four-minute limit.
-- Record object size in the project row and track active source/export bytes before issuing an upload.
-- Configure an application storage budget below the provider quota, warn administrators at 80%, and block new uploads before the reserved budget is exhausted. Do not assume the provider dashboard will prevent a failed user workflow gracefully.
-- Upload directly to private Storage rather than proxying large video bodies through a normal Vercel request.
+- Source videos have no Supabase upload cap because they are never uploaded. Browser compatibility, the four-minute duration rule, and measured local memory limits still apply.
+- Cap temporary extracted-audio objects below 50 MB; the expected four-minute PCM fixture is approximately 7.7 MB.
+- Record every temporary object size and track active processing/export bytes before issuing an upload.
+- Configure an application storage budget below the provider quota, block reservations before the budget is exhausted, and send an email alert at 80% to addresses configured in a server-only `ADMIN_ALERT_EMAILS` setting through the selected transactional-email provider. Deduplicate alerts until usage falls below the recovery threshold.
+- Upload extracted audio directly to private Storage rather than proxying it or the source video through a normal Vercel request.
 - Treat provider free-tier capacity and idle-pausing behavior as development constraints, not a production availability guarantee; reassess the plan before production launch.
 
 ### 10.6 Three-day media retention
 
-- Source videos, generated thumbnails, extracted audio, and retained exported videos expire 72 hours after their respective upload/export completion times.
+- Source videos are never stored in Supabase and therefore have no server-side retention event. On reopen, CaptionDeck first restores the IndexedDB file handle and requests permission; the user uses the picker only when that handle is missing, denied, moved, or unsupported.
+- Temporary extracted audio is deleted immediately after transcription succeeds, fails, or is cancelled. Set abandoned-job/object expiry to 23 hours after reservation and run cleanup hourly, producing a nominal maximum lifetime of 24 hours. Alert operators if an object crosses 24 hours rather than claiming the guarantee when the scheduler is unhealthy.
+- Generated thumbnails and optional cloud-retained exports expire 72 hours after creation. A normal client-side downloaded export is not stored by CaptionDeck.
 - Caption text, word/cue timing, styles, project metadata, transcription provenance, and audit data remain until the user deletes the project.
-- A server-owned cleanup job runs at least once daily. It finds expired objects, deletes them through the Storage API, records completion/failure, clears object paths, and changes the project media state to `expired`.
-- The cleanup job uses a server-only privileged credential, is idempotent, retries failed deletions, and emits an operational alert after repeated failure. Browser clients never receive this credential.
-- Show the exact expiry time after upload and an `Expires soon` warning during the final 24 hours.
-- After expiry, keep the project and captions visible but disable preview, retranscription, and MP4 export until the user re-uploads the source.
-- Re-upload must pass the normal codec/size checks. Compare duration, dimensions, and a stored source fingerprint; warn before attaching a materially different video to existing timings.
+- Supabase Cron/`pg_cron`, not Vercel Cron, schedules cleanup hourly. It invokes a small secured Supabase Edge Function through `pg_net`; endpoint credentials are stored in Supabase Vault rather than embedded in migration SQL.
+- The cleanup Edge Function processes a bounded batch within the Supabase free-function limit, deletes objects through the Storage API, records completion/failure, releases reserved quota as appropriate, clears object paths, and changes media/job state to `expired`. It persists a cursor and lets the next hourly run continue when more rows remain.
+- The cleanup function uses a server-only privileged credential, is idempotent, retries failed deletions, and emits an operational alert after repeated failure. Browser clients never receive this credential.
+- A separate lightweight database recovery function runs through Supabase Cron every five minutes to expire stale processing leases; it does not call Gemini or perform long-running media work.
+- Show the exact expiry time for any retained thumbnail/export and an `Expires soon` warning during the final 24 hours.
+- Reopening a project keeps captions and styles visible but disables preview, retranscription, and MP4 export until the user selects the original local source.
+- A restored or newly selected file must pass normal codec/duration checks and compare duration, dimensions, and the stored source fingerprint. Reject a different video by default; require an explicit replace-source workflow to attach it and revalidate timings.
 - Project deletion removes the retained caption document and any remaining media. Media expiry alone does not delete captions.
 
 ### 10.7 Phase 5 acceptance criteria
@@ -412,10 +601,11 @@ Storage-capacity controls:
 - Signed-out users cannot access project/editor routes or private media.
 - User A cannot list, read, modify, export, or delete User B's projects or objects, including through direct API calls.
 - Refreshing the browser preserves the authenticated session and latest saved edit.
+- When Chrome retains the IndexedDB file handle, reopening requests file permission and reconnects the matching local source; denied/missing handles fall back to the picker without losing captions.
 - Two tabs editing an old and new document cannot silently overwrite each other.
 - Account, RLS, and Storage-policy tests cover positive and negative cases.
-- A retention test advances media beyond 72 hours, runs cleanup twice, and proves media is gone, captions remain, re-upload is requested, and repeated cleanup is harmless.
-- Capacity tests reject an oversized file and a valid file that would exceed the configured storage budget before upload begins.
+- A retention test uses the actual Supabase Cron schedules and proves terminal transcription removes temporary audio, hourly cleanup removes a 23-hour-expired abandoned object by the 24-hour SLO under a healthy scheduler, stale leases are recovered within the five-minute interval, overdue objects trigger the admin email path, 72-hour derived media is removed, captions remain, and repeated cleanup is harmless.
+- Capacity tests reject extracted audio at or above the configured sub-50-MB ceiling and a valid temporary object that would exceed the application storage budget before upload begins.
 
 ## 11. Phase 6 — production export and Vercel deployment
 
@@ -424,8 +614,9 @@ Storage-capacity controls:
 - Add export progress, cancellation, failure recovery, and download retry.
 - Verify video codec, audio codec, rotation metadata, dimensions, frame rate, and duration.
 - Deploy preview and production environments separately.
+- Do not treat Vercel Hobby as the production commercial hosting plan. Before launch, select a Vercel plan whose terms and verified function duration cover Cosmetics.lk's use, or deploy the same executor to an approved external worker platform.
 - Configure environment variables only in the correct Vercel environment.
-- Add security headers, error monitoring, request limits, rate limits for transcription, and retention rules for source/export media.
+- Add security headers, error monitoring, request limits, transcription rate limits, and retention rules for temporary audio/derived media.
 - Run a pre-release smoke test using a mixed Sinhala/English fixture on desktop and mobile browsers.
 
 ## 12. Testing strategy
@@ -433,30 +624,51 @@ Storage-capacity controls:
 ### Unit tests
 
 - Caption split, merge, grouping, wrapping, and SRT parsing/serialization.
-- Legacy/FM-to-Unicode conversion with approved mapping and unmapped-character reporting.
+- Cue-duration normalization: reject manual durations below 300 ms and merge auto-generated/regrouped cues that cannot meet the 600 ms target.
+- Legacy/FM-to-Unicode and Unicode-to-FM conversion against the reviewed `CONS`, `IND`, `SIGN`, and approved `PRE` mappings; verify ordering, normalization, preservation, and structured warnings for `ඊ ඌ ඍ ඎ ඏ ඐ ඖ ඕ ඤ ඦ ඬ ඟ`.
+- Mixed-script run splitting keeps English, digits, whitespace, and punctuation in Inter runs while preserving Unicode grapheme and word boundaries.
+- Font coverage lookup reports every required-but-absent key, never drops input, and offers only a coverage-qualified explicit fallback.
+- Legacy render-cache keys and invalidation cover text, font ID/hash, size/style, spacing, outline metrics, and wrap width; repeated playback frames do not reconvert or remeasure unchanged captions.
 - Timeline snapping and collision rules.
 - Undo/redo command history.
 - Style inheritance and override reset.
 - Word highlight selection at boundary timestamps.
 - Transition progress calculations.
+- Versioned sampled-source fingerprint generation for small and large fixtures.
+- Transcription-job state transitions, quota reservation/release, active-job uniqueness, and alert deduplication.
 
 ### Integration tests
 
-- Upload to transcription to editable document.
+- Local source selection to temporary-audio upload to transcription to editable document, including terminal-state audio deletion.
 - Signed-out and over-quota transcription requests are rejected before Gemini is called.
+- Quota/storage reservation occurs before a signed upload token is issued; simultaneous reservation attempts leave one active job and consistent counters.
+- User A submitting User B's job ID or audio path cannot finalize, transcribe, read, or delete User B's object.
+- The editor reloads during `processing`, resumes authenticated polling, and receives the persisted result without starting a second Gemini call.
+- Forced provider timeout, Vercel termination simulation, stale lease, retry, and retry exhaustion all reach the specified state without double quota charging.
+- Actual Supabase Cron jobs invoke five-minute lease recovery and hourly bounded cleanup; forced failure appears in job history, alerts, and succeeds on retry.
+- Chrome file-handle reopen covers granted, prompt, denied, moved-file, changed-file, and picker-fallback paths.
 - Autosave with optimistic concurrency.
 - Login, logout, reset, and protected-route behavior.
 - Project and Storage RLS ownership isolation.
 - Preview renderer and export renderer using the same project document.
+- Bundled `FontFace` loading is lazy, deduplicated by font ID/hash, handles cold success/failure and warm cache reuse, and blocks export until the selected face and prepared runs are ready.
+- Clipboard HTML converts only recognized FM font runs after preview; plain ASCII presents editable per-word guesses and cannot commit without confirmation, including a `Pkao` false-English fixture.
+- Legacy SRT import requires an explicit source type/font, preserves the original payload through confirmation, and stores only accepted Unicode captions.
+- FMAbhaya missing-key fallback is warning-driven and confirmed; FMMalithi and all unverified catalog entries remain unavailable in production.
 
 ### Visual and media regression tests
 
 - Golden frames for Sinhala, English, mixed text, outlines, pills, highlighted words, positions, and each transition.
+- FMAbhaya golden frames use the ten team-approved Unicode-column sentences in `fm_font_test.html` as source. Never use its generated FM-column strings as truth because some contain missing or misordered keys.
+- For each candidate binary, visually compare the `ALL consonants`, `ALL vowels`, `ALL vowel signs`, `ALL conjuncts`, and `Hard cases` sets with a Unicode reference and the approved Word output. The converter round-trip test proves only self-consistency and cannot approve a glyph mapping.
+- Inspect `ණි`, `රු`, `ඩි`, and every consonant-plus-mark combination for overlap. Approve a pre-joined form only when a recorded visual comparison shows the overlay form fails.
+- Compare identical timestamps from preview and export for FMAbhaya plus Inter mixed runs, wrapping, highlighting, outlines, fallback warnings, and 9:16, 1:1, and 16:9 layouts.
 - Export frame comparisons at selected timestamps.
 - Audio preservation and A/V duration checks.
 - Test 9:16, 1:1, and 16:9 videos, including rotated phone footage.
 - Codec fixtures for H.264/AAC MP4, HEVC `.mov`, WebM, incompatible MP4 audio, silent video, and corrupted/truncated input.
 - Five-run transcription scoring against the approved ground truth with CER, WER, and glossary-term accuracy.
+- Five-run cue-boundary scoring against human-marked starts/ends, including the `±150 ms` threshold, early-end failures, and unmatched/split/merged cues.
 
 ### Performance tests
 
@@ -464,22 +676,27 @@ Storage-capacity controls:
 - Maximum expected caption and word counts.
 - Timeline drag responsiveness and waveform generation time.
 - Peak browser memory during transcription preparation and MP4 export.
+- Legacy-font benchmarks report conversion, run splitting, width measurement, cold first-font load, warm cache hit, and cached-frame drawing separately. Enforce conversion-plus-measurement p95 at or below 5 ms, cached legacy overhead at or below 10% of a frame interval, and total canvas work at or below 80% of the interval on supported devices.
+- Deployed Vercel executor duration for five four-minute fixtures, including Storage download, Gemini latency, parsing, and persistence; enforce the 240-second p95 gate.
 
 ## 13. Phase 2 implementation sequence
 
 The next coding work should be delivered in this order:
 
 1. Scaffold Next.js and port the existing player/canvas/export behavior without feature changes.
-2. Add the minimum login/session gate and server-side authorization tests.
-3. Move transcription behind the protected, rate-limited server route and remove every browser secret.
-4. Add upload codec, duration, size, and export-compatibility preflight.
-5. Introduce the versioned caption-cue document with approximate word timing as the explicit default.
-6. Add reducer/command-based editing with undo and redo.
-7. Build the timeline ruler, playhead, word-group cue selection, zoom, and scrolling.
-8. Add cue move/resize, snapping, nudging, split, merge, duplicate, and delete.
-9. Add Unicode and preview-confirmed Legacy/FM SRT import.
-10. Generate and render waveform peaks in a worker.
-11. Run Phase 1 regression tests and all Phase 2 acceptance tests.
+2. Provision the development Supabase project, establish the migration workflow, and create the Phase 2 ownership/quota/job schema plus private processing bucket.
+3. Run the deployed platform spike: prove Supabase Cron can invoke hourly cleanup and five-minute lease recovery, then prove the Vercel Fluid Compute executor meets the 240-second p95 gate. Stop before processor implementation if either gate fails and select the documented external/paid fallback.
+4. Add the real Supabase login/session gate, dashboard-based account procedure, RLS, and server-side authorization tests.
+5. Implement atomic job/quota reservation and issue signed upload tokens only for server-derived paths.
+6. Implement the protected Vercel finalize/run executor, lease recovery, retry rules, polling status endpoint, and browser-secret removal.
+7. Add local-source codec, duration, browser-decode, sampled fingerprint, persistent Chrome file handle, extracted-audio size, and export-compatibility preflight.
+8. Introduce the versioned caption-cue document with approximate word timing as the explicit default.
+9. Add reducer/command-based editing with undo and redo.
+10. Build the timeline ruler, playhead, word-group cue selection, zoom, and scrolling.
+11. Add cue move/resize, snapping, nudging, split, merge, duplicate, and delete.
+12. Add Unicode and preview-confirmed Legacy/FM SRT import.
+13. Generate and render waveform peaks in a worker.
+14. Run Phase 1 regression tests and all Phase 2 acceptance tests, including tenant-isolation, quota-race, executor timeout/recovery, polling, actual Cron cleanup, and cue-boundary timing gates.
 
 Phase 3 should begin only after preview/export timing parity and timeline undo/redo are verified.
 
@@ -490,23 +707,30 @@ A phase is complete only when:
 - Its functionality is implemented in the production application, not only in a spike.
 - Automated checks and the phase-specific acceptance criteria pass.
 - Preview and exported media are compared where rendering is involved.
+- Caption text remains Unicode through editing, storage, history, wrapping, highlighting, copy, and SRT export; legacy key strings exist only in transient prepared draw runs.
+- Every shipping legacy-font binary has a recorded hash, approved design-family entry, licensing record, complete visual coverage matrix, golden-frame evidence, and preview/export parity. The initial release exposes only FMAbhaya; FMMalithi remains QA-only until its remaining sets pass.
+- Legacy conversion/layout caches and lazy font loading pass their performance/error-state gates, and unsupported mappings or font keys are always visible and actionable rather than silently lost or substituted.
 - Security boundaries are tested with denied cases, not only successful cases.
 - Documentation and environment-variable examples are updated without real secrets.
 - No real API key, access token, service-role key, or private media URL is committed or shipped to the browser.
 
-## 15. Issues.md reconciliation checklist
+## 15. Previous Issues.md reconciliation checklist
 
-- Authentication order: covered by Sections 4, 7.1, 7.2, 7.8, and 13. Login/session enforcement now precedes the Gemini server route.
-- Missing reliable word timing: covered by Sections 3, 7.3, 8.3, and 9. Proportional approximate timing is the default and must be labeled.
-- Separate Templates, Styles, Fonts, and Presets tabs: covered by Section 8.1 with distinct ownership and behavior.
-- Active-word box highlight: covered by Section 8.3 with fill, text, opacity, padding, and radius controls.
-- Legacy/FM SRT import decision: included in Sections 7.6 and 12 with explicit selection, preview, versioned mappings, and failure reporting.
-- Unsafe center default: covered by Section 8.5; new projects default to the lower safe zone.
-- Timeline grouping ambiguity: resolved in Sections 7.3 and 7.4; timeline blocks are the rendered word-group cues users edit.
-- Three-day retention ambiguity: covered by Sections 10.3 and 10.6; ephemeral media is deleted after 72 hours while the caption document remains and requires source re-upload.
-- Free-tier storage pressure and large uploads: covered by Sections 7.7, 10.5, and 10.7 with size, capacity, direct-upload, and retention controls.
-- HEVC/MOV and incompatible audio: covered by Sections 5, 7.7, and 12 with real decode/export preflight and clear rejection.
-- Unstable alternative readings: covered by Section 9; the experiment uses surrounding context, never auto-replaces, and ships only if measured improvement is demonstrated.
-- Variable transcription and missing ground truth: covered by Sections 5, 9, and 12 with a human-approved transcript, five-run CER/WER measurement, glossary accuracy, and explicit thresholds.
+- Supabase deferred despite Phase 2 dependencies: resolved by Sections 7.1, 7.2, and 13. A real development Supabase project, migrations, Auth, minimum ownership schema, quota/job records, RLS, and the processing bucket are required in Phase 2; the development-only auth adapter was removed.
+- Missing quota, transcription-job, and saved-preset tables plus obsolete team wording: resolved by Sections 7.2, 8.1, and 10.4. The plan defines `user_usage_daily`, `transcription_jobs`, and `caption_presets`, their ownership/write boundaries and indexes, and presets are user-saved only.
+- Unbounded direct audio upload and cross-user path attack: resolved by Sections 7.2, 7.7, 7.8, 10.4, 10.5, 12, and 13. The server atomically reserves quota/job state before issuing a signed token for a server-derived path; later processing loads the canonical path from the owned job and ignores client-supplied paths.
+- Daily cleanup cannot guarantee 24-hour deletion: resolved by Sections 10.6 and 10.7. Abandoned media expires at 23 hours, cleanup runs hourly, the healthy-scheduler SLO is 24 hours, and overdue objects alert operators.
+- Repeated source picking and undefined fingerprint: resolved by Sections 7.7, 10.7, 12, and 13. Chrome file handles are stored in IndexedDB with permission/fallback behavior, and fingerprint `v1` uses metadata plus first/middle/final sampled hashes rather than a full-file hash.
+- Text-only quality gate misses early caption switching: resolved by Sections 5, 9, 12, and 13. The golden transcript now includes human cue boundaries, five runs score timing separately, at least 95% of boundaries must be within `±150 ms`, and early endings beyond 150 ms fail.
+- Undefined administrator process and alert channel: resolved by Sections 7.2, 10.1, 10.5, and 10.7. The MVP uses a documented Supabase Dashboard account process with a named owner, and storage/cleanup alerts go to configured administrator emails with deduplication.
 
-All unique `Issues.md` items are planned. The duplicated three-day-retention issue is intentionally represented once.
+These previously reconciled safeguards remain in their authoritative plan sections.
+
+## 16. Current Issues.md reconciliation checklist
+
+- Vercel Hobby cannot run hourly cleanup: resolved by Sections 5, 10.6, 10.7, 12, and 13. Cleanup uses Supabase Cron/`pg_cron` to invoke a bounded secured Edge Function hourly, lease recovery runs as a five-minute database job, Vault holds invocation secrets, and actual schedules must pass the Phase 0 spike. Vercel Cron is not used.
+- Undefined Gemini execution and result lifecycle: resolved by Sections 5, 7.2, 7.8, 7.9, 9, 10.4, 12, and 13. A protected Vercel Node Fluid Compute request claims a persisted lease, stays open until terminal state, and stores the result; the editor polls persisted status, Cron recovers killed/expired leases, and retry behavior is bounded and idempotent.
+- Conflicting Vercel/Supabase execution-limit claims: resolved by Sections 5, 7.8, 7.9, 9, 12, and 13. The deployed environment is measured before processor implementation; the Vercel baseline requires every run to finish and p95 no greater than 240 seconds under a verified 300-second ceiling. Failure blocks the baseline and requires a longer-running paid/external worker rather than silently relying on Supabase's 150-second free-function limit.
+- Temporary-bucket workflow complexity: accepted deliberately in Sections 7.7 and 7.8. Reserve, sign, upload, finalize, execute, and poll remain the Phase 2 baseline because they bound large request bodies and enforce ownership/quota before processing; direct compressed submission remains conditional on a later measured spike.
+
+Every unresolved item in the current `Issues.md` is covered. Items listed there as already fixed remain in their authoritative plan sections.
