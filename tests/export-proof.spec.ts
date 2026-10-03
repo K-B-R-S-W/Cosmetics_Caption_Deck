@@ -157,14 +157,14 @@ test("exports MP4 with app font verification, container inspection, and comparat
   if (!fs.existsSync(scratchDir)) fs.mkdirSync(scratchDir, { recursive: true });
   await download.saveAs(downloadPath);
 
-  // 5. Check UI notification banner
+  // 6. Check UI notification banner
   const notice = page.locator(".cd-export-notice");
   await expect(notice).toBeVisible();
   const noticeText = await notice.textContent();
   console.log("Export UI notice:", noticeText);
   expect(noticeText).toContain("Audio: 399 packets copied untouched");
 
-  // 6. Deep Bitstream & Codec Assertions (using mediabunny probe)
+  // 7. Deep Bitstream & Codec Assertions (using mediabunny probe)
   const fileBuffer = fs.readFileSync(downloadPath);
   const input = new Input({
     source: new BufferSource(fileBuffer),
@@ -187,7 +187,7 @@ test("exports MP4 with app font verification, container inspection, and comparat
   expect(duration).toBeGreaterThan(18.0);
   expect(duration).toBeLessThan(19.0);
 
-  // 7. MP4 Container Atom Assertions
+  // 8. MP4 Container Atom Assertions
   const majorBrand = fileBuffer.toString("ascii", 8, 12);
   expect(majorBrand).toBe("isom");
 
@@ -196,7 +196,7 @@ test("exports MP4 with app font verification, container inspection, and comparat
   expect(moovPos).toBeGreaterThan(0);
   expect(mdatPos).toBeGreaterThan(moovPos); // faststart ready: moov placed before mdat
 
-  // 8. Comparative Frame Check in Browser (1.0s with caption vs 7.0s without caption)
+  // 9. Comparative Frame Check in Browser (1.0s with caption vs 7.0s without caption)
   const frameComparison = await page.evaluate(async (blobBase64) => {
     const binary = atob(blobBase64);
     const len = binary.length;

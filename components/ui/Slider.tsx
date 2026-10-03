@@ -89,7 +89,7 @@ export const Slider = React.forwardRef<HTMLInputElement, SliderProps>(
             background: var(--accent);
             cursor: pointer;
             border: 2px solid var(--surface-1);
-            box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+            box-shadow: var(--shadow-sm);
             transition: transform var(--dur-fast) var(--ease-out);
           }
           .cd-slider-input::-moz-range-thumb {
@@ -99,7 +99,7 @@ export const Slider = React.forwardRef<HTMLInputElement, SliderProps>(
             background: var(--accent);
             cursor: pointer;
             border: 2px solid var(--surface-1);
-            box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+            box-shadow: var(--shadow-sm);
             transition: transform var(--dur-fast) var(--ease-out);
           }
           .cd-slider-input::-webkit-slider-thumb:hover {
