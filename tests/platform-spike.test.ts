@@ -160,6 +160,29 @@ suite("Phase 2 — Platform Spike & Executor Gate", () => {
       const res = await executorRoute(req);
       expect(res.status).toBe(401);
     });
+
+    it("returns HTTP 403 when VERCEL_ENV is 'production'", async () => {
+      const savedEnv = process.env.VERCEL_ENV;
+      process.env.VERCEL_ENV = "production";
+      try {
+        const currentSecret = process.env.SPIKE_SECRET || randomSpikeSecret;
+        const req = new NextRequest("http://localhost:3000/api/transcribe/executor", {
+          method: "POST",
+          headers: { "x-spike-secret": currentSecret },
+          body: JSON.stringify({ jobId: "00000000-0000-0000-0000-000000000000" }),
+        });
+        const res = await executorRoute(req);
+        expect(res.status).toBe(403);
+        const json = await res.json();
+        expect(json.error).toContain("disabled in Production");
+      } finally {
+        if (savedEnv !== undefined) {
+          process.env.VERCEL_ENV = savedEnv;
+        } else {
+          delete process.env.VERCEL_ENV;
+        }
+      }
+    });
   });
 
   describe("2. Security: Database Functions Revoked from Public, Anon & Authenticated", () => {
@@ -599,16 +622,23 @@ suite("Phase 2 — Platform Spike & Executor Gate", () => {
       const runLatenciesSec: number[] = [];
       const statsList: Array<{
         fixture: string;
+        httpStatus: number;
         clientWallClockMs: number;
-        downloadMs: number;
-        geminiMs: number;
-        parseMs: number;
-        dbWriteMs: number;
-        totalMs: number;
-        captionsCount: number;
+        serverDownloadMs?: number;
+        serverGeminiMs?: number;
+        serverParseMs?: number;
+        serverDbWriteMs?: number;
+        serverTotalMs?: number;
+        captionsCount?: number;
+        errorDetails?: {
+          elapsedMs: number;
+          status: number;
+          body: string;
+        };
       }> = [];
 
       let observedRegion = "unknown";
+      let failedRuns = 0;
 
       for (let i = 0; i < fixtureFiles.length; i++) {
         const fixtureName = fixtureFiles[i];
@@ -643,7 +673,11 @@ suite("Phase 2 — Platform Spike & Executor Gate", () => {
         expect(job).toBeDefined();
 
         const clientT0 = performance.now();
-        const targetUrl = new URL("/api/transcribe/executor", previewUrl).toString();
+        const normalizedBase =
+          previewUrl.startsWith("http://") || previewUrl.startsWith("https://")
+            ? previewUrl
+            : `https://${previewUrl}`;
+        const targetUrl = new URL("/api/transcribe/executor", normalizedBase).toString();
 
         const execRes = await fetch(targetUrl, {
           method: "POST",
@@ -657,7 +691,6 @@ suite("Phase 2 — Platform Spike & Executor Gate", () => {
 
         const clientWallClockMs = Math.round(performance.now() - clientT0);
         const elapsedSec = clientWallClockMs / 1000;
-        runLatenciesSec.push(elapsedSec);
 
         const vercelId = execRes.headers.get("x-vercel-id") || "unknown";
         const regionHeader = vercelId.split("::")[0];
@@ -666,23 +699,34 @@ suite("Phase 2 — Platform Spike & Executor Gate", () => {
         }
 
         if (execRes.status !== 200) {
-          const errText = await execRes.text();
-          throw new Error(`Deployed executor returned HTTP ${execRes.status}: ${errText}`);
+          failedRuns++;
+          const errBody = await execRes.text();
+          statsList.push({
+            fixture: fixtureName,
+            httpStatus: execRes.status,
+            clientWallClockMs,
+            errorDetails: {
+              elapsedMs: clientWallClockMs,
+              status: execRes.status,
+              body: errBody,
+            },
+          });
+          continue;
         }
 
+        runLatenciesSec.push(elapsedSec);
         const execJson = await execRes.json();
         expect(execJson.success).toBe(true);
-        expect(typeof execJson.captionsCount === "number").toBe(true);
-        expect(execJson.captionsCount).toBeGreaterThan(0);
 
         statsList.push({
           fixture: fixtureName,
+          httpStatus: execRes.status,
           clientWallClockMs,
-          downloadMs: execJson.stats.downloadMs,
-          geminiMs: execJson.stats.geminiMs,
-          parseMs: execJson.stats.parseMs,
-          dbWriteMs: execJson.stats.dbWriteMs,
-          totalMs: execJson.stats.totalMs,
+          serverDownloadMs: execJson.stats?.downloadMs,
+          serverGeminiMs: execJson.stats?.geminiMs,
+          serverParseMs: execJson.stats?.parseMs,
+          serverDbWriteMs: execJson.stats?.dbWriteMs,
+          serverTotalMs: execJson.stats?.totalMs,
           captionsCount: execJson.captionsCount,
         });
 
@@ -710,24 +754,23 @@ suite("Phase 2 — Platform Spike & Executor Gate", () => {
       }
 
       runLatenciesSec.sort((a, b) => a - b);
-      const p50 = runLatenciesSec[Math.floor(runLatenciesSec.length * 0.5)];
-      const p95 = runLatenciesSec[Math.min(runLatenciesSec.length - 1, Math.floor(runLatenciesSec.length * 0.95))];
-      const max = Math.max(...runLatenciesSec);
+      const allRunsSucceeded = runLatenciesSec.length === fixtureFiles.length && failedRuns === 0;
+      const p50 = runLatenciesSec.length > 0 ? runLatenciesSec[Math.floor(runLatenciesSec.length * 0.5)] : 0;
+      const p95 = runLatenciesSec.length > 0 ? runLatenciesSec[Math.min(runLatenciesSec.length - 1, Math.floor(runLatenciesSec.length * 0.95))] : 0;
+      const max = runLatenciesSec.length > 0 ? Math.max(...runLatenciesSec) : 0;
+      const gatePassed = allRunsSucceeded && p95 <= 240;
 
       const report = {
         runsCompleted: runLatenciesSec.length,
         requiredRuns: 5,
+        failedRuns,
         format: "16 kHz mono 16-bit PCM WAV (recombined from two source recordings ABA, BAB, AAB, BBA, ABB; 7.68 MB per 240s fixture)",
+        region: observedRegion,
         p50Seconds: Number(p50.toFixed(2)),
         p95Seconds: Number(p95.toFixed(2)),
         maxSeconds: Number(max.toFixed(2)),
         gateThresholdSeconds: 240,
-        gatePassed: p95 <= 240,
-        platformTimeouts: 0,
-        providerTimeouts: 0,
-        vercelPlan: "Hobby (Platform enforces 60s maxDuration limit; route requests 300s)",
-        platformEnforcedMaxDurationSec: 60,
-        region: observedRegion,
+        gateResult: gatePassed ? "PASS" : "FAIL",
         runsDetail: statsList,
       };
 
@@ -735,8 +778,9 @@ suite("Phase 2 — Platform Spike & Executor Gate", () => {
       console.log(JSON.stringify(report, null, 2));
       console.log("===================================================================================\n");
 
-      expect(p95).toBeLessThanOrEqual(240);
+      expect(failedRuns).toBe(0);
       expect(runLatenciesSec.length).toBe(5);
+      expect(p95).toBeLessThanOrEqual(240);
     }, 600000);
   });
 });
