@@ -1,0 +1,112 @@
+/* CaptionDeck design tokens — derived from the Cosmetics.lk lotus logo
+   Logo sampled: sand #DCAF86, copper #BA8152. One warm hue (~28-32deg), lightness shifts only.
+   Depth strategy: tonal surface steps + low-opacity borders (no drop-shadow stacking).
+   Dark is the default: editors judge video, and a dark canvas keeps footage the brightest thing. */
+
+:root {
+  /* primitives */
+  --copper-500: #BA8152;  /* logo copper: fills, large UI, icons */
+  --copper-400: #C98F5E;  /* hover on dark */
+  --copper-600: #A06B42;  /* pressed on dark */
+  --copper-700: #8A5A33;  /* text/links on light */
+  --sand-300:  #DCAF86;   /* logo sand: links, focus ring, active text on dark */
+  --sand-100:  #F1DEC9;
+
+  /* type */
+  --font-ui: "Inter", system-ui, sans-serif;
+  --font-sinhala: "Noto Sans Sinhala", "Inter", sans-serif;
+  --fs-caption: 11px; --fs-body: 14px; --fs-h3: 18px; --fs-h2: 22px; --fs-h1: 28px; /* ratio ~1.25 */
+
+  /* space (4px base) / radius / motion */
+  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-6: 24px; --sp-8: 32px;
+  --r-sm: 6px; --r-md: 10px; --r-lg: 16px;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --dur-fast: 140ms; --dur-base: 200ms;
+  --stage-black: #000000;
+}
+
+/* ---------- DARK (default) ---------- */
+:root, :root[data-theme="dark"] {
+  color-scheme: dark;
+  --canvas:    #14110E;  /* app background, sidebars share it */
+  --surface-1: #1B1713;  /* panels, timeline */
+  --surface-2: #221D18;  /* cards, popovers' parent */
+  --surface-3: #2A241E;  /* popovers, menus, modals */
+  --input:     #100D0B;  /* inset: darker than surroundings */
+
+  --text-primary:   #F4EDE4;  /* 16.2:1 on canvas */
+  --text-secondary: #C9BDAE;  /* 9.7:1 on surface-1 */
+  --text-tertiary:  #9A8D7E;  /* 5.5:1 on surface-1 — metadata */
+  --text-disabled:  #6F6458;  /* 3.1:1 — disabled only, never for info */
+
+  --border-soft:   rgba(244, 237, 228, 0.06);
+  --border:        rgba(244, 237, 228, 0.10);
+  --border-strong: rgba(244, 237, 228, 0.20);
+  --focus-ring:    #DCAF86;
+
+  --accent:         #BA8152;  /* 5.7:1 on canvas */
+  --accent-hover:   #C98F5E;
+  --accent-press:   #A06B42;
+  --accent-text:    #DCAF86;  /* 9.4:1 on canvas — links, active tab text */
+  --on-accent:      #1A120B;  /* 5.6:1 on --accent. White fails (3.3:1) */
+  --accent-wash:    rgba(186, 129, 82, 0.14); /* selected rows, active cue bg */
+
+  --success: #7FB38A; --warning: #E3B15C; --danger: #E5877A; --info: #86AFCF;
+  --danger-wash: rgba(229, 135, 122, 0.14); --warning-wash: rgba(227, 177, 92, 0.14);
+}
+
+/* ---------- LIGHT ---------- */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --canvas:    #FBF8F4;
+  --surface-1: #FFFFFF;
+  --surface-2: #F5EFE8;
+  --surface-3: #FFFFFF;
+  --input:     #F1EAE1;
+
+  --text-primary:   #2A211A;  /* 14.9:1 */
+  --text-secondary: #5E5043;  /* 7.3:1 */
+  --text-tertiary:  #7D6D5E;  /* 4.7:1 */
+  --text-disabled:  #B3A698;
+
+  --border-soft:   rgba(42, 33, 26, 0.06);
+  --border:        rgba(42, 33, 26, 0.12);
+  --border-strong: rgba(42, 33, 26, 0.24);
+  --focus-ring:    #8A5A33;
+
+  --accent:         #8A5A33;  /* copper-deep: 5.9:1 on white, white text 5.9:1 */
+  --accent-hover:   #774B28;
+  --accent-press:   #663F20;
+  --accent-text:    #8A5A33;
+  --on-accent:      #FFFFFF;
+  --accent-wash:    rgba(138, 90, 51, 0.10);
+
+  --success: #2F7A4A; --warning: #8A5F00; --danger: #B3392C; --info: #2C6A94;
+  --danger-wash: rgba(179, 57, 44, 0.08); --warning-wash: rgba(138, 95, 0, 0.10);
+}
+
+/* Video caption styles (drawn on footage, not UI chrome). */
+:root {
+  --cap-white: #FFFFFF;   --cap-outline: #000000;
+  --cap-highlight-green: #7CFF6B; --cap-emphasis-orange: #FF8A3D;
+  --cap-box-cyan: #22D3EE; --cap-block-gold: #F5C542;
+}
+
+@media (prefers-reduced-motion: reduce) { :root { --dur-fast: 1ms; --dur-base: 1ms; } }
+:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+
+/* Base reset using tokens */
+html, body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--canvas);
+  color: var(--text-primary);
+  font-family: var(--font-ui);
+  font-size: var(--fs-body);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}

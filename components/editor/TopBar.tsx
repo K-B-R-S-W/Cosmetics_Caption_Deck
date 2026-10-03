@@ -1,0 +1,148 @@
+"use client";
+
+import React from "react";
+import Image from "next/image";
+import Link from "next/link";
+import { ThemeToggle } from "../theme/ThemeToggle";
+import { Button } from "../ui/Button";
+import { IconButton } from "../ui/IconButton";
+
+export interface TopBarProps {
+  projectTitle: string;
+  onTitleChange?: (title: string) => void;
+  canUndo?: boolean;
+  canRedo?: boolean;
+  onUndo?: () => void;
+  onRedo?: () => void;
+  onExport?: () => void;
+  isExporting?: boolean;
+}
+
+export function TopBar({
+  projectTitle,
+  onTitleChange,
+  canUndo = false,
+  canRedo = false,
+  onUndo,
+  onRedo,
+  onExport,
+  isExporting = false,
+}: TopBarProps) {
+  return (
+    <header className="cd-topbar">
+      <div className="cd-topbar-left">
+        <Link href="/" className="cd-topbar-brand" aria-label="Go to home">
+          <Image
+            src="/brand/logo.png"
+            alt="Cosmetics.lk"
+            width={32}
+            height={32}
+            priority
+          />
+        </Link>
+
+        <div className="cd-topbar-title-wrap">
+          <input
+            type="text"
+            className="cd-topbar-title"
+            value={projectTitle}
+            onChange={(e) => onTitleChange?.(e.target.value)}
+            aria-label="Project title"
+          />
+        </div>
+
+        <div className="cd-topbar-history">
+          <IconButton
+            variant="ghost"
+            size="sm"
+            aria-label="Undo"
+            disabled={!canUndo}
+            onClick={onUndo}
+          >
+            ↺
+          </IconButton>
+          <IconButton
+            variant="ghost"
+            size="sm"
+            aria-label="Redo"
+            disabled={!canRedo}
+            onClick={onRedo}
+          >
+            ↻
+          </IconButton>
+        </div>
+      </div>
+
+      <div className="cd-topbar-right">
+        <ThemeToggle size="sm" />
+        <Button
+          variant="primary"
+          size="md"
+          onClick={onExport}
+          disabled={isExporting}
+        >
+          {isExporting ? "Exporting…" : "Export MP4"}
+        </Button>
+      </div>
+
+      <style jsx>{`
+        .cd-topbar {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          padding: var(--sp-2) var(--sp-4);
+          background-color: var(--surface-1);
+          border-bottom: 1px solid var(--border);
+          min-height: 56px;
+          gap: var(--sp-4);
+          user-select: none;
+        }
+        .cd-topbar-left {
+          display: flex;
+          align-items: center;
+          gap: var(--sp-3);
+          flex: 1;
+        }
+        .cd-topbar-brand {
+          display: flex;
+          align-items: center;
+          text-decoration: none;
+        }
+        .cd-topbar-title-wrap {
+          max-width: 320px;
+          flex: 1;
+        }
+        .cd-topbar-title {
+          font-family: var(--font-ui);
+          font-size: var(--fs-body);
+          font-weight: 600;
+          color: var(--text-primary);
+          background: transparent;
+          border: 1px solid transparent;
+          border-radius: var(--r-sm);
+          padding: var(--sp-1) var(--sp-2);
+          width: 100%;
+          outline: none;
+          transition: border-color var(--dur-fast) var(--ease-out);
+        }
+        .cd-topbar-title:hover {
+          border-color: var(--border);
+        }
+        .cd-topbar-title:focus {
+          border-color: var(--accent);
+          background-color: var(--input);
+        }
+        .cd-topbar-history {
+          display: flex;
+          align-items: center;
+          gap: var(--sp-1);
+        }
+        .cd-topbar-right {
+          display: flex;
+          align-items: center;
+          gap: var(--sp-3);
+        }
+      `}</style>
+    </header>
+  );
+}
