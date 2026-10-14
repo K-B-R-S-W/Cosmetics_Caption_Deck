@@ -96,7 +96,10 @@
 }
 .cd-scrubber-progress {
   position: absolute;
-  inset: 8px 0;
+  left: 0;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
   width: 100%;
   height: 8px;
   appearance: none;
@@ -135,16 +138,20 @@
 .cd-scrubber-slider::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
+  box-sizing: border-box;
   width: 16px;
   height: 16px;
+  margin-top: -4px;
   border-radius: 50%;
   background: var(--accent);
   cursor: pointer;
   border: 2px solid var(--surface-1);
   box-shadow: var(--shadow-sm);
+  transform-origin: center;
   transition: transform var(--dur-fast) var(--ease-out);
 }
 .cd-scrubber-slider::-moz-range-thumb {
+  box-sizing: border-box;
   width: 16px;
   height: 16px;
   border-radius: 50%;
@@ -152,6 +159,7 @@
   cursor: pointer;
   border: 2px solid var(--surface-1);
   box-shadow: var(--shadow-sm);
+  transform-origin: center;
   transition: transform var(--dur-fast) var(--ease-out);
 }
 .cd-scrubber-slider::-webkit-slider-thumb:hover {

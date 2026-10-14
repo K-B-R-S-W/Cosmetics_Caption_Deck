@@ -189,6 +189,10 @@
   font-weight: 500;
   color: var(--text-secondary);
 }
+.cd-input-control {
+  position: relative;
+  width: 100%;
+}
 .cd-input-field {
   font-family: var(--font-ui);
   font-size: var(--fs-body);
@@ -203,6 +207,17 @@
     border-color var(--dur-fast) var(--ease-out),
     box-shadow var(--dur-fast) var(--ease-out);
   width: 100%;
+}
+.cd-input-field-has-end-adornment {
+  padding-right: calc(var(--sp-8) + var(--sp-6));
+}
+.cd-input-end-adornment {
+  position: absolute;
+  top: 0;
+  right: var(--sp-3);
+  bottom: 0;
+  display: flex;
+  align-items: center;
 }
 .cd-input-field:focus {
   border-color: var(--accent);
@@ -401,7 +416,10 @@
 }
 .cd-slider-progress {
   position: absolute;
-  inset: 8px 0;
+  left: 0;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
   width: 100%;
   height: 8px;
   appearance: none;
@@ -441,16 +459,20 @@
 .cd-slider-input::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
+  box-sizing: border-box;
   width: 16px;
   height: 16px;
+  margin-top: -4px;
   border-radius: 50%;
   background: var(--accent);
   cursor: pointer;
   border: 2px solid var(--surface-1);
   box-shadow: var(--shadow-sm);
+  transform-origin: center;
   transition: transform var(--dur-fast) var(--ease-out);
 }
 .cd-slider-input::-moz-range-thumb {
+  box-sizing: border-box;
   width: 16px;
   height: 16px;
   border-radius: 50%;
@@ -458,6 +480,7 @@
   cursor: pointer;
   border: 2px solid var(--surface-1);
   box-shadow: var(--shadow-sm);
+  transform-origin: center;
   transition: transform var(--dur-fast) var(--ease-out);
 }
 .cd-slider-input::-webkit-slider-thumb:hover {

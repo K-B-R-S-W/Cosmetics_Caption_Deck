@@ -148,13 +148,7 @@
   flex-direction: column;
   gap: var(--sp-4);
 }
-.cd-password-field-wrap {
-  position: relative;
-}
 .cd-toggle-pw-btn {
-  position: absolute;
-  right: var(--sp-3);
-  top: 32px;
   background: transparent;
   border: none;
   color: var(--text-tertiary);

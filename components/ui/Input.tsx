@@ -4,10 +4,22 @@ export interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> 
   label?: string;
   error?: string;
   helperText?: string;
+  endAdornment?: React.ReactNode;
 }
 
 export const Input = React.forwardRef<HTMLInputElement, InputProps>(
-  ({ label, error, helperText, id, className = "", ...props }, ref) => {
+  (
+    {
+      label,
+      error,
+      helperText,
+      endAdornment,
+      id,
+      className = "",
+      ...props
+    },
+    ref,
+  ) => {
     const inputId =
       id || (label ? label.toLowerCase().replace(/\s+/g, "-") : undefined);
 
@@ -18,20 +30,25 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
             {label}
           </label>
         )}
-        <input
-          ref={ref}
-          id={inputId}
-          className={`cd-input-field ${error ? "cd-input-error" : ""}`}
-          aria-invalid={error ? "true" : undefined}
-          aria-describedby={
-            error
-              ? `${inputId}-error`
-              : helperText
-                ? `${inputId}-helper`
-                : undefined
-          }
-          {...props}
-        />
+        <div className="cd-input-control">
+          <input
+            ref={ref}
+            id={inputId}
+            className={`cd-input-field ${error ? "cd-input-error" : ""} ${endAdornment ? "cd-input-field-has-end-adornment" : ""}`}
+            aria-invalid={error ? "true" : undefined}
+            aria-describedby={
+              error
+                ? `${inputId}-error`
+                : helperText
+                  ? `${inputId}-helper`
+                  : undefined
+            }
+            {...props}
+          />
+          {endAdornment && (
+            <div className="cd-input-end-adornment">{endAdornment}</div>
+          )}
+        </div>
         {error && (
           <span
             id={`${inputId}-error`}

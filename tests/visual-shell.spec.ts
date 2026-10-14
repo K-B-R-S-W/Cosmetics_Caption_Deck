@@ -72,3 +72,41 @@ for (const viewport of viewports) {
     }
   });
 }
+
+test.describe("scrubber alignment", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  for (const theme of themes) {
+    test(`thumb positions ${theme}`, async ({ page }) => {
+      await setThemeBeforeNavigation(page, theme);
+      await page.goto("/editor");
+      await page.waitForSelector('.cd-editor-root[data-font-status="loaded"]');
+      await page
+        .locator("input.cd-hidden-file-input")
+        .setInputFiles(fixturePath);
+
+      const slider = page.locator(".cd-scrubber-slider");
+      const scrubber = page.locator(".cd-transport-scrubber");
+      await expect(slider).toHaveAttribute("max", /[2-9]|\d{2,}/);
+      const duration = Number(await slider.getAttribute("max"));
+
+      for (const position of [0, 50, 100]) {
+        await slider.evaluate((element, percentage) => {
+          const input = element as HTMLInputElement;
+          input.value = String((Number(input.max) * percentage) / 100);
+          input.dispatchEvent(new Event("input", { bubbles: true }));
+          input.dispatchEvent(new Event("change", { bubbles: true }));
+        }, position);
+        expect(
+          Math.abs(
+            Number(await slider.inputValue()) - (duration * position) / 100,
+          ),
+        ).toBeLessThanOrEqual(0.01);
+        await expect(scrubber).toHaveScreenshot(
+          `scrubber-${position}-${theme}.png`,
+          { animations: "disabled" },
+        );
+      }
+    });
+  }
+});
