@@ -48,6 +48,9 @@ describe("spike executor error responses", () => {
     const internalError = new Error(
       `database claim failed with ${FAKE_KEY} at ${FAKE_SIGNED_URL}; object ${FAKE_OBJECT_PATH}`
     );
+    Object.assign(internalError, {
+      status: `503 ${FAKE_SIGNED_URL}`,
+    });
     const query = {
       update: vi.fn(),
       eq: vi.fn(),
@@ -70,7 +73,9 @@ describe("spike executor error responses", () => {
       error: "Executor request failed",
       errorCode: "EXECUTOR_JOB_CLAIM_FAILED",
       correlationId: expect.any(String),
+      stage: "claim",
     });
+    expect(body).not.toHaveProperty("upstreamStatus");
     assertSensitiveDetailsAbsent(body);
     assertSensitiveDetailsAbsent(logSpy.mock.calls);
   });
@@ -81,6 +86,7 @@ describe("spike executor error responses", () => {
     const internalError = new Error(
       `SDK download failed with ${FAKE_KEY} at ${FAKE_SIGNED_URL}; object ${FAKE_OBJECT_PATH}`
     );
+    Object.assign(internalError, { status: 503 });
     const query = {
       update: vi.fn(),
       eq: vi.fn(),
@@ -110,7 +116,52 @@ describe("spike executor error responses", () => {
       error: "Executor request failed",
       errorCode: "EXECUTOR_EXECUTION_FAILED",
       correlationId: expect.any(String),
+      stage: "download",
+      upstreamStatus: 503,
     });
+    assertSensitiveDetailsAbsent(body);
+    assertSensitiveDetailsAbsent(logSpy.mock.calls);
+  });
+
+  it("drops a URL-bearing status string from a thrown error", async () => {
+    vi.stubEnv("SPIKE_SECRET", "test-spike-secret");
+    vi.stubEnv("VERCEL_ENV", "preview");
+    const internalError = new Error(
+      `SDK download failed with ${FAKE_KEY} at ${FAKE_SIGNED_URL}; object ${FAKE_OBJECT_PATH}`
+    );
+    Object.assign(internalError, { status: `503 ${FAKE_SIGNED_URL}` });
+    const query = {
+      update: vi.fn(),
+      eq: vi.fn(),
+      in: vi.fn(),
+      select: vi.fn(),
+      single: vi.fn().mockResolvedValue({
+        data: { audio_path: FAKE_OBJECT_PATH },
+        error: null,
+      }),
+    };
+    query.update.mockReturnValue(query);
+    query.eq.mockReturnValue(query);
+    query.in.mockReturnValue(query);
+    query.select.mockReturnValue(query);
+    const download = vi.fn().mockResolvedValue({ data: null, error: internalError });
+    createAdminClientMock.mockReturnValue({
+      from: vi.fn().mockReturnValue(query),
+      storage: { from: vi.fn().mockReturnValue({ download }) },
+    });
+    const logSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    const response = await POST(executorRequest());
+    const body = await response.json();
+
+    expect(response.status).toBe(500);
+    expect(body).toMatchObject({
+      error: "Executor request failed",
+      errorCode: "EXECUTOR_EXECUTION_FAILED",
+      correlationId: expect.any(String),
+      stage: "download",
+    });
+    expect(body).not.toHaveProperty("upstreamStatus");
     assertSensitiveDetailsAbsent(body);
     assertSensitiveDetailsAbsent(logSpy.mock.calls);
   });
