@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { GoogleGenAI } from "@google/genai";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { safeExecutorError } from "@/lib/transcription/safeExecutorError";
 
 import crypto from "node:crypto";
 
@@ -74,7 +75,10 @@ export async function POST(req: NextRequest) {
 
   if (claimErr || !claimedJob) {
     return NextResponse.json(
-      { error: "Failed to claim job or job not ready for execution", details: claimErr?.message },
+      safeExecutorError(
+        "EXECUTOR_JOB_CLAIM_FAILED",
+        claimErr ?? new Error("Job was not ready to claim")
+      ),
       { status: 409 }
     );
   }
@@ -229,7 +233,7 @@ export async function POST(req: NextRequest) {
       },
       captionsCount: parsedCaptions.length,
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
     await supabase
       .from("transcription_jobs")
       .update({
@@ -240,7 +244,7 @@ export async function POST(req: NextRequest) {
       .eq("id", jobId);
 
     return NextResponse.json(
-      { error: err?.message || "Execution error", jobId },
+      safeExecutorError("EXECUTOR_EXECUTION_FAILED", err),
       { status: 500 }
     );
   }
