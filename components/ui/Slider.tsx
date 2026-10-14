@@ -1,6 +1,7 @@
 import React from "react";
 
-export interface SliderProps extends Omit<React.InputHTMLAttributes<HTMLInputElement>, "type"> {
+export interface SliderProps
+  extends Omit<React.InputHTMLAttributes<HTMLInputElement>, "type" | "style"> {
   label?: string;
   displayValue?: string | number;
 }
@@ -29,18 +30,25 @@ export const Slider = React.forwardRef<HTMLInputElement, SliderProps>(
             )}
           </div>
         )}
-        <input
-          ref={ref}
-          type="range"
-          id={sliderId}
-          min={min}
-          max={max}
-          step={step}
-          value={value}
-          className="cd-slider-input"
-          style={{ "--slider-pct": `${sliderPct.toFixed(2)}%`, ...(props.style || {}) } as React.CSSProperties}
-          {...props}
-        />
+        <div className="cd-slider-track">
+          <progress
+            className="cd-slider-progress"
+            max={100}
+            value={sliderPct}
+            aria-hidden="true"
+          />
+          <input
+            ref={ref}
+            type="range"
+            id={sliderId}
+            min={min}
+            max={max}
+            step={step}
+            value={value}
+            className="cd-slider-input"
+            {...props}
+          />
+        </div>
         <style jsx>{`
           .cd-slider-wrap {
             display: flex;
@@ -63,22 +71,52 @@ export const Slider = React.forwardRef<HTMLInputElement, SliderProps>(
             font-variant-numeric: tabular-nums;
             color: var(--text-primary);
           }
+          .cd-slider-track {
+            position: relative;
+            width: 100%;
+            height: 24px;
+            margin: var(--sp-2) 0;
+            display: flex;
+            align-items: center;
+          }
+          .cd-slider-progress {
+            position: absolute;
+            inset: 8px 0;
+            width: 100%;
+            height: 8px;
+            appearance: none;
+            border: 0;
+            border-radius: var(--r-full);
+            overflow: hidden;
+            pointer-events: none;
+          }
+          .cd-slider-progress::-webkit-progress-bar {
+            background: var(--track-bg);
+          }
+          .cd-slider-progress::-webkit-progress-value {
+            background: var(--track-fill);
+          }
+          .cd-slider-progress::-moz-progress-bar {
+            background: var(--track-fill);
+          }
           .cd-slider-input {
             -webkit-appearance: none;
             appearance: none;
+            position: relative;
             width: 100%;
-            height: 8px;
-            background: linear-gradient(
-              to right,
-              var(--track-fill) 0%,
-              var(--track-fill) var(--slider-pct, 0%),
-              var(--track-bg) var(--slider-pct, 0%),
-              var(--track-bg) 100%
-            );
-            border-radius: var(--r-full);
+            height: 24px;
+            background: transparent;
             outline: none;
             cursor: pointer;
-            margin: var(--sp-2) 0;
+            margin: 0;
+          }
+          .cd-slider-input::-webkit-slider-runnable-track {
+            height: 8px;
+            background: transparent;
+          }
+          .cd-slider-input::-moz-range-track {
+            height: 8px;
+            background: transparent;
           }
           .cd-slider-input::-webkit-slider-thumb {
             -webkit-appearance: none;

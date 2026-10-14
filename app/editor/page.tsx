@@ -223,7 +223,7 @@ export default function EditorPage() {
           <video
             ref={videoRef}
             playsInline
-            style={{ display: "none" }}
+            className="cd-editor-video-source"
             onLoadedMetadata={() => {
               setDuration(videoRef.current?.duration || 0);
             }}
@@ -457,6 +457,9 @@ export default function EditorPage() {
           flex-direction: column;
           overflow: hidden;
           background-color: var(--stage-black);
+        }
+        .cd-editor-video-source {
+          display: none;
         }
         .cd-editor-sidebar {
           width: 380px;

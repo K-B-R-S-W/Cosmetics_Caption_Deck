@@ -73,6 +73,12 @@ export function Transport({
       </div>
 
       <div className="cd-transport-scrubber">
+        <progress
+          className="cd-scrubber-progress"
+          max={100}
+          value={progressPct}
+          aria-hidden="true"
+        />
         <input
           type="range"
           min={0}
@@ -82,7 +88,6 @@ export function Transport({
           onChange={(e) => onSeek(parseFloat(e.target.value))}
           className="cd-scrubber-slider"
           aria-label="Video scrubber"
-          style={{ "--scrubber-pct": `${progressPct.toFixed(2)}%` } as React.CSSProperties}
         />
       </div>
 
@@ -110,25 +115,48 @@ export function Transport({
         }
         .cd-transport-scrubber {
           flex: 1;
+          position: relative;
           display: flex;
           align-items: center;
           padding: var(--sp-1) 0;
         }
+        .cd-scrubber-progress {
+          position: absolute;
+          inset: 8px 0;
+          width: 100%;
+          height: 8px;
+          appearance: none;
+          border: 0;
+          border-radius: var(--r-full);
+          overflow: hidden;
+          pointer-events: none;
+        }
+        .cd-scrubber-progress::-webkit-progress-bar {
+          background: var(--track-bg);
+        }
+        .cd-scrubber-progress::-webkit-progress-value {
+          background: var(--track-fill);
+        }
+        .cd-scrubber-progress::-moz-progress-bar {
+          background: var(--track-fill);
+        }
         .cd-scrubber-slider {
           -webkit-appearance: none;
           appearance: none;
+          position: relative;
           width: 100%;
-          height: 8px;
-          background: linear-gradient(
-            to right,
-            var(--track-fill) 0%,
-            var(--track-fill) var(--scrubber-pct, 0%),
-            var(--track-bg) var(--scrubber-pct, 0%),
-            var(--track-bg) 100%
-          );
-          border-radius: var(--r-full);
+          height: 24px;
+          background: transparent;
           outline: none;
           cursor: pointer;
+        }
+        .cd-scrubber-slider::-webkit-slider-runnable-track {
+          height: 8px;
+          background: transparent;
+        }
+        .cd-scrubber-slider::-moz-range-track {
+          height: 8px;
+          background: transparent;
         }
         .cd-scrubber-slider::-webkit-slider-thumb {
           -webkit-appearance: none;
