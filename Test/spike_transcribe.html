@@ -5,16 +5,16 @@ textarea,input{background:#222;color:#eee;border:1px solid #444;border-radius:4p
 button{background:#2d6cdf;color:#fff;border:0;border-radius:5px;padding:8px 14px;cursor:pointer;margin:6px 6px 6px 0}
 .g{display:grid;grid-template-columns:1fr 1fr;gap:12px}.box{background:#1a1a1a;border:1px solid #333;border-radius:6px;padding:10px;min-height:120px;white-space:pre-wrap;word-break:break-word}
 h3{margin:12px 0 4px;color:#9ab}#log{color:#fc6;white-space:pre-wrap;font:12px monospace}</style></head><body>
-<h2>Phase 0 · Transcription spike</h2>
-<h3>Gemini keys (one per line, they rotate on 429/403/5xx; kept in memory only)</h3>
-<textarea id="keys" rows="5" placeholder="key1&#10;key2&#10;..."></textarea>
+<h2>Phase 0 · Transcription spike (inert reference)</h2>
+<h3>Legacy browser transcription prototype</h3>
+<textarea id="keys" rows="5" disabled placeholder="API key input removed; this tracked prototype is inert."></textarea>
 <div class="g"><div><h3>A · Transcribe model</h3><input id="mA" value="gemini-3.5-transcribe"></div>
 <div><h3>B · Flash model</h3><input id="mB" value="gemini-flash-latest"></div></div>
 <h3>Language hint for A (blank = auto; try si-LK to see if it is rejected)</h3><input id="lang" placeholder="si-LK">
 <h3>Video or audio file</h3><input type="file" id="f" accept="video/*,audio/*">
 <button id="go">Run A and B</button><div id="log"></div>
 <div class="g"><div><h3>A · output</h3><div class="box" id="oA"></div></div><div><h3>B · output</h3><div class="box" id="oB"></div></div></div>
-<script>
+<script type="text/plain" data-inert-reference>
 const $=i=>document.getElementById(i),log=m=>$('log').textContent+=m+'\n';
 let keys=[],ki=0;
 async function wav(f){
