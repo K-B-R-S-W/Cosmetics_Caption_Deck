@@ -6,6 +6,11 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { POST as executorRoute } from "@/app/api/transcribe/executor/route";
 import { NextRequest } from "next/server";
+import {
+  assertLiveTestEnvironment,
+  isLiveDatabaseTestEnabled,
+  isPlatformSpikeTestEnabled,
+} from "@/lib/security/liveTestGate";
 
 function loadEnv() {
   const envPath = path.resolve(process.cwd(), ".env.local");
@@ -18,21 +23,27 @@ function loadEnv() {
   }
 }
 
-loadEnv();
+const liveDatabaseTestsEnabled = isLiveDatabaseTestEnabled(process.env);
+const platformSpikeTestsEnabled = isPlatformSpikeTestEnabled(process.env);
+
+if (liveDatabaseTestsEnabled) {
+  loadEnv();
+  assertLiveTestEnvironment(
+    process.env,
+    [
+      "NEXT_PUBLIC_SUPABASE_URL",
+      "NEXT_PUBLIC_SUPABASE_ANON_KEY",
+      "SUPABASE_SERVICE_ROLE_KEY",
+      "GEMINI_API_KEY",
+      "DATABASE_URL",
+    ],
+    "Phase 2 platform-spike suite",
+  );
+}
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-const geminiApiKey = process.env.GEMINI_API_KEY;
-
-const hasCredentials = Boolean(
-  supabaseUrl &&
-  anonKey &&
-  serviceRoleKey &&
-  geminiApiKey &&
-  !supabaseUrl.includes("your-project") &&
-  !serviceRoleKey.includes("your-supabase")
-);
 
 function getDatabasePool(): Pool {
   const rawUrl = process.env.DATABASE_URL!;
@@ -60,7 +71,8 @@ function getDatabasePool(): Pool {
   });
 }
 
-const suite = hasCredentials ? describe : describe.skip;
+const suite = liveDatabaseTestsEnabled ? describe : describe.skip;
+const platformSuite = platformSpikeTestsEnabled ? describe : describe.skip;
 
 suite("Phase 2 — Platform Spike & Executor Gate", () => {
   let adminClient: SupabaseClient;
@@ -621,7 +633,7 @@ suite("Phase 2 — Platform Spike & Executor Gate", () => {
     }, 30000);
   });
 
-  describe("6. Executor Gate: Five Real 16 kHz Mono WAV Fixtures (Deployed Preview Endpoint)", () => {
+  platformSuite("6. Executor Gate: Five Real 16 kHz Mono WAV Fixtures (Deployed Preview Endpoint)", () => {
     it("executes five distinct real 16 kHz mono WAV 4-minute fixtures against deployed preview URL, measuring wall-clock, server timings, p50, and p95", async () => {
       const previewUrl = process.env.PREVIEW_URL;
       const spikeSecret = process.env.SPIKE_SECRET;

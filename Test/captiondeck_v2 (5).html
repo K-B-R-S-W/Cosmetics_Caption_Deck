@@ -22,7 +22,7 @@ input[type=range]{flex:1}@media(max-width:900px){body{display:block;height:auto}
 <aside>
 <h3>1 · Video</h3><input type="file" id="vf" accept="video/*">
 <h3>2 · Transcribe (Gemini keys rotate)</h3>
-<textarea id="keys" rows="3" placeholder="One Gemini key per line (saved in this browser only)"></textarea>
+<textarea id="keys" rows="3" disabled placeholder="API key input removed; this tracked prototype is inert."></textarea>
 <div class="row"><input type="text" id="model" value="models/gemini-3.1-pro-preview"></div>
 <div class="row"><label>Temperature<select id="temp"><option value="" selected>Default (same as the first working test)</option><option value="0">0 (most stable)</option><option value="0.3">0.3</option><option value="1">1 (Gemini default)</option></select></label><label><input type="checkbox" id="norm"> Normalize volume (audio sent to Gemini only)</label></div>
 <textarea id="glos" rows="2" placeholder="Brand / product words to spell correctly, e.g. The Ordinary, Glycolic"></textarea>
@@ -34,14 +34,14 @@ input[type=range]{flex:1}@media(max-width:900px){body{display:block;height:auto}
 <div class="row"><label>Text<input type="color" id="fc" value="#ffffff"></label><label>Outline<input type="color" id="sc" value="#000000"></label></div>
 <h3>4 · Captions <button class="g" id="add">+ add</button></h3><div id="list"></div>
 </aside>
-<script type="module">
+<script type="text/plain" data-inert-reference>
 import {Input,ALL_FORMATS,BlobSource,VideoSampleSink,EncodedPacketSink,Output,Mp4OutputFormat,BufferTarget,CanvasSource,EncodedAudioPacketSource,QUALITY_HIGH,QUALITY_MEDIUM} from 'https://cdn.jsdelivr.net/npm/mediabunny/+esm';
 const $=i=>document.getElementById(i),cv=$('cv'),ctx=cv.getContext('2d'),v=document.createElement('video');v.playsInline=true;
 let file=null,segs=[],vw=1080,vh=1920,Y=0.72,ki=0,busy=false;
 const say=(m,add)=>{$('st').textContent=add?$('st').textContent+'\n'+m:m;$('st').scrollTop=1e6};
 const sty=()=>({lay:$('lay').value,fs:+$('fs').value/100,fc:$('fc').value,sc:$('sc').value,sw:+$('sw').value/100,bold:$('bold').checked,bar:+$('bar').value/100,pill:$('pill').checked});
 const getModel=()=>($('model').value.trim()||'gemini-3.1-pro-preview').replace(/^models\//,'');
-try{$('keys').value=localStorage.getItem('cd_keys')||'AIzaSyBj1iSEDNIT90U2eYfr9CZL-f1kv67UT5U'}catch{};$('keys').oninput=()=>{try{localStorage.setItem('cd_keys',$('keys').value)}catch{}};
+try{$('keys').value=localStorage.getItem('cd_keys')||''}catch{};$('keys').oninput=()=>{try{localStorage.setItem('cd_keys',$('keys').value)}catch{}};
 try{const sm=localStorage.getItem('cd_model');$('model').value=(sm&&sm!=='gemini-flash-latest')?sm:'models/gemini-3.1-pro-preview'}catch{};$('model').oninput=()=>{try{localStorage.setItem('cd_model',$('model').value)}catch{}};
 const fmt=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
 const parseMax=()=>{const v=parseInt($('mx').value,10);return(isNaN(v)||v<=0)?0:v};

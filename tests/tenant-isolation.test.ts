@@ -2,6 +2,10 @@ import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
 import fs from "node:fs";
 import path from "node:path";
+import {
+  assertLiveTestEnvironment,
+  isLiveDatabaseTestEnabled,
+} from "@/lib/security/liveTestGate";
 
 function loadEnv() {
   const envPath = path.resolve(process.cwd(), ".env.local");
@@ -14,29 +18,26 @@ function loadEnv() {
   }
 }
 
-loadEnv();
+const liveDatabaseTestsEnabled = isLiveDatabaseTestEnabled(process.env);
+
+if (liveDatabaseTestsEnabled) {
+  loadEnv();
+  assertLiveTestEnvironment(
+    process.env,
+    [
+      "NEXT_PUBLIC_SUPABASE_URL",
+      "NEXT_PUBLIC_SUPABASE_ANON_KEY",
+      "SUPABASE_SERVICE_ROLE_KEY",
+    ],
+    "Supabase tenant-isolation suite",
+  );
+}
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
-const hasCredentials = Boolean(
-  supabaseUrl &&
-  anonKey &&
-  serviceRoleKey &&
-  !supabaseUrl.includes("your-project") &&
-  !anonKey.includes("your-supabase") &&
-  !serviceRoleKey.includes("your-supabase")
-);
-
-if (process.env.REQUIRE_DB_TESTS === "1" && !hasCredentials) {
-  throw new Error(
-    "REQUIRE_DB_TESTS=1 is enabled, but valid Supabase credentials were not found in .env.local. " +
-    "Please configure NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY, and SUPABASE_SERVICE_ROLE_KEY."
-  );
-}
-
-const suite = hasCredentials ? describe : describe.skip;
+const suite = liveDatabaseTestsEnabled ? describe : describe.skip;
 
 suite("Supabase Database Schema & Tenant Isolation", () => {
   let adminClient: SupabaseClient;
