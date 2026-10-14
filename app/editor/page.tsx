@@ -23,21 +23,32 @@ export default function EditorPage() {
   const [isInspectorOpen, setIsInspectorOpen] = useState(true);
   const [showSafeZone, setShowSafeZone] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
-  const [exportNotice, setExportNotice] = useState<{ type: "success" | "warning"; message: string } | null>(null);
+  const [exportNotice, setExportNotice] = useState<{
+    type: "success" | "warning";
+    message: string;
+  } | null>(null);
 
-  const [fontStatus, setFontStatus] = useState<"loading" | "loaded" | "error">("loading");
+  const [fontStatus, setFontStatus] = useState<"loading" | "loaded" | "error">(
+    "loading",
+  );
 
   useEffect(() => {
     if (typeof window !== "undefined") {
-      (window as unknown as Window & { ensureFontsLoaded: typeof ensureFontsLoaded }).ensureFontsLoaded = ensureFontsLoaded;
+      (
+        window as unknown as Window & {
+          ensureFontsLoaded: typeof ensureFontsLoaded;
+        }
+      ).ensureFontsLoaded = ensureFontsLoaded;
     }
     ensureFontsLoaded()
       .then((faces) => {
         setFontStatus("loaded");
         if (typeof window !== "undefined") {
-          (window as unknown as Window & {
-            __CAPTIONDECK_FONTS__: unknown;
-          }).__CAPTIONDECK_FONTS__ = {
+          (
+            window as unknown as Window & {
+              __CAPTIONDECK_FONTS__: unknown;
+            }
+          ).__CAPTIONDECK_FONTS__ = {
             status: "loaded",
             faces,
           };
@@ -46,9 +57,11 @@ export default function EditorPage() {
       .catch((err) => {
         setFontStatus("error");
         if (typeof window !== "undefined") {
-          (window as unknown as Window & {
-            __CAPTIONDECK_FONTS__: unknown;
-          }).__CAPTIONDECK_FONTS__ = {
+          (
+            window as unknown as Window & {
+              __CAPTIONDECK_FONTS__: unknown;
+            }
+          ).__CAPTIONDECK_FONTS__ = {
             status: "error",
             error: err instanceof Error ? err.message : String(err),
           };
@@ -112,7 +125,7 @@ export default function EditorPage() {
       if (
         e.code === "Space" &&
         !["INPUT", "TEXTAREA", "SELECT"].includes(
-          (document.activeElement as HTMLElement)?.tagName
+          (document.activeElement as HTMLElement)?.tagName,
         )
       ) {
         e.preventDefault();
@@ -142,9 +155,7 @@ export default function EditorPage() {
         quality: "high",
         signal: controller.signal,
         onProgress: (p) => {
-          setExportProgressText(
-            `${p.percent}% · ${p.speedMultiplier || 1}x`
-          );
+          setExportProgressText(`${p.percent}% · ${p.speedMultiplier || 1}x`);
         },
       });
       const url = URL.createObjectURL(result.blob);
@@ -175,7 +186,9 @@ export default function EditorPage() {
       const message = err instanceof Error ? err.message : String(err);
       setExportNotice({
         type: "warning",
-        message: message.includes("canceled") ? "Export canceled." : `Export error: ${message}`,
+        message: message.includes("canceled")
+          ? "Export canceled."
+          : `Export error: ${message}`,
       });
     } finally {
       setIsExporting(false);
@@ -238,7 +251,7 @@ export default function EditorPage() {
             videoFile={videoFile}
             videoRef={videoRef}
             captions={captions}
-            style={style}
+            captionStyle={style}
             onStyleChange={setStyle}
             showSafeZone={showSafeZone}
             onFileSelect={handleFileSelect}
@@ -321,7 +334,9 @@ export default function EditorPage() {
                   {captions.map((c, i) => (
                     <div key={i} className="cd-caption-item">
                       <div className="cd-caption-timing">
-                        <span>{c.s.toFixed(2)}s → {c.e.toFixed(2)}s</span>
+                        <span>
+                          {c.s.toFixed(2)}s → {c.e.toFixed(2)}s
+                        </span>
                         <button
                           className="cd-del-btn"
                           aria-label={`Delete caption ${i + 1}`}
@@ -340,8 +355,8 @@ export default function EditorPage() {
                           const val = e.target.value;
                           setCaptions(
                             captions.map((cap, idx) =>
-                              idx === i ? { ...cap, t: val } : cap
-                            )
+                              idx === i ? { ...cap, t: val } : cap,
+                            ),
                           );
                         }}
                       />
@@ -372,7 +387,9 @@ export default function EditorPage() {
                 </div>
 
                 <div className="cd-control-group">
-                  <label className="cd-control-label">Box Pill Background</label>
+                  <label className="cd-control-label">
+                    Box Pill Background
+                  </label>
                   <label className="cd-checkbox-label">
                     <input
                       type="checkbox"
@@ -404,11 +421,13 @@ export default function EditorPage() {
             {activeTab === "position" && (
               <div className="cd-panel-section">
                 <p className="cd-panel-desc">
-                  Drag the caption vertically on the video preview, or use safe zone boundaries.
+                  Drag the caption vertically on the video preview, or use safe
+                  zone boundaries.
                 </p>
                 <div className="cd-control-group">
                   <label className="cd-control-label">
-                    Vertical Position: {Math.round((style.yPosition ?? 0.72) * 100)}%
+                    Vertical Position:{" "}
+                    {Math.round((style.yPosition ?? 0.72) * 100)}%
                   </label>
                   <input
                     type="range"
@@ -437,206 +456,6 @@ export default function EditorPage() {
           </InspectorPanel>
         </div>
       </div>
-
-      <style jsx>{`
-        .cd-editor-root {
-          display: flex;
-          flex-direction: column;
-          height: 100vh;
-          overflow: hidden;
-          background-color: var(--canvas);
-        }
-        .cd-editor-body {
-          flex: 1;
-          display: flex;
-          overflow: hidden;
-        }
-        .cd-editor-stage-area {
-          flex: 1;
-          display: flex;
-          flex-direction: column;
-          overflow: hidden;
-          background-color: var(--stage-black);
-        }
-        .cd-editor-video-source {
-          display: none;
-        }
-        .cd-editor-sidebar {
-          width: 380px;
-          flex-shrink: 0;
-          display: flex;
-          flex-direction: column;
-          background-color: var(--surface-1);
-          border-left: 1px solid var(--border);
-          height: 100%;
-          overflow: hidden;
-        }
-        .cd-timeline-shell {
-          background-color: var(--surface-1);
-          border-top: 1px solid var(--border);
-          padding: var(--sp-2) var(--sp-4);
-          max-height: 140px;
-          display: flex;
-          flex-direction: column;
-          gap: var(--sp-2);
-        }
-        .cd-export-notice {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          padding: var(--sp-2) var(--sp-4);
-          font-size: var(--fs-caption);
-          border-bottom: 1px solid var(--border);
-        }
-        .cd-export-success {
-          background-color: var(--success-wash);
-          color: var(--success);
-        }
-        .cd-export-warning {
-          background-color: var(--warning-wash);
-          color: var(--warning);
-        }
-        .cd-notice-dismiss {
-          background: transparent;
-          border: none;
-          color: inherit;
-          cursor: pointer;
-          padding: var(--sp-1);
-          font-size: var(--fs-body);
-        }
-        .cd-timeline-toolbar {
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          font-size: var(--fs-caption);
-          color: var(--text-tertiary);
-        }
-        .cd-safezone-toggle {
-          display: inline-flex;
-          align-items: center;
-          gap: var(--sp-1);
-          cursor: pointer;
-        }
-        .cd-timeline-track-placeholder {
-          display: flex;
-          gap: var(--sp-2);
-          overflow-x: auto;
-          padding: var(--sp-2) 0;
-          scrollbar-width: thin;
-        }
-        .cd-cue-chip {
-          display: inline-flex;
-          align-items: center;
-          gap: var(--sp-1);
-          background-color: var(--surface-2);
-          border: 1px solid var(--border);
-          border-radius: var(--r-sm);
-          padding: var(--sp-1) var(--sp-2);
-          white-space: nowrap;
-          font-size: var(--fs-caption);
-          min-height: 28px;
-        }
-        .cd-cue-num {
-          color: var(--accent-text);
-          font-weight: 600;
-        }
-        .cd-cue-text {
-          color: var(--text-primary);
-          max-width: 140px;
-          overflow: hidden;
-          text-overflow: ellipsis;
-        }
-        .cd-panel-section {
-          display: flex;
-          flex-direction: column;
-          gap: var(--sp-4);
-        }
-        .cd-panel-row {
-          display: flex;
-          justify-content: flex-end;
-        }
-        .cd-caption-rows {
-          display: flex;
-          flex-direction: column;
-          gap: var(--sp-2);
-        }
-        .cd-caption-item {
-          background-color: var(--surface-2);
-          border: 1px solid var(--border);
-          border-radius: var(--r-sm);
-          padding: var(--sp-2);
-          display: flex;
-          flex-direction: column;
-          gap: var(--sp-1);
-        }
-        .cd-caption-timing {
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          font-size: var(--fs-caption);
-          font-variant-numeric: tabular-nums;
-          color: var(--text-tertiary);
-        }
-        .cd-del-btn {
-          background: transparent;
-          border: none;
-          color: var(--text-tertiary);
-          cursor: pointer;
-          padding: 2px;
-        }
-        .cd-del-btn:hover {
-          color: var(--danger);
-        }
-        .cd-caption-input {
-          background-color: var(--input);
-          color: var(--text-primary);
-          border: 1px solid var(--border-soft);
-          border-radius: var(--r-sm);
-          padding: var(--sp-1) var(--sp-2);
-          font-family: var(--font-sinhala);
-          font-size: var(--fs-body);
-          outline: none;
-        }
-        .cd-caption-input:focus {
-          border-color: var(--accent);
-        }
-        .cd-control-group {
-          display: flex;
-          flex-direction: column;
-          gap: var(--sp-1);
-        }
-        .cd-control-label {
-          font-size: var(--fs-caption);
-          color: var(--text-secondary);
-          font-weight: 500;
-        }
-        .cd-control-select {
-          background-color: var(--input);
-          color: var(--text-primary);
-          border: 1px solid var(--border);
-          border-radius: var(--r-sm);
-          padding: var(--sp-2);
-          font-size: var(--fs-body);
-        }
-        .cd-checkbox-label {
-          display: flex;
-          align-items: center;
-          gap: var(--sp-2);
-          font-size: var(--fs-body);
-          color: var(--text-primary);
-          cursor: pointer;
-        }
-        .cd-panel-desc {
-          font-size: var(--fs-caption);
-          color: var(--text-tertiary);
-          line-height: 1.5;
-          margin: 0;
-        }
-        .cd-panel-range {
-          width: 100%;
-          cursor: pointer;
-        }
-      `}</style>
     </div>
   );
 }

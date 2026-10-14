@@ -12,7 +12,7 @@ export interface VideoStageProps {
   videoFile: File | null;
   videoRef: React.RefObject<HTMLVideoElement | null>;
   captions: RenderCaption[];
-  style: RenderStyle;
+  captionStyle: RenderStyle;
   onStyleChange?: (style: RenderStyle) => void;
   showSafeZone?: boolean;
   onFileSelect?: (file: File) => void;
@@ -22,7 +22,7 @@ export function VideoStage({
   videoFile,
   videoRef,
   captions,
-  style,
+  captionStyle,
   onStyleChange,
   showSafeZone = false,
   onFileSelect,
@@ -50,7 +50,7 @@ export function VideoStage({
         canvas.height,
         videoElement.currentTime,
         captions,
-        style,
+        captionStyle,
         videoElement.videoWidth,
         videoElement.videoHeight,
       );
@@ -62,7 +62,7 @@ export function VideoStage({
       ctx.fillStyle = "black";
       ctx.fillRect(0, 0, canvas.width, canvas.height);
     }
-  }, [videoRef, captions, style, showSafeZone]);
+  }, [videoRef, captions, captionStyle, showSafeZone]);
 
   useEffect(() => {
     let animId: number;
@@ -76,7 +76,7 @@ export function VideoStage({
 
   // Pointer drag for vertical caption positioning (Y normalized 0.08 to 0.95)
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (style.lay !== "over") return;
+    if (captionStyle.lay !== "over") return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     canvas.setPointerCapture(e.pointerId);
@@ -85,7 +85,7 @@ export function VideoStage({
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (isDraggingY && style.lay === "over") {
+    if (isDraggingY && captionStyle.lay === "over") {
       updateYPosition(e.clientY);
     }
   };
@@ -103,7 +103,7 @@ export function VideoStage({
       Math.max(0.08, (clientY - rect.top) / rect.height),
     );
     onStyleChange?.({
-      ...style,
+      ...captionStyle,
       yPosition: normalizedY,
     });
   };
@@ -135,12 +135,14 @@ export function VideoStage({
           width={540}
           height={960}
           className="cd-video-canvas"
-          data-caption-drag={style.lay === "over" ? "enabled" : "disabled"}
+          data-caption-drag={
+            captionStyle.lay === "over" ? "enabled" : "disabled"
+          }
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
           title={
-            style.lay === "over"
+            captionStyle.lay === "over"
               ? "Drag vertically to move captions"
               : undefined
           }

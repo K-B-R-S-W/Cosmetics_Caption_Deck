@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import "@/lib/design/tokens.css";
 import "@/components/ui/styles.css";
 import "@/components/editor/styles.css";
+import "@/app/styles.css";
 import { themePrePaintScript } from "@/lib/design/themeScript";
 
 export const metadata: Metadata = {

@@ -38,16 +38,40 @@ function getAllTsFiles(dir: string): string[] {
   return results;
 }
 
+function getAllModuleCssFiles(dir: string): string[] {
+  let results: string[] = [];
+  if (!fs.existsSync(dir)) return results;
+  const list = fs.readdirSync(dir);
+  for (const file of list) {
+    const filePath = path.join(dir, file);
+    const stat = fs.statSync(filePath);
+    if (stat.isDirectory()) {
+      results = results.concat(getAllModuleCssFiles(filePath));
+    } else if (file.endsWith(".module.css")) {
+      results.push(filePath);
+    }
+  }
+  return results;
+}
+
 describe("Static Token Check", () => {
   it("rejects unauthorized hardcoded hex and rgba colors in UI styling while tracking documented exemptions", () => {
     const dirs = ["components", "app", "lib"];
-    const files = dirs.flatMap((d) => getAllTsFiles(path.resolve(process.cwd(), d)));
+    const files = dirs.flatMap((d) =>
+      getAllTsFiles(path.resolve(process.cwd(), d)),
+    );
 
     const hexRegex = /#([A-Fa-f0-9]{3}|[A-Fa-f0-9]{6}|[A-Fa-f0-9]{8})\b/g;
     const rgbaRegex = /rgba?\([^)]+\)/g;
 
-    const violations: { file: string; line: number; match: string; content: string }[] = [];
-    const exemptionsApplied: { file: string; reason: string; count: number }[] = [];
+    const violations: {
+      file: string;
+      line: number;
+      match: string;
+      content: string;
+    }[] = [];
+    const exemptionsApplied: { file: string; reason: string; count: number }[] =
+      [];
 
     for (const file of files) {
       const relPath = path.relative(process.cwd(), file);
@@ -65,7 +89,8 @@ describe("Static Token Check", () => {
       if (file.includes("canvasRenderer.ts")) {
         exemptionsApplied.push({
           file: relPath,
-          reason: "2D Canvas raster engine: CanvasRenderingContext2D cannot resolve CSS custom properties",
+          reason:
+            "2D Canvas raster engine: CanvasRenderingContext2D cannot resolve CSS custom properties",
           count: 1,
         });
         continue;
@@ -77,17 +102,22 @@ describe("Static Token Check", () => {
         if (line.includes("fc:") || line.includes("sc:")) {
           exemptionsApplied.push({
             file: `${relPath}:${index + 1}`,
-            reason: "Caption data model defaults: Serialized video metadata payload, not UI styling",
+            reason:
+              "Caption data model defaults: Serialized video metadata payload, not UI styling",
             count: 1,
           });
           return;
         }
 
         // Exemption 2: Next.js layout viewport themeColor metadata
-        if (line.includes("themeColor") || line.includes("prefers-color-scheme")) {
+        if (
+          line.includes("themeColor") ||
+          line.includes("prefers-color-scheme")
+        ) {
           exemptionsApplied.push({
             file: `${relPath}:${index + 1}`,
-            reason: "Next.js viewport metadata: HTML <meta name=theme-color> does not support CSS variables",
+            reason:
+              "Next.js viewport metadata: HTML <meta name=theme-color> does not support CSS variables",
             count: 1,
           });
           return;
@@ -119,12 +149,90 @@ describe("Static Token Check", () => {
       });
     }
 
-    console.log(`Scanned ${files.length} TypeScript files across components/, app/, and lib/.`);
+    console.log(
+      `Scanned ${files.length} TypeScript files across components/, app/, and lib/.`,
+    );
     console.log(`Documented exemptions applied: ${exemptionsApplied.length}`);
 
     expect(
       violations,
-      `Found unauthorized hardcoded UI colors: ${JSON.stringify(violations, null, 2)}`
+      `Found unauthorized hardcoded UI colors: ${JSON.stringify(violations, null, 2)}`,
+    ).toEqual([]);
+  });
+
+  it("rejects CSP-incompatible JSX styling and next/image imports", () => {
+    const files = ["components", "app"].flatMap((dir) =>
+      getAllTsFiles(path.resolve(process.cwd(), dir)),
+    );
+    const violations: {
+      file: string;
+      line: number;
+      rule: string;
+      content: string;
+    }[] = [];
+
+    for (const file of files) {
+      const relativeFile = path.relative(process.cwd(), file);
+      const lines = fs.readFileSync(file, "utf8").split("\n");
+
+      lines.forEach((line, index) => {
+        const checks = [
+          { rule: "styled-jsx", pattern: /<style\s+jsx\b/ },
+          { rule: "JSX style attribute", pattern: /\bstyle\s*=\s*\{/ },
+          {
+            rule: "next/image import",
+            pattern: /(?:from\s+|require\()['"]next\/image['"]/,
+          },
+        ];
+
+        for (const check of checks) {
+          if (check.pattern.test(line)) {
+            violations.push({
+              file: relativeFile,
+              line: index + 1,
+              rule: check.rule,
+              content: line.trim(),
+            });
+          }
+        }
+      });
+    }
+
+    expect(
+      violations,
+      `Found CSP-incompatible UI styling: ${JSON.stringify(violations, null, 2)}`,
+    ).toEqual([]);
+  });
+
+  it("rejects hardcoded colors in CSS Modules", () => {
+    const files = ["components", "app", "lib"].flatMap((dir) =>
+      getAllModuleCssFiles(path.resolve(process.cwd(), dir)),
+    );
+    const colorPattern =
+      /#(?:[A-Fa-f0-9]{3}|[A-Fa-f0-9]{6}|[A-Fa-f0-9]{8})\b|rgba?\([^)]+\)/g;
+    const violations: {
+      file: string;
+      line: number;
+      match: string;
+    }[] = [];
+
+    for (const file of files) {
+      fs.readFileSync(file, "utf8")
+        .split("\n")
+        .forEach((line, index) => {
+          for (const match of line.matchAll(colorPattern)) {
+            violations.push({
+              file: path.relative(process.cwd(), file),
+              line: index + 1,
+              match: match[0],
+            });
+          }
+        });
+    }
+
+    expect(
+      violations,
+      `Found hardcoded colors in CSS Modules: ${JSON.stringify(violations, null, 2)}`,
     ).toEqual([]);
   });
 });

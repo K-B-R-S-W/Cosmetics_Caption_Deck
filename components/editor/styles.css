@@ -21,6 +21,11 @@
   align-items: center;
   text-decoration: none;
 }
+.cd-topbar-logo {
+  display: block;
+  width: 32px;
+  height: 32px;
+}
 .cd-topbar-title-wrap {
   max-width: 320px;
   flex: 1;

@@ -1,7 +1,6 @@
 "use client";
 
 import React from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { ThemeToggle } from "../theme/ThemeToggle";
 import { Button } from "../ui/Button";
@@ -38,12 +37,14 @@ export function TopBar({
     <header className="cd-topbar">
       <div className="cd-topbar-left">
         <Link href="/" className="cd-topbar-brand" aria-label="Go to home">
-          <Image
+          {/* A fixed local brand asset avoids next/image's CSP-incompatible inline style. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
             src="/brand/logo.png"
             alt="Cosmetics.lk"
             width={32}
             height={32}
-            priority
+            className="cd-topbar-logo"
           />
         </Link>
 
