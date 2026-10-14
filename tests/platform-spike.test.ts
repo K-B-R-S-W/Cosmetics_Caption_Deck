@@ -631,6 +631,247 @@ suite("Phase 2 — Platform Spike & Executor Gate", () => {
 
       await adminClient.from("transcription_jobs").delete().in("id", [completedJob.id, timedOutJob.id, staleJob.id]);
     }, 30000);
+
+    it("keeps failed deletes pending, releases quota once, alerts after five attempts, and later succeeds", async () => {
+      const usageDate = new Date().toISOString().split("T")[0];
+      const audioPath = `${testUserId}/retry_cleanup_${Date.now()}.wav`;
+      const expectedBytes = 12345;
+      const pastIso = new Date(Date.now() - 2 * 3600 * 1000).toISOString();
+
+      await adminClient.from("user_usage_daily").upsert({
+        user_id: testUserId,
+        usage_date: usageDate,
+        reserved_count: 1,
+        reserved_audio_bytes: expectedBytes,
+      });
+
+      const { data: job, error: insertError } = await adminClient
+        .from("transcription_jobs")
+        .insert({
+          owner_id: testUserId,
+          project_id: testProjectId,
+          audio_path: audioPath,
+          expected_audio_bytes: expectedBytes,
+          status: "reserved",
+          model: "gemini-2.5-flash",
+          expires_at: pastIso,
+          created_at: pastIso,
+        })
+        .select("id")
+        .single();
+      expect(insertError).toBeNull();
+      if (!job) throw new Error("Expected retry cleanup job to be created");
+
+      const { error: expireError } = await adminClient.rpc("cleanup_expired_jobs", {
+        p_batch_size: 50,
+      });
+      expect(expireError).toBeNull();
+
+      for (let attempt = 1; attempt <= 5; attempt++) {
+        await adminClient
+          .from("transcription_jobs")
+          .update({ cleanup_next_attempt_at: new Date(Date.now() - 1000).toISOString() })
+          .eq("id", job.id);
+
+        const { data: claims, error: claimError } = await adminClient.rpc(
+          "claim_pending_storage_cleanup",
+          { p_batch_size: 100, p_claim_seconds: 300 },
+        );
+        expect(claimError).toBeNull();
+        const claim = claims.find((row: any) => row.cleanup_job_id === job.id);
+        expect(claim).toBeDefined();
+
+        const { data: marked, error: markError } = await adminClient.rpc(
+          "mark_storage_cleanup_failed",
+          {
+            p_job_id: job.id,
+            p_claim_token: claim.claim_token,
+            p_error_code: "STORAGE_DELETE_FAILED",
+          },
+        );
+        expect(markError).toBeNull();
+        expect(marked).toBe(true);
+
+        const { data: retryState } = await adminClient
+          .from("transcription_jobs")
+          .select(
+            "status, audio_path, cleanup_pending, cleanup_attempt_count, cleanup_last_error_code, cleanup_next_attempt_at, cleanup_operator_alert",
+          )
+          .eq("id", job.id)
+          .single();
+        expect(retryState?.status).toBe("expired");
+        expect(retryState?.audio_path).toBe(audioPath);
+        expect(retryState?.cleanup_pending).toBe(true);
+        expect(retryState?.cleanup_attempt_count).toBe(attempt);
+        expect(retryState?.cleanup_last_error_code).toBe("STORAGE_DELETE_FAILED");
+        expect(retryState?.cleanup_next_attempt_at).not.toBeNull();
+        expect(retryState?.cleanup_operator_alert).toBe(attempt >= 5);
+      }
+
+      const { data: usageAfterRetries } = await adminClient
+        .from("user_usage_daily")
+        .select("reserved_count, reserved_audio_bytes")
+        .eq("user_id", testUserId)
+        .eq("usage_date", usageDate)
+        .single();
+      expect(usageAfterRetries?.reserved_count).toBe(0);
+      expect(usageAfterRetries?.reserved_audio_bytes).toBe(0);
+
+      const { data: secondExpiryPass } = await adminClient.rpc("cleanup_expired_jobs", {
+        p_batch_size: 50,
+      });
+      expect(secondExpiryPass).toHaveLength(0);
+
+      const { data: usageAfterSecondExpiryPass } = await adminClient
+        .from("user_usage_daily")
+        .select("reserved_count, reserved_audio_bytes")
+        .eq("user_id", testUserId)
+        .eq("usage_date", usageDate)
+        .single();
+      expect(usageAfterSecondExpiryPass).toEqual(usageAfterRetries);
+
+      await adminClient
+        .from("transcription_jobs")
+        .update({ cleanup_next_attempt_at: new Date(Date.now() - 1000).toISOString() })
+        .eq("id", job.id);
+      const { data: successClaims } = await adminClient.rpc(
+        "claim_pending_storage_cleanup",
+        { p_batch_size: 100, p_claim_seconds: 300 },
+      );
+      const successClaim = successClaims.find((row: any) => row.cleanup_job_id === job.id);
+      const { data: markedSuccess, error: successError } = await adminClient.rpc(
+        "mark_storage_cleanup_succeeded",
+        { p_job_id: job.id, p_claim_token: successClaim.claim_token },
+      );
+      expect(successError).toBeNull();
+      expect(markedSuccess).toBe(true);
+
+      const { data: completedCleanup } = await adminClient
+        .from("transcription_jobs")
+        .select("status, audio_path, cleanup_pending, cleanup_operator_alert")
+        .eq("id", job.id)
+        .single();
+      expect(completedCleanup).toMatchObject({
+        status: "expired",
+        audio_path: null,
+        cleanup_pending: false,
+        cleanup_operator_alert: false,
+      });
+    }, 30000);
+
+    it("claims a pending object only once across concurrent workers", async () => {
+      const dueIso = new Date(Date.now() - 60_000).toISOString();
+      const { data: job, error: insertError } = await adminClient
+        .from("transcription_jobs")
+        .insert({
+          owner_id: testUserId,
+          project_id: testProjectId,
+          audio_path: `${testUserId}/concurrent_cleanup_${Date.now()}.wav`,
+          expected_audio_bytes: 1000,
+          status: "expired",
+          model: "gemini-2.5-flash",
+          cleanup_pending: true,
+          cleanup_next_attempt_at: dueIso,
+          created_at: dueIso,
+        })
+        .select("id")
+        .single();
+      expect(insertError).toBeNull();
+      if (!job) throw new Error("Expected concurrent cleanup job to be created");
+
+      const [workerA, workerB] = await Promise.all([
+        adminClient.rpc("claim_pending_storage_cleanup", {
+          p_batch_size: 100,
+          p_claim_seconds: 300,
+        }),
+        adminClient.rpc("claim_pending_storage_cleanup", {
+          p_batch_size: 100,
+          p_claim_seconds: 300,
+        }),
+      ]);
+      expect(workerA.error).toBeNull();
+      expect(workerB.error).toBeNull();
+
+      const matchingClaims = [...(workerA.data || []), ...(workerB.data || [])].filter(
+        (row: any) => row.cleanup_job_id === job.id,
+      );
+      expect(matchingClaims).toHaveLength(1);
+    });
+
+    it.each(["completed", "failed", "timed_out"])(
+      "does not overwrite a %s job status during cleanup retry",
+      async (terminalStatus) => {
+        const dueIso = new Date(Date.now() - 60_000).toISOString();
+        const { data: job, error: insertError } = await adminClient
+          .from("transcription_jobs")
+          .insert({
+            owner_id: testUserId,
+            project_id: testProjectId,
+            audio_path: `${testUserId}/${terminalStatus}_cleanup_${Date.now()}.wav`,
+            expected_audio_bytes: 1000,
+            status: terminalStatus,
+            model: "gemini-2.5-flash",
+            cleanup_pending: true,
+            cleanup_next_attempt_at: dueIso,
+            created_at: dueIso,
+          })
+          .select("id")
+          .single();
+        expect(insertError).toBeNull();
+        if (!job) throw new Error(`Expected ${terminalStatus} cleanup job to be created`);
+
+        const { data: claims, error: claimError } = await adminClient.rpc(
+          "claim_pending_storage_cleanup",
+          { p_batch_size: 100, p_claim_seconds: 300 },
+        );
+        expect(claimError).toBeNull();
+        const claim = claims.find((row: any) => row.cleanup_job_id === job.id);
+        expect(claim).toBeDefined();
+
+        const { error: failureError } = await adminClient.rpc(
+          "mark_storage_cleanup_failed",
+          {
+            p_job_id: job.id,
+            p_claim_token: claim.claim_token,
+            p_error_code: "STORAGE_DELETE_FAILED",
+          },
+        );
+        expect(failureError).toBeNull();
+
+        const { data: unchanged } = await adminClient
+          .from("transcription_jobs")
+          .select("status, cleanup_pending")
+          .eq("id", job.id)
+          .single();
+        expect(unchanged?.status).toBe(terminalStatus);
+        expect(unchanged?.cleanup_pending).toBe(true);
+      },
+    );
+
+    it("denies cleanup mutation RPCs to anon and authenticated clients", async () => {
+      const calls: Array<[string, Record<string, unknown>]> = [
+        ["claim_pending_storage_cleanup", { p_batch_size: 1, p_claim_seconds: 30 }],
+        [
+          "mark_storage_cleanup_succeeded",
+          { p_job_id: crypto.randomUUID(), p_claim_token: crypto.randomUUID() },
+        ],
+        [
+          "mark_storage_cleanup_failed",
+          {
+            p_job_id: crypto.randomUUID(),
+            p_claim_token: crypto.randomUUID(),
+            p_error_code: "STORAGE_DELETE_FAILED",
+          },
+        ],
+      ];
+
+      for (const [functionName, parameters] of calls) {
+        const { error: anonError } = await anonClient.rpc(functionName, parameters);
+        const { error: authenticatedError } = await userClient.rpc(functionName, parameters);
+        expect(anonError).not.toBeNull();
+        expect(authenticatedError).not.toBeNull();
+      }
+    });
   });
 
   platformSuite("6. Executor Gate: Five Real 16 kHz Mono WAV Fixtures (Deployed Preview Endpoint)", () => {
