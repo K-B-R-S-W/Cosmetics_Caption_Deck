@@ -100,32 +100,32 @@ describe("CaptionDeck CSP", () => {
     }
   });
 
-  it("allows the Vercel toolbar only in Preview", () => {
+  it("uses the production policy in Preview apart from the nonce", () => {
     const preview = buildContentSecurityPolicy({
-      nonce: TEST_NONCE,
+      nonce: "preview-nonce",
       nodeEnv: "production",
       vercelEnv: "preview",
       supabaseUrl: TEST_SUPABASE_URL,
     });
     const production = buildContentSecurityPolicy({
-      nonce: TEST_NONCE,
+      nonce: "production-nonce",
       nodeEnv: "production",
       vercelEnv: "production",
       supabaseUrl: TEST_SUPABASE_URL,
     });
 
-    expect(directive(preview, "script-src")).toContain("https://vercel.live");
-    expect(directive(preview, "script-src")).not.toContain("'strict-dynamic'");
-    expect(directive(preview, "style-src")).toContain("'unsafe-inline'");
-    expect(directive(preview, "style-src")).not.toContain(`'nonce-${TEST_NONCE}'`);
-    expect(directive(preview, "connect-src")).toEqual(
-      expect.arrayContaining(["https://vercel.live", "wss://ws-us3.pusher.com"])
-    );
-    expect(directive(preview, "frame-src")).toContain("https://vercel.live");
-    expect(directive(preview, "font-src")).toContain("https://assets.vercel.com");
-    expect(preview).toContain("vercel.live");
-    expect(production).not.toContain("vercel.live");
-    expect(production).not.toContain("assets.vercel.com");
-    expect(production).not.toContain("ws-us3.pusher.com");
+    const withoutNonce = (policy: string) =>
+      policy.replace(/'nonce-[^']+'/g, "'nonce-<nonce>'");
+
+    expect(withoutNonce(preview)).toBe(withoutNonce(production));
+    expect(directive(preview, "script-src")).toContain("'strict-dynamic'");
+    expect(directive(preview, "style-src")).not.toContain("'unsafe-inline'");
+
+    for (const policy of [preview, production]) {
+      expect(policy).not.toContain("vercel.live");
+      expect(policy).not.toContain("ws-us3.pusher.com");
+      expect(policy).not.toContain("vercel.com");
+      expect(policy).not.toContain("assets.vercel.com");
+    }
   });
 });
