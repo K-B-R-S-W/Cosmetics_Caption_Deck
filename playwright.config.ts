@@ -3,7 +3,7 @@ import { defineConfig } from "@playwright/test";
 export default defineConfig({
   testDir: "./tests",
   testMatch: /.*\.spec\.ts$/,
-  testIgnore: /csp-violations\.spec\.ts$/,
+  testIgnore: /(csp-violations|visual-shell)\.spec\.ts$/,
   timeout: 60000,
   use: {
     headless: true,

@@ -11,7 +11,8 @@
     "test": "vitest run --reporter=verbose",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
-    "test:csp": "playwright test --config=playwright.production.config.ts tests/csp-violations.spec.ts"
+    "test:csp": "playwright test --config=playwright.production.config.ts tests/csp-violations.spec.ts",
+    "test:visual": "playwright test --config=playwright.production.config.ts tests/visual-shell.spec.ts"
   },
   "dependencies": {
     "@google/genai": "2.27.0",
