@@ -16,6 +16,8 @@ type CspConsoleMessage = {
 
 const REPORT_ONLY_UPGRADE_NOTICE =
   "The Content Security Policy directive 'upgrade-insecure-requests' is ignored when delivered in a report-only policy.";
+const ENFORCED_HEADER = "content-security-policy";
+const REPORT_ONLY_HEADER = "content-security-policy-report-only";
 
 declare global {
   interface Window {
@@ -51,6 +53,12 @@ function sanitizeConsoleMessage(message: string): string {
   return message.replace(/https?:\/\/[^\s'"<>]+/g, (candidate) =>
     withoutQuery(candidate)
   );
+}
+
+function nonceFrom(policy: string): string {
+  const match = policy.match(/'nonce-([^']+)'/);
+  if (!match) throw new Error("CSP nonce source was missing");
+  return match[1];
 }
 
 async function installViolationListener(page: Page): Promise<void> {
@@ -101,7 +109,7 @@ function failureReport(
   );
 
   return [
-    "Production CSP report-only violations were observed.",
+    "Production CSP violations were observed.",
     "SecurityPolicyViolation events:",
     ...(eventLines.length > 0 ? eventLines : ["- (none captured)"]),
     "CSP console messages:",
@@ -109,7 +117,7 @@ function failureReport(
   ].join("\n");
 }
 
-test("production policy reports no violations across core routes and editor export", async ({
+test("enforced production policy has no violations across core routes, 404, login error, and editor export", async ({
   page,
 }) => {
   const violations: CspViolation[] = [];
@@ -130,10 +138,35 @@ test("production policy reports no violations across core routes and editor expo
     }
   });
 
-  for (const route of ["/", "/login"] as const) {
+  for (const route of ["/", "/login", "/missing-csp-probe"] as const) {
     currentRoute = route;
-    await page.goto(route);
+    const response = await page.goto(route);
+    expect(response).not.toBeNull();
+    expect(response!.status()).toBe(route === "/missing-csp-probe" ? 404 : 200);
     await expect(page.locator("body")).toBeVisible();
+
+    const headers = response!.headers();
+    const policy = headers[ENFORCED_HEADER];
+    expect(policy).toBeTruthy();
+    expect(headers[REPORT_ONLY_HEADER]).toBeUndefined();
+
+    if (route === "/") {
+      const themeNonce = await page.locator("script").evaluateAll((scripts) => {
+        const themeScript = scripts.find((script) =>
+          script.textContent?.includes("captiondeck-theme"),
+        ) as HTMLScriptElement | undefined;
+        return themeScript?.nonce;
+      });
+      expect(themeNonce).toBe(nonceFrom(policy));
+    }
+
+    if (route === "/login") {
+      await page.getByRole("button", { name: "Sign In" }).click();
+      await expect(page.locator(".cd-login-alert[role='alert']")).toContainText(
+        "Please enter both email and password.",
+      );
+    }
+
     await drainViolations(page, route, violations);
   }
 

@@ -7,7 +7,25 @@ export type CspBuildOptions = {
   supabaseUrl?: string;
 };
 
+export type CspHeaderOptions = {
+  nodeEnv?: string;
+  vercelEnv?: string;
+  cspMode?: string;
+};
+
+export const CSP_ENFORCED_HEADER = "Content-Security-Policy";
 export const CSP_REPORT_ONLY_HEADER = "Content-Security-Policy-Report-Only";
+
+export function selectCspHeaderName({
+  nodeEnv,
+  cspMode,
+}: CspHeaderOptions):
+  | typeof CSP_ENFORCED_HEADER
+  | typeof CSP_REPORT_ONLY_HEADER {
+  return nodeEnv === "production" && cspMode !== "report-only"
+    ? CSP_ENFORCED_HEADER
+    : CSP_REPORT_ONLY_HEADER;
+}
 
 export function createCspNonce(): string {
   return Buffer.from(randomUUID()).toString("base64");

@@ -3,7 +3,9 @@ import { NextRequest, NextResponse } from "next/server";
 import {
   buildContentSecurityPolicy,
   createCspNonce,
+  CSP_ENFORCED_HEADER,
   CSP_REPORT_ONLY_HEADER,
+  selectCspHeaderName,
 } from "@/lib/security/csp";
 
 type ProxyContinuation = (
@@ -33,12 +35,21 @@ export async function withContentSecurityPolicy(
     vercelEnv: process.env.VERCEL_ENV,
     supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL,
   });
+  const headerName = selectCspHeaderName({
+    nodeEnv: process.env.NODE_ENV,
+    vercelEnv: process.env.VERCEL_ENV,
+    cspMode: process.env.CSP_MODE,
+  });
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set("x-nonce", nonce);
-  requestHeaders.set(CSP_REPORT_ONLY_HEADER, policy);
+  requestHeaders.delete(CSP_ENFORCED_HEADER);
+  requestHeaders.delete(CSP_REPORT_ONLY_HEADER);
+  requestHeaders.set(headerName, policy);
 
   const response = await next(request, requestHeaders);
-  response.headers.set(CSP_REPORT_ONLY_HEADER, policy);
+  response.headers.delete(CSP_ENFORCED_HEADER);
+  response.headers.delete(CSP_REPORT_ONLY_HEADER);
+  response.headers.set(headerName, policy);
   return response;
 }
 

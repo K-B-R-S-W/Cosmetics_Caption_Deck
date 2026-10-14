@@ -3,6 +3,9 @@ import { describe, expect, it } from "vitest";
 import {
   buildContentSecurityPolicy,
   createCspNonce,
+  CSP_ENFORCED_HEADER,
+  CSP_REPORT_ONLY_HEADER,
+  selectCspHeaderName,
 } from "./csp";
 
 const TEST_NONCE = "test-nonce";
@@ -127,5 +130,67 @@ describe("CaptionDeck CSP", () => {
       expect(policy).not.toContain("vercel.com");
       expect(policy).not.toContain("assets.vercel.com");
     }
+  });
+
+  describe("header mode", () => {
+    it("keeps Development report-only", () => {
+      expect(
+        selectCspHeaderName({
+          nodeEnv: "development",
+          cspMode: undefined,
+        }),
+      ).toBe(CSP_REPORT_ONLY_HEADER);
+      expect(
+        selectCspHeaderName({
+          nodeEnv: "development",
+          cspMode: "enforced",
+        }),
+      ).toBe(CSP_REPORT_ONLY_HEADER);
+    });
+
+    it.each([
+      ["Production", "production"],
+      ["Preview", "preview"],
+    ])("enforces deployed %s builds by default", (_name, vercelEnv) => {
+      expect(
+        selectCspHeaderName({
+          nodeEnv: "production",
+          vercelEnv,
+        }),
+      ).toBe(CSP_ENFORCED_HEADER);
+    });
+
+    it("enforces local next start by default", () => {
+      expect(
+        selectCspHeaderName({
+          nodeEnv: "production",
+        }),
+      ).toBe(CSP_ENFORCED_HEADER);
+    });
+
+    it.each(["production", "preview"])(
+      "honors the exact report-only kill switch in %s",
+      (vercelEnv) => {
+        expect(
+          selectCspHeaderName({
+            nodeEnv: "production",
+            vercelEnv,
+            cspMode: "report-only",
+          }),
+        ).toBe(CSP_REPORT_ONLY_HEADER);
+      },
+    );
+
+    it.each(["REPORT-ONLY", "report_only", "report-only ", "enforced", ""])(
+      "does not disable enforcement for CSP_MODE=%j",
+      (cspMode) => {
+        expect(
+          selectCspHeaderName({
+            nodeEnv: "production",
+            cspMode,
+          }),
+        ).toBe(CSP_ENFORCED_HEADER);
+      },
+    );
   });
 });

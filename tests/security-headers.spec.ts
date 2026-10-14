@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 const REPORT_ONLY_HEADER = "content-security-policy-report-only";
+const ENFORCED_HEADER = "content-security-policy";
 
 function nonceFrom(policy: string): string {
   const match = policy.match(/'nonce-([^']+)'/);
@@ -8,7 +9,7 @@ function nonceFrom(policy: string): string {
   return match[1];
 }
 
-test("serves report-only CSP, a matching theme nonce, and security headers", async ({
+test("development serves report-only CSP, a matching theme nonce, and security headers", async ({
   page,
 }) => {
   const response = await page.goto("http://localhost:3000/");
@@ -17,7 +18,7 @@ test("serves report-only CSP, a matching theme nonce, and security headers", asy
   const headers = response!.headers();
   const policy = headers[REPORT_ONLY_HEADER];
   expect(policy).toBeTruthy();
-  expect(headers["content-security-policy"]).toBeUndefined();
+  expect(headers[ENFORCED_HEADER]).toBeUndefined();
   expect(headers["x-content-type-options"]).toBe("nosniff");
   expect(headers["referrer-policy"]).toBe("strict-origin-when-cross-origin");
   expect(headers["x-frame-options"]).toBe("DENY");
