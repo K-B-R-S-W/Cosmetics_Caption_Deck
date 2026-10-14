@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
+import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import {
@@ -142,7 +143,27 @@ suite("Supabase Database Schema & Tenant Isolation", () => {
     expect(anonUploadErr).not.toBeNull();
   });
 
-  it("ensures profiles table auto-populates via trigger with RLS enabled and prevents User B from updating User A's profile", async () => {
+  it("denies anonymous, authenticated self, and authenticated cross-user profile inserts", async () => {
+    const { error: anonInsertError } = await anonClient.from("profiles").insert({
+      id: randomUUID(),
+      display_name: "Anonymous insert must fail",
+    });
+    expect(anonInsertError?.code).toBe("42501");
+
+    const { error: selfInsertError } = await userAClient.from("profiles").insert({
+      id: userAId,
+      display_name: "Self insert must fail",
+    });
+    expect(selfInsertError?.code).toBe("42501");
+
+    const { error: crossUserInsertError } = await userAClient.from("profiles").insert({
+      id: userBId,
+      display_name: "Cross-user insert must fail",
+    });
+    expect(crossUserInsertError?.code).toBe("42501");
+  });
+
+  it("creates profiles through the signup trigger and preserves owner SELECT and UPDATE", async () => {
     const { data: profileA, error: errA } = await userAClient
       .from("profiles")
       .select("*")
@@ -152,6 +173,18 @@ suite("Supabase Database Schema & Tenant Isolation", () => {
     expect(errA).toBeNull();
     expect(profileA).toBeDefined();
     expect(profileA.id).toBe(userAId);
+
+    const ownerDisplayName = "Tenant User A updated";
+    const { data: updatedByOwner, error: ownerUpdateError } = await userAClient
+      .from("profiles")
+      .update({ display_name: ownerDisplayName })
+      .eq("id", userAId)
+      .select("id, display_name")
+      .single();
+
+    expect(ownerUpdateError).toBeNull();
+    expect(updatedByOwner?.id).toBe(userAId);
+    expect(updatedByOwner?.display_name).toBe(ownerDisplayName);
 
     const { data: profileBViewingA } = await userBClient
       .from("profiles")
@@ -175,7 +208,7 @@ suite("Supabase Database Schema & Tenant Isolation", () => {
       .eq("id", userAId)
       .single();
 
-    expect(verifyProfileA?.display_name).not.toBe("Defaced by B");
+    expect(verifyProfileA?.display_name).toBe(ownerDisplayName);
   });
 
   it("enforces tenant isolation and owner spoofing prevention on projects", async () => {
