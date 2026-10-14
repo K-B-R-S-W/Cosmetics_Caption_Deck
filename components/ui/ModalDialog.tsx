@@ -81,44 +81,6 @@ export function ModalDialog({
         </div>
         <div className="cd-dialog-body">{children}</div>
       </div>
-      <style jsx>{`
-        .cd-dialog {
-          border: 1px solid var(--border-strong);
-          border-radius: var(--r-lg);
-          background-color: var(--surface-3);
-          color: var(--text-primary);
-          padding: 0;
-          box-shadow: var(--shadow-lg);
-          max-width: 520px;
-          width: 90vw;
-          margin: auto;
-        }
-        .cd-dialog::backdrop {
-          background-color: var(--modal-backdrop);
-          backdrop-filter: blur(2px);
-        }
-        .cd-dialog-content {
-          padding: var(--sp-6);
-        }
-        .cd-dialog-header {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          margin-bottom: var(--sp-4);
-          padding-bottom: var(--sp-2);
-          border-bottom: 1px solid var(--border-soft);
-        }
-        .cd-dialog-title {
-          margin: 0;
-          font-size: var(--fs-h3);
-          font-weight: 600;
-          color: var(--text-primary);
-        }
-        .cd-dialog-body {
-          font-size: var(--fs-body);
-          color: var(--text-secondary);
-        }
-      `}</style>
     </dialog>
   );
 }

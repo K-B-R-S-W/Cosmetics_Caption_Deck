@@ -43,53 +43,6 @@ export function InspectorPanel({
         </div>
       </div>
       <div className="cd-inspector-body">{children}</div>
-      <style jsx>{`
-        .cd-inspector-panel {
-          width: 100%;
-          background-color: var(--surface-1);
-          display: flex;
-          flex-direction: column;
-          flex: 1;
-          height: 100%;
-          overflow: hidden;
-          z-index: 10;
-        }
-        .cd-inspector-header {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          padding: var(--sp-3) var(--sp-4);
-          border-bottom: 1px solid var(--border);
-          background-color: var(--surface-1);
-          flex-shrink: 0;
-        }
-        .cd-inspector-title {
-          margin: 0;
-          font-size: var(--fs-h3);
-          font-weight: 600;
-          color: var(--text-primary);
-        }
-        .cd-inspector-actions {
-          display: flex;
-          align-items: center;
-          gap: var(--sp-2);
-        }
-        .cd-inspector-body {
-          flex: 1;
-          overflow-y: auto;
-          padding: var(--sp-4);
-          scrollbar-width: thin;
-        }
-        @media (max-width: 900px) {
-          .cd-inspector-panel {
-            width: 100%;
-            max-width: 100%;
-            border-left: none;
-            border-top: 1px solid var(--border);
-            height: 45vh;
-          }
-        }
-      `}</style>
     </aside>
   );
 }
