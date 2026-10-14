@@ -81,12 +81,37 @@ test.describe("scrubber alignment", () => {
       await setThemeBeforeNavigation(page, theme);
       await page.goto("/editor");
       await page.waitForSelector('.cd-editor-root[data-font-status="loaded"]');
+
+      const slider = page.locator(".cd-scrubber-slider");
+      const transport = page.locator(".cd-transport");
+      await expect(slider).toBeDisabled();
+      await expect(slider).toHaveAttribute("aria-disabled", "true");
+      await expect(slider).toHaveValue("0");
+      await expect(
+        page.getByRole("button", { name: "Previous caption" }),
+      ).toBeDisabled();
+      await expect(page.getByRole("button", { name: "Play" })).toBeDisabled();
+      await expect(
+        page.getByRole("button", { name: "Next caption" }),
+      ).toBeDisabled();
+      await expect(transport).toHaveScreenshot(`transport-empty-${theme}.png`, {
+        animations: "disabled",
+      });
+
       await page
         .locator("input.cd-hidden-file-input")
         .setInputFiles(fixturePath);
 
-      const slider = page.locator(".cd-scrubber-slider");
       const scrubber = page.locator(".cd-transport-scrubber");
+      await expect(slider).toBeEnabled();
+      await expect(slider).toHaveAttribute("aria-disabled", "false");
+      await expect(
+        page.getByRole("button", { name: "Previous caption" }),
+      ).toBeEnabled();
+      await expect(page.getByRole("button", { name: "Play" })).toBeEnabled();
+      await expect(
+        page.getByRole("button", { name: "Next caption" }),
+      ).toBeEnabled();
       await expect(slider).toHaveAttribute("max", /[2-9]|\d{2,}/);
       const duration = Number(await slider.getAttribute("max"));
 

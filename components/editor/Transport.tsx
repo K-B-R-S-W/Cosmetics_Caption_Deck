@@ -32,6 +32,7 @@ export function Transport({
     duration > 0
       ? Math.min(100, Math.max(0, (currentTime / duration) * 100))
       : 0;
+  const hasDuration = duration > 0;
 
   return (
     <div className="cd-transport">
@@ -41,6 +42,7 @@ export function Transport({
           size="sm"
           aria-label="Previous caption"
           onClick={onPrevCue}
+          disabled={!hasDuration}
         >
           <svg
             width="14"
@@ -57,6 +59,7 @@ export function Transport({
           size="md"
           aria-label={isPlaying ? "Pause" : "Play"}
           onClick={onPlayPause}
+          disabled={!hasDuration}
         >
           {isPlaying ? (
             <svg
@@ -85,6 +88,7 @@ export function Transport({
           size="sm"
           aria-label="Next caption"
           onClick={onNextCue}
+          disabled={!hasDuration}
         >
           <svg
             width="14"
@@ -110,10 +114,12 @@ export function Transport({
           min={0}
           max={duration || 1}
           step={0.01}
-          value={currentTime}
+          value={hasDuration ? currentTime : 0}
           onChange={(e) => onSeek(parseFloat(e.target.value))}
           className="cd-scrubber-slider"
           aria-label="Video scrubber"
+          disabled={!hasDuration}
+          aria-disabled={!hasDuration}
         />
       </div>
 

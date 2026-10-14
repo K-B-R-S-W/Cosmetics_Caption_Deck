@@ -127,6 +127,13 @@
   outline: none;
   cursor: pointer;
 }
+.cd-scrubber-slider:disabled {
+  cursor: not-allowed;
+}
+.cd-transport-scrubber:has(.cd-scrubber-slider:disabled)
+  .cd-scrubber-progress {
+  opacity: 0.55;
+}
 .cd-scrubber-slider::-webkit-slider-runnable-track {
   height: 8px;
   background: transparent;
@@ -162,7 +169,15 @@
   transform-origin: center;
   transition: transform var(--dur-fast) var(--ease-out);
 }
-.cd-scrubber-slider::-webkit-slider-thumb:hover {
+.cd-scrubber-slider:disabled::-webkit-slider-thumb {
+  background: var(--text-disabled);
+  cursor: not-allowed;
+}
+.cd-scrubber-slider:disabled::-moz-range-thumb {
+  background: var(--text-disabled);
+  cursor: not-allowed;
+}
+.cd-scrubber-slider:not(:disabled)::-webkit-slider-thumb:hover {
   transform: scale(1.2);
 }
 .cd-scrubber-slider:focus-visible::-webkit-slider-thumb {
