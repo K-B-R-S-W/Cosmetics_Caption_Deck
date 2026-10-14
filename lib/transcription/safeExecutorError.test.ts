@@ -97,8 +97,9 @@ describe("safeExecutorError", () => {
   it.each([
     [{ status: 429 }, 429],
     [{ code: 503 }, 503],
+    [{ status: 404 }, 404],
     [{ status: "429" }, 429],
-    [{ code: "503" }, 503],
+    [{ status: "503" }, 503],
   ] as const)("extracts numeric status safely from %j", (internalError, expected) => {
     expect(extractNumericUpstreamStatus(internalError)).toBe(expected);
   });
@@ -108,6 +109,9 @@ describe("safeExecutorError", () => {
     { code: "429; token=fake" },
     { status: Number.NaN },
     { status: 503.5 },
+    { status: 99 },
+    { code: 600 },
+    { code: "23505" },
   ])("drops non-numeric or unsafe status metadata", (internalError) => {
     expect(extractNumericUpstreamStatus(internalError)).toBeUndefined();
   });

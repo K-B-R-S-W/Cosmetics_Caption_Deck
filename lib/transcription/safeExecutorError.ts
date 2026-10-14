@@ -49,13 +49,17 @@ function classifyInternalError(error: unknown): string {
 
 function toSafeInteger(value: unknown): number | undefined {
   if (typeof value === "number") {
-    return Number.isSafeInteger(value) && value >= 0 ? value : undefined;
+    return Number.isSafeInteger(value) && value >= 100 && value <= 599
+      ? value
+      : undefined;
   }
 
   if (typeof value !== "string" || !/^\d+$/.test(value)) return undefined;
 
   const parsed = Number(value);
-  return Number.isSafeInteger(parsed) ? parsed : undefined;
+  return Number.isSafeInteger(parsed) && parsed >= 100 && parsed <= 599
+    ? parsed
+    : undefined;
 }
 
 export function extractNumericUpstreamStatus(error: unknown): number | undefined {
