@@ -121,7 +121,9 @@ suite("Supabase Database Schema & Tenant Isolation", () => {
     const { data: anonUsage } = await anonClient.from("user_usage_daily").select("*");
     expect(anonUsage).toEqual([]);
 
-    const { data: anonJobs } = await anonClient.from("transcription_jobs").select("*");
+    const { data: anonJobs } = await anonClient
+      .from("transcription_jobs")
+      .select("id, status");
     expect(anonJobs).toEqual([]);
 
     const { data: anonPresets } = await anonClient.from("caption_presets").select("*");
@@ -381,13 +383,13 @@ suite("Supabase Database Schema & Tenant Isolation", () => {
 
     const { data: aJobs } = await userAClient
       .from("transcription_jobs")
-      .select("*")
+      .select("id, owner_id, project_id, status, model, expected_audio_bytes")
       .eq("id", job1.id);
     expect(aJobs?.length).toBe(1);
 
     const { data: bJobs } = await userBClient
       .from("transcription_jobs")
-      .select("*")
+      .select("id, owner_id, project_id, status, model, expected_audio_bytes")
       .eq("id", job1.id);
     expect(bJobs).toEqual([]);
 
