@@ -138,11 +138,20 @@ test("enforced production policy has no violations across core routes, 404, logi
     }
   });
 
-  for (const route of ["/", "/login", "/missing-csp-probe"] as const) {
+  for (const route of [
+    "/",
+    "/login",
+    "/missing-csp-probe",
+    "/dev/login-states",
+  ] as const) {
     currentRoute = route;
     const response = await page.goto(route);
     expect(response).not.toBeNull();
-    expect(response!.status()).toBe(route === "/missing-csp-probe" ? 404 : 200);
+    expect(response!.status()).toBe(
+      route === "/missing-csp-probe" || route === "/dev/login-states"
+        ? 404
+        : 200,
+    );
     await expect(page.locator("body")).toBeVisible();
 
     const headers = response!.headers();
@@ -162,9 +171,16 @@ test("enforced production policy has no violations across core routes, 404, logi
 
     if (route === "/login") {
       await page.getByRole("button", { name: "Sign In" }).click();
-      await expect(page.locator(".cd-login-alert[role='alert']")).toContainText(
-        "Please enter both email and password.",
+      await expect(page.locator(".cd-login-error-summary")).toContainText(
+        "Check the highlighted fields.",
       );
+      await page.getByLabel("Email address").fill("editor@cosmetics.lk");
+      await page
+        .getByLabel("Password", { exact: true })
+        .fill("not-a-real-password");
+      await page.getByRole("button", { name: "Sign In" }).click();
+      await expect(page.getByText("Sign-in is not available yet.")).toBeVisible();
+      expect(new URL(page.url()).pathname).toBe("/login");
     }
 
     await drainViolations(page, route, violations);
