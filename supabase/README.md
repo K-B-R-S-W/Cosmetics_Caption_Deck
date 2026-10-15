@@ -67,6 +67,10 @@ supabase functions deploy cleanup-expired-media --no-verify-jwt
 
 ## 4. Vercel Preview Environment (`SPIKE_SECRET`)
 
+The Supabase project is hosted in `ap-south-1`. CaptionDeck functions are
+pinned to Vercel's matching Mumbai region, `bom1`, through `vercel.json` to
+avoid an unnecessary cross-region database and Storage hop.
+
 The Platform Spike executor route (`/api/transcribe/executor`) is strictly disabled in Production (`process.env.VERCEL_ENV === "production"`).
 
 In your Vercel Project Settings:
