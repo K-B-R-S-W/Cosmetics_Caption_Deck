@@ -146,34 +146,36 @@ measurements used `gemini-2.5-flash`.
 Optional follow-up, not performed: run a second gate on `gemini-3.5-flash` for
 comparison.
 
+## Cron history proof (owner-supplied, Supabase SQL Editor, 2026-10-15)
+
+- `hourly-audio-cleanup` had eight consecutive succeeded runs at 22:00 and
+  23:00 UTC on 2026-10-14, then 00:00, 01:00, 02:00, 03:00, 04:00, and 05:00
+  UTC on 2026-10-15. Each started within one second of the hour, with no gaps.
+  The run IDs were 3533, 3546, 3559, 3572, 3585, 3598, 3611, and 3624.
+- `net._http_response` retained six hourly-trigger response rows: IDs 286
+  through 291, covering 00:00 through 05:00 UTC. All had `status_code` 200,
+  `timed_out` false, and no `error_msg`. The older 22:00 and 23:00 responses
+  were no longer retained, so their HTTP outcomes could not be checked from
+  this retained-response evidence.
+- `recover-stale-leases` ran every five minutes without gaps, and every listed
+  run succeeded. Runs 3617 through 3628 covered 04:25 through 05:15 UTC, with
+  durations from 0.005 to 0.088 seconds.
+
+Cron `succeeded` means the scheduled SQL ran. An HTTP 200 proves that the Edge
+Function answered; it does not prove that any object was deleted. Deletion
+behavior is covered by the live cleanup tests recorded above.
+
+No response bodies, headers, payloads, URLs, or secrets are recorded here.
+
 ## Step 4 evidence still required
 
-- Cron history proof from `cron.job_run_details` for the hourly cleanup job:
-  **PENDING (owner action)**.
 - Supabase project region: **PENDING (owner action)**.
 
-Step 4 is not fully closed until the Cron evidence is added.
+Step 4 is still open only for the Supabase project region.
 
 ## How the owner produces the PENDING evidence
 
 1. Confirm the Supabase project region in the Dashboard project settings and
    replace the pending entry above. Do not copy credentials or project secrets.
-2. In the Supabase SQL Editor, run this read-only Cron history query and record
-   the newest relevant invocation rows without copying secrets or request
-   payloads:
-
-   ```sql
-   select
-     jobid,
-     runid,
-     status,
-     start_time,
-     end_time,
-     extract(epoch from (end_time - start_time)) as duration_seconds
-   from cron.job_run_details
-   order by start_time desc
-   limit 10;
-   ```
-
-3. Visually review the editor shell/state screenshots in both light and dark
+2. Visually review the editor shell/state screenshots in both light and dark
    themes and replace the editor approval line above with the owner decision.
