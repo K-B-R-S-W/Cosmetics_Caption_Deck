@@ -5,6 +5,10 @@ import "@/components/ui/styles.css";
 import "@/app/styles.css";
 import { RuntimeErrorView } from "@/components/errors/RuntimeErrorView";
 
+export function GlobalErrorContent({ retry }: { retry: () => void }) {
+  return <RuntimeErrorView retry={retry} />;
+}
+
 export default function GlobalError({
   retry,
 }: {
@@ -17,7 +21,7 @@ export default function GlobalError({
         <title>CaptionDeck error</title>
       </head>
       <body>
-        <RuntimeErrorView retry={retry} />
+        <GlobalErrorContent retry={retry} />
       </body>
     </html>
   );

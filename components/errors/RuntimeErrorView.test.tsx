@@ -5,7 +5,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import ErrorPage from "@/app/error";
-import GlobalError from "@/app/global-error";
+import GlobalError, { GlobalErrorContent } from "@/app/global-error";
 
 afterEach(cleanup);
 
@@ -26,15 +26,20 @@ describe("runtime error pages", () => {
   });
 
   it("renders a complete global document without exposing raw errors", () => {
+    const retry = vi.fn();
     const markup = renderToStaticMarkup(
       <GlobalError
         error={new Error("private signed URL")}
-        retry={() => undefined}
+        retry={retry}
       />,
     );
     expect(markup).toContain("<html");
     expect(markup).toContain("<body");
     expect(markup).toContain("CaptionDeck needs to reload this view");
     expect(markup).not.toContain("private signed URL");
+
+    render(<GlobalErrorContent retry={retry} />);
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(retry).toHaveBeenCalledOnce();
   });
 });
