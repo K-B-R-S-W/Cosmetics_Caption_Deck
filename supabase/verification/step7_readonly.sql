@@ -39,14 +39,14 @@ checks as (
 
   select
     'step7_function_owner_search_path',
-    case when count(*) = 5
+    case when count(p.oid) = 5
       and bool_and(pg_get_userbyid(p.proowner) = 'postgres')
-      and bool_and(coalesce(array_to_string(p.proconfig, ','), '') = 'search_path=')
+      and bool_and(coalesce(p.proconfig, array[]::text[]) && array['search_path=""', 'search_path='])
       then 'PASS' else 'FAIL' end,
     jsonb_build_object(
       'matching_functions', count(*),
       'owners', array_agg(distinct pg_get_userbyid(p.proowner)),
-      'settings', array_agg(distinct p.proconfig)
+         'settings', array_agg(distinct coalesce(array_to_string(p.proconfig, ','), 'MISSING'))
     )::text
   from function_checks as f
   left join pg_proc as p on p.oid = to_regprocedure(f.signature)
