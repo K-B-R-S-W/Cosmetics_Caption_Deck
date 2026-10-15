@@ -38,7 +38,7 @@ if (liveDatabaseTestsEnabled) {
     process.env,
     [
       "NEXT_PUBLIC_SUPABASE_URL",
-      "NEXT_PUBLIC_SUPABASE_ANON_KEY",
+      "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY",
       "SUPABASE_SERVICE_ROLE_KEY",
       "GEMINI_API_KEY",
       "DATABASE_URL",
@@ -48,7 +48,7 @@ if (liveDatabaseTestsEnabled) {
 }
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
 function getDatabasePool(): Pool {
@@ -97,7 +97,7 @@ suite("Phase 2 — Platform Spike & Executor Gate", () => {
       auth: { autoRefreshToken: false, persistSession: false },
     });
 
-    anonClient = createClient(supabaseUrl!, anonKey!, {
+    anonClient = createClient(supabaseUrl!, publishableKey!, {
       auth: { autoRefreshToken: false, persistSession: false },
     });
 
@@ -110,7 +110,7 @@ suite("Phase 2 — Platform Spike & Executor Gate", () => {
     if (createUser.error) throw createUser.error;
     testUserId = createUser.data.user.id;
 
-    userClient = createClient(supabaseUrl!, anonKey!, {
+    userClient = createClient(supabaseUrl!, publishableKey!, {
       auth: { autoRefreshToken: false, persistSession: false },
     });
     const signIn = await userClient.auth.signInWithPassword({

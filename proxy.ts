@@ -10,12 +10,12 @@ import {
 
 type ProxyContinuation = (
   request: NextRequest,
-  requestHeaders: Headers
+  requestHeaders: Headers,
 ) => NextResponse | Promise<NextResponse>;
 
 function continueRequest(
   _request: NextRequest,
-  requestHeaders: Headers
+  requestHeaders: Headers,
 ): NextResponse {
   return NextResponse.next({
     request: {
@@ -26,7 +26,7 @@ function continueRequest(
 
 export async function withContentSecurityPolicy(
   request: NextRequest,
-  next: ProxyContinuation = continueRequest
+  next: ProxyContinuation = continueRequest,
 ): Promise<NextResponse> {
   const nonce = createCspNonce();
   const policy = buildContentSecurityPolicy({

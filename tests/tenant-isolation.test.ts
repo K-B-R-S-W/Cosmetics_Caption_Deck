@@ -28,7 +28,7 @@ if (liveDatabaseTestsEnabled) {
     process.env,
     [
       "NEXT_PUBLIC_SUPABASE_URL",
-      "NEXT_PUBLIC_SUPABASE_ANON_KEY",
+      "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY",
       "SUPABASE_SERVICE_ROLE_KEY",
     ],
     "Supabase tenant-isolation suite",
@@ -36,7 +36,7 @@ if (liveDatabaseTestsEnabled) {
 }
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
 const suite = liveDatabaseTestsEnabled ? describe : describe.skip;
@@ -58,7 +58,7 @@ suite("Supabase Database Schema & Tenant Isolation", () => {
       auth: { autoRefreshToken: false, persistSession: false },
     });
 
-    anonClient = createClient(supabaseUrl!, anonKey!, {
+    anonClient = createClient(supabaseUrl!, publishableKey!, {
       auth: { autoRefreshToken: false, persistSession: false },
     });
 
@@ -80,7 +80,7 @@ suite("Supabase Database Schema & Tenant Isolation", () => {
     if (createB.error) throw createB.error;
     userBId = createB.data.user.id;
 
-    userAClient = createClient(supabaseUrl!, anonKey!, {
+    userAClient = createClient(supabaseUrl!, publishableKey!, {
       auth: { autoRefreshToken: false, persistSession: false },
     });
     const authA = await userAClient.auth.signInWithPassword({
@@ -89,7 +89,7 @@ suite("Supabase Database Schema & Tenant Isolation", () => {
     });
     if (authA.error) throw authA.error;
 
-    userBClient = createClient(supabaseUrl!, anonKey!, {
+    userBClient = createClient(supabaseUrl!, publishableKey!, {
       auth: { autoRefreshToken: false, persistSession: false },
     });
     const authB = await userBClient.auth.signInWithPassword({
