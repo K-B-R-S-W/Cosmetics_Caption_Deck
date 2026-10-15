@@ -12,6 +12,11 @@ import {
   isPlatformSpikeTestEnabled,
 } from "@/lib/security/liveTestGate";
 import { DEFAULT_GEMINI_MODEL } from "@/lib/transcription/geminiModel";
+import {
+  getExecutorPreflightFailure,
+  getVercelRegions,
+  sanitizeExecutorResponseBody,
+} from "@/lib/transcription/executorGatePreflight";
 
 function loadEnv() {
   const envPath = path.resolve(process.cwd(), ".env.local");
@@ -897,7 +902,6 @@ suite("Phase 2 — Platform Spike & Executor Gate", () => {
         );
       }
 
-      await adminClient.from("transcription_jobs").delete().eq("owner_id", testUserId);
       const fixtureFiles = [
         "fixture_4min_1.wav",
         "fixture_4min_2.wav",
@@ -909,8 +913,12 @@ suite("Phase 2 — Platform Spike & Executor Gate", () => {
       const runLatenciesSec: number[] = [];
       const statsList: Array<{
         fixture: string;
-        httpStatus: number;
+        httpStatus: number | null;
         clientWallClockMs: number;
+        edgeRegion: string;
+        functionRegion: string;
+        stage?: string;
+        upstreamStatus?: number;
         serverDownloadMs?: number;
         serverGeminiMs?: number;
         serverParseMs?: number;
@@ -920,157 +928,291 @@ suite("Phase 2 — Platform Spike & Executor Gate", () => {
         captionsCount?: number;
         errorDetails?: {
           elapsedMs: number;
-          status: number;
+          status: number | null;
           body: string;
         };
+        cleanupIssues?: string[];
       }> = [];
 
-      let observedRegion = "unknown";
+      const edgeRegions = new Set<string>();
+      const functionRegions = new Set<string>();
       const observedModels = new Set<string>();
       let failedRuns = 0;
+      let preflightStatus: number | null = null;
+      let preflightResult = "NOT_RUN";
+      let fatalError: unknown;
+      let p50 = 0;
+      let p95 = 0;
+      let max = 0;
+      let gatePassed = false;
 
-      for (let i = 0; i < fixtureFiles.length; i++) {
-        const fixtureName = fixtureFiles[i];
-        const fixturePath = path.resolve(`tests/fixtures/${fixtureName}`);
-        expect(fs.existsSync(fixturePath)).toBe(true);
+      const normalizedBase =
+        previewUrl.startsWith("http://") || previewUrl.startsWith("https://")
+          ? previewUrl
+          : `https://${previewUrl}`;
+      const targetUrl = new URL("/api/transcribe/executor", normalizedBase).toString();
+      const requestHeaders = {
+        "content-type": "application/json",
+        "x-spike-secret": spikeSecret,
+        "x-vercel-protection-bypass": bypassSecret,
+      };
 
-        const fileBytes = fs.readFileSync(fixturePath);
-        expect(fileBytes.length).toBe(7680124);
-        expect(fileBytes.subarray(0, 4).toString()).toBe("RIFF");
-        expect(fileBytes.subarray(8, 12).toString()).toBe("WAVE");
-
-        const remoteAudioPath = `${testUserId}/run_${i + 1}_${fixtureName}`;
-
-        const { error: upErr } = await adminClient.storage
-          .from("transcription-audio")
-          .upload(remoteAudioPath, fileBytes, { contentType: "audio/wav", upsert: true });
-        expect(upErr).toBeNull();
-
-        const { data: job, error: jobErr } = await adminClient
+      const markFailedAndRemove = async (jobId: string, audioPath: string) => {
+        const issues: string[] = [];
+        const { error: updateError } = await adminClient
           .from("transcription_jobs")
-          .insert({
-            owner_id: testUserId,
-            project_id: testProjectId,
-            audio_path: remoteAudioPath,
-            expected_audio_bytes: fileBytes.length,
-            status: "queued",
-            model: DEFAULT_GEMINI_MODEL,
+          .update({
+            status: "failed",
+            error_code: "SPIKE_EXECUTOR_REQUEST_FAILED",
+            completed_at: new Date().toISOString(),
           })
-          .select()
-          .single();
-        expect(jobErr).toBeNull();
-        expect(job).toBeDefined();
+          .eq("id", jobId);
+        if (updateError) issues.push("JOB_FAILURE_UPDATE_FAILED");
 
-        const clientT0 = performance.now();
-        const normalizedBase =
-          previewUrl.startsWith("http://") || previewUrl.startsWith("https://")
-            ? previewUrl
-            : `https://${previewUrl}`;
-        const targetUrl = new URL("/api/transcribe/executor", normalizedBase).toString();
+        const { error: removeError } = await adminClient.storage
+          .from("transcription-audio")
+          .remove([audioPath]);
+        if (removeError) issues.push("AUDIO_REMOVE_FAILED");
+        return issues;
+      };
 
-        const execRes = await fetch(targetUrl, {
-          method: "POST",
-          headers: {
-            "content-type": "application/json",
-            "x-spike-secret": spikeSecret,
-            "x-vercel-protection-bypass": bypassSecret,
-          },
-          body: JSON.stringify({ jobId: job.id }),
-        });
-
-        const clientWallClockMs = Math.round(performance.now() - clientT0);
-        const elapsedSec = clientWallClockMs / 1000;
-
-        const vercelId = execRes.headers.get("x-vercel-id") || "unknown";
-        const regionHeader = vercelId.split("::")[0];
-        if (regionHeader && regionHeader !== "unknown") {
-          observedRegion = regionHeader;
+      try {
+        let preflightResponse: Response;
+        try {
+          preflightResponse = await fetch(targetUrl, {
+            method: "POST",
+            headers: requestHeaders,
+            body: JSON.stringify({ jobId: crypto.randomUUID() }),
+          });
+        } catch {
+          preflightResult = "FAIL";
+          throw new Error(
+            "Executor preflight failed: the Preview endpoint could not be reached. Check PREVIEW_URL and deployment availability.",
+          );
         }
+        preflightStatus = preflightResponse.status;
+        const preflightBody = await preflightResponse.text();
+        const preflightFailure = getExecutorPreflightFailure({
+          status: preflightResponse.status,
+          body: preflightBody,
+          contentType: preflightResponse.headers.get("content-type"),
+        });
+        if (preflightFailure) {
+          preflightResult = "FAIL";
+          throw new Error(preflightFailure);
+        }
+        preflightResult = "PASS";
 
-        if (execRes.status !== 200) {
-          failedRuns++;
-          const errBody = await execRes.text();
+        await adminClient.from("transcription_jobs").delete().eq("owner_id", testUserId);
+
+        for (let i = 0; i < fixtureFiles.length; i++) {
+          const fixtureName = fixtureFiles[i];
+          const fixturePath = path.resolve(`tests/fixtures/${fixtureName}`);
+          if (!fs.existsSync(fixturePath)) {
+            throw new Error(`Required fixture is missing: ${fixtureName}`);
+          }
+
+          const fileBytes = fs.readFileSync(fixturePath);
+          if (
+            fileBytes.length !== 7680124 ||
+            fileBytes.subarray(0, 4).toString() !== "RIFF" ||
+            fileBytes.subarray(8, 12).toString() !== "WAVE"
+          ) {
+            throw new Error(`Required fixture has an unexpected WAV format: ${fixtureName}`);
+          }
+
+          const remoteAudioPath = `${testUserId}/run_${i + 1}_${fixtureName}`;
+          const { error: upErr } = await adminClient.storage
+            .from("transcription-audio")
+            .upload(remoteAudioPath, fileBytes, { contentType: "audio/wav", upsert: true });
+          if (upErr) throw new Error(`Fixture upload failed: ${fixtureName}`);
+
+          const { data: job, error: jobErr } = await adminClient
+            .from("transcription_jobs")
+            .insert({
+              owner_id: testUserId,
+              project_id: testProjectId,
+              audio_path: remoteAudioPath,
+              expected_audio_bytes: fileBytes.length,
+              status: "queued",
+              model: DEFAULT_GEMINI_MODEL,
+            })
+            .select()
+            .single();
+          if (jobErr || !job) {
+            await adminClient.storage.from("transcription-audio").remove([remoteAudioPath]);
+            throw new Error(`Fixture job insert failed: ${fixtureName}`);
+          }
+
+          const clientT0 = performance.now();
+          let execRes: Response;
+          try {
+            execRes = await fetch(targetUrl, {
+              method: "POST",
+              headers: requestHeaders,
+              body: JSON.stringify({ jobId: job.id }),
+            });
+          } catch {
+            const clientWallClockMs = Math.round(performance.now() - clientT0);
+            failedRuns++;
+            statsList.push({
+              fixture: fixtureName,
+              httpStatus: null,
+              clientWallClockMs,
+              edgeRegion: "unknown",
+              functionRegion: "unknown",
+              errorDetails: {
+                elapsedMs: clientWallClockMs,
+                status: null,
+                body: "FETCH_EXCEPTION",
+              },
+              cleanupIssues: await markFailedAndRemove(job.id, remoteAudioPath),
+            });
+            continue;
+          }
+
+          const clientWallClockMs = Math.round(performance.now() - clientT0);
+          const elapsedSec = clientWallClockMs / 1000;
+          const responseBody = await execRes.text();
+          const { edgeRegion, functionRegion } = getVercelRegions(
+            execRes.headers.get("x-vercel-id"),
+          );
+          if (edgeRegion !== "unknown") edgeRegions.add(edgeRegion);
+          if (functionRegion !== "unknown") functionRegions.add(functionRegion);
+
+          let execJson: Record<string, any> = {};
+          try {
+            execJson = JSON.parse(responseBody) as Record<string, any>;
+          } catch {
+            // The sanitized response body in the report is sufficient diagnosis.
+          }
+
+          if (execRes.status !== 200) {
+            failedRuns++;
+            statsList.push({
+              fixture: fixtureName,
+              httpStatus: execRes.status,
+              clientWallClockMs,
+              edgeRegion,
+              functionRegion,
+              stage: typeof execJson.stage === "string" ? execJson.stage : undefined,
+              upstreamStatus:
+                typeof execJson.upstreamStatus === "number"
+                  ? execJson.upstreamStatus
+                  : undefined,
+              errorDetails: {
+                elapsedMs: clientWallClockMs,
+                status: execRes.status,
+                body: sanitizeExecutorResponseBody(responseBody),
+              },
+              cleanupIssues: await markFailedAndRemove(job.id, remoteAudioPath),
+            });
+            continue;
+          }
+
+          if (execJson.success !== true || typeof execJson.stats?.model !== "string") {
+            failedRuns++;
+            statsList.push({
+              fixture: fixtureName,
+              httpStatus: execRes.status,
+              clientWallClockMs,
+              edgeRegion,
+              functionRegion,
+              errorDetails: {
+                elapsedMs: clientWallClockMs,
+                status: execRes.status,
+                body: sanitizeExecutorResponseBody(responseBody),
+              },
+            });
+            continue;
+          }
+
+          runLatenciesSec.push(elapsedSec);
+          observedModels.add(execJson.stats.model);
           statsList.push({
             fixture: fixtureName,
             httpStatus: execRes.status,
             clientWallClockMs,
-            errorDetails: {
-              elapsedMs: clientWallClockMs,
-              status: execRes.status,
-              body: errBody,
-            },
+            edgeRegion,
+            functionRegion,
+            serverDownloadMs: execJson.stats?.downloadMs,
+            serverGeminiMs: execJson.stats?.geminiMs,
+            serverParseMs: execJson.stats?.parseMs,
+            serverDbWriteMs: execJson.stats?.dbWriteMs,
+            serverTotalMs: execJson.stats?.totalMs,
+            serverModel: execJson.stats?.model,
+            captionsCount: execJson.captionsCount,
           });
-          continue;
+
+          const { data: finishedJob } = await adminClient
+            .from("transcription_jobs")
+            .select("status, completed_at")
+            .eq("id", job.id)
+            .single();
+          if (finishedJob?.status !== "completed" || !finishedJob.completed_at) {
+            throw new Error(`Executor did not persist completion: ${fixtureName}`);
+          }
+
+          const { data: updatedProject } = await adminClient
+            .from("projects")
+            .select("caption_document")
+            .eq("id", testProjectId)
+            .single();
+          const caps = (updatedProject?.caption_document as any)?.captions;
+          if (!Array.isArray(caps) || caps.length === 0) {
+            throw new Error(`Executor did not persist captions: ${fixtureName}`);
+          }
+
+          const { error: downErr } = await adminClient.storage
+            .from("transcription-audio")
+            .download(remoteAudioPath);
+          if (!downErr) throw new Error(`Executor did not remove audio: ${fixtureName}`);
         }
+      } catch (error) {
+        fatalError = error;
+      } finally {
+        runLatenciesSec.sort((a, b) => a - b);
+        const allRunsSucceeded =
+          runLatenciesSec.length === fixtureFiles.length && failedRuns === 0;
+        p50 =
+          runLatenciesSec.length > 0
+            ? runLatenciesSec[Math.floor(runLatenciesSec.length * 0.5)]
+            : 0;
+        p95 =
+          runLatenciesSec.length > 0
+            ? runLatenciesSec[
+                Math.min(
+                  runLatenciesSec.length - 1,
+                  Math.floor(runLatenciesSec.length * 0.95),
+                )
+              ]
+            : 0;
+        max = runLatenciesSec.length > 0 ? Math.max(...runLatenciesSec) : 0;
+        gatePassed = allRunsSucceeded && p95 <= 240 && !fatalError;
 
-        runLatenciesSec.push(elapsedSec);
-        const execJson = await execRes.json();
-        expect(execJson.success).toBe(true);
-        expect(execJson.stats?.model).toEqual(expect.any(String));
-        observedModels.add(execJson.stats.model);
+        const report = {
+          preflight: { status: preflightStatus, result: preflightResult },
+          runsCompleted: runLatenciesSec.length,
+          requiredRuns: 5,
+          failedRuns,
+          model: [...observedModels][0] ?? "unknown",
+          format: "16 kHz mono 16-bit PCM WAV (recombined from two source recordings ABA, BAB, AAB, BBA, ABB; 7.68 MB per 240s fixture)",
+          edgeRegions: [...edgeRegions],
+          functionRegions: [...functionRegions],
+          p50Seconds: Number(p50.toFixed(2)),
+          p95Seconds: Number(p95.toFixed(2)),
+          maxSeconds: Number(max.toFixed(2)),
+          gateThresholdSeconds: 240,
+          gateResult: gatePassed ? "PASS" : "FAIL",
+          runsDetail: statsList,
+        };
 
-        statsList.push({
-          fixture: fixtureName,
-          httpStatus: execRes.status,
-          clientWallClockMs,
-          serverDownloadMs: execJson.stats?.downloadMs,
-          serverGeminiMs: execJson.stats?.geminiMs,
-          serverParseMs: execJson.stats?.parseMs,
-          serverDbWriteMs: execJson.stats?.dbWriteMs,
-          serverTotalMs: execJson.stats?.totalMs,
-          serverModel: execJson.stats?.model,
-          captionsCount: execJson.captionsCount,
-        });
-
-        const { data: finishedJob } = await adminClient
-          .from("transcription_jobs")
-          .select("status, completed_at")
-          .eq("id", job.id)
-          .single();
-        expect(finishedJob?.status).toBe("completed");
-        expect(finishedJob?.completed_at).not.toBeNull();
-
-        const { data: updatedProject } = await adminClient
-          .from("projects")
-          .select("caption_document")
-          .eq("id", testProjectId)
-          .single();
-        const caps = (updatedProject?.caption_document as any)?.captions;
-        expect(Array.isArray(caps)).toBe(true);
-        expect(caps.length).toBeGreaterThan(0);
-
-        const { error: downErr } = await adminClient.storage
-          .from("transcription-audio")
-          .download(remoteAudioPath);
-        expect(downErr).not.toBeNull();
+        console.log("\n=================== EXECUTOR GATE REPORT (DEPLOYED PREVIEW URL) ===================");
+        console.log(JSON.stringify(report, null, 2));
+        console.log("===================================================================================\n");
       }
 
-      runLatenciesSec.sort((a, b) => a - b);
-      const allRunsSucceeded = runLatenciesSec.length === fixtureFiles.length && failedRuns === 0;
-      const p50 = runLatenciesSec.length > 0 ? runLatenciesSec[Math.floor(runLatenciesSec.length * 0.5)] : 0;
-      const p95 = runLatenciesSec.length > 0 ? runLatenciesSec[Math.min(runLatenciesSec.length - 1, Math.floor(runLatenciesSec.length * 0.95))] : 0;
-      const max = runLatenciesSec.length > 0 ? Math.max(...runLatenciesSec) : 0;
-      const gatePassed = allRunsSucceeded && p95 <= 240;
-
-      const report = {
-        runsCompleted: runLatenciesSec.length,
-        requiredRuns: 5,
-        failedRuns,
-        model: [...observedModels][0] ?? "unknown",
-        format: "16 kHz mono 16-bit PCM WAV (recombined from two source recordings ABA, BAB, AAB, BBA, ABB; 7.68 MB per 240s fixture)",
-        region: observedRegion,
-        p50Seconds: Number(p50.toFixed(2)),
-        p95Seconds: Number(p95.toFixed(2)),
-        maxSeconds: Number(max.toFixed(2)),
-        gateThresholdSeconds: 240,
-        gateResult: gatePassed ? "PASS" : "FAIL",
-        runsDetail: statsList,
-      };
-
-      console.log("\n=================== EXECUTOR GATE REPORT (DEPLOYED PREVIEW URL) ===================");
-      console.log(JSON.stringify(report, null, 2));
-      console.log("===================================================================================\n");
-
+      if (fatalError) throw fatalError;
       expect(failedRuns).toBe(0);
       expect(runLatenciesSec.length).toBe(5);
       expect(observedModels.size).toBe(1);

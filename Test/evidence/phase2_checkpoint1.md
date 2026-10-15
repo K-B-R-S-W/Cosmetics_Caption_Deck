@@ -123,6 +123,10 @@ seconds.
 - p95: **PENDING (owner action)**
 - maximum: **PENDING (owner action)**
 - Preview deployment commit SHA: **PENDING (owner action)**
+- Preview edge region (first `x-vercel-id` segment): **PENDING (owner action)**
+- Preview function region (second `x-vercel-id` segment): **PENDING (owner action)**
+- Supabase project region: **PENDING (owner action)** — it is not documented in
+  the repository; confirm it in the Supabase Dashboard project settings.
 - Five-run gate result: **PENDING (owner action)**
 - Cron invocation history: **PENDING (owner action)**
 
@@ -145,10 +149,11 @@ seconds.
    ```
 
    Record the five wall-clock durations, p50, p95, maximum, failed-run count,
-   model actually used, and gate result printed by the test. Also record the
-   Sinhala accuracy, timestamp, and cost comparison for that model. This test
-   writes temporary rows and Storage objects to the dev project and must be run
-   only by the owner.
+   model actually used, Preview edge region, Preview function region, and gate
+   result printed by the test. Also record the Sinhala accuracy, timestamp, and
+   cost comparison for that model. Confirm the Supabase project region in the
+   Dashboard project settings. This test writes temporary rows and Storage
+   objects to the dev project and must be run only by the owner.
 4. In the Supabase SQL Editor, run this read-only Cron history query and record
    the newest relevant invocation rows without copying secrets or request
    payloads:
