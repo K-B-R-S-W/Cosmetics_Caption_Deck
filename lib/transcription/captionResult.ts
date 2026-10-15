@@ -41,16 +41,79 @@ export const TRANSCRIPTION_VALIDATION_REASONS = [
 export type TranscriptionValidationReason =
   (typeof TRANSCRIPTION_VALIDATION_REASONS)[number];
 
+export type TranscriptionTimingDiagnostics = Readonly<{
+  offendingStart: number;
+  offendingEnd: number;
+  previousEnd: number;
+  audioDurationSeconds: number;
+  maxEnd: number;
+  endPastDurationCount: number;
+  endsNonDecreasing: boolean;
+}>;
+
 export class TranscriptionValidationError extends Error {
+  readonly offendingStart?: number;
+  readonly offendingEnd?: number;
+  readonly previousEnd?: number;
+  readonly audioDurationSeconds?: number;
+  readonly maxEnd?: number;
+  readonly endPastDurationCount?: number;
+  readonly endsNonDecreasing?: boolean;
+
   constructor(
     readonly code: "AUDIO_INVALID" | "RESULT_INVALID",
     readonly reason?: TranscriptionValidationReason,
     readonly cueIndex?: number,
     readonly cueCount?: number,
+    diagnostics?: TranscriptionTimingDiagnostics,
   ) {
     super(code);
     this.name = "TranscriptionValidationError";
+    if (diagnostics) Object.assign(this, diagnostics);
   }
+}
+
+function roundToTenth(value: number): number {
+  return Math.round(value * 10) / 10;
+}
+
+function summarizeCueTimings(
+  candidate: readonly unknown[],
+  audioDurationSeconds: number,
+): Pick<
+  TranscriptionTimingDiagnostics,
+  "maxEnd" | "endPastDurationCount" | "endsNonDecreasing"
+> {
+  let maxEnd = Number.NEGATIVE_INFINITY;
+  let endPastDurationCount = 0;
+  let priorNumericEnd: number | undefined;
+  let endsNonDecreasing = true;
+
+  for (const item of candidate) {
+    if (!item || typeof item !== "object") continue;
+    const record = item as Record<string, unknown>;
+    const start = record.start ?? record.s;
+    const end = record.end ?? record.e;
+    if (
+      typeof start !== "number" ||
+      typeof end !== "number" ||
+      !Number.isFinite(start) ||
+      !Number.isFinite(end)
+    ) continue;
+
+    maxEnd = Math.max(maxEnd, end);
+    if (end > audioDurationSeconds + 0.25) endPastDurationCount += 1;
+    if (priorNumericEnd !== undefined && end < priorNumericEnd) {
+      endsNonDecreasing = false;
+    }
+    priorNumericEnd = end;
+  }
+
+  return {
+    maxEnd: roundToTenth(maxEnd),
+    endPastDurationCount,
+    endsNonDecreasing,
+  };
 }
 
 function readAscii(bytes: Uint8Array, offset: number, length: number): string {
@@ -183,12 +246,26 @@ export function validateCaptionResult(
     const end = record.end ?? record.e;
     const rawText = record.text ?? record.t;
     const captionText = typeof rawText === "string" ? rawText.trim() : "";
-    const invalidCue = (reason: TranscriptionValidationReason): never => {
+    const invalidCue = (
+      reason: TranscriptionValidationReason,
+      includeTimingDiagnostics = false,
+    ): never => {
       throw new TranscriptionValidationError(
         "RESULT_INVALID",
         reason,
         cueIndex,
         candidate.length,
+        includeTimingDiagnostics &&
+          typeof start === "number" &&
+          typeof end === "number"
+          ? {
+              offendingStart: roundToTenth(start),
+              offendingEnd: roundToTenth(end),
+              previousEnd: roundToTenth(previousEnd),
+              audioDurationSeconds: roundToTenth(audioDurationSeconds),
+              ...summarizeCueTimings(candidate, audioDurationSeconds),
+            }
+          : undefined,
       );
     };
     if (
@@ -203,13 +280,13 @@ export function validateCaptionResult(
       return invalidCue("START_NEGATIVE");
     }
     if (start < previousEnd) {
-      return invalidCue("OVERLAP");
+      return invalidCue("OVERLAP", true);
     }
     if (end - start < MIN_CUE_SECONDS) {
-      return invalidCue("CUE_TOO_SHORT");
+      return invalidCue("CUE_TOO_SHORT", true);
     }
     if (end > audioDurationSeconds + 0.25) {
-      return invalidCue("END_PAST_DURATION");
+      return invalidCue("END_PAST_DURATION", true);
     }
     if (captionText.length === 0) {
       return invalidCue("TEXT_EMPTY");

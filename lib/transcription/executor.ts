@@ -366,6 +366,13 @@ export async function executeTranscriptionJob(
               reason: error.reason,
               cueIndex: error.cueIndex,
               cueCount: error.cueCount,
+              offendingStart: error.offendingStart,
+              offendingEnd: error.offendingEnd,
+              previousEnd: error.previousEnd,
+              audioDurationSeconds: error.audioDurationSeconds,
+              maxEnd: error.maxEnd,
+              endPastDurationCount: error.endPastDurationCount,
+              endsNonDecreasing: error.endsNonDecreasing,
             }
           : undefined,
       );

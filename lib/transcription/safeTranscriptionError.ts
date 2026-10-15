@@ -31,17 +31,37 @@ export type SafeTranscriptionError = Readonly<{
   reason?: TranscriptionValidationReason;
   cueIndex?: number;
   cueCount?: number;
+  offendingStart?: number;
+  offendingEnd?: number;
+  previousEnd?: number;
+  audioDurationSeconds?: number;
+  maxEnd?: number;
+  endPastDurationCount?: number;
+  endsNonDecreasing?: boolean;
 }>;
 
 export type TranscriptionValidationDiagnostics = Readonly<{
   reason?: unknown;
   cueIndex?: unknown;
   cueCount?: unknown;
+  offendingStart?: unknown;
+  offendingEnd?: unknown;
+  previousEnd?: unknown;
+  audioDurationSeconds?: unknown;
+  maxEnd?: unknown;
+  endPastDurationCount?: unknown;
+  endsNonDecreasing?: unknown;
 }>;
 
 function safeHttpStatus(value: unknown): number | undefined {
   if (typeof value === "string" && /^\d+$/.test(value)) value = Number(value);
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 100 && value <= 599
+    ? value
+    : undefined;
+}
+
+function safeNonNegativeNumber(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0
     ? value
     : undefined;
 }
@@ -86,6 +106,28 @@ export function safeTranscriptionError(
       (validationDiagnostics?.cueCount as number) >= 0
     ? validationDiagnostics?.cueCount as number
     : undefined;
+  const offendingStart = errorCode === "RESULT_INVALID"
+    ? safeNonNegativeNumber(validationDiagnostics?.offendingStart)
+    : undefined;
+  const offendingEnd = errorCode === "RESULT_INVALID"
+    ? safeNonNegativeNumber(validationDiagnostics?.offendingEnd)
+    : undefined;
+  const previousEnd = errorCode === "RESULT_INVALID"
+    ? safeNonNegativeNumber(validationDiagnostics?.previousEnd)
+    : undefined;
+  const audioDurationSeconds = errorCode === "RESULT_INVALID"
+    ? safeNonNegativeNumber(validationDiagnostics?.audioDurationSeconds)
+    : undefined;
+  const maxEnd = errorCode === "RESULT_INVALID"
+    ? safeNonNegativeNumber(validationDiagnostics?.maxEnd)
+    : undefined;
+  const endPastDurationCount = errorCode === "RESULT_INVALID"
+    ? safeNonNegativeNumber(validationDiagnostics?.endPastDurationCount)
+    : undefined;
+  const endsNonDecreasing = errorCode === "RESULT_INVALID" &&
+      typeof validationDiagnostics?.endsNonDecreasing === "boolean"
+    ? validationDiagnostics.endsNonDecreasing
+    : undefined;
   const internalErrorType = internalError instanceof TypeError
     ? "TypeError"
     : internalError instanceof Error
@@ -103,6 +145,13 @@ export function safeTranscriptionError(
     ...(reason === undefined ? {} : { reason }),
     ...(cueIndex === undefined ? {} : { cueIndex }),
     ...(cueCount === undefined ? {} : { cueCount }),
+    ...(offendingStart === undefined ? {} : { offendingStart }),
+    ...(offendingEnd === undefined ? {} : { offendingEnd }),
+    ...(previousEnd === undefined ? {} : { previousEnd }),
+    ...(audioDurationSeconds === undefined ? {} : { audioDurationSeconds }),
+    ...(maxEnd === undefined ? {} : { maxEnd }),
+    ...(endPastDurationCount === undefined ? {} : { endPastDurationCount }),
+    ...(endsNonDecreasing === undefined ? {} : { endsNonDecreasing }),
   });
 
   return {
@@ -114,5 +163,12 @@ export function safeTranscriptionError(
     ...(reason === undefined ? {} : { reason }),
     ...(cueIndex === undefined ? {} : { cueIndex }),
     ...(cueCount === undefined ? {} : { cueCount }),
+    ...(offendingStart === undefined ? {} : { offendingStart }),
+    ...(offendingEnd === undefined ? {} : { offendingEnd }),
+    ...(previousEnd === undefined ? {} : { previousEnd }),
+    ...(audioDurationSeconds === undefined ? {} : { audioDurationSeconds }),
+    ...(maxEnd === undefined ? {} : { maxEnd }),
+    ...(endPastDurationCount === undefined ? {} : { endPastDurationCount }),
+    ...(endsNonDecreasing === undefined ? {} : { endsNonDecreasing }),
   };
 }

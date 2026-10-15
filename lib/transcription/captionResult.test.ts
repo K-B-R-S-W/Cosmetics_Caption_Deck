@@ -32,6 +32,19 @@ function pcmWav(seconds = 1): ArrayBuffer {
   return buffer;
 }
 
+function captionValidationError(
+  text: string,
+  duration: number,
+): TranscriptionValidationError {
+  try {
+    validateCaptionResult(text, duration);
+  } catch (error) {
+    expect(error).toBeInstanceOf(TranscriptionValidationError);
+    return error as TranscriptionValidationError;
+  }
+  throw new Error("Expected caption validation to fail.");
+}
+
 describe("validatePcmWav", () => {
   it("accepts exact 16 kHz mono 16-bit PCM and derives duration", () => {
     const buffer = pcmWav(2);
@@ -153,6 +166,58 @@ describe("validateCaptionResult", () => {
       reason: testCase.reason,
       ...(testCase.cueIndex === undefined ? {} : { cueIndex: testCase.cueIndex }),
       ...(testCase.cueCount === undefined ? {} : { cueCount: testCase.cueCount }),
+    });
+  });
+
+  it("reports rounded END_PAST_DURATION timing diagnostics and a full cue summary", () => {
+    const error = captionValidationError(JSON.stringify([
+      { start: 0, end: 0.34, text: "one" },
+      { start: 0.34, end: 1.31, text: "two" },
+      { start: 1.31, end: 1.21, text: "three" },
+    ]), 1.04);
+    expect(error).toMatchObject({
+      reason: "END_PAST_DURATION",
+      offendingStart: 0.3,
+      offendingEnd: 1.3,
+      previousEnd: 0.3,
+      audioDurationSeconds: 1,
+      maxEnd: 1.3,
+      endPastDurationCount: 1,
+      endsNonDecreasing: false,
+    });
+  });
+
+  it("reports rounded OVERLAP timing diagnostics", () => {
+    const error = captionValidationError(JSON.stringify([
+      { start: 0, end: 1.04, text: "one" },
+      { start: 0.94, end: 1.54, text: "two" },
+    ]), 5.04);
+    expect(error).toMatchObject({
+      reason: "OVERLAP",
+      offendingStart: 0.9,
+      offendingEnd: 1.5,
+      previousEnd: 1,
+      audioDurationSeconds: 5,
+      maxEnd: 1.5,
+      endPastDurationCount: 0,
+      endsNonDecreasing: true,
+    });
+  });
+
+  it("reports rounded CUE_TOO_SHORT timing diagnostics", () => {
+    const error = captionValidationError(
+      '[{"start":1.04,"end":1.24,"text":"short"}]',
+      5.04,
+    );
+    expect(error).toMatchObject({
+      reason: "CUE_TOO_SHORT",
+      offendingStart: 1,
+      offendingEnd: 1.2,
+      previousEnd: 0,
+      audioDurationSeconds: 5,
+      maxEnd: 1.2,
+      endPastDurationCount: 0,
+      endsNonDecreasing: true,
     });
   });
 });

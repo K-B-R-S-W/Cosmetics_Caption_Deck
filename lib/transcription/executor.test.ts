@@ -215,6 +215,13 @@ describe("executeTranscriptionJob", () => {
       reason: "CUE_TOO_SHORT",
       cueIndex: 0,
       cueCount: 1,
+      offendingStart: 0,
+      offendingEnd: 0.1,
+      previousEnd: 0,
+      audioDurationSeconds: 1,
+      maxEnd: 0.1,
+      endPastDurationCount: 0,
+      endsNonDecreasing: true,
       stats: {
         model: "gemini-3.1-pro-preview",
         downloadMs: expect.any(Number),

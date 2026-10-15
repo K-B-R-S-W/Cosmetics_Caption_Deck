@@ -42,6 +42,13 @@ type RunReport = {
   reason: string | null;
   cueIndex: number | null;
   cueCount: number | null;
+  offendingStart: number | null;
+  offendingEnd: number | null;
+  previousEnd: number | null;
+  audioDurationSeconds: number | null;
+  maxEnd: number | null;
+  endPastDurationCount: number | null;
+  endsNonDecreasing: boolean | null;
 };
 
 class GateAbort extends Error {
@@ -293,6 +300,13 @@ test("five authenticated production executor runs meet the deployed gate", async
         reason: null,
         cueIndex: null,
         cueCount: null,
+        offendingStart: null,
+        offendingEnd: null,
+        previousEnd: null,
+        audioDurationSeconds: null,
+        maxEnd: null,
+        endPastDurationCount: null,
+        endsNonDecreasing: null,
       };
       runs.push(report);
 
@@ -366,6 +380,22 @@ test("five authenticated production executor runs meet the deployed gate", async
         report.reason = stringOrNull(responseBody.reason);
         report.cueIndex = numberOrNull(responseBody.cueIndex);
         report.cueCount = numberOrNull(responseBody.cueCount);
+        report.offendingStart = numberOrNull(responseBody.offendingStart);
+        report.offendingEnd = numberOrNull(responseBody.offendingEnd);
+        report.previousEnd = numberOrNull(responseBody.previousEnd);
+        const metadata = responseBody.metadata && typeof responseBody.metadata === "object"
+          ? responseBody.metadata as Record<string, unknown>
+          : {};
+        const metadataAudio = metadata.audio && typeof metadata.audio === "object"
+          ? metadata.audio as Record<string, unknown>
+          : {};
+        report.audioDurationSeconds = numberOrNull(responseBody.audioDurationSeconds)
+          ?? numberOrNull(metadataAudio.durationSeconds);
+        report.maxEnd = numberOrNull(responseBody.maxEnd);
+        report.endPastDurationCount = numberOrNull(responseBody.endPastDurationCount);
+        report.endsNonDecreasing = typeof responseBody.endsNonDecreasing === "boolean"
+          ? responseBody.endsNonDecreasing
+          : null;
         const regions = getVercelExecutionRegions(
           finalized.headers()["x-vercel-id"] ?? null,
         );

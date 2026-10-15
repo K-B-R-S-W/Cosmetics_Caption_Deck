@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   extractSafeUpstreamStatus,
   safeTranscriptionError,
+  type TranscriptionValidationDiagnostics,
 } from "./safeTranscriptionError";
 
 afterEach(() => vi.restoreAllMocks());
@@ -51,9 +52,31 @@ describe("safeTranscriptionError", () => {
       "parse",
       new Error("private transcript text"),
       "correlation",
-      { reason: "OVERLAP", cueIndex: 3, cueCount: 8 },
+      {
+        reason: "OVERLAP",
+        cueIndex: 3,
+        cueCount: 8,
+        offendingStart: 12.3,
+        offendingEnd: 14.5,
+        previousEnd: 13.4,
+        audioDurationSeconds: 240,
+        maxEnd: 241.2,
+        endPastDurationCount: 2,
+        endsNonDecreasing: false,
+      },
     );
-    expect(safe).toMatchObject({ reason: "OVERLAP", cueIndex: 3, cueCount: 8 });
+    expect(safe).toMatchObject({
+      reason: "OVERLAP",
+      cueIndex: 3,
+      cueCount: 8,
+      offendingStart: 12.3,
+      offendingEnd: 14.5,
+      previousEnd: 13.4,
+      audioDurationSeconds: 240,
+      maxEnd: 241.2,
+      endPastDurationCount: 2,
+      endsNonDecreasing: false,
+    });
     expect(JSON.stringify(safe)).not.toContain("private transcript text");
   });
 
@@ -68,21 +91,63 @@ describe("safeTranscriptionError", () => {
         reason: "raw provider output https://example.invalid/private",
         cueIndex: "first",
         cueCount: -1,
-      },
+        offendingStart: "12.3",
+        offendingEnd: Number.POSITIVE_INFINITY,
+        previousEnd: -1,
+        audioDurationSeconds: Number.NaN,
+        maxEnd: "241.2",
+        endPastDurationCount: -2,
+        endsNonDecreasing: "false",
+        transcript: "must not pass",
+      } as TranscriptionValidationDiagnostics & { transcript: string },
     );
-    expect(arbitrary).not.toHaveProperty("reason");
-    expect(arbitrary).not.toHaveProperty("cueIndex");
-    expect(arbitrary).not.toHaveProperty("cueCount");
+    for (const key of [
+      "reason",
+      "cueIndex",
+      "cueCount",
+      "offendingStart",
+      "offendingEnd",
+      "previousEnd",
+      "audioDurationSeconds",
+      "maxEnd",
+      "endPastDurationCount",
+      "endsNonDecreasing",
+      "transcript",
+    ]) {
+      expect(arbitrary).not.toHaveProperty(key);
+    }
 
     const wrongCode = safeTranscriptionError(
       "PROVIDER_FAILED",
       "gemini",
       null,
       "correlation",
-      { reason: "OVERLAP", cueIndex: 0, cueCount: 1 },
+      {
+        reason: "OVERLAP",
+        cueIndex: 0,
+        cueCount: 1,
+        offendingStart: 1,
+        offendingEnd: 2,
+        previousEnd: 1.5,
+        audioDurationSeconds: 240,
+        maxEnd: 241,
+        endPastDurationCount: 1,
+        endsNonDecreasing: true,
+      },
     );
-    expect(wrongCode).not.toHaveProperty("reason");
-    expect(wrongCode).not.toHaveProperty("cueIndex");
-    expect(wrongCode).not.toHaveProperty("cueCount");
+    for (const key of [
+      "reason",
+      "cueIndex",
+      "cueCount",
+      "offendingStart",
+      "offendingEnd",
+      "previousEnd",
+      "audioDurationSeconds",
+      "maxEnd",
+      "endPastDurationCount",
+      "endsNonDecreasing",
+    ]) {
+      expect(wrongCode).not.toHaveProperty(key);
+    }
   });
 });
