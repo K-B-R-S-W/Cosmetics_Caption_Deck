@@ -32,9 +32,6 @@ export default function HomePage() {
           <Link href="/login" className="cd-hero-btn cd-hero-btn-primary">
             Sign In
           </Link>
-          <Link href="/editor" className="cd-hero-btn cd-hero-btn-secondary">
-            Open Editor Workspace
-          </Link>
         </div>
       </div>
     </main>

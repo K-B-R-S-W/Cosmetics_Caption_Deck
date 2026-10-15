@@ -45,6 +45,16 @@ for (const viewport of viewports) {
           );
           await page.evaluate(() => document.fonts.ready);
 
+          if (shell.name === "home") {
+            await expect(page.getByRole("link", { name: "Sign In" })).toHaveAttribute(
+              "href",
+              "/login",
+            );
+            await expect(
+              page.getByRole("link", { name: "Open Editor Workspace" }),
+            ).toHaveCount(0);
+          }
+
           if (shell.editorState) {
             await page.waitForSelector(
               '.cd-editor-root[data-font-status="loaded"]',
