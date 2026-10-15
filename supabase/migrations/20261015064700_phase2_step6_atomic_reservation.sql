@@ -434,6 +434,119 @@ begin
 end;
 $$;
 
+-- Recover expired upload slots through the retryable Storage cleanup path. The
+-- processing lease branch intentionally remains unchanged until Step 7 routes
+-- every terminal executor outcome through cleanup_pending.
+create or replace function public.recover_stale_leases()
+returns integer
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_recovered_count integer := 0;
+  v_now timestamptz := clock_timestamp();
+  r record;
+begin
+  delete from public.transcription_reservation_attempts
+  where attempted_at < v_now - interval '1 day';
+
+  for r in
+    select id, owner_id, expected_audio_bytes, created_at
+    from public.transcription_jobs
+    where status = 'processing'
+      and lease_expiry < v_now
+    for update
+  loop
+    update public.transcription_jobs
+    set status = 'timed_out',
+        error_code = 'LEASE_TIMEOUT',
+        updated_at = v_now
+    where id = r.id;
+
+    update public.user_usage_daily
+    set reserved_count = greatest(0, reserved_count - 1),
+        reserved_audio_bytes = greatest(0, reserved_audio_bytes - r.expected_audio_bytes),
+        updated_at = v_now
+    where user_id = r.owner_id
+      and usage_date = (r.created_at at time zone 'utc')::date;
+
+    v_recovered_count := v_recovered_count + 1;
+  end loop;
+
+  for r in
+    select
+      tj.id,
+      tj.owner_id,
+      tj.expected_audio_bytes,
+      tj.created_at
+    from public.transcription_jobs as tj
+    cross join public.transcription_reservation_config as c
+    where c.singleton
+      and tj.status in ('reserved', 'uploading')
+      and coalesce(
+        tj.upload_deadline_at,
+        tj.created_at + make_interval(secs => c.active_upload_slot_seconds)
+      ) <= v_now
+    for update of tj
+  loop
+    update public.transcription_jobs
+    set status = 'expired',
+        error_code = 'UPLOAD_TIMEOUT',
+        cleanup_pending = true,
+        cleanup_attempt_count = 0,
+        cleanup_last_error_code = null,
+        cleanup_next_attempt_at = v_now,
+        cleanup_operator_alert = false,
+        cleanup_claim_token = null,
+        cleanup_claimed_until = null,
+        updated_at = v_now
+    where id = r.id
+      and status in ('reserved', 'uploading');
+
+    update public.user_usage_daily
+    set reserved_count = greatest(0, reserved_count - 1),
+        reserved_audio_bytes = greatest(0, reserved_audio_bytes - r.expected_audio_bytes),
+        updated_at = v_now
+    where user_id = r.owner_id
+      and usage_date = (r.created_at at time zone 'utc')::date;
+
+    v_recovered_count := v_recovered_count + 1;
+  end loop;
+
+  insert into public.cleanup_run_history (
+    job_type,
+    status,
+    items_processed,
+    error_details,
+    executed_at
+  ) values (
+    'lease_recovery',
+    'completed',
+    v_recovered_count,
+    null,
+    clock_timestamp()
+  );
+
+  return v_recovered_count;
+exception when others then
+  insert into public.cleanup_run_history (
+    job_type,
+    status,
+    items_processed,
+    error_details,
+    executed_at
+  ) values (
+    'lease_recovery',
+    'failed',
+    0,
+    jsonb_build_object('error', SQLERRM),
+    clock_timestamp()
+  );
+  return -1;
+end;
+$$;
+
 -- The hourly cleanup keeps the 23-hour object-retention contract. Quota is
 -- released at the active-to-expired transition; capacity stays reserved until
 -- Storage confirms deletion through mark_storage_cleanup_succeeded().
@@ -550,10 +663,13 @@ end;
 $$;
 
 alter function public.reserve_transcription_job(uuid, uuid, bigint, uuid, text) owner to postgres;
+alter function public.recover_stale_leases() owner to postgres;
 alter function public.cleanup_expired_jobs(integer) owner to postgres;
 alter function public.mark_storage_cleanup_succeeded(uuid, uuid) owner to postgres;
 
 revoke all on function public.reserve_transcription_job(uuid, uuid, bigint, uuid, text)
+  from public, anon, authenticated;
+revoke all on function public.recover_stale_leases()
   from public, anon, authenticated;
 revoke all on function public.cleanup_expired_jobs(integer)
   from public, anon, authenticated;
@@ -562,6 +678,7 @@ revoke all on function public.mark_storage_cleanup_succeeded(uuid, uuid)
 
 grant execute on function public.reserve_transcription_job(uuid, uuid, bigint, uuid, text)
   to service_role;
+grant execute on function public.recover_stale_leases() to service_role;
 grant execute on function public.cleanup_expired_jobs(integer) to service_role;
 grant execute on function public.mark_storage_cleanup_succeeded(uuid, uuid) to service_role;
 

@@ -35,6 +35,21 @@ with checks as (
   union all
 
   select
+    'timed_out_upload_cleanup_gap',
+    case when count(*) = 0 then 'PASS' else 'REVIEW' end,
+    jsonb_build_object(
+      'job_count', count(*),
+      'instruction', 'Investigate timed-out upload jobs whose object path remains and whose capacity reservation has not been released.'
+    )::text
+  from public.transcription_jobs as tj
+  where tj.status = 'timed_out'
+    and tj.error_code = 'UPLOAD_TIMEOUT'
+    and tj.audio_path is not null
+    and (to_jsonb(tj) ->> 'storage_budget_released_at') is null
+
+  union all
+
+  select
     'transcription_audio_bucket',
     case when count(*) = 1 then 'PASS' else 'FAIL' end,
     jsonb_build_object(

@@ -17,6 +17,22 @@ function normalizedSql(): string {
   return migrationSql().replace(/--.*$/gm, " ").replace(/\s+/g, " ").toLowerCase();
 }
 
+function latestFunctionSql(functionName: string): string {
+  let latest = "";
+  for (const name of fs.readdirSync(migrationsDirectory).sort()) {
+    if (!name.endsWith(".sql")) continue;
+    const source = fs.readFileSync(path.join(migrationsDirectory, name), "utf8");
+    const marker = `create or replace function public.${functionName}`;
+    const start = source.toLowerCase().lastIndexOf(marker);
+    if (start < 0) continue;
+    const end = source.indexOf("\n$$;", start);
+    expect(end, `${name} must terminate ${functionName} with $$;`).toBeGreaterThan(start);
+    latest = source.slice(start, end + 4);
+  }
+  expect(latest, `missing ${functionName}`).not.toBe("");
+  return latest.replace(/--.*$/gm, " ").replace(/\s+/g, " ").toLowerCase();
+}
+
 describe("Step 6 atomic reservation migration", () => {
   it("stores every approved limit in a mutable singleton config row", () => {
     const sql = normalizedSql();
@@ -61,13 +77,41 @@ describe("Step 6 atomic reservation migration", () => {
     const sql = normalizedSql();
     for (const signature of [
       "reserve_transcription_job(uuid, uuid, bigint, uuid, text)",
+      "recover_stale_leases()",
       "cleanup_expired_jobs(integer)",
       "mark_storage_cleanup_succeeded(uuid, uuid)",
     ]) {
       expect(sql).toContain(`revoke all on function public.${signature} from public, anon, authenticated;`);
       expect(sql).toContain(`grant execute on function public.${signature} to service_role;`);
     }
-    expect((sql.match(/set search_path = ''/g) ?? [])).toHaveLength(3);
+    expect((sql.match(/set search_path = ''/g) ?? [])).toHaveLength(4);
+  });
+
+  it("uses configured upload deadlines in the final stale-job functions", () => {
+    const recovery = latestFunctionSql("recover_stale_leases()");
+    const cleanup = latestFunctionSql("cleanup_expired_jobs");
+    for (const definition of [recovery, cleanup]) {
+      expect(definition).not.toContain("interval '1 hour'");
+      expect(definition).not.toMatch(/make_interval\s*\(\s*secs\s*=>\s*3600\s*\)/);
+    }
+
+    expect(recovery).toContain("tj.upload_deadline_at");
+    expect(recovery).toContain("c.active_upload_slot_seconds");
+    expect(cleanup).toContain("c.orphan_retention_seconds");
+
+    const uploadBranch = recovery.slice(
+      recovery.indexOf("and tj.status in ('reserved', 'uploading')"),
+      recovery.indexOf("insert into public.cleanup_run_history"),
+    );
+    expect(uploadBranch).toContain("set status = 'expired'");
+    expect(uploadBranch).toContain("cleanup_pending = true");
+    expect(uploadBranch).not.toContain("set status = 'timed_out'");
+  });
+
+  it("prunes reservation attempts older than one day during lease recovery", () => {
+    const recovery = latestFunctionSql("recover_stale_leases()");
+    expect(recovery).toContain("delete from public.transcription_reservation_attempts");
+    expect(recovery).toContain("attempted_at < v_now - interval '1 day'");
   });
 
   it("removes direct access to cleanup claims and other internal job columns", () => {

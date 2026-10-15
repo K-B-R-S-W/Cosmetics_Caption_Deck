@@ -304,6 +304,167 @@ suite("Step 6 atomic reservation and signed upload", () => {
     );
   });
 
+  it("expires a missed upload deadline through cleanup and releases capacity exactly once", async () => {
+    const baseline = Number(originalCapacity.reserved_bytes);
+    const job = await reserve(userAId, projectAId);
+    const deadlineUpdate = await admin
+      .from("transcription_jobs")
+      .update({ upload_deadline_at: new Date(Date.now() - 1_000).toISOString() })
+      .eq("id", job.reserved_job_id);
+    if (deadlineUpdate.error) throw deadlineUpdate.error;
+
+    const recovered = await admin.rpc("recover_stale_leases");
+    if (recovered.error) throw recovered.error;
+
+    const expired = await admin
+      .from("transcription_jobs")
+      .select("status, cleanup_pending, cleanup_next_attempt_at, cleanup_claim_token, cleanup_operator_alert, audio_path, storage_budget_released_at")
+      .eq("id", job.reserved_job_id)
+      .single();
+    if (expired.error) throw expired.error;
+    expect(expired.data).toMatchObject({
+      status: "expired",
+      cleanup_pending: true,
+      cleanup_claim_token: null,
+      cleanup_operator_alert: false,
+      audio_path: job.reserved_audio_path,
+      storage_budget_released_at: null,
+    });
+    expect(expired.data.cleanup_next_attempt_at).not.toBeNull();
+
+    const usageAfterRecovery = await admin
+      .from("user_usage_daily")
+      .select("reserved_count, reserved_audio_bytes")
+      .eq("user_id", userAId)
+      .single();
+    expect(usageAfterRecovery.data).toMatchObject({
+      reserved_count: 0,
+      reserved_audio_bytes: 0,
+    });
+    const capacityBeforeCleanup = await admin
+      .from("transcription_storage_capacity")
+      .select("reserved_bytes")
+      .single();
+    expect(Number(capacityBeforeCleanup.data?.reserved_bytes)).toBe(
+      baseline + CEILING_BYTES,
+    );
+
+    const recoveredAgain = await admin.rpc("recover_stale_leases");
+    if (recoveredAgain.error) throw recoveredAgain.error;
+    const usageAfterRetry = await admin
+      .from("user_usage_daily")
+      .select("reserved_count, reserved_audio_bytes")
+      .eq("user_id", userAId)
+      .single();
+    expect(usageAfterRetry.data).toMatchObject({
+      reserved_count: 0,
+      reserved_audio_bytes: 0,
+    });
+
+    const claim = randomUUID();
+    const claimUpdate = await admin
+      .from("transcription_jobs")
+      .update({
+        cleanup_claim_token: claim,
+        cleanup_claimed_until: new Date(Date.now() + 60_000).toISOString(),
+      })
+      .eq("id", job.reserved_job_id);
+    if (claimUpdate.error) throw claimUpdate.error;
+    const firstSuccess = await admin.rpc("mark_storage_cleanup_succeeded", {
+      p_job_id: job.reserved_job_id,
+      p_claim_token: claim,
+    });
+    const secondSuccess = await admin.rpc("mark_storage_cleanup_succeeded", {
+      p_job_id: job.reserved_job_id,
+      p_claim_token: claim,
+    });
+    if (firstSuccess.error) throw firstSuccess.error;
+    if (secondSuccess.error) throw secondSuccess.error;
+    expect(firstSuccess.data).toBe(true);
+    expect(secondSuccess.data).toBe(false);
+
+    const cleaned = await admin
+      .from("transcription_jobs")
+      .select("cleanup_pending, audio_path, storage_budget_released_at")
+      .eq("id", job.reserved_job_id)
+      .single();
+    expect(cleaned.data?.cleanup_pending).toBe(false);
+    expect(cleaned.data?.audio_path).toBeNull();
+    expect(cleaned.data?.storage_budget_released_at).not.toBeNull();
+    const capacityAfterCleanup = await admin
+      .from("transcription_storage_capacity")
+      .select("reserved_bytes")
+      .single();
+    expect(Number(capacityAfterCleanup.data?.reserved_bytes)).toBe(baseline);
+  });
+
+  it("does not recover a reserved upload that remains within its 2 hour 15 minute slot", async () => {
+    const baseline = Number(originalCapacity.reserved_bytes);
+    const job = await reserve(userAId, projectAId);
+    const windowUpdate = await admin
+      .from("transcription_jobs")
+      .update({
+        created_at: new Date(Date.now() - 2 * 60 * 60 * 1_000).toISOString(),
+        upload_deadline_at: new Date(Date.now() + 15 * 60 * 1_000).toISOString(),
+      })
+      .eq("id", job.reserved_job_id);
+    if (windowUpdate.error) throw windowUpdate.error;
+
+    const recovered = await admin.rpc("recover_stale_leases");
+    if (recovered.error) throw recovered.error;
+    const current = await admin
+      .from("transcription_jobs")
+      .select("status, cleanup_pending, audio_path")
+      .eq("id", job.reserved_job_id)
+      .single();
+    expect(current.data).toMatchObject({
+      status: "reserved",
+      cleanup_pending: false,
+      audio_path: job.reserved_audio_path,
+    });
+    const usage = await admin
+      .from("user_usage_daily")
+      .select("reserved_count, reserved_audio_bytes")
+      .eq("user_id", userAId)
+      .single();
+    expect(usage.data).toMatchObject({
+      reserved_count: 1,
+      reserved_audio_bytes: AUDIO_BYTES,
+    });
+    const capacity = await admin
+      .from("transcription_storage_capacity")
+      .select("reserved_bytes")
+      .single();
+    expect(Number(capacity.data?.reserved_bytes)).toBe(baseline + CEILING_BYTES);
+  });
+
+  it("prunes reservation attempts older than one day", async () => {
+    const oldAttempt = await admin
+      .from("transcription_reservation_attempts")
+      .insert({
+        owner_id: userAId,
+        attempted_at: new Date(Date.now() - 25 * 60 * 60 * 1_000).toISOString(),
+      })
+      .select("id")
+      .single();
+    if (oldAttempt.error) throw oldAttempt.error;
+    const recentAttempt = await admin
+      .from("transcription_reservation_attempts")
+      .insert({ owner_id: userAId })
+      .select("id")
+      .single();
+    if (recentAttempt.error) throw recentAttempt.error;
+
+    const recovered = await admin.rpc("recover_stale_leases");
+    if (recovered.error) throw recovered.error;
+    const remaining = await admin
+      .from("transcription_reservation_attempts")
+      .select("id")
+      .in("id", [oldAttempt.data.id, recentAttempt.data.id]);
+    if (remaining.error) throw remaining.error;
+    expect(remaining.data).toEqual([{ id: recentAttempt.data.id }]);
+  });
+
   it("rejects exhausted quota, exhausted storage, and oversize audio without residue", async () => {
     await admin
       .from("transcription_reservation_config")
