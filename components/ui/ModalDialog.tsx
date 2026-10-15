@@ -1,4 +1,6 @@
-import React, { useEffect, useRef } from "react";
+"use client";
+
+import React, { useCallback, useEffect, useId, useRef } from "react";
 import { IconButton } from "./IconButton";
 
 export interface ModalDialogProps {
@@ -10,6 +12,15 @@ export interface ModalDialogProps {
   className?: string;
 }
 
+const FOCUSABLE_SELECTOR = [
+  "button:not([disabled])",
+  "a[href]",
+  "input:not([disabled])",
+  "select:not([disabled])",
+  "textarea:not([disabled])",
+  "[tabindex]:not([tabindex='-1'])",
+].join(",");
+
 export function ModalDialog({
   isOpen,
   onClose,
@@ -20,54 +31,113 @@ export function ModalDialog({
 }: ModalDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const previouslyFocusedElement = useRef<HTMLElement | null>(null);
+  const titleId = `${useId()}-title`;
+
+  const restoreFocus = useCallback(() => {
+    const opener = previouslyFocusedElement.current;
+    previouslyFocusedElement.current = null;
+    if (opener?.isConnected) opener.focus();
+  }, []);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+
+    const handleCancel = (event: Event) => {
+      event.preventDefault();
+      onClose();
+    };
+    const handleClose = () => {
+      restoreFocus();
+      if (isOpen) onClose();
+    };
+
+    dialog.addEventListener("cancel", handleCancel);
+    dialog.addEventListener("close", handleClose);
+    return () => {
+      dialog.removeEventListener("cancel", handleCancel);
+      dialog.removeEventListener("close", handleClose);
+    };
+  }, [isOpen, onClose, restoreFocus]);
 
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
 
     if (isOpen) {
-      previouslyFocusedElement.current = document.activeElement as HTMLElement;
       if (!dialog.open) {
+        previouslyFocusedElement.current = document.activeElement as HTMLElement;
         dialog.showModal();
+        queueMicrotask(() => {
+          if (!dialog.open) return;
+          const firstFocusable =
+            dialog.querySelector<HTMLElement>(FOCUSABLE_SELECTOR);
+          (firstFocusable ?? dialog).focus();
+        });
       }
-    } else {
-      if (dialog.open) {
-        dialog.close();
-      }
-      if (previouslyFocusedElement.current) {
-        previouslyFocusedElement.current.focus();
-      }
+      return;
     }
-  }, [isOpen]);
 
-  useEffect(() => {
+    if (dialog.open) dialog.close();
+    restoreFocus();
+  }, [isOpen, restoreFocus]);
+
+  useEffect(
+    () => () => {
+      const dialog = dialogRef.current;
+      if (dialog?.open) dialog.close();
+      restoreFocus();
+    },
+    [restoreFocus],
+  );
+
+  function handleKeyDown(event: React.KeyboardEvent<HTMLDialogElement>) {
+    if (event.key !== "Tab") return;
     const dialog = dialogRef.current;
     if (!dialog) return;
+    const focusable = Array.from(
+      dialog.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
+    );
+    if (focusable.length === 0) {
+      event.preventDefault();
+      dialog.focus();
+      return;
+    }
 
-    const handleCancel = (e: Event) => {
-      e.preventDefault();
-      onClose();
-    };
-
-    dialog.addEventListener("cancel", handleCancel);
-    return () => dialog.removeEventListener("cancel", handleCancel);
-  }, [onClose]);
-
-  if (!isOpen) return null;
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  }
 
   return (
     <dialog
       ref={dialogRef}
       className={`cd-dialog ${className}`}
-      aria-labelledby="dialog-title"
+      aria-labelledby={titleId}
       aria-describedby={ariaDescribedBy}
-      onClick={(e) => {
-        if (e.target === dialogRef.current) onClose();
+      tabIndex={-1}
+      onKeyDown={handleKeyDown}
+      onClick={(event) => {
+        const dialog = dialogRef.current;
+        if (!dialog || event.target !== dialog) return;
+        const bounds = dialog.getBoundingClientRect();
+        const outside =
+          event.clientX < bounds.left ||
+          event.clientX > bounds.right ||
+          event.clientY < bounds.top ||
+          event.clientY > bounds.bottom;
+        if (outside) onClose();
       }}
     >
       <div className="cd-dialog-content">
         <div className="cd-dialog-header">
-          <h2 id="dialog-title" className="cd-dialog-title">
+          <h2 id={titleId} className="cd-dialog-title">
             {title}
           </h2>
           <IconButton
@@ -81,44 +151,6 @@ export function ModalDialog({
         </div>
         <div className="cd-dialog-body">{children}</div>
       </div>
-      <style jsx>{`
-        .cd-dialog {
-          border: 1px solid var(--border-strong);
-          border-radius: var(--r-lg);
-          background-color: var(--surface-3);
-          color: var(--text-primary);
-          padding: 0;
-          box-shadow: var(--shadow-lg);
-          max-width: 520px;
-          width: 90vw;
-          margin: auto;
-        }
-        .cd-dialog::backdrop {
-          background-color: var(--modal-backdrop);
-          backdrop-filter: blur(2px);
-        }
-        .cd-dialog-content {
-          padding: var(--sp-6);
-        }
-        .cd-dialog-header {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          margin-bottom: var(--sp-4);
-          padding-bottom: var(--sp-2);
-          border-bottom: 1px solid var(--border-soft);
-        }
-        .cd-dialog-title {
-          margin: 0;
-          font-size: var(--fs-h3);
-          font-weight: 600;
-          color: var(--text-primary);
-        }
-        .cd-dialog-body {
-          font-size: var(--fs-body);
-          color: var(--text-secondary);
-        }
-      `}</style>
     </dialog>
   );
 }

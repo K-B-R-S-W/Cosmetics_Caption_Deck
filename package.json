@@ -10,7 +10,10 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run --reporter=verbose",
     "test:watch": "vitest",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:auth:live": "playwright test --config=playwright.live-auth.config.ts",
+    "test:csp": "playwright test --config=playwright.production.config.ts tests/csp-violations.spec.ts",
+    "test:visual": "playwright test --config=playwright.production.config.ts tests/visual-shell.spec.ts"
   },
   "dependencies": {
     "@google/genai": "2.27.0",
@@ -28,10 +31,13 @@
     "@testing-library/jest-dom": "7.0.1",
     "@testing-library/react": "16.3.3",
     "@types/node": "22.13.9",
+    "@types/pg": "^8.23.1",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
     "eslint": "9.39.5",
     "eslint-config-next": "16.3.8",
+    "jsdom": "27.0.1",
+    "pg": "^8.23.1",
     "playwright": "1.63.0",
     "prettier": "3.9.9",
     "supabase": "2.119.0",

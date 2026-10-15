@@ -2,6 +2,11 @@ import { test, expect } from "@playwright/test";
 import path from "path";
 import fs from "fs";
 import { Input, ALL_FORMATS, BufferSource } from "mediabunny";
+import { signInForTest } from "./helpers/auth";
+
+test.beforeEach(async ({ page }) => {
+  await signInForTest(page);
+});
 
 function getFixturePath(): string {
   const candidates = [
@@ -15,11 +20,15 @@ function getFixturePath(): string {
   throw new Error("No test fixture video found in tests/fixtures/ or Test/");
 }
 
-test("canceling mid-export triggers cleanup, leaves no download, and allows a second export", async ({ page }) => {
+test("canceling mid-export triggers cleanup, leaves no download, and allows a second export", async ({
+  page,
+}) => {
   await page.goto("http://localhost:3000/editor");
 
   // Confirm app's own font check has resolved
-  await page.waitForSelector('.cd-editor-root[data-font-status="loaded"]', { timeout: 15000 });
+  await page.waitForSelector('.cd-editor-root[data-font-status="loaded"]', {
+    timeout: 15000,
+  });
 
   const exportBtn = page.locator("button:has-text('Export MP4')");
   await expect(exportBtn).toBeDisabled();
@@ -55,12 +64,16 @@ test("canceling mid-export triggers cleanup, leaves no download, and allows a se
   await expect(exportBtn).toHaveText("Export MP4");
 });
 
-test("exports MP4 with app font verification, container inspection, and comparative frame check", async ({ page }) => {
+test("exports MP4 with app font verification, container inspection, and comparative frame check", async ({
+  page,
+}) => {
   // Navigate to editor
   await page.goto("http://localhost:3000/editor");
 
   // 1. Confirm the app's own ensureFontsLoaded() ran and succeeded
-  await page.waitForSelector('.cd-editor-root[data-font-status="loaded"]', { timeout: 15000 });
+  await page.waitForSelector('.cd-editor-root[data-font-status="loaded"]', {
+    timeout: 15000,
+  });
 
   const appFontAudit = await page.evaluate(async () => {
     const win = window as unknown as Window & {
@@ -68,7 +81,9 @@ test("exports MP4 with app font verification, container inspection, and comparat
         status: string;
         faces: { family: string; weight: string; status: string }[];
       };
-      ensureFontsLoaded: () => Promise<{ family: string; weight: string; status: string }[]>;
+      ensureFontsLoaded: () => Promise<
+        { family: string; weight: string; status: string }[]
+      >;
     };
 
     const directFaces = await win.ensureFontsLoaded();
@@ -80,8 +95,16 @@ test("exports MP4 with app font verification, container inspection, and comparat
 
   console.log("App font audit result:", appFontAudit);
   expect(appFontAudit.exposed.status).toBe("loaded");
-  expect(appFontAudit.exposed.faces.some((f) => f.family === "Inter" && f.status === "loaded")).toBe(true);
-  expect(appFontAudit.exposed.faces.some((f) => f.family === "Noto Sans Sinhala" && f.status === "loaded")).toBe(true);
+  expect(
+    appFontAudit.exposed.faces.some(
+      (f) => f.family === "Inter" && f.status === "loaded",
+    ),
+  ).toBe(true);
+  expect(
+    appFontAudit.exposed.faces.some(
+      (f) => f.family === "Noto Sans Sinhala" && f.status === "loaded",
+    ),
+  ).toBe(true);
   expect(appFontAudit.directFaces.length).toBeGreaterThan(0);
 
   // 2. Export button state verification
@@ -112,7 +135,9 @@ test("exports MP4 with app font verification, container inspection, and comparat
   await page.waitForTimeout(300);
 
   const previewCheck = await page.evaluate(() => {
-    const canvas = document.querySelector("canvas.cd-video-canvas") as HTMLCanvasElement;
+    const canvas = document.querySelector(
+      "canvas.cd-video-canvas",
+    ) as HTMLCanvasElement;
     if (!canvas) throw new Error("Preview canvas not found");
     const ctx = canvas.getContext("2d");
     if (!ctx) throw new Error("No canvas context");
@@ -122,7 +147,12 @@ test("exports MP4 with app font verification, container inspection, and comparat
     const sampleW = Math.round(canvas.width * 0.5);
     const sampleX = Math.round(canvas.width * 0.25);
 
-    const imgData = ctx.getImageData(sampleX, captionY - sampleH / 2, sampleW, sampleH).data;
+    const imgData = ctx.getImageData(
+      sampleX,
+      captionY - sampleH / 2,
+      sampleW,
+      sampleH,
+    ).data;
     let whitePixels = 0;
     let blackOutlinePixels = 0;
     for (let i = 0; i < imgData.length; i += 4) {
@@ -141,7 +171,10 @@ test("exports MP4 with app font verification, container inspection, and comparat
     };
   });
 
-  console.log("In-browser preview canvas caption sample at 1.0s:", previewCheck);
+  console.log(
+    "In-browser preview canvas caption sample at 1.0s:",
+    previewCheck,
+  );
   expect(previewCheck.width).toBe(1080);
   expect(previewCheck.height).toBe(1920);
   expect(previewCheck.whitePixels).toBeGreaterThan(2000);
@@ -183,7 +216,9 @@ test("exports MP4 with app font verification, container inspection, and comparat
   expect(audioTrack!.sampleRate).toBe(44100);
 
   const duration = await input.computeDuration();
-  console.log(`Exported video metrics: ${videoTrack!.displayWidth}x${videoTrack!.displayHeight}, codec=${videoTrack!.codec}, audio=${audioTrack!.codec}, dur=${duration.toFixed(2)}s`);
+  console.log(
+    `Exported video metrics: ${videoTrack!.displayWidth}x${videoTrack!.displayHeight}, codec=${videoTrack!.codec}, audio=${audioTrack!.codec}, dur=${duration.toFixed(2)}s`,
+  );
   expect(duration).toBeGreaterThan(18.0);
   expect(duration).toBeLessThan(19.0);
 
@@ -232,7 +267,12 @@ test("exports MP4 with app font verification, container inspection, and comparat
         video.onseeked = () => resolve();
       });
       ctx.drawImage(video, 0, 0);
-      const imageData = ctx.getImageData(sampleX, captionY - sampleH / 2, sampleW, sampleH);
+      const imageData = ctx.getImageData(
+        sampleX,
+        captionY - sampleH / 2,
+        sampleW,
+        sampleH,
+      );
       const data = imageData.data;
 
       let whitePixels = 0;
@@ -276,11 +316,14 @@ test("exports MP4 with app font verification, container inspection, and comparat
   expect(frameComparison.height).toBe(1920);
 
   // Require significant white pixel excess at 1.0s vs 7.0s (distinguishing caption from white lab coat / background)
-  const whiteDiff = frameComparison.sample1s.whitePixels - frameComparison.sample7s.whitePixels;
+  const whiteDiff =
+    frameComparison.sample1s.whitePixels - frameComparison.sample7s.whitePixels;
   expect(whiteDiff).toBeGreaterThan(3000);
 
   // Require presence of black stroke outline pixels at 1.0s
   expect(frameComparison.sample1s.blackOutlinePixels).toBeGreaterThan(3000);
-  const blackDiff = frameComparison.sample1s.blackOutlinePixels - frameComparison.sample7s.blackOutlinePixels;
+  const blackDiff =
+    frameComparison.sample1s.blackOutlinePixels -
+    frameComparison.sample7s.blackOutlinePixels;
   expect(blackDiff).toBeGreaterThan(2000);
 });

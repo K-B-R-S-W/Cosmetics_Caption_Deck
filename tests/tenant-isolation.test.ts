@@ -1,7 +1,13 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
+import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import {
+  assertLiveTestEnvironment,
+  isLiveDatabaseTestEnabled,
+} from "@/lib/security/liveTestGate";
+import { DEFAULT_GEMINI_MODEL } from "@/lib/transcription/geminiModel";
 
 function loadEnv() {
   const envPath = path.resolve(process.cwd(), ".env.local");
@@ -14,29 +20,26 @@ function loadEnv() {
   }
 }
 
-loadEnv();
+const liveDatabaseTestsEnabled = isLiveDatabaseTestEnabled(process.env);
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-
-const hasCredentials = Boolean(
-  supabaseUrl &&
-  anonKey &&
-  serviceRoleKey &&
-  !supabaseUrl.includes("your-project") &&
-  !anonKey.includes("your-supabase") &&
-  !serviceRoleKey.includes("your-supabase")
-);
-
-if (process.env.REQUIRE_DB_TESTS === "1" && !hasCredentials) {
-  throw new Error(
-    "REQUIRE_DB_TESTS=1 is enabled, but valid Supabase credentials were not found in .env.local. " +
-    "Please configure NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY, and SUPABASE_SERVICE_ROLE_KEY."
+if (liveDatabaseTestsEnabled) {
+  loadEnv();
+  assertLiveTestEnvironment(
+    process.env,
+    [
+      "NEXT_PUBLIC_SUPABASE_URL",
+      "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY",
+      "SUPABASE_SERVICE_ROLE_KEY",
+    ],
+    "Supabase tenant-isolation suite",
   );
 }
 
-const suite = hasCredentials ? describe : describe.skip;
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+const suite = liveDatabaseTestsEnabled ? describe : describe.skip;
 
 suite("Supabase Database Schema & Tenant Isolation", () => {
   let adminClient: SupabaseClient;
@@ -55,7 +58,7 @@ suite("Supabase Database Schema & Tenant Isolation", () => {
       auth: { autoRefreshToken: false, persistSession: false },
     });
 
-    anonClient = createClient(supabaseUrl!, anonKey!, {
+    anonClient = createClient(supabaseUrl!, publishableKey!, {
       auth: { autoRefreshToken: false, persistSession: false },
     });
 
@@ -77,7 +80,7 @@ suite("Supabase Database Schema & Tenant Isolation", () => {
     if (createB.error) throw createB.error;
     userBId = createB.data.user.id;
 
-    userAClient = createClient(supabaseUrl!, anonKey!, {
+    userAClient = createClient(supabaseUrl!, publishableKey!, {
       auth: { autoRefreshToken: false, persistSession: false },
     });
     const authA = await userAClient.auth.signInWithPassword({
@@ -86,7 +89,7 @@ suite("Supabase Database Schema & Tenant Isolation", () => {
     });
     if (authA.error) throw authA.error;
 
-    userBClient = createClient(supabaseUrl!, anonKey!, {
+    userBClient = createClient(supabaseUrl!, publishableKey!, {
       auth: { autoRefreshToken: false, persistSession: false },
     });
     const authB = await userBClient.auth.signInWithPassword({
@@ -106,7 +109,7 @@ suite("Supabase Database Schema & Tenant Isolation", () => {
       await adminClient.from("projects").delete().eq("owner_id", userBId);
       await adminClient.auth.admin.deleteUser(userBId);
     }
-  });
+  }, 30000);
 
   it("ensures unauthenticated (anon) client cannot read from or write to any table or storage bucket", async () => {
     const { data: anonProfiles } = await anonClient.from("profiles").select("*");
@@ -141,7 +144,27 @@ suite("Supabase Database Schema & Tenant Isolation", () => {
     expect(anonUploadErr).not.toBeNull();
   });
 
-  it("ensures profiles table auto-populates via trigger with RLS enabled and prevents User B from updating User A's profile", async () => {
+  it("denies anonymous, authenticated self, and authenticated cross-user profile inserts", async () => {
+    const { error: anonInsertError } = await anonClient.from("profiles").insert({
+      id: randomUUID(),
+      display_name: "Anonymous insert must fail",
+    });
+    expect(anonInsertError?.code).toBe("42501");
+
+    const { error: selfInsertError } = await userAClient.from("profiles").insert({
+      id: userAId,
+      display_name: "Self insert must fail",
+    });
+    expect(selfInsertError?.code).toBe("42501");
+
+    const { error: crossUserInsertError } = await userAClient.from("profiles").insert({
+      id: userBId,
+      display_name: "Cross-user insert must fail",
+    });
+    expect(crossUserInsertError?.code).toBe("42501");
+  });
+
+  it("creates profiles through the signup trigger and preserves owner SELECT and UPDATE", async () => {
     const { data: profileA, error: errA } = await userAClient
       .from("profiles")
       .select("*")
@@ -151,6 +174,18 @@ suite("Supabase Database Schema & Tenant Isolation", () => {
     expect(errA).toBeNull();
     expect(profileA).toBeDefined();
     expect(profileA.id).toBe(userAId);
+
+    const ownerDisplayName = "Tenant User A updated";
+    const { data: updatedByOwner, error: ownerUpdateError } = await userAClient
+      .from("profiles")
+      .update({ display_name: ownerDisplayName })
+      .eq("id", userAId)
+      .select("id, display_name")
+      .single();
+
+    expect(ownerUpdateError).toBeNull();
+    expect(updatedByOwner?.id).toBe(userAId);
+    expect(updatedByOwner?.display_name).toBe(ownerDisplayName);
 
     const { data: profileBViewingA } = await userBClient
       .from("profiles")
@@ -174,7 +209,7 @@ suite("Supabase Database Schema & Tenant Isolation", () => {
       .eq("id", userAId)
       .single();
 
-    expect(verifyProfileA?.display_name).not.toBe("Defaced by B");
+    expect(verifyProfileA?.display_name).toBe(ownerDisplayName);
   });
 
   it("enforces tenant isolation and owner spoofing prevention on projects", async () => {
@@ -323,7 +358,7 @@ suite("Supabase Database Schema & Tenant Isolation", () => {
         audio_path: `${userAId}/${project.id}/direct_job/audio.wav`,
         expected_audio_bytes: 1024000,
         status: "reserved",
-        model: "gemini-2.5-flash",
+        model: DEFAULT_GEMINI_MODEL,
       });
 
     expect(clientInsertJobErr).not.toBeNull();
@@ -336,7 +371,7 @@ suite("Supabase Database Schema & Tenant Isolation", () => {
         audio_path: `${userAId}/${project.id}/job1/audio.wav`,
         expected_audio_bytes: 1024000,
         status: "processing",
-        model: "gemini-2.5-flash",
+        model: DEFAULT_GEMINI_MODEL,
       })
       .select()
       .single();
@@ -364,7 +399,7 @@ suite("Supabase Database Schema & Tenant Isolation", () => {
         audio_path: `${userAId}/${project.id}/job2/audio.wav`,
         expected_audio_bytes: 2048000,
         status: "queued",
-        model: "gemini-2.5-flash",
+        model: DEFAULT_GEMINI_MODEL,
       });
 
     expect(duplicateActiveJobErr).not.toBeNull();
@@ -383,7 +418,7 @@ suite("Supabase Database Schema & Tenant Isolation", () => {
         audio_path: `${userAId}/${project.id}/job2/audio.wav`,
         expected_audio_bytes: 2048000,
         status: "reserved",
-        model: "gemini-2.5-flash",
+        model: DEFAULT_GEMINI_MODEL,
       })
       .select()
       .single();

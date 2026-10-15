@@ -1,6 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-import { GoogleGenAI } from "@google/genai";
+import { GoogleGenAI, ThinkingLevel } from "@google/genai";
 import { createAdminClient } from "@/lib/supabase/admin";
+import {
+  extractNumericUpstreamStatus,
+  safeExecutorError,
+  type ExecutorFailureStage,
+} from "@/lib/transcription/safeExecutorError";
+import { selectGeminiModel } from "@/lib/transcription/geminiModel";
 
 import crypto from "node:crypto";
 
@@ -56,6 +62,7 @@ export async function POST(req: NextRequest) {
 
   const totalT0 = performance.now();
   const supabase = createAdminClient();
+  let stage: ExecutorFailureStage = "claim";
 
   const workerId = `executor-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
   const { data: claimedJob, error: claimErr } = await supabase
@@ -74,7 +81,14 @@ export async function POST(req: NextRequest) {
 
   if (claimErr || !claimedJob) {
     return NextResponse.json(
-      { error: "Failed to claim job or job not ready for execution", details: claimErr?.message },
+      safeExecutorError(
+        "EXECUTOR_JOB_CLAIM_FAILED",
+        claimErr ?? new Error("Job was not ready to claim"),
+        {
+          stage,
+          upstreamStatus: extractNumericUpstreamStatus(claimErr),
+        }
+      ),
       { status: 409 }
     );
   }
@@ -96,30 +110,32 @@ export async function POST(req: NextRequest) {
   }
 
   try {
+    stage = "download";
     const downloadT0 = performance.now();
     const { data: audioBlob, error: downloadErr } = await supabase.storage
       .from("transcription-audio")
       .download(claimedJob.audio_path);
 
-    if (downloadErr || !audioBlob) {
-      throw new Error(`Storage download failed: ${downloadErr?.message || "File not found"}`);
-    }
+    if (downloadErr) throw downloadErr;
+    if (!audioBlob) throw new Error("Storage download returned no file");
     const downloadMs = Math.round(performance.now() - downloadT0);
 
     const arrayBuf = await audioBlob.arrayBuffer();
     const audioBuffer = Buffer.from(arrayBuf);
     const audioBase64 = audioBuffer.toString("base64");
 
+    stage = "gemini";
     const apiKey = process.env.GEMINI_API_KEY;
     if (!apiKey) {
       throw new Error("Missing GEMINI_API_KEY environment variable");
     }
 
     const ai = new GoogleGenAI({ apiKey });
+    const geminiModel = selectGeminiModel(process.env.GEMINI_MODEL);
     const geminiT0 = performance.now();
 
     const geminiRes = await ai.models.generateContent({
-      model: "gemini-2.5-flash",
+      model: geminiModel,
       contents: [
         {
           role: "user",
@@ -136,10 +152,16 @@ export async function POST(req: NextRequest) {
           ],
         },
       ],
+      config: {
+        thinkingConfig: {
+          thinkingLevel: ThinkingLevel.LOW,
+        },
+      },
     });
 
     const geminiMs = Math.round(performance.now() - geminiT0);
 
+    stage = "parse";
     const parseT0 = performance.now();
     let rawText = geminiRes.text || "[]";
     rawText = rawText.trim();
@@ -167,6 +189,7 @@ export async function POST(req: NextRequest) {
     }
     const parseMs = Math.round(performance.now() - parseT0);
 
+    stage = "db_write";
     const dbT0 = performance.now();
     const completedAt = new Date().toISOString();
 
@@ -221,6 +244,7 @@ export async function POST(req: NextRequest) {
       success: true,
       jobId,
       stats: {
+        model: geminiModel,
         downloadMs,
         geminiMs,
         parseMs,
@@ -229,7 +253,7 @@ export async function POST(req: NextRequest) {
       },
       captionsCount: parsedCaptions.length,
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
     await supabase
       .from("transcription_jobs")
       .update({
@@ -240,7 +264,10 @@ export async function POST(req: NextRequest) {
       .eq("id", jobId);
 
     return NextResponse.json(
-      { error: err?.message || "Execution error", jobId },
+      safeExecutorError("EXECUTOR_EXECUTION_FAILED", err, {
+        stage,
+        upstreamStatus: extractNumericUpstreamStatus(err),
+      }),
       { status: 500 }
     );
   }

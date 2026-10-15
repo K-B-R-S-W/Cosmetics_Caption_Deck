@@ -1,10 +1,15 @@
 import type { Metadata, Viewport } from "next";
+import { headers } from "next/headers";
 import "@/lib/design/tokens.css";
+import "@/components/ui/styles.css";
+import "@/components/editor/styles.css";
+import "@/app/styles.css";
 import { themePrePaintScript } from "@/lib/design/themeScript";
 
 export const metadata: Metadata = {
   title: "CaptionDeck — Cosmetics.lk",
-  description: "Private video captioning tool for Cosmetics.lk with mixed Sinhala & English burned-in export.",
+  description:
+    "Private video captioning tool for Cosmetics.lk with mixed Sinhala & English burned-in export.",
   icons: {
     icon: [
       { url: "/brand/favicon-16.png", sizes: "16x16", type: "image/png" },
@@ -15,8 +20,18 @@ export const metadata: Metadata = {
       { url: "/brand/favicon-180.png", sizes: "180x180", type: "image/png" },
     ],
     other: [
-      { rel: "icon", url: "/brand/favicon-192.png", sizes: "192x192", type: "image/png" },
-      { rel: "icon", url: "/brand/favicon-512.png", sizes: "512x512", type: "image/png" },
+      {
+        rel: "icon",
+        url: "/brand/favicon-192.png",
+        sizes: "192x192",
+        type: "image/png",
+      },
+      {
+        rel: "icon",
+        url: "/brand/favicon-512.png",
+        sizes: "512x512",
+        type: "image/png",
+      },
     ],
   },
 };
@@ -28,15 +43,18 @@ export const viewport: Viewport = {
   ],
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
+
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
         <script
+          nonce={nonce}
           dangerouslySetInnerHTML={{
             __html: themePrePaintScript,
           }}

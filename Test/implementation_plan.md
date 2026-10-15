@@ -88,6 +88,14 @@ Exit verification:
 - Deploy a preview Vercel Node function with Fluid Compute and explicit `maxDuration: 300`, then measure upload-finalization, Storage download, Gemini processing, parsing, and database-write time for five four-minute fixtures. Record p50, p95, maximum, platform timeouts, and provider timeouts before selecting it as the transcription executor.
 - Accept the Vercel executor only if every spike run completes and p95 is no more than 240 seconds, leaving at least 60 seconds of platform headroom. If it fails, Phase 2 must stop and choose a longer-running paid/external worker; a Supabase free Edge Function is not the fallback because its current wall-clock limit is 150 seconds.
 
+**Model re-validation note (2026-10-15):** Phase 0 transcription measurements
+were taken on `gemini-2.5-flash` and must be re-validated for Sinhala accuracy,
+timestamps, latency, and cost on `gemini-3.1-pro-preview`. The replacement is a
+Preview model that can change or be retired on short notice. Keeping
+`GEMINI_MODEL` server-configurable through a strict allowlist is the mitigation;
+changing it requires a new measured gate run rather than carrying forward the
+Gemini 2.5 results.
+
 ## 6. Phase 1 — core editor prototype
 
 Status: completed as `captiondeck_v2 (5).html`, with security debt that must not enter production.

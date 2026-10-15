@@ -39,6 +39,6 @@
     "node_modules",
     "Test",
     "scratch",
-    "supabase/functions"
+    "supabase/functions/**/index.ts"
   ]
 }
