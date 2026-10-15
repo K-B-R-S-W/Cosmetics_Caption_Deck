@@ -12,7 +12,17 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { LoginFailureState } from "@/lib/auth/loginState";
 import { LoginForm } from "./LoginForm";
 
-afterEach(cleanup);
+const replace = vi.fn();
+const refresh = vi.fn();
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ replace, refresh }),
+}));
+
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+});
 
 function fields() {
   return {
@@ -124,19 +134,18 @@ describe("LoginForm", () => {
     expect(fields().password).toHaveFocus();
   });
 
-  it.each([
-    "invalid-credentials",
-    "rate-limited",
-    "network-error",
-  ] as const)("preserves email and clears password after %s", async (state) => {
-    render(<LoginForm authenticate={async () => state} />);
-    const controls = enterValidCredentials();
-    fireEvent.click(controls.submit);
+  it.each(["invalid-credentials", "rate-limited", "network-error"] as const)(
+    "preserves email and clears password after %s",
+    async (state) => {
+      render(<LoginForm authenticate={async () => state} />);
+      const controls = enterValidCredentials();
+      fireEvent.click(controls.submit);
 
-    await screen.findByText((content) => content.includes("try again"));
-    expect(controls.email).toHaveValue("editor@cosmetics.lk");
-    expect(controls.password).toHaveValue("");
-  });
+      await screen.findByText((content) => content.includes("try again"));
+      expect(controls.email).toHaveValue("editor@cosmetics.lk");
+      expect(controls.password).toHaveValue("");
+    },
+  );
 
   it("maps a rejected adapter to network-error without exposing its message", async () => {
     render(
@@ -157,14 +166,23 @@ describe("LoginForm", () => {
     expect(document.body).not.toHaveTextContent("private adapter failure");
   });
 
-  it("uses the shell-unavailable adapter by default without clearing credentials", async () => {
-    render(<LoginForm />);
-    const controls = enterValidCredentials();
-    fireEvent.click(controls.submit);
+  it("navigates only after a successful authentication result", async () => {
+    render(
+      <LoginForm
+        redirectTo="/editor?project=abc"
+        authenticate={async (_credentials, redirectTo) => ({
+          status: "success",
+          redirectTo,
+        })}
+      />,
+    );
+    enterValidCredentials();
+    fireEvent.click(fields().submit);
 
-    await screen.findByText("Sign-in is not available yet.");
-    expect(controls.email).toHaveValue("editor@cosmetics.lk");
-    expect(controls.password).toHaveValue("secret");
+    await waitFor(() =>
+      expect(replace).toHaveBeenCalledWith("/editor?project=abc"),
+    );
+    expect(refresh).toHaveBeenCalled();
   });
 
   it("toggles password visibility with pressed state and matching labels", () => {

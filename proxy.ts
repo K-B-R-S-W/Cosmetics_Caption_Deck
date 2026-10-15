@@ -7,6 +7,7 @@ import {
   CSP_REPORT_ONLY_HEADER,
   selectCspHeaderName,
 } from "@/lib/security/csp";
+import { withSupabaseSession } from "@/lib/supabase/proxy";
 
 type ProxyContinuation = (
   request: NextRequest,
@@ -54,7 +55,9 @@ export async function withContentSecurityPolicy(
 }
 
 export function proxy(request: NextRequest): Promise<NextResponse> {
-  return withContentSecurityPolicy(request);
+  return withContentSecurityPolicy(request, (nextRequest, requestHeaders) =>
+    withSupabaseSession(nextRequest, requestHeaders, continueRequest),
+  );
 }
 
 export const config = {

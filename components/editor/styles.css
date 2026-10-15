@@ -60,6 +60,27 @@
   align-items: center;
   gap: var(--sp-3);
 }
+
+.cd-signout-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.cd-signout-error {
+  position: absolute;
+  top: calc(100% + var(--sp-2));
+  right: 0;
+  z-index: 20;
+  width: max-content;
+  max-width: 16rem;
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--danger);
+  border-radius: var(--r-sm);
+  color: var(--danger);
+  background: var(--surface-3);
+  font-size: var(--fs-caption);
+}
 .cd-export-status-wrap {
   display: flex;
   align-items: center;

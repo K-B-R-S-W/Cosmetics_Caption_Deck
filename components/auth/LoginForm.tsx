@@ -1,6 +1,8 @@
 "use client";
 
 import React, { useEffect, useId, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { authenticateWithPassword } from "@/app/auth/actions";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import {
@@ -8,6 +10,7 @@ import {
   hasLoginFieldErrors,
   isLoginFailureState,
   type LoginCredentials,
+  type LoginAuthenticationResult,
   type LoginFailureState,
   type LoginFieldErrors,
   type LoginState,
@@ -17,21 +20,21 @@ import {
 
 export type LoginAuthenticationAdapter = (
   credentials: LoginCredentials,
-) => Promise<LoginFailureState>;
+  redirectTo: string,
+) => Promise<LoginAuthenticationResult>;
 
 export type LoginFormProps = {
   authenticate?: LoginAuthenticationAdapter;
   initialState?: LoginState;
+  redirectTo?: string;
 };
 
-export async function shellLoginAdapter(): Promise<LoginFailureState> {
-  return "shell-unavailable";
-}
-
 export function LoginForm({
-  authenticate = shellLoginAdapter,
+  authenticate = authenticateWithPassword,
   initialState = "idle",
+  redirectTo = "/editor",
 }: LoginFormProps) {
+  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -72,18 +75,27 @@ export function LoginForm({
 
     setStatus("loading");
 
-    let result: LoginFailureState;
+    let result: LoginAuthenticationResult;
     try {
-      const adapterResult = await authenticate({
-        email: email.trim(),
-        password,
-      });
-      result = isLoginFailureState(adapterResult)
-        ? adapterResult
-        : "shell-unavailable";
+      const adapterResult = await authenticate(
+        {
+          email: email.trim(),
+          password,
+        },
+        redirectTo,
+      );
+      result = adapterResult;
     } catch {
       result = "network-error";
     }
+
+    if (typeof result === "object" && result.status === "success") {
+      router.replace(result.redirectTo);
+      router.refresh();
+      return;
+    }
+
+    if (!isLoginFailureState(result)) result = "network-error";
 
     if (shouldClearPassword(result)) setPassword("");
     setStatus(result);

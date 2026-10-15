@@ -10,6 +10,13 @@ export const LOGIN_STATES = [
 export type LoginState = (typeof LOGIN_STATES)[number];
 export type LoginFailureState = Exclude<LoginState, "idle" | "loading">;
 
+export type LoginSuccess = {
+  status: "success";
+  redirectTo: string;
+};
+
+export type LoginAuthenticationResult = LoginFailureState | LoginSuccess;
+
 export type LoginCredentials = {
   email: string;
   password: string;
@@ -59,7 +66,9 @@ export function getLoginStateMessage(state: LoginState): string | null {
   return LOGIN_STATE_COPY[state];
 }
 
-export function isLoginFailureState(value: unknown): value is LoginFailureState {
+export function isLoginFailureState(
+  value: unknown,
+): value is LoginFailureState {
   return (
     value === "invalid-credentials" ||
     value === "rate-limited" ||
@@ -74,4 +83,26 @@ export function shouldClearPassword(state: LoginFailureState): boolean {
     state === "rate-limited" ||
     state === "network-error"
   );
+}
+
+export function mapSupabaseLoginError(error: {
+  code?: string;
+  status?: number;
+}): LoginFailureState {
+  if (error.status === 429 || error.code === "over_request_rate_limit") {
+    return "rate-limited";
+  }
+
+  if (
+    error.code === "invalid_credentials" ||
+    error.code === "email_not_confirmed" ||
+    error.code === "user_banned" ||
+    error.status === 400 ||
+    error.status === 401 ||
+    error.status === 403
+  ) {
+    return "invalid-credentials";
+  }
+
+  return "network-error";
 }

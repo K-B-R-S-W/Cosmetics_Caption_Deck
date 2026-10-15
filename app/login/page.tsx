@@ -1,7 +1,35 @@
 import { LoginForm } from "@/components/auth/LoginForm";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
+import {
+  AuthenticationRequiredError,
+  requireVerifiedUser,
+} from "@/lib/auth/session";
+import { sanitizeRedirectTarget } from "@/lib/auth/redirectTarget";
+import { redirect } from "next/navigation";
 
-export default function LoginPage() {
+export const dynamic = "force-dynamic";
+
+type LoginPageProps = {
+  searchParams: Promise<{ next?: string | string[] }>;
+};
+
+export default async function LoginPage({ searchParams }: LoginPageProps) {
+  const params = await searchParams;
+  const requestedTarget = Array.isArray(params.next)
+    ? params.next[0]
+    : params.next;
+  const redirectTo = sanitizeRedirectTarget(requestedTarget);
+  let alreadySignedIn = false;
+
+  try {
+    await requireVerifiedUser();
+    alreadySignedIn = true;
+  } catch (error) {
+    if (!(error instanceof AuthenticationRequiredError)) throw error;
+  }
+
+  if (alreadySignedIn) redirect(redirectTo);
+
   return (
     <div className="cd-login-container">
       <div className="cd-login-topbar">
@@ -28,7 +56,7 @@ export default function LoginPage() {
             </p>
           </div>
 
-          <LoginForm />
+          <LoginForm redirectTo={redirectTo} />
 
           <footer className="cd-login-footer">
             <p className="cd-login-help">

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ThemeToggle } from "../theme/ThemeToggle";
 import { Button } from "../ui/Button";
 import { IconButton } from "../ui/IconButton";
+import { SignOutButton } from "../auth/SignOutButton";
 
 export interface TopBarProps {
   projectTitle: string;
@@ -108,6 +109,7 @@ export function TopBar({
 
       <div className="cd-topbar-right">
         <ThemeToggle size="sm" />
+        <SignOutButton />
         {isExporting ? (
           <div className="cd-export-status-wrap">
             {exportProgressText && (
