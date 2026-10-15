@@ -2,6 +2,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
+import { EXECUTOR_TIMING } from "@/lib/transcription/executorTiming";
+
 const root = process.cwd();
 const migrationsDirectory = path.resolve(root, "supabase/migrations");
 
@@ -82,6 +84,22 @@ describe("Step 7 executor lifecycle migration", () => {
     expect(retry).toContain("outcome_code := 'retry_not_available'");
     expect(retry).toContain("exception when unique_violation then");
     expect(retry).toContain("attempt_count = 2");
+  });
+
+  it("maps initial-claim uniqueness races and keeps every lease on the shared duration", () => {
+    const claim = latestFunctionSql("claim_transcription_job(");
+    expect(claim).toContain("exception when unique_violation then");
+    expect(claim).toContain("outcome_code := 'job_not_ready'");
+
+    const leaseIntervals = [
+      ...migrationSql().matchAll(
+        /\b(?:lease_expiry|claimed_lease_expiry)\s*(?:=|:=)\s*v_now\s*\+\s*make_interval\(secs\s*=>\s*(\d+)\)/gi,
+      ),
+    ].map((match) => Number(match[1]));
+    expect(leaseIntervals).toHaveLength(4);
+    expect(leaseIntervals.every(
+      (seconds) => seconds === EXECUTOR_TIMING.leaseSeconds,
+    )).toBe(true);
   });
 
   it("makes every privileged mutation RPC postgres-owned and service-role-only", () => {

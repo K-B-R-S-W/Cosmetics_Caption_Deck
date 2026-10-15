@@ -146,6 +146,26 @@ describe("executeTranscriptionJob", () => {
     expect(deps.fail).toHaveBeenCalledWith(expect.objectContaining({ errorCode: "AUDIO_INVALID" }));
   });
 
+  it("classifies a downloaded body-read failure as an audio download failure", async () => {
+    const unreadable = pcmWavBlob();
+    unreadable.arrayBuffer = vi.fn().mockRejectedValue(
+      new Error("https://storage.invalid/signed owner/project/job/audio"),
+    );
+    const deps = dependencies({ download: vi.fn().mockResolvedValue(unreadable) });
+    const response = await executeTranscriptionJob(
+      { mode: "initial", userId: "user", jobId: "job" },
+      deps,
+    );
+    expect(response.body).toMatchObject({
+      errorCode: "AUDIO_DOWNLOAD_FAILED",
+      stage: "download",
+    });
+    expect(deps.generate).not.toHaveBeenCalled();
+    expect(deps.fail).toHaveBeenCalledWith(expect.objectContaining({
+      errorCode: "AUDIO_DOWNLOAD_FAILED",
+    }));
+  });
+
   it("maps retry denial without exposing a unique violation", async () => {
     const deps = dependencies({
       claim: vi.fn().mockResolvedValue({

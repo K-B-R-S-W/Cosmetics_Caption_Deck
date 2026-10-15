@@ -343,6 +343,8 @@ begin
   claimed_actual_audio_bytes := v_object_size; claimed_model := v_job.model;
   claimed_attempt_count := 1; claimed_lease_expiry := v_now + make_interval(secs => 300);
   return next;
+exception when unique_violation then
+  outcome_code := 'JOB_NOT_READY'; return next;
 end;
 $$;
 

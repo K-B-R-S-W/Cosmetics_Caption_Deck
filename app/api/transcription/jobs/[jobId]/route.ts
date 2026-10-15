@@ -15,6 +15,17 @@ type LoadStatus = (
   jobId: string,
 ) => Promise<{ data: JobStatusRow | null; error: unknown | null }>;
 
+function retryIsAvailable(job: JobStatusRow, serverNow: number): boolean {
+  const retryAt = typeof job.retry_available_until === "string"
+    ? Date.parse(job.retry_available_until)
+    : Number.NaN;
+  return (job.status === "failed" || job.status === "timed_out")
+    && job.attempt_count === 1
+    && job.cleanup_pending === true
+    && Number.isFinite(retryAt)
+    && retryAt > serverNow;
+}
+
 const SAFE_JOB_COLUMNS = [
   "id", "project_id", "status", "model", "attempt_count", "error_code",
   "requested_at", "uploaded_at", "started_at", "completed_at", "expires_at",
@@ -35,8 +46,10 @@ async function loadStatusFromSupabase(userId: string, jobId: string) {
 export function createJobStatusGet(options?: {
   verify?: VerifyUser;
   loadStatus?: LoadStatus;
+  now?: () => number;
 }) {
   const loadStatus = options?.loadStatus ?? loadStatusFromSupabase;
+  const now = options?.now ?? Date.now;
   return withVerifiedUser<JobRouteContext>(async (_request, user, context) => {
     const jobId = await readJobId(context);
     if (!jobId) {
@@ -67,7 +80,10 @@ export function createJobStatusGet(options?: {
         { status: 404, headers: NO_STORE_HEADERS },
       );
     }
-    return Response.json({ job: data }, { status: 200, headers: NO_STORE_HEADERS });
+    return Response.json(
+      { job: { ...data, retryAvailable: retryIsAvailable(data, now()) } },
+      { status: 200, headers: NO_STORE_HEADERS },
+    );
   }, options?.verify);
 }
 

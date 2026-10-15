@@ -95,6 +95,59 @@ describe("production transcription job routes", () => {
     });
   });
 
+  it.each([
+    {
+      name: "available",
+      job: {
+        status: "failed",
+        attempt_count: 1,
+        retry_available_until: "2026-10-15T12:01:00.000Z",
+        cleanup_pending: true,
+      },
+      expected: true,
+    },
+    {
+      name: "window passed",
+      job: {
+        status: "timed_out",
+        attempt_count: 1,
+        retry_available_until: "2026-10-15T11:59:59.999Z",
+        cleanup_pending: true,
+      },
+      expected: false,
+    },
+    {
+      name: "attempt 2",
+      job: {
+        status: "failed",
+        attempt_count: 2,
+        retry_available_until: "2026-10-15T12:01:00.000Z",
+        cleanup_pending: true,
+      },
+      expected: false,
+    },
+    {
+      name: "completed job",
+      job: {
+        status: "completed",
+        attempt_count: 1,
+        retry_available_until: "2026-10-15T12:01:00.000Z",
+        cleanup_pending: true,
+      },
+      expected: false,
+    },
+  ])("computes retryAvailable for $name using server time", async ({ job, expected }) => {
+    const response = await createJobStatusGet({
+      verify: async () => verifiedUser,
+      loadStatus: async () => ({ data: job, error: null }),
+      now: () => Date.parse("2026-10-15T12:00:00.000Z"),
+    })(new Request(`http://localhost/api/transcription/jobs/${JOB_ID}`), context);
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toMatchObject({
+      job: { ...job, retryAvailable: expected },
+    });
+  });
+
   it("does not expose a database error from status loading", async () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     const secret = "postgres://secret@db.invalid/path";

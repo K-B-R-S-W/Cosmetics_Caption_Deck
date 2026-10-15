@@ -272,12 +272,13 @@ export async function executeTranscriptionJob(
   try {
     const downloadStarted = now();
     let audioBlob: Blob;
+    let audioBuffer: ArrayBuffer;
     try {
       audioBlob = await dependencies.download(path, overallController.signal);
+      audioBuffer = await audioBlob.arrayBuffer();
     } catch (error) {
       throw new ExecutionFailure("AUDIO_DOWNLOAD_FAILED", "download", error);
     }
-    const audioBuffer = await audioBlob.arrayBuffer();
     downloadMs = duration(now, downloadStarted);
 
     let wav;
