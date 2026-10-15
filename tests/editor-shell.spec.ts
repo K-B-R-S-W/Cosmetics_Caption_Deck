@@ -33,6 +33,24 @@ test("empty editor exposes shell controls without timeline editing", async ({
   ).toHaveCount(0);
 });
 
+test("caption cards and status preserve their Unicode symbols", async ({
+  page,
+}) => {
+  await page.goto(EDITOR_URL);
+  await page.waitForSelector('.cd-editor-root[data-font-status="loaded"]');
+
+  await expect(page.locator(".cd-timeline-meta")).toContainText(
+    "2 captions · 0.0s",
+  );
+  await expect(page.locator(".cd-caption-timing span").first()).toHaveText(
+    "0.00s → 2.50s",
+  );
+  await expect(page.locator(".cd-del-btn").first()).toHaveText("✕");
+  await expect(page.locator(".cd-caption-input").nth(1)).toHaveValue(
+    "අද අපි බලමු හොඳම skincare products",
+  );
+});
+
 test("unsupported files and browser decode failures reach actionable states", async ({
   page,
 }) => {

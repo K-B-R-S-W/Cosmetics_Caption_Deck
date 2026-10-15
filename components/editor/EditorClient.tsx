@@ -81,7 +81,7 @@ export function EditorClient() {
     {
       s: 2.6,
       e: 5.2,
-      t: "à¶…à¶¯ à¶…à¶´à·’ à¶¶à¶½à¶¸à·” à·„à·œà¶³à¶¸ skincare products",
+      t: "අද අපි බලමු හොඳම skincare products",
     },
   ]);
 
@@ -181,7 +181,7 @@ export function EditorClient() {
     exportAbortRef.current = controller;
     setIsExporting(true);
     setExportNotice(null);
-    setExportProgressText("Preparingâ€¦");
+    setExportProgressText("Preparing…");
 
     try {
       const result = await exportCaptionedMp4({
@@ -191,7 +191,7 @@ export function EditorClient() {
         quality: "high",
         signal: controller.signal,
         onProgress: (p) => {
-          setExportProgressText(`${p.percent}% Â· ${p.speedMultiplier || 1}x`);
+          setExportProgressText(`${p.percent}% · ${p.speedMultiplier || 1}x`);
         },
       });
       const url = URL.createObjectURL(result.blob);
@@ -272,7 +272,7 @@ export function EditorClient() {
             onClick={() => setExportNotice(null)}
             aria-label="Dismiss notice"
           >
-            âœ•
+            ✕
           </button>
         </div>
       )}
@@ -330,7 +330,7 @@ export function EditorClient() {
           <div className="cd-timeline-shell">
             <div className="cd-timeline-toolbar">
               <span className="cd-timeline-meta">
-                {captions.length} captions Â· {duration.toFixed(1)}s
+                {captions.length} captions · {duration.toFixed(1)}s
               </span>
               <label className="cd-safezone-toggle">
                 <input
@@ -398,7 +398,7 @@ export function EditorClient() {
                         <div key={i} className="cd-caption-item">
                           <div className="cd-caption-timing">
                             <span>
-                              {c.s.toFixed(2)}s â†’ {c.e.toFixed(2)}s
+                              {c.s.toFixed(2)}s → {c.e.toFixed(2)}s
                             </span>
                             <button
                               className="cd-del-btn"
@@ -409,7 +409,7 @@ export function EditorClient() {
                                 );
                               }}
                             >
-                              âœ•
+                              ✕
                             </button>
                           </div>
                           <input
