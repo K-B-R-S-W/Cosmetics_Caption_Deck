@@ -121,10 +121,11 @@ suite("Supabase Database Schema & Tenant Isolation", () => {
     const { data: anonUsage } = await anonClient.from("user_usage_daily").select("*");
     expect(anonUsage).toEqual([]);
 
-    const { data: anonJobs } = await anonClient
+    const { data: anonJobs, error: anonJobsError } = await anonClient
       .from("transcription_jobs")
       .select("id, status");
-    expect(anonJobs).toEqual([]);
+    expect(anonJobs === null || anonJobs.length === 0).toBe(true);
+    if (anonJobs === null) expect(anonJobsError).not.toBeNull();
 
     const { data: anonPresets } = await anonClient.from("caption_presets").select("*");
     expect(anonPresets).toEqual([]);

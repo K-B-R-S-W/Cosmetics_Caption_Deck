@@ -78,6 +78,21 @@ suite("Step 6 atomic reservation and signed upload", () => {
     return data as RpcRow;
   }
 
+  async function backdateUploadDeadline(jobId: string): Promise<void> {
+    const { data, error } = await admin
+      .from("transcription_jobs")
+      .update({
+        upload_deadline_at: new Date(Date.now() - 10 * 60 * 1_000).toISOString(),
+      })
+      .eq("id", jobId)
+      .select("id");
+    if (error) throw error;
+    const updatedCount = data?.length ?? 0;
+    if (updatedCount !== 1) {
+      throw new Error(`Expected to backdate exactly one job; updated ${updatedCount}`);
+    }
+  }
+
   async function resetOwnedState(): Promise<void> {
     if (uploadedPaths.size > 0) {
       await admin.storage
@@ -266,10 +281,7 @@ suite("Step 6 atomic reservation and signed upload", () => {
   it("supersedes only the same user's stale reserved upload while retaining its cleanup capacity", async () => {
     const baseline = Number(originalCapacity.reserved_bytes);
     const stale = await reserve(userAId, projectAId);
-    await admin
-      .from("transcription_jobs")
-      .update({ upload_deadline_at: new Date(Date.now() - 1_000).toISOString() })
-      .eq("id", stale.reserved_job_id);
+    await backdateUploadDeadline(stale.reserved_job_id!);
 
     const replacement = await reserve(userAId, projectAId);
     expect(replacement.outcome_code).toBe("RESERVED");
@@ -307,14 +319,11 @@ suite("Step 6 atomic reservation and signed upload", () => {
   it("expires a missed upload deadline through cleanup and releases capacity exactly once", async () => {
     const baseline = Number(originalCapacity.reserved_bytes);
     const job = await reserve(userAId, projectAId);
-    const deadlineUpdate = await admin
-      .from("transcription_jobs")
-      .update({ upload_deadline_at: new Date(Date.now() - 1_000).toISOString() })
-      .eq("id", job.reserved_job_id);
-    if (deadlineUpdate.error) throw deadlineUpdate.error;
+    await backdateUploadDeadline(job.reserved_job_id!);
 
     const recovered = await admin.rpc("recover_stale_leases");
     if (recovered.error) throw recovered.error;
+    expect(recovered.data).toBeGreaterThanOrEqual(1);
 
     const expired = await admin
       .from("transcription_jobs")
