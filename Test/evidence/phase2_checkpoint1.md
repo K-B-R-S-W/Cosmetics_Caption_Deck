@@ -160,12 +160,21 @@ comparison.
 - `recover-stale-leases` ran every five minutes without gaps, and every listed
   run succeeded. Runs 3617 through 3628 covered 04:25 through 05:15 UTC, with
   durations from 0.005 to 0.088 seconds.
+- `cleanup_run_history` corroborates the hourly trigger: the
+  `edge_storage_cleanup` row at 05:00:03 UTC on 2026-10-15 was `completed`,
+  reported `items_processed` 0, and had no error. It landed three seconds after
+  the 05:00 Cron trigger, linking that Cron run to the Edge Function's own
+  result.
+- `lease_recovery` history rows every five minutes from 04:35 through 05:15 UTC
+  were all `completed`, with `items_processed` 0 and no error.
 
 Cron `succeeded` means the scheduled SQL ran. An HTTP 200 proves that the Edge
 Function answered; it does not prove that any object was deleted. Deletion
-behavior is covered by the live cleanup tests recorded above.
+behavior is covered by the live cleanup tests recorded above. Zero processed
+items means that nothing was expired during the observed history window.
 
-No response bodies, headers, payloads, URLs, or secrets are recorded here.
+No response bodies, headers, payloads, URLs, secrets, or `error_details`
+content are recorded here.
 
 ## Step 4 evidence still required
 
