@@ -1,8 +1,21 @@
 import { expect, test } from "@playwright/test";
+import { signInForTest } from "./helpers/auth";
 
 const EDITOR_URL = "http://localhost:3000/editor";
 const FORBIDDEN_REMOTE_HOST =
   /(?:^|\.)(?:supabase\.co|supabase\.com|googleapis\.com)$|gemini/i;
+
+test.beforeEach(async ({ page }, testInfo) => {
+  if (!testInfo.title.includes("signed-out")) await signInForTest(page);
+});
+
+test("signed-out editor access redirects to login", async ({ browser }) => {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  await page.goto(EDITOR_URL);
+  await expect(page).toHaveURL(/\/login\?next=%2Feditor$/);
+  await context.close();
+});
 
 test("empty editor exposes shell controls without timeline editing", async ({
   page,
@@ -36,19 +49,19 @@ test("unsupported files and browser decode failures reach actionable states", as
     page.locator('[data-editor-state="video-unsupported"]'),
   ).toContainText("Convert unsupported video to H.264/AAC MP4");
 
-  await page
-    .locator("input.cd-hidden-file-input")
-    .setInputFiles({
-      name: "broken.mp4",
-      mimeType: "video/mp4",
-      buffer: Buffer.from("not an mp4"),
-    });
+  await page.locator("input.cd-hidden-file-input").setInputFiles({
+    name: "broken.mp4",
+    mimeType: "video/mp4",
+    buffer: Buffer.from("not an mp4"),
+  });
   await expect(page.locator('[data-editor-state="video-error"]')).toContainText(
     "codec this browser cannot decode",
   );
 });
 
-test("tabs use focus-follows-selection keyboard navigation", async ({ page }) => {
+test("tabs use focus-follows-selection keyboard navigation", async ({
+  page,
+}) => {
   await page.goto(EDITOR_URL);
   const captions = page.getByRole("tab", { name: "Captions" });
   await captions.focus();
@@ -74,7 +87,9 @@ test("shell actions make no Supabase or Gemini requests", async ({ page }) => {
   page.on("request", (request) => {
     const url = new URL(request.url());
     if (FORBIDDEN_REMOTE_HOST.test(url.hostname)) {
-      forbiddenRequests.push(`${request.method()} ${url.origin}${url.pathname}`);
+      forbiddenRequests.push(
+        `${request.method()} ${url.origin}${url.pathname}`,
+      );
     }
   });
 
@@ -86,7 +101,9 @@ test("shell actions make no Supabase or Gemini requests", async ({ page }) => {
     mimeType: "text/plain",
     buffer: Buffer.from("not a video"),
   });
-  await expect(page.locator('[data-editor-state="video-unsupported"]')).toBeVisible();
+  await expect(
+    page.locator('[data-editor-state="video-unsupported"]'),
+  ).toBeVisible();
   expect(forbiddenRequests).toEqual([]);
 });
 

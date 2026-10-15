@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import fs from "node:fs";
 import path from "node:path";
+import { TEST_AUTH_EMAIL, TEST_AUTH_PASSWORD } from "./helpers/auth";
 
 type CspViolation = {
   route: string;
@@ -51,7 +52,7 @@ function withoutQuery(value: string): string {
 
 function sanitizeConsoleMessage(message: string): string {
   return message.replace(/https?:\/\/[^\s'"<>]+/g, (candidate) =>
-    withoutQuery(candidate)
+    withoutQuery(candidate),
   );
 }
 
@@ -77,7 +78,7 @@ async function installViolationListener(page: Page): Promise<void> {
 async function drainViolations(
   page: Page,
   route: string,
-  violations: CspViolation[]
+  violations: CspViolation[],
 ): Promise<void> {
   await page.waitForTimeout(250);
   const observed = await page.evaluate(() => {
@@ -92,20 +93,20 @@ async function drainViolations(
       directive: violation.directive || "(unknown)",
       blockedUri: withoutQuery(violation.blockedUri),
       sourceFile: withoutQuery(violation.sourceFile),
-    }))
+    })),
   );
 }
 
 function failureReport(
   violations: CspViolation[],
-  consoleMessages: CspConsoleMessage[]
+  consoleMessages: CspConsoleMessage[],
 ): string {
   const eventLines = violations.map(
     ({ route, directive, blockedUri, sourceFile }) =>
-      `- route=${route} directive=${directive} blocked=${blockedUri} source=${sourceFile}`
+      `- route=${route} directive=${directive} blocked=${blockedUri} source=${sourceFile}`,
   );
   const consoleLines = consoleMessages.map(
-    ({ route, text }) => `- route=${route} ${text}`
+    ({ route, text }) => `- route=${route} ${text}`,
   );
 
   return [
@@ -151,9 +152,7 @@ test("enforced production policy has no violations across core routes, 404, logi
     const response = await page.goto(route);
     expect(response).not.toBeNull();
     expect(response!.status()).toBe(
-      route === "/missing-csp-probe" || route.startsWith("/dev/")
-        ? 404
-        : 200,
+      route === "/missing-csp-probe" || route.startsWith("/dev/") ? 404 : 200,
     );
     await expect(page.locator("body")).toBeVisible();
 
@@ -177,13 +176,24 @@ test("enforced production policy has no violations across core routes, 404, logi
       await expect(page.locator(".cd-login-error-summary")).toContainText(
         "Check the highlighted fields.",
       );
-      await page.getByLabel("Email address").fill("editor@cosmetics.lk");
+      await page.getByLabel("Email address").fill("unknown@captiondeck.test");
       await page
         .getByLabel("Password", { exact: true })
         .fill("not-a-real-password");
       await page.getByRole("button", { name: "Sign In" }).click();
-      await expect(page.getByText("Sign-in is not available yet.")).toBeVisible();
+      await expect(
+        page.getByText(
+          "Sign-in failed. Check your email and password, then try again.",
+        ),
+      ).toBeVisible();
       expect(new URL(page.url()).pathname).toBe("/login");
+
+      await page.getByLabel("Email address").fill(TEST_AUTH_EMAIL);
+      await page
+        .getByLabel("Password", { exact: true })
+        .fill(TEST_AUTH_PASSWORD);
+      await page.getByRole("button", { name: "Sign In" }).click();
+      await expect(page).toHaveURL(/\/editor$/);
     }
 
     await drainViolations(page, route, violations);
@@ -206,7 +216,10 @@ test("enforced production policy has no violations across core routes, 404, logi
   const exportButton = page.getByRole("button", { name: "Export MP4" });
   await page.locator("input.cd-hidden-file-input").setInputFiles(fixturePath());
   await expect(exportButton).toBeEnabled();
-  await expect(page.locator(".cd-scrubber-slider")).toHaveAttribute("max", /[2-9]|\d{2,}/);
+  await expect(page.locator(".cd-scrubber-slider")).toHaveAttribute(
+    "max",
+    /[2-9]|\d{2,}/,
+  );
 
   await page.getByRole("button", { name: "Play" }).click();
   await page.waitForTimeout(300);
@@ -218,7 +231,13 @@ test("enforced production policy has no violations across core routes, 404, logi
     input.dispatchEvent(new Event("change", { bubbles: true }));
   });
 
-  for (const tab of ["Styles", "Display", "Transitions", "Position", "Captions"]) {
+  for (const tab of [
+    "Styles",
+    "Display",
+    "Transitions",
+    "Position",
+    "Captions",
+  ]) {
     await page.getByRole("tab", { name: tab }).click();
   }
 
@@ -243,7 +262,9 @@ test("enforced production policy has no violations across core routes, 404, logi
   await exportButton.click();
   const download = await downloadPromise;
   await download.delete();
-  await expect(page.locator(".cd-export-notice")).toContainText("Export finished");
+  await expect(page.locator(".cd-export-notice")).toContainText(
+    "Export finished",
+  );
 
   await drainViolations(page, "/editor", violations);
 

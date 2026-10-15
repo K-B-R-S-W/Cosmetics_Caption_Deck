@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import path from "node:path";
+import { signInForTest } from "./helpers/auth";
 
 const THEME_STORAGE_KEY = "captiondeck-theme";
 const fixturePath = path.resolve(process.cwd(), "tests/fixtures/sample.mp4");
@@ -20,11 +21,11 @@ const shells = [
 
 async function setThemeBeforeNavigation(
   page: Page,
-  theme: (typeof themes)[number]
+  theme: (typeof themes)[number],
 ): Promise<void> {
   await page.addInitScript(
     ({ key, value }) => localStorage.setItem(key, value),
-    { key: THEME_STORAGE_KEY, value: theme }
+    { key: THEME_STORAGE_KEY, value: theme },
   );
 }
 
@@ -36,13 +37,17 @@ for (const viewport of viewports) {
       for (const shell of shells) {
         test(`${shell.name} ${theme}`, async ({ page }) => {
           await setThemeBeforeNavigation(page, theme);
+          if (shell.editorState) await signInForTest(page, shell.route);
           await page.goto(shell.route);
-          await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+          await expect(page.locator("html")).toHaveAttribute(
+            "data-theme",
+            theme,
+          );
           await page.evaluate(() => document.fonts.ready);
 
           if (shell.editorState) {
             await page.waitForSelector(
-              '.cd-editor-root[data-font-status="loaded"]'
+              '.cd-editor-root[data-font-status="loaded"]',
             );
           }
 
@@ -50,10 +55,12 @@ for (const viewport of viewports) {
             await page
               .locator("input.cd-hidden-file-input")
               .setInputFiles(fixturePath);
-            await expect(page.getByRole("button", { name: "Export MP4" })).toBeEnabled();
+            await expect(
+              page.getByRole("button", { name: "Export MP4" }),
+            ).toBeEnabled();
             await expect(page.locator(".cd-scrubber-slider")).toHaveAttribute(
               "max",
-              /[2-9]|\d{2,}/
+              /[2-9]|\d{2,}/,
             );
           }
 
@@ -65,7 +72,7 @@ for (const viewport of viewports) {
               caret: "hide",
               mask: shell.editorState === "loaded" ? [videoFrame] : [],
               maxDiffPixelRatio: 0.002,
-            }
+            },
           );
         });
       }
@@ -79,6 +86,7 @@ test.describe("scrubber alignment", () => {
   for (const theme of themes) {
     test(`thumb positions ${theme}`, async ({ page }) => {
       await setThemeBeforeNavigation(page, theme);
+      await signInForTest(page);
       await page.goto("/editor");
       await page.waitForSelector('.cd-editor-root[data-font-status="loaded"]');
 
