@@ -1,0 +1,94 @@
+import type { User } from "@supabase/supabase-js";
+
+import { withVerifiedUser } from "@/lib/auth/routeHandler";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { selectGeminiModel } from "@/lib/transcription/geminiModel";
+import {
+  parseReservationRequest,
+  reserveTranscriptionUpload,
+  TRANSCRIPTION_AUDIO_BUCKET,
+  type ReservationDependencies,
+  type ReservationRequest,
+} from "@/lib/transcription/reservation";
+
+type VerifyUser = () => Promise<User>;
+type ReserveUpload = (
+  request: ReservationRequest,
+  userId: string,
+) => ReturnType<typeof reserveTranscriptionUpload>;
+
+const NO_STORE_HEADERS = { "Cache-Control": "no-store" } as const;
+
+async function reserveWithSupabase(
+  request: ReservationRequest,
+  userId: string,
+) {
+  const admin = createAdminClient();
+  const dependencies: ReservationDependencies = {
+    reserveJob: async (input) => {
+      const { data, error } = await admin
+        .rpc("reserve_transcription_job", {
+          p_user_id: input.userId,
+          p_project_id: input.projectId,
+          p_expected_audio_bytes: input.expectedAudioBytes,
+          p_idempotency_key: input.idempotencyKey,
+          p_model: input.model,
+        })
+        .single();
+      return { data, error } as Awaited<
+        ReturnType<ReservationDependencies["reserveJob"]>
+      >;
+    },
+    createSignedUploadToken: async (path) => {
+      const { data, error } = await admin.storage
+        .from(TRANSCRIPTION_AUDIO_BUCKET)
+        .createSignedUploadUrl(path, { upsert: false });
+      return { data, error };
+    },
+  };
+
+  return reserveTranscriptionUpload(
+    request,
+    userId,
+    selectGeminiModel(process.env.GEMINI_MODEL),
+    dependencies,
+  );
+}
+
+export function createReservationPost(options?: {
+  verify?: VerifyUser;
+  reserve?: ReserveUpload;
+}) {
+  const reserve = options?.reserve ?? reserveWithSupabase;
+
+  return withVerifiedUser(async (request, user) => {
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return Response.json(
+        { error: "Invalid JSON body", errorCode: "INVALID_JSON" },
+        { status: 400, headers: NO_STORE_HEADERS },
+      );
+    }
+
+    const parsed = parseReservationRequest(body);
+    if (!parsed) {
+      return Response.json(
+        {
+          error: "The reservation request is invalid",
+          errorCode: "INVALID_RESERVATION_REQUEST",
+        },
+        { status: 422, headers: NO_STORE_HEADERS },
+      );
+    }
+
+    const result = await reserve(parsed, user.id);
+    return Response.json(result.body, {
+      status: result.status,
+      headers: NO_STORE_HEADERS,
+    });
+  }, options?.verify);
+}
+
+export const POST = createReservationPost();

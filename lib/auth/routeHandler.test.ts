@@ -15,6 +15,7 @@ describe("withVerifiedUser", () => {
       new Request("https://captiondeck.test/api/protected"),
     );
     expect(response.status).toBe(401);
+    expect(response.headers.get("cache-control")).toBe("no-store");
     await expect(response.json()).resolves.toEqual({
       error: "Authentication required",
       errorCode: "AUTH_REQUIRED",
@@ -33,6 +34,7 @@ describe("withVerifiedUser", () => {
     const response = await handler(
       new Request("https://captiondeck.test/api/protected"),
     );
+    expect(response.headers.get("cache-control")).toBe("no-store");
     await expect(response.json()).resolves.toEqual({ userId: user.id });
   });
 });
