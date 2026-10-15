@@ -12,6 +12,7 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "test:auth:live": "playwright test --config=playwright.live-auth.config.ts",
+    "test:executor:live": "vitest run tests/transcription-executor-live.test.ts --reporter=verbose",
     "test:csp": "playwright test --config=playwright.production.config.ts tests/csp-violations.spec.ts",
     "test:visual": "playwright test --config=playwright.production.config.ts tests/visual-shell.spec.ts"
   },

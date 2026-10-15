@@ -25,13 +25,15 @@ checks as (
 
   select
     'retry_window_config',
-    case when count(*) = 1 and max(retry_window_seconds) = 7200 then 'PASS' else 'FAIL' end,
+    case when count(*) = 1
+      and max((to_jsonb(c) ->> 'retry_window_seconds')::integer) = 7200
+      then 'PASS' else 'FAIL' end,
     jsonb_build_object(
       'row_count', count(*),
-      'retry_window_seconds', max(retry_window_seconds)
+      'retry_window_seconds', max((to_jsonb(c) ->> 'retry_window_seconds')::integer)
     )::text
-  from public.transcription_reservation_config
-  where singleton
+  from public.transcription_reservation_config as c
+  where c.singleton
 
   union all
 
@@ -47,19 +49,20 @@ checks as (
       'settings', array_agg(distinct p.proconfig)
     )::text
   from function_checks as f
-  join pg_proc as p on p.oid = to_regprocedure(f.signature)
+  left join pg_proc as p on p.oid = to_regprocedure(f.signature)
 
   union all
 
   select
     'step7_function_execute_grants',
-    case when count(*) = 5 and bool_and(
-      has_function_privilege('service_role', f.signature, 'EXECUTE')
-      and not has_function_privilege('anon', f.signature, 'EXECUTE')
-      and not has_function_privilege('authenticated', f.signature, 'EXECUTE')
+    case when count(p.oid) = 5 and bool_and(
+      has_function_privilege('service_role', p.oid, 'EXECUTE')
+      and not has_function_privilege('anon', p.oid, 'EXECUTE')
+      and not has_function_privilege('authenticated', p.oid, 'EXECUTE')
     ) then 'PASS' else 'FAIL' end,
-    jsonb_build_object('checked_functions', count(*))::text
+    jsonb_build_object('checked_functions', count(p.oid))::text
   from function_checks as f
+  left join pg_proc as p on p.oid = to_regprocedure(f.signature)
 
   union all
 
@@ -67,9 +70,12 @@ checks as (
     'processing_without_lease',
     case when count(*) = 0 then 'PASS' else 'FAIL' end,
     jsonb_build_object('job_count', count(*))::text
-  from public.transcription_jobs
-  where status = 'processing'
-    and (lease_owner is null or lease_expiry is null)
+  from public.transcription_jobs as tj
+  where tj.status = 'processing'
+    and (
+      to_jsonb(tj) ->> 'lease_owner' is null
+      or to_jsonb(tj) ->> 'lease_expiry' is null
+    )
 
   union all
 
@@ -77,13 +83,13 @@ checks as (
     'retry_state_inconsistent',
     case when count(*) = 0 then 'PASS' else 'FAIL' end,
     jsonb_build_object('job_count', count(*))::text
-  from public.transcription_jobs
-  where retry_available_until is not null
+  from public.transcription_jobs as tj
+  where to_jsonb(tj) ->> 'retry_available_until' is not null
     and (
-      status not in ('failed', 'timed_out')
-      or attempt_count <> 1
-      or not cleanup_pending
-      or audio_path is null
+      tj.status not in ('failed', 'timed_out')
+      or tj.attempt_count <> 1
+      or not tj.cleanup_pending
+      or tj.audio_path is null
     )
 
   union all
@@ -92,10 +98,10 @@ checks as (
     'terminal_audio_not_cleanup_pending',
     case when count(*) = 0 then 'PASS' else 'FAIL' end,
     jsonb_build_object('job_count', count(*))::text
-  from public.transcription_jobs
-  where status in ('completed', 'failed', 'timed_out')
-    and audio_path is not null
-    and not cleanup_pending
+  from public.transcription_jobs as tj
+  where tj.status in ('completed', 'failed', 'timed_out')
+    and tj.audio_path is not null
+    and not tj.cleanup_pending
 
   union all
 
@@ -103,9 +109,9 @@ checks as (
     'usage_release_marker_missing',
     case when count(*) = 0 then 'PASS' else 'FAIL' end,
     jsonb_build_object('job_count', count(*))::text
-  from public.transcription_jobs
-  where status in ('completed', 'failed', 'expired', 'timed_out')
-    and usage_reservation_released_at is null
+  from public.transcription_jobs as tj
+  where tj.status in ('completed', 'failed', 'expired', 'timed_out')
+    and to_jsonb(tj) ->> 'usage_reservation_released_at' is null
 
   union all
 
@@ -113,9 +119,9 @@ checks as (
     'completion_marker_inconsistent',
     case when count(*) = 0 then 'PASS' else 'FAIL' end,
     jsonb_build_object('job_count', count(*))::text
-  from public.transcription_jobs
-  where (status = 'completed') is distinct from
-    (usage_completion_recorded_at is not null)
+  from public.transcription_jobs as tj
+  where (tj.status = 'completed') is distinct from
+    (to_jsonb(tj) ->> 'usage_completion_recorded_at' is not null)
 
   union all
 

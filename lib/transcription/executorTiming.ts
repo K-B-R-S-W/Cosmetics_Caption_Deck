@@ -11,3 +11,4 @@ export const EXECUTOR_TIMING = Object.freeze({
   maxDurationSeconds: 300,
 });
 
+export const EXECUTOR_MAX_DURATION_SECONDS = EXECUTOR_TIMING.maxDurationSeconds;
