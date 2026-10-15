@@ -247,3 +247,101 @@ test user, checks sign-in, `/editor`, sign-out, loss of access, and rejection of
 public sign-up. Run it only against the intended development project after
 reviewing its configured environment variable names; plain `npm test` never
 runs it.
+
+---
+
+## 9. Step 6 reservation limits and rollout
+
+Before applying the Step 6 migration, run
+[`verification/step6_readonly.sql`](verification/step6_readonly.sql) in the
+Supabase SQL Editor. Its legacy-object rows must be reviewed first: it reports
+only counts and known byte totals and intentionally omits object paths. The
+migration initializes its capacity counter conservatively and does not delete
+Storage objects.
+
+The configured defaults in `public.transcription_reservation_config` are:
+
+- Project Storage allocation: `1000000000` bytes (1 GB Free-plan allocation,
+  assumed to be dedicated to CaptionDeck).
+- CaptionDeck application budget: `800000000` bytes (80% of the allocation).
+- Per-job audio ceiling and bucket file-size limit: `16777216` bytes (16 MiB).
+- Reservation request rate: 5 new keys per 60 seconds per user. A valid
+  same-key replay neither consumes nor is blocked by this limit.
+- Active upload slot: 8100 seconds (the two-hour signed-token lifetime plus a
+  15-minute margin).
+- Orphan temporary-audio retention: 82800 seconds (23 hours; hourly cleanup
+  means the nominal deletion window is at most about 24 hours).
+- Daily job and audio-byte limits: `NULL`, meaning unlimited. Daily reserved
+  and completed counters are still recorded.
+
+Only stale `reserved` or `uploading` work may be superseded by a new
+reservation for the same user. Supersession releases that job's daily quota
+once, retains its object path and application-capacity reservation, and queues
+it for Storage cleanup. Application capacity is released only after Storage
+deletion succeeds.
+
+Recommended rollout order:
+
+1. Run the read-only legacy-object query above and investigate every `REVIEW`.
+2. Apply `20261015064700_phase2_step6_atomic_reservation.sql`.
+3. Run the opt-in live suites against the development project.
+4. Deploy the application revision containing the protected reservation route.
+
+Applying the migration before deploying the route is backward compatible: the
+existing application does not call the new RPC, while the existing cleanup
+Edge Function uses unchanged RPC result shapes. Deploying the route first is
+also fail-closed (reservation requests receive a safe server error until the
+RPC exists), but migration-first avoids that temporary outage.
+
+### Changing limits later
+
+Use an administrative SQL session and update the singleton row. Omit fields
+that are not changing:
+
+```sql
+update public.transcription_reservation_config
+set storage_allocation_bytes = 1000000000,
+    storage_budget_bytes = 800000000,
+    rate_limit_count = 5,
+    rate_limit_window_seconds = 60,
+    daily_job_limit = null,
+    daily_audio_byte_limit = null,
+    active_upload_slot_seconds = 8100,
+    orphan_retention_seconds = 82800,
+    updated_at = clock_timestamp()
+where singleton;
+```
+
+Keep the reservation ceiling and bucket limit equal when changing either, and
+keep the value below 50 MB:
+
+```sql
+begin;
+
+update public.transcription_reservation_config
+set audio_byte_ceiling = 16777216,
+    updated_at = clock_timestamp()
+where singleton;
+
+update storage.buckets
+set file_size_limit = 16777216,
+    allowed_mime_types = array['audio/wav']
+where id = 'transcription-audio';
+
+commit;
+```
+
+To enable finite daily limits later, replace either `NULL` with a positive
+integer. Changing limits does not retroactively rewrite existing jobs or usage
+rows. Never reduce the application budget below
+`public.transcription_storage_capacity.reserved_bytes`; inspect that value
+first in an administrative session.
+
+The Step 6 database/Storage suite is destructive only to users, projects,
+jobs, and objects that it creates itself. It snapshots and restores the config
+and capacity rows. Run it only against the intended development project:
+
+```powershell
+$env:RUN_LIVE_DB_TESTS='1'
+npm test -- tests/reservation-live.test.ts tests/tenant-isolation.test.ts
+```

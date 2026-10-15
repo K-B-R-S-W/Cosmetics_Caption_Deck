@@ -27,6 +27,10 @@ this file.
 - `46861df` — fix: keep login form ids unique
 - `8b92978` — feat: add editor shell states and accessible UI
 - `ba5054b` — fix: verify error boundary recovery
+- `f3fba3a` — fix: single Sign in action on the home page
+- `0aaec1b` — feat: add atomic transcription reservation schema
+- `8687753` — feat: add protected transcription reservation endpoint
+- `9d39a4a` — test: cover atomic reservations and signed uploads
 
 The SHA of the commit containing this evidence file cannot be embedded in that
 same commit without changing the SHA. Obtain it with `git rev-parse HEAD` after
@@ -92,8 +96,8 @@ validation and shell failure, editor media interaction, and MP4 export.
 ## Known gaps
 
 1. recover_stale_leases marks jobs timed_out without scheduling storage deletion, and the executor ignores the result of its own storage remove(). Required in Step 7: route terminal jobs through cleanup_pending.
-2. The one-hour abandoned-job cutoff in cleanup_expired_jobs differs from the plan's 23-hour rule. Decide in Step 6.
-3. cleanup_claim_token is readable by job owners through their own row. Restrict later with column-level privileges.
+2. The one-hour abandoned-job cutoff in cleanup_expired_jobs differs from the plan's 23-hour rule. Decide in Step 6. **Implemented in Step 6; live verification pending (owner action).** The new migration uses 82800 seconds (23 hours), with a separate 8100-second active upload slot and same-user supersession for stale reserved/uploading jobs only.
+3. cleanup_claim_token is readable by job owners through their own row. Restrict later with column-level privileges. **Implemented in Step 6; live verification pending (owner action).** The new migration replaces table-wide owner SELECT with an explicit safe-column grant that excludes cleanup claims, object paths, leases, and internal capacity state.
 4. cleanup_operator_alert has no consumer yet. Admin alerts are Phase 5.
 5. The spike executor's failure paths do not release reserved quota or delete the audio. Required in Step 7.
 6. The spike route ignores the error results of its database writes and the final storage remove(); supabase-js returns errors rather than throwing. Production executor must check every write.
@@ -102,6 +106,20 @@ validation and shell failure, editor media interaction, and MP4 export.
 
 Gap 8 is resolved by `8b92978` and its real-boundary recovery contract is
 verified by `ba5054b`. The wording is retained verbatim for audit continuity.
+
+## Step 6 implementation status
+
+The atomic reservation migration, protected Route Handler, offline tests, and
+opt-in live suite are committed. The approved configuration is 1,000,000,000
+bytes of project Storage, an 800,000,000-byte application budget, a 16 MiB WAV
+ceiling, five new reservation keys per 60 seconds, an 8100-second active upload
+slot, 82800-second orphan retention, and unlimited daily job/byte quotas while
+usage counters continue to be recorded.
+
+**PENDING (owner action):** run the pre-apply legacy-object verification,
+apply migration `20261015064700_phase2_step6_atomic_reservation.sql`, then run
+the opted-in Step 6 and tenant-isolation live suites. Until those results are
+recorded, Known gaps 2 and 3 are implemented in code but not live-verified.
 
 ## Executor gate: five 4-minute fixtures (2026-10-15)
 
