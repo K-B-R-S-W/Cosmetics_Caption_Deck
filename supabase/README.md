@@ -415,3 +415,51 @@ Step 7 rollout remains migration-first. Run the read-only verification, review
 migration parity and dry-run output, apply the migration, then deploy the
 matching application. The pre-Step-7 cleanup Edge Function remains compatible
 because existing cleanup RPC signatures and result shapes are unchanged.
+
+### Producing the Step 7 owner evidence
+
+Use [`../Test/evidence/phase2_step7.md`](../Test/evidence/phase2_step7.md) as
+the owner-fillable record. Do not enter secrets, cookies, signed upload tokens,
+private object paths, response bodies, or Vault values.
+
+Run the pre-apply verification, migration comparison, dry run and migration
+push in this order. The first read-only result is a baseline; rerun it after
+the push and record the post-apply result in the evidence file:
+
+```powershell
+npx supabase db query --linked --file supabase/verification/step7_readonly.sql
+npx supabase migration list --linked
+npx supabase db push --linked --dry-run --skip-vault
+npx supabase db push --linked --skip-vault
+npx supabase db query --linked --file supabase/verification/step7_readonly.sql
+```
+
+Then run the database lifecycle suite with its one exact opt-in:
+
+```powershell
+$env:RUN_LIVE_DB_TESTS='1'
+npm run test:executor:live
+Remove-Item Env:RUN_LIVE_DB_TESTS
+```
+
+Deploy the final reviewed commit to Vercel Preview, confirm its SHA in Vercel,
+and set the local variable names required by the authenticated gate:
+`PREVIEW_URL`, `VERCEL_AUTOMATION_BYPASS_SECRET`,
+`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, and
+`SUPABASE_SERVICE_ROLE_KEY`. Never target a Production deployment. The gate
+requires both opt-ins to equal exactly `1`:
+
+```powershell
+$env:RUN_LIVE_DB_TESTS='1'
+$env:RUN_EXECUTOR_GATE='1'
+npm run test:executor:gate
+Remove-Item Env:RUN_EXECUTOR_GATE
+Remove-Item Env:RUN_LIVE_DB_TESTS
+```
+
+The gate creates and removes its own admin-created user and project, runs the
+five ignored local WAV fixtures sequentially through the authenticated
+reservation/upload/finalize flow, and prints its full report before asserting.
+Copy only the requested timings, model, regions, deployed SHA, and cleanup and
+capacity summaries into the evidence template. A plain `npm test` runs neither
+the live lifecycle suite nor this deployed executor gate.
