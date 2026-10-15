@@ -3,7 +3,7 @@
  *
  * PowerShell:
  *   $env:RUN_TIMESTAMP_EXPERIMENT='1'
- *   node --experimental-strip-types scratch/timestamp_experiment.ts
+ *   npx vitest run tests/timestamp-experiment.live.test.ts --reporter=verbose
  *
  * The harness loads GEMINI_API_KEY from the process, falling back to
  * .env.local without ever printing it. Raw failed responses are written only
@@ -20,15 +20,16 @@ import {
   Type,
   type Schema,
 } from "@google/genai";
+import { describe, test } from "vitest";
 
 import {
   TranscriptionValidationError,
   validateCaptionResult,
   validatePcmWav,
-} from "../lib/transcription/captionResult.ts";
-import { TRANSCRIPTION_PROMPT } from "../lib/transcription/executor.ts";
-import { EXECUTOR_TIMING } from "../lib/transcription/executorTiming.ts";
-import { selectGeminiModel } from "../lib/transcription/geminiModel.ts";
+} from "../lib/transcription/captionResult";
+import { TRANSCRIPTION_PROMPT } from "../lib/transcription/executor";
+import { EXECUTOR_TIMING } from "../lib/transcription/executorTiming";
+import { selectGeminiModel } from "../lib/transcription/geminiModel";
 
 const RUNS_PER_VARIANT = 5;
 const FIXTURES = [2, 3, 4].map((number) => `fixture_4min_${number}.wav`);
@@ -203,111 +204,105 @@ function formatFailures(failures: readonly FailureDiagnostic[]): string {
   ].join(",")).join("; ");
 }
 
-async function main(): Promise<void> {
-  if (process.env.RUN_TIMESTAMP_EXPERIMENT !== "1") {
-    throw new Error("Set RUN_TIMESTAMP_EXPERIMENT=1 to run the local experiment.");
-  }
-  loadLocalEnvironment();
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) throw new Error("GEMINI_API_KEY is missing.");
+describe.skipIf(process.env.RUN_TIMESTAMP_EXPERIMENT !== "1")(
+  "local Gemini timestamp experiment",
+  () => {
+    test("compares timestamp prompt and schema variants", async () => {
+      loadLocalEnvironment();
+      const apiKey = process.env.GEMINI_API_KEY;
+      if (!apiKey) throw new Error("GEMINI_API_KEY is missing.");
 
-  const model = selectGeminiModel(process.env.GEMINI_MODEL);
-  const ai = new GoogleGenAI({ apiKey });
-  const session = new Date().toISOString().replace(/[:.]/g, "-");
-  const outputDirectory = path.resolve("scratch/out", session);
-  await mkdir(outputDirectory, { recursive: true });
-  const results: GroupResult[] = [];
+      const model = selectGeminiModel(process.env.GEMINI_MODEL);
+      const ai = new GoogleGenAI({ apiKey });
+      const session = new Date().toISOString().replace(/[:.]/g, "-");
+      const outputDirectory = path.resolve("scratch/out", session);
+      await mkdir(outputDirectory, { recursive: true });
+      const results: GroupResult[] = [];
 
-  console.info(`Timestamp experiment model: ${model}`);
-  console.info(`Runs: ${VARIANTS.length * FIXTURES.length * RUNS_PER_VARIANT} sequential calls`);
+      console.info(`Timestamp experiment model: ${model}`);
+      console.info(`Runs: ${VARIANTS.length * FIXTURES.length * RUNS_PER_VARIANT} sequential calls`);
 
-  for (const variant of VARIANTS) {
-    for (const fixture of FIXTURES) {
-      const fixturePath = path.resolve("tests/fixtures", fixture);
-      const file = await readFile(fixturePath);
-      const wavBuffer = Uint8Array.from(file).buffer;
-      const wav = validatePcmWav(wavBuffer, file.byteLength);
-      const audioBase64 = Buffer.from(wav.bytes).toString("base64");
-      const geminiTimes: number[] = [];
-      const failures: FailureDiagnostic[] = [];
-      let passes = 0;
+      for (const variant of VARIANTS) {
+        for (const fixture of FIXTURES) {
+          const fixturePath = path.resolve("tests/fixtures", fixture);
+          const file = await readFile(fixturePath);
+          const wavBuffer = Uint8Array.from(file).buffer;
+          const wav = validatePcmWav(wavBuffer, file.byteLength);
+          const audioBase64 = Buffer.from(wav.bytes).toString("base64");
+          const geminiTimes: number[] = [];
+          const failures: FailureDiagnostic[] = [];
+          let passes = 0;
 
-      for (let run = 1; run <= RUNS_PER_VARIANT; run += 1) {
-        const started = performance.now();
-        let raw: string;
-        try {
-          const abortSignal = AbortSignal.timeout(EXECUTOR_TIMING.geminiDeadlineMs);
-          const response = await ai.models.generateContent({
-            model,
-            contents: [{
-              role: "user",
-              parts: [
-                { text: variant.prompt },
-                { inlineData: { mimeType: "audio/wav", data: audioBase64 } },
-              ],
-            }],
-            config: {
-              thinkingConfig: { thinkingLevel: variant.thinkingLevel },
-              httpOptions: { timeout: EXECUTOR_TIMING.geminiDeadlineMs },
-              abortSignal,
-              ...(variant.responseSchema
-                ? {
-                    responseMimeType: "application/json",
-                    responseSchema: variant.responseSchema,
-                  }
-                : {}),
-            },
-          });
-          raw = response.text ?? "";
-          geminiTimes.push(Math.round(performance.now() - started));
-        } catch {
-          geminiTimes.push(Math.round(performance.now() - started));
-          failures.push({
-            run,
-            reason: "PROVIDER_ERROR",
-            cueIndex: null,
-            cueCount: null,
-            offendingEnd: null,
-            maxEnd: null,
-            endPastDurationCount: null,
-          });
-          continue;
-        }
+          for (let run = 1; run <= RUNS_PER_VARIANT; run += 1) {
+            const started = performance.now();
+            let raw: string;
+            try {
+              const abortSignal = AbortSignal.timeout(EXECUTOR_TIMING.geminiDeadlineMs);
+              const response = await ai.models.generateContent({
+                model,
+                contents: [{
+                  role: "user",
+                  parts: [
+                    { text: variant.prompt },
+                    { inlineData: { mimeType: "audio/wav", data: audioBase64 } },
+                  ],
+                }],
+                config: {
+                  thinkingConfig: { thinkingLevel: variant.thinkingLevel },
+                  httpOptions: { timeout: EXECUTOR_TIMING.geminiDeadlineMs },
+                  abortSignal,
+                  ...(variant.responseSchema
+                    ? {
+                        responseMimeType: "application/json",
+                        responseSchema: variant.responseSchema,
+                      }
+                    : {}),
+                },
+              });
+              raw = response.text ?? "";
+              geminiTimes.push(Math.round(performance.now() - started));
+            } catch {
+              geminiTimes.push(Math.round(performance.now() - started));
+              failures.push({
+                run,
+                reason: "PROVIDER_ERROR",
+                cueIndex: null,
+                cueCount: null,
+                offendingEnd: null,
+                maxEnd: null,
+                endPastDurationCount: null,
+              });
+              continue;
+            }
 
-        const validationInput = variant.convertMmSs
-          ? convertMmSsCues(raw)
-          : raw;
-        try {
-          validateCaptionResult(validationInput, wav.durationSeconds);
-          passes += 1;
-        } catch (error) {
-          failures.push(diagnosticFor(run, error));
-          await writeFile(
-            path.join(outputDirectory, `${variant.id}-${fixture}-run-${run}.txt`),
-            raw,
-            "utf8",
-          );
+            const validationInput = variant.convertMmSs
+              ? convertMmSsCues(raw)
+              : raw;
+            try {
+              validateCaptionResult(validationInput, wav.durationSeconds);
+              passes += 1;
+            } catch (error) {
+              failures.push(diagnosticFor(run, error));
+              await writeFile(
+                path.join(outputDirectory, `${variant.id}-${fixture}-run-${run}.txt`),
+                raw,
+                "utf8",
+              );
+            }
+          }
+
+          results.push({ variant: variant.id, fixture, passes, geminiTimes, failures });
         }
       }
 
-      results.push({ variant: variant.id, fixture, passes, geminiTimes, failures });
-    }
-  }
-
-  console.table(results.map((result) => ({
-    variant: result.variant,
-    fixture: result.fixture,
-    passes: `${result.passes}/${RUNS_PER_VARIANT}`,
-    medianGeminiMs: median(result.geminiTimes),
-    failureDiagnostics: formatFailures(result.failures),
-  })));
-  console.info(`Raw failing responses: ${path.relative(process.cwd(), outputDirectory)}`);
-}
-
-void main().catch((error: unknown) => {
-  const message = error instanceof Error
-    ? error.message
-    : "Timestamp experiment failed.";
-  console.error(message);
-  process.exitCode = 1;
-});
+      console.table(results.map((result) => ({
+        variant: result.variant,
+        fixture: result.fixture,
+        passes: `${result.passes}/${RUNS_PER_VARIANT}`,
+        medianGeminiMs: median(result.geminiTimes),
+        failureDiagnostics: formatFailures(result.failures),
+      })));
+      console.info(`Raw failing responses: ${path.relative(process.cwd(), outputDirectory)}`);
+    }, 3_600_000);
+  },
+);

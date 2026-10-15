@@ -11,7 +11,6 @@ playwright-report/
 
 # scratch & test media
 scratch/*
-!scratch/timestamp_experiment.ts
 scratch/out/
 *.mp4
 *.webm
