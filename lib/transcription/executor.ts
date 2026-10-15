@@ -12,9 +12,9 @@ import {
 import { EXECUTOR_TIMING } from "./executorTiming";
 import {
   safeTranscriptionError,
-  type SafeTranscriptionError,
   type TranscriptionFailureStage,
   type TranscriptionPublicErrorCode,
+  type TranscriptionValidationDiagnostics,
 } from "./safeTranscriptionError";
 
 export const TRANSCRIPTION_PROMPT =
@@ -95,11 +95,21 @@ class ExecutionFailure extends Error {
     readonly publicCode: TranscriptionPublicErrorCode,
     readonly stage: TranscriptionFailureStage,
     readonly causeValue: unknown,
+    readonly validationDiagnostics?: TranscriptionValidationDiagnostics,
   ) {
     super(publicCode);
     this.name = "ExecutionFailure";
   }
 }
+
+type PartialExecutionStats = {
+  model?: AllowedGeminiModel;
+  downloadMs?: number;
+  geminiMs?: number;
+  parseMs?: number;
+  dbWriteMs?: number;
+  cleanupMs?: number;
+};
 
 function duration(now: () => number, start: number): number {
   return Math.max(0, Math.round(now() - start));
@@ -175,7 +185,11 @@ async function persistFailure(
   leaseOwner: string,
   failure: ExecutionFailure,
   dependencies: ExecutorDependencies,
+  stats: PartialExecutionStats,
+  totalStarted: number,
 ): Promise<ExecutorResponse> {
+  const now = dependencies.now ?? performance.now.bind(performance);
+  const failureWriteStarted = now();
   let persisted: Awaited<ReturnType<ExecutorDependencies["fail"]>>;
   try {
     persisted = await dependencies.fail({
@@ -184,33 +198,45 @@ async function persistFailure(
       errorCode: failure.publicCode,
     });
   } catch (error) {
+    stats.dbWriteMs ??= duration(now, failureWriteStarted);
     const safe = safeTranscriptionError("PERSISTENCE_FAILED", "db_write", error);
-    return { status: 500, body: safe };
+    return {
+      status: 500,
+      body: { ...safe, stats: { ...stats, totalMs: duration(now, totalStarted) } },
+    };
   }
+  stats.dbWriteMs ??= duration(now, failureWriteStarted);
   if (persisted.error || !persisted.data || persisted.data.outcome_code !== "FAILED") {
     const safe = safeTranscriptionError("PERSISTENCE_FAILED", "db_write", persisted.error);
-    return { status: 500, body: safe };
+    return {
+      status: 500,
+      body: { ...safe, stats: { ...stats, totalMs: duration(now, totalStarted) } },
+    };
   }
 
   if (persisted.data.cleanup_audio_path && persisted.data.cleanup_token) {
-    await cleanupNow(
+    const cleanup = await cleanupNow(
       jobId,
       persisted.data.cleanup_audio_path,
       persisted.data.cleanup_token,
       dependencies,
     );
+    stats.cleanupMs = cleanup.cleanupMs;
   }
 
   const safe = safeTranscriptionError(
     failure.publicCode,
     failure.stage,
     failure.causeValue,
+    undefined,
+    failure.validationDiagnostics,
   );
   return {
     status: failure.publicCode === "PROVIDER_TIMEOUT" ? 504 : 500,
     body: {
       ...safe,
       retryAvailableUntil: persisted.data.retry_until ?? null,
+      stats: { ...stats, totalMs: duration(now, totalStarted) },
     },
   };
 }
@@ -221,6 +247,7 @@ export async function executeTranscriptionJob(
 ): Promise<ExecutorResponse> {
   const now = dependencies.now ?? performance.now.bind(performance);
   const totalStarted = now();
+  const stats: PartialExecutionStats = {};
   const leaseOwner = dependencies.createLeaseOwner?.() ?? randomUUID();
   const overallController = new AbortController();
   const overallTimer = setTimeout(
@@ -235,27 +262,37 @@ export async function executeTranscriptionJob(
     clearTimeout(overallTimer);
     return {
       status: 500,
-      body: safeTranscriptionError("TRANSCRIPTION_CLAIM_FAILED", "claim", error),
+      body: {
+        ...safeTranscriptionError("TRANSCRIPTION_CLAIM_FAILED", "claim", error),
+        stats: { totalMs: duration(now, totalStarted) },
+      },
     };
   }
   if (claim.error || !claim.data) {
     clearTimeout(overallTimer);
     return {
       status: 500,
-      body: safeTranscriptionError("TRANSCRIPTION_CLAIM_FAILED", "claim", claim.error),
+      body: {
+        ...safeTranscriptionError("TRANSCRIPTION_CLAIM_FAILED", "claim", claim.error),
+        stats: { totalMs: duration(now, totalStarted) },
+      },
     };
   }
   if (claim.data.outcome_code !== "CLAIMED") {
     clearTimeout(overallTimer);
     return claimResponse(claim.data) ?? {
       status: 500,
-      body: safeTranscriptionError("TRANSCRIPTION_CLAIM_FAILED", "claim", null),
+      body: {
+        ...safeTranscriptionError("TRANSCRIPTION_CLAIM_FAILED", "claim", null),
+        stats: { totalMs: duration(now, totalStarted) },
+      },
     };
   }
 
   const path = claim.data.claimed_audio_path;
   const expectedBytes = claim.data.claimed_expected_audio_bytes;
   const model = claim.data.claimed_model;
+  if (isAllowedModel(model)) stats.model = model;
   if (!path || !Number.isSafeInteger(expectedBytes) || !isAllowedModel(model)) {
     clearTimeout(overallTimer);
     return persistFailure(
@@ -263,12 +300,11 @@ export async function executeTranscriptionJob(
       leaseOwner,
       new ExecutionFailure("PERSISTENCE_FAILED", "claim", null),
       dependencies,
+      stats,
+      totalStarted,
     );
   }
 
-  let downloadMs = 0;
-  let geminiMs = 0;
-  let parseMs = 0;
   try {
     const downloadStarted = now();
     let audioBlob: Blob;
@@ -277,9 +313,10 @@ export async function executeTranscriptionJob(
       audioBlob = await dependencies.download(path, overallController.signal);
       audioBuffer = await audioBlob.arrayBuffer();
     } catch (error) {
+      stats.downloadMs = duration(now, downloadStarted);
       throw new ExecutionFailure("AUDIO_DOWNLOAD_FAILED", "download", error);
     }
-    downloadMs = duration(now, downloadStarted);
+    stats.downloadMs = duration(now, downloadStarted);
 
     let wav;
     try {
@@ -300,6 +337,7 @@ export async function executeTranscriptionJob(
       });
       providerText = response.text;
     } catch (error) {
+      stats.geminiMs = duration(now, geminiStarted);
       const timedOut = overallController.signal.aborted ||
         (error instanceof Error && /abort|timeout/i.test(error.name));
       throw new ExecutionFailure(
@@ -308,19 +346,31 @@ export async function executeTranscriptionJob(
         error,
       );
     }
-    geminiMs = duration(now, geminiStarted);
+    stats.geminiMs = duration(now, geminiStarted);
 
     const parseStarted = now();
     let result: ValidatedCaptionResult;
     try {
       result = validateCaptionResult(providerText, wav.durationSeconds);
     } catch (error) {
+      stats.parseMs = duration(now, parseStarted);
       const code = error instanceof TranscriptionValidationError
         ? error.code
         : "RESULT_INVALID";
-      throw new ExecutionFailure(code, "parse", error);
+      throw new ExecutionFailure(
+        code,
+        "parse",
+        error,
+        error instanceof TranscriptionValidationError
+          ? {
+              reason: error.reason,
+              cueIndex: error.cueIndex,
+              cueCount: error.cueCount,
+            }
+          : undefined,
+      );
     }
-    parseMs = duration(now, parseStarted);
+    stats.parseMs = duration(now, parseStarted);
 
     const dbStarted = now();
     const metadata = {
@@ -333,15 +383,25 @@ export async function executeTranscriptionJob(
         channels: wav.channels,
         bitsPerSample: wav.bitsPerSample,
       },
-      timings: { downloadMs, geminiMs, parseMs },
+      timings: {
+        downloadMs: stats.downloadMs,
+        geminiMs: stats.geminiMs,
+        parseMs: stats.parseMs,
+      },
     };
-    const completed = await dependencies.complete({
-      jobId: input.jobId,
-      leaseOwner,
-      result,
-      metadata,
-    });
-    const dbWriteMs = duration(now, dbStarted);
+    let completed: Awaited<ReturnType<ExecutorDependencies["complete"]>>;
+    try {
+      completed = await dependencies.complete({
+        jobId: input.jobId,
+        leaseOwner,
+        result,
+        metadata,
+      });
+    } catch (error) {
+      stats.dbWriteMs = duration(now, dbStarted);
+      throw new ExecutionFailure("PERSISTENCE_FAILED", "db_write", error);
+    }
+    stats.dbWriteMs = duration(now, dbStarted);
     if (completed.error || !completed.data) {
       throw new ExecutionFailure("PERSISTENCE_FAILED", "db_write", completed.error);
     }
@@ -371,10 +431,10 @@ export async function executeTranscriptionJob(
         cleanupPending: cleanup.cleanupPending,
         stats: {
           model,
-          downloadMs,
-          geminiMs,
-          parseMs,
-          dbWriteMs,
+          downloadMs: stats.downloadMs,
+          geminiMs: stats.geminiMs,
+          parseMs: stats.parseMs,
+          dbWriteMs: stats.dbWriteMs,
           cleanupMs: cleanup.cleanupMs,
           totalMs: duration(now, totalStarted),
         },
@@ -384,7 +444,14 @@ export async function executeTranscriptionJob(
     const failure = error instanceof ExecutionFailure
       ? error
       : new ExecutionFailure("PERSISTENCE_FAILED", "db_write", error);
-    return persistFailure(input.jobId, leaseOwner, failure, dependencies);
+    return persistFailure(
+      input.jobId,
+      leaseOwner,
+      failure,
+      dependencies,
+      stats,
+      totalStarted,
+    );
   } finally {
     clearTimeout(overallTimer);
   }

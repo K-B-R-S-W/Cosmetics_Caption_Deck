@@ -56,25 +56,103 @@ describe("validatePcmWav", () => {
 });
 
 describe("validateCaptionResult", () => {
-  it("normalizes provider keys and a single JSON fence", () => {
-    expect(
-      validateCaptionResult(
-        '```json\n[{"start":0,"end":0.6,"text":" Hello "}]\n```',
-        1,
-      ),
-    ).toEqual({ version: 1, captions: [{ s: 0, e: 0.6, t: "Hello" }] });
+  it("accepts valid input unchanged while normalizing provider keys", () => {
+    const input = '[{"s":0,"e":0.6,"t":"Hello"}]';
+    expect(validateCaptionResult(input, 1)).toEqual({
+      version: 1,
+      captions: [{ s: 0, e: 0.6, t: "Hello" }],
+    });
   });
 
-  it.each([
-    ["not json", 1],
-    ["[]", 1],
-    ['[{"start":0,"end":0.2,"text":"short"}]', 1],
-    ['[{"start":0.6,"end":1,"text":"two"},{"start":0,"end":0.5,"text":"one"}]', 1],
-    ['[{"start":0,"end":2,"text":"past duration"}]', 1],
-  ])("rejects malformed or unsafe captions", (text, duration) => {
-    expect(() => validateCaptionResult(text, duration)).toThrow(
-      TranscriptionValidationError,
-    );
+  it("continues to accept and normalize a single JSON fence", () => {
+    expect(validateCaptionResult(
+      '```json\n[{"start":0,"end":0.6,"text":" Hello "}]\n```',
+      1,
+    )).toEqual({ version: 1, captions: [{ s: 0, e: 0.6, t: "Hello" }] });
+  });
+
+  const cases: Array<{
+    reason: string;
+    text: string;
+    duration: number;
+    cueIndex?: number;
+    cueCount?: number;
+  }> = [
+    { reason: "AUDIO_DURATION_INVALID", text: "[]", duration: 0 },
+    { reason: "JSON_PARSE", text: "not json", duration: 1 },
+    { reason: "NOT_ARRAY", text: "{}", duration: 1 },
+    { reason: "EMPTY_CUES", text: "[]", duration: 1, cueCount: 0 },
+    {
+      reason: "TOO_MANY_CUES",
+      text: JSON.stringify(Array.from({ length: 2_001 }, () => null)),
+      duration: 1,
+      cueCount: 2_001,
+    },
+    { reason: "CUE_NOT_OBJECT", text: "[null]", duration: 1, cueIndex: 0, cueCount: 1 },
+    {
+      reason: "TIMESTAMP_TYPE",
+      text: '[{"start":"0","end":0.6,"text":"text"}]',
+      duration: 1,
+      cueIndex: 0,
+      cueCount: 1,
+    },
+    {
+      reason: "START_NEGATIVE",
+      text: '[{"start":-1,"end":0.6,"text":"text"}]',
+      duration: 1,
+      cueIndex: 0,
+      cueCount: 1,
+    },
+    {
+      reason: "OVERLAP",
+      text: '[{"start":0,"end":0.6,"text":"one"},{"start":0.5,"end":1,"text":"two"}]',
+      duration: 1,
+      cueIndex: 1,
+      cueCount: 2,
+    },
+    {
+      reason: "CUE_TOO_SHORT",
+      text: '[{"start":0,"end":0.2,"text":"short"}]',
+      duration: 1,
+      cueIndex: 0,
+      cueCount: 1,
+    },
+    {
+      reason: "END_PAST_DURATION",
+      text: '[{"start":0,"end":2,"text":"late"}]',
+      duration: 1,
+      cueIndex: 0,
+      cueCount: 1,
+    },
+    {
+      reason: "TEXT_EMPTY",
+      text: '[{"start":0,"end":0.6,"text":"  "}]',
+      duration: 1,
+      cueIndex: 0,
+      cueCount: 1,
+    },
+    {
+      reason: "TEXT_TOO_LONG",
+      text: JSON.stringify([{ start: 0, end: 0.6, text: "x".repeat(4_001) }]),
+      duration: 1,
+      cueIndex: 0,
+      cueCount: 1,
+    },
+  ];
+
+  it.each(cases)("reports $reason without result content", (testCase) => {
+    let failure: unknown;
+    try {
+      validateCaptionResult(testCase.text, testCase.duration);
+    } catch (error) {
+      failure = error;
+    }
+    expect(failure).toBeInstanceOf(TranscriptionValidationError);
+    expect(failure).toMatchObject({
+      code: "RESULT_INVALID",
+      reason: testCase.reason,
+      ...(testCase.cueIndex === undefined ? {} : { cueIndex: testCase.cueIndex }),
+      ...(testCase.cueCount === undefined ? {} : { cueCount: testCase.cueCount }),
+    });
   });
 });
-

@@ -39,6 +39,9 @@ type RunReport = {
   errorCode: string | null;
   stage: string | null;
   upstreamStatus: number | null;
+  reason: string | null;
+  cueIndex: number | null;
+  cueCount: number | null;
 };
 
 class GateAbort extends Error {
@@ -287,6 +290,9 @@ test("five authenticated production executor runs meet the deployed gate", async
         errorCode: null,
         stage: null,
         upstreamStatus: null,
+        reason: null,
+        cueIndex: null,
+        cueCount: null,
       };
       runs.push(report);
 
@@ -357,6 +363,9 @@ test("five authenticated production executor runs meet the deployed gate", async
         report.errorCode = stringOrNull(responseBody.errorCode);
         report.stage = stringOrNull(responseBody.stage);
         report.upstreamStatus = numberOrNull(responseBody.upstreamStatus);
+        report.reason = stringOrNull(responseBody.reason);
+        report.cueIndex = numberOrNull(responseBody.cueIndex);
+        report.cueCount = numberOrNull(responseBody.cueCount);
         const regions = getVercelExecutionRegions(
           finalized.headers()["x-vercel-id"] ?? null,
         );

@@ -1,5 +1,10 @@
 import { randomUUID } from "node:crypto";
 
+import {
+  TRANSCRIPTION_VALIDATION_REASONS,
+  type TranscriptionValidationReason,
+} from "./captionResult";
+
 export type TranscriptionFailureStage =
   | "claim"
   | "download"
@@ -23,6 +28,15 @@ export type SafeTranscriptionError = Readonly<{
   correlationId: string;
   stage: TranscriptionFailureStage;
   upstreamStatus?: number;
+  reason?: TranscriptionValidationReason;
+  cueIndex?: number;
+  cueCount?: number;
+}>;
+
+export type TranscriptionValidationDiagnostics = Readonly<{
+  reason?: unknown;
+  cueIndex?: unknown;
+  cueCount?: unknown;
 }>;
 
 function safeHttpStatus(value: unknown): number | undefined {
@@ -52,8 +66,26 @@ export function safeTranscriptionError(
   stage: TranscriptionFailureStage,
   internalError: unknown,
   correlationId: string = randomUUID(),
+  validationDiagnostics?: TranscriptionValidationDiagnostics,
 ): SafeTranscriptionError {
   const upstreamStatus = extractSafeUpstreamStatus(internalError);
+  const reason = errorCode === "RESULT_INVALID" &&
+      typeof validationDiagnostics?.reason === "string" &&
+      TRANSCRIPTION_VALIDATION_REASONS.includes(
+        validationDiagnostics.reason as TranscriptionValidationReason,
+      )
+    ? validationDiagnostics.reason as TranscriptionValidationReason
+    : undefined;
+  const cueIndex = errorCode === "RESULT_INVALID" &&
+      Number.isSafeInteger(validationDiagnostics?.cueIndex) &&
+      (validationDiagnostics?.cueIndex as number) >= 0
+    ? validationDiagnostics?.cueIndex as number
+    : undefined;
+  const cueCount = errorCode === "RESULT_INVALID" &&
+      Number.isSafeInteger(validationDiagnostics?.cueCount) &&
+      (validationDiagnostics?.cueCount as number) >= 0
+    ? validationDiagnostics?.cueCount as number
+    : undefined;
   const internalErrorType = internalError instanceof TypeError
     ? "TypeError"
     : internalError instanceof Error
@@ -68,6 +100,9 @@ export function safeTranscriptionError(
     stage,
     internalErrorType,
     ...(upstreamStatus === undefined ? {} : { upstreamStatus }),
+    ...(reason === undefined ? {} : { reason }),
+    ...(cueIndex === undefined ? {} : { cueIndex }),
+    ...(cueCount === undefined ? {} : { cueCount }),
   });
 
   return {
@@ -76,5 +111,8 @@ export function safeTranscriptionError(
     correlationId,
     stage,
     ...(upstreamStatus === undefined ? {} : { upstreamStatus }),
+    ...(reason === undefined ? {} : { reason }),
+    ...(cueIndex === undefined ? {} : { cueIndex }),
+    ...(cueCount === undefined ? {} : { cueCount }),
   };
 }

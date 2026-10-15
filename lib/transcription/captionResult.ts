@@ -22,8 +22,32 @@ const MAX_CAPTION_TEXT_LENGTH = 4_000;
 const MIN_CUE_SECONDS = 0.3;
 const WAV_HEADER_MINIMUM = 44;
 
+export const TRANSCRIPTION_VALIDATION_REASONS = [
+  "AUDIO_DURATION_INVALID",
+  "JSON_PARSE",
+  "NOT_ARRAY",
+  "EMPTY_CUES",
+  "TOO_MANY_CUES",
+  "CUE_NOT_OBJECT",
+  "TIMESTAMP_TYPE",
+  "START_NEGATIVE",
+  "OVERLAP",
+  "CUE_TOO_SHORT",
+  "END_PAST_DURATION",
+  "TEXT_EMPTY",
+  "TEXT_TOO_LONG",
+] as const;
+
+export type TranscriptionValidationReason =
+  (typeof TRANSCRIPTION_VALIDATION_REASONS)[number];
+
 export class TranscriptionValidationError extends Error {
-  constructor(readonly code: "AUDIO_INVALID" | "RESULT_INVALID") {
+  constructor(
+    readonly code: "AUDIO_INVALID" | "RESULT_INVALID",
+    readonly reason?: TranscriptionValidationReason,
+    readonly cueIndex?: number,
+    readonly cueCount?: number,
+  ) {
     super(code);
     this.name = "TranscriptionValidationError";
   }
@@ -107,7 +131,7 @@ function unwrapJson(text: string): unknown {
   try {
     return JSON.parse(unfenced);
   } catch {
-    throw new TranscriptionValidationError("RESULT_INVALID");
+    throw new TranscriptionValidationError("RESULT_INVALID", "JSON_PARSE");
   }
 }
 
@@ -116,7 +140,10 @@ export function validateCaptionResult(
   audioDurationSeconds: number,
 ): ValidatedCaptionResult {
   if (!Number.isFinite(audioDurationSeconds) || audioDurationSeconds <= 0) {
-    throw new TranscriptionValidationError("RESULT_INVALID");
+    throw new TranscriptionValidationError(
+      "RESULT_INVALID",
+      "AUDIO_DURATION_INVALID",
+    );
   }
 
   const parsed = unwrapJson(text);
@@ -126,33 +153,69 @@ export function validateCaptionResult(
       ? (parsed as { captions: unknown[] }).captions
       : null;
 
-  if (!candidate || candidate.length === 0 || candidate.length > MAX_CAPTIONS) {
-    throw new TranscriptionValidationError("RESULT_INVALID");
+  if (!candidate) {
+    throw new TranscriptionValidationError("RESULT_INVALID", "NOT_ARRAY");
+  }
+  if (candidate.length === 0) {
+    throw new TranscriptionValidationError("RESULT_INVALID", "EMPTY_CUES", undefined, 0);
+  }
+  if (candidate.length > MAX_CAPTIONS) {
+    throw new TranscriptionValidationError(
+      "RESULT_INVALID",
+      "TOO_MANY_CUES",
+      undefined,
+      candidate.length,
+    );
   }
 
   let previousEnd = 0;
-  const captions = candidate.map((item): CaptionCue => {
+  const captions = candidate.map((item, cueIndex): CaptionCue => {
     if (!item || typeof item !== "object") {
-      throw new TranscriptionValidationError("RESULT_INVALID");
+      throw new TranscriptionValidationError(
+        "RESULT_INVALID",
+        "CUE_NOT_OBJECT",
+        cueIndex,
+        candidate.length,
+      );
     }
     const record = item as Record<string, unknown>;
     const start = record.start ?? record.s;
     const end = record.end ?? record.e;
     const rawText = record.text ?? record.t;
     const captionText = typeof rawText === "string" ? rawText.trim() : "";
+    const invalidCue = (reason: TranscriptionValidationReason): never => {
+      throw new TranscriptionValidationError(
+        "RESULT_INVALID",
+        reason,
+        cueIndex,
+        candidate.length,
+      );
+    };
     if (
       typeof start !== "number" ||
       typeof end !== "number" ||
       !Number.isFinite(start) ||
-      !Number.isFinite(end) ||
-      start < 0 ||
-      start < previousEnd ||
-      end - start < MIN_CUE_SECONDS ||
-      end > audioDurationSeconds + 0.25 ||
-      captionText.length === 0 ||
-      captionText.length > MAX_CAPTION_TEXT_LENGTH
+      !Number.isFinite(end)
     ) {
-      throw new TranscriptionValidationError("RESULT_INVALID");
+      return invalidCue("TIMESTAMP_TYPE");
+    }
+    if (start < 0) {
+      return invalidCue("START_NEGATIVE");
+    }
+    if (start < previousEnd) {
+      return invalidCue("OVERLAP");
+    }
+    if (end - start < MIN_CUE_SECONDS) {
+      return invalidCue("CUE_TOO_SHORT");
+    }
+    if (end > audioDurationSeconds + 0.25) {
+      return invalidCue("END_PAST_DURATION");
+    }
+    if (captionText.length === 0) {
+      return invalidCue("TEXT_EMPTY");
+    }
+    if (captionText.length > MAX_CAPTION_TEXT_LENGTH) {
+      return invalidCue("TEXT_TOO_LONG");
     }
     previousEnd = end;
     return { s: start, e: end, t: captionText };
@@ -160,4 +223,3 @@ export function validateCaptionResult(
 
   return { version: 1, captions };
 }
-

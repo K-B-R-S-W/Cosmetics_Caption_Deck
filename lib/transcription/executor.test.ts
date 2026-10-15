@@ -193,4 +193,37 @@ describe("executeTranscriptionJob", () => {
     expect(JSON.stringify(response)).not.toContain(secret);
     expect(response.body).toMatchObject({ errorCode: "PROVIDER_FAILED", stage: "gemini" });
   });
+
+  it("returns content-free validation diagnostics and measured failure timings", async () => {
+    let clock = 0;
+    const providerText = '[{"start":0,"end":0.1,"text":"private transcript"}]';
+    const deps = dependencies({
+      now: () => {
+        clock += 5;
+        return clock;
+      },
+      generate: vi.fn().mockResolvedValue({ text: providerText }),
+    });
+    const response = await executeTranscriptionJob(
+      { mode: "initial", userId: "user", jobId: "job" },
+      deps,
+    );
+    expect(response.status).toBe(500);
+    expect(response.body).toMatchObject({
+      errorCode: "RESULT_INVALID",
+      stage: "parse",
+      reason: "CUE_TOO_SHORT",
+      cueIndex: 0,
+      cueCount: 1,
+      stats: {
+        model: "gemini-3.1-pro-preview",
+        downloadMs: expect.any(Number),
+        geminiMs: expect.any(Number),
+        parseMs: expect.any(Number),
+        dbWriteMs: expect.any(Number),
+        totalMs: expect.any(Number),
+      },
+    });
+    expect(JSON.stringify(response)).not.toContain("private transcript");
+  });
 });
