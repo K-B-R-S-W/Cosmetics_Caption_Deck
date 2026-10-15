@@ -345,3 +345,69 @@ and capacity rows. Run it only against the intended development project:
 $env:RUN_LIVE_DB_TESTS='1'
 npm test -- tests/reservation-live.test.ts tests/tenant-isolation.test.ts
 ```
+
+---
+
+## 10. Step 7 executor quota ledger and result lifetime
+
+Step 7 adds a 7200-second retry window. The singleton setting is
+`public.transcription_reservation_config.retry_window_seconds`; change it only
+through reviewed administrative SQL. A first failed or timed-out attempt keeps
+its audio cleanup-pending but not due until the earlier of this window or the
+job's existing `expires_at`. A second attempt cannot be retried.
+
+Three timestamps make accounting release-once:
+
+- `usage_reservation_released_at` guards the one decrement of daily reserved
+  jobs and bytes.
+- `usage_completion_recorded_at` guards the one increment of daily completed
+  jobs and bytes.
+- `storage_budget_released_at` guards the one decrement of application Storage
+  capacity, and is set only after the Storage API confirms deletion.
+
+| Transition | `reserved_count` | `reserved_audio_bytes` | `completed_count` | `completed_audio_bytes` | Storage capacity |
+|---|---:|---:|---:|---:|---:|
+| Initial claim | unchanged | unchanged | unchanged | unchanged | unchanged |
+| Initial completion | -1 once | -expected bytes once | +1 once | +expected bytes once | unchanged |
+| Initial failure | -1 once | -expected bytes once | unchanged | unchanged | unchanged |
+| Initial lease timeout | -1 once | -expected bytes once | unchanged | unchanged | unchanged |
+| Retry claim | unchanged | unchanged | unchanged | unchanged | unchanged |
+| Retry completion | unchanged | unchanged | +1 once | +expected bytes once | unchanged |
+| Retry failure or timeout | unchanged | unchanged | unchanged | unchanged | unchanged |
+| Retry-window expiry | unchanged | unchanged | unchanged | unchanged | unchanged |
+| New reservation supersedes older failed/timed-out retry | unchanged for the older job; the new job reserves normally | unchanged for the older job; the new job reserves normally | unchanged | unchanged | older audio remains reserved until deletion |
+| Storage deletion confirmed | unchanged | unchanged | unchanged | unchanged | -job reservation once |
+
+Counters use `greatest(0, value - delta)` as defense in depth, but the release
+markers—not clamping—provide idempotency. Claim, retry, failure replay, lease
+recovery and cleanup callbacks cannot release the same reservation twice.
+
+Worked examples:
+
+- **fail -> retry -> complete:** reservation adds one reserved job and its
+  expected bytes; failure releases both once; retry changes no counter;
+  completion adds one completed job and its expected bytes; confirmed deletion
+  releases Storage capacity once.
+- **fail -> retry -> fail:** reservation adds reserved usage; first failure
+  releases it once; retry and second failure change no usage counters; confirmed
+  deletion releases Storage capacity once.
+- **timeout -> retry:** timeout releases reserved usage once and opens the retry
+  window; retry reserves nothing. A successful retry records completion once;
+  a failed retry leaves completed usage unchanged.
+
+A new reservation for the same user permanently ends retry eligibility on
+older first-attempt `failed`/`timed_out` jobs and makes their cleanup due
+immediately. Profile-row locking serializes this decision against a concurrent
+retry claim, and the retry RPC maps the losing case to `RETRY_NOT_AVAILABLE`
+rather than exposing a unique-index error.
+
+The validated provider result remains on `transcription_jobs.result_document`
+with its model/timing metadata after temporary audio is deleted. Step 9 will
+move the accepted result into the versioned project caption document; only
+after that successful, concurrency-checked move may the transient job result
+be cleared. Step 7 does not delete a validated result.
+
+Step 7 rollout remains migration-first. Run the read-only verification, review
+migration parity and dry-run output, apply the migration, then deploy the
+matching application. The pre-Step-7 cleanup Edge Function remains compatible
+because existing cleanup RPC signatures and result shapes are unchanged.
