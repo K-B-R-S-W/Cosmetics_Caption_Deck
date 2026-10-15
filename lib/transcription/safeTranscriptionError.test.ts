@@ -1,0 +1,46 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import {
+  extractSafeUpstreamStatus,
+  safeTranscriptionError,
+} from "./safeTranscriptionError";
+
+afterEach(() => vi.restoreAllMocks());
+
+describe("safeTranscriptionError", () => {
+  it("keeps raw credentials, URLs and paths out of response and logs", () => {
+    const logger = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const secret = "AIza-fake-key";
+    const url = "https://example.invalid/signed?token=secret";
+    const path = "user/project/job/audio";
+    const error = Object.assign(new Error(`${secret} ${url} ${path}`), { status: 503 });
+    const safe = safeTranscriptionError("PROVIDER_FAILED", "gemini", error, "correlation");
+    const serialized = JSON.stringify([safe, logger.mock.calls]);
+    expect(serialized).not.toContain(secret);
+    expect(serialized).not.toContain(url);
+    expect(serialized).not.toContain(path);
+    expect(safe).toMatchObject({
+      errorCode: "PROVIDER_FAILED",
+      stage: "gemini",
+      upstreamStatus: 503,
+      correlationId: "correlation",
+    });
+  });
+
+  it("does not trust an Error name as log vocabulary", () => {
+    const logger = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const error = new Error("hidden");
+    error.name = "https://example.invalid/private/object";
+    safeTranscriptionError("PROVIDER_FAILED", "gemini", error, "correlation");
+    expect(JSON.stringify(logger.mock.calls)).not.toContain(error.name);
+  });
+
+  it.each([99, 600, "23505", "503x", "https://example.invalid"])(
+    "drops invalid upstream status %s",
+    (status) => expect(extractSafeUpstreamStatus({ status })).toBeUndefined(),
+  );
+
+  it.each([404, "503"])("keeps valid HTTP status %s", (status) => {
+    expect(extractSafeUpstreamStatus({ status })).toBe(Number(status));
+  });
+});
