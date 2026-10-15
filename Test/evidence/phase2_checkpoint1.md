@@ -103,58 +103,62 @@ validation and shell failure, editor media interaction, and MP4 export.
 Gap 8 is resolved by `8b92978` and its real-boundary recovery contract is
 verified by `ba5054b`. The wording is retained verbatim for audit continuity.
 
-## Platform-spike results still required
+## Executor gate: five 4-minute fixtures (2026-10-15)
 
-The executor gate must run against a Vercel Preview built from the final
-checkpoint commit. All five runs must succeed and p95 must be no more than 240
-seconds.
+**Result: PASS.** All five runs returned HTTP 200. Client wall-clock latency was
+p50 54.93 s, p95 211.05 s, and maximum 211.05 s against the 240 s threshold.
+With five runs, p95 equals the slowest run.
 
-- Model configured for the next gate: `gemini-3.1-pro-preview`
-- Model reported by the executor during the gate: **PENDING (owner action)**
-- Sinhala accuracy, timestamp, latency, and cost re-validation for this model:
-  **PENDING (owner action)**
+- Model: `gemini-3.1-pro-preview`. This is a Preview model, so it can change or
+  be retired on short notice; `GEMINI_MODEL` remains configurable.
+- Deployed commit: `3979ef2` (Vercel Preview of `spike/step4`). Git confirms
+  this commit exists and is an ancestor of the current branch.
+- Gate code commit: `4487ba9`.
+- Edge region: `sin1` (first `x-vercel-id` segment).
+- Function region: `iad1` (second `x-vercel-id` segment).
+- Supabase project region: **PENDING (owner action)**.
+- Format: 16 kHz mono 16-bit PCM WAV, 7.68 MB per 240 s fixture, recombined
+  from two source recordings (ABA, BAB, AAB, BBA, ABB).
+- Preflight: HTTP 409 with `EXECUTOR_JOB_CLAIM_FAILED` for a fake job ID. This
+  proves the executor was reachable and `SPIKE_SECRET` matched.
 
-- Fixture 1 duration: **PENDING (owner action)**
-- Fixture 2 duration: **PENDING (owner action)**
-- Fixture 3 duration: **PENDING (owner action)**
-- Fixture 4 duration: **PENDING (owner action)**
-- Fixture 5 duration: **PENDING (owner action)**
-- p50: **PENDING (owner action)**
-- p95: **PENDING (owner action)**
-- maximum: **PENDING (owner action)**
-- Preview deployment commit SHA: **PENDING (owner action)**
-- Preview edge region (first `x-vercel-id` segment): **PENDING (owner action)**
-- Preview function region (second `x-vercel-id` segment): **PENDING (owner action)**
-- Supabase project region: **PENDING (owner action)** — it is not documented in
-  the repository; confirm it in the Supabase Dashboard project settings.
-- Five-run gate result: **PENDING (owner action)**
-- Cron invocation history: **PENDING (owner action)**
+| Fixture | Client wall-clock ms | Download ms | Gemini ms | DB write ms | Server total ms | Captions |
+|---|---|---|---|---|---|---|
+| `fixture_4min_1.wav` | 211052 | 2850 | 204161 | 2841 | 210547 | 40 |
+| `fixture_4min_2.wav` | 36394 | 3240 | 28972 | 2817 | 35714 | 84 |
+| `fixture_4min_3.wav` | 54926 | 2867 | 49335 | 1569 | 54418 | 49 |
+| `fixture_4min_4.wav` | 25573 | 2284 | 19811 | 2215 | 24910 | 24 |
+| `fixture_4min_5.wav` | 82466 | 2751 | 76586 | 1969 | 81954 | 63 |
+
+### Observations
+
+- Run 1 spent 204 s in Gemini, compared with 20 to 77 s for runs 2 to 5 on
+  same-length audio, so Gemini latency varied by about 10x.
+- Download time was 2.3 to 3.2 s per run. Database-write time was 1.6 to 2.8 s
+  per run.
+- `app/api/transcribe/executor/route.ts` declares `maxDuration = 300`, so the
+  slowest 211.05 s client wall-clock run had about 90 s of headroom.
+
+This gate measures latency only. Sinhala and English accuracy, timestamps, and
+cost on `gemini-3.1-pro-preview` remain unvalidated for Phase 4. Phase 0
+measurements used `gemini-2.5-flash`.
+
+Optional follow-up, not performed: run a second gate on `gemini-3.5-flash` for
+comparison.
+
+## Step 4 evidence still required
+
+- Cron history proof from `cron.job_run_details` for the hourly cleanup job:
+  **PENDING (owner action)**.
+- Supabase project region: **PENDING (owner action)**.
+
+Step 4 is not fully closed until the Cron evidence is added.
 
 ## How the owner produces the PENDING evidence
 
-1. Resolve the final checkpoint SHA with `git rev-parse HEAD`, deploy that exact
-   revision to Vercel Preview, and record the deployment SHA above.
-2. Set `SPIKE_SECRET` in Vercel **Preview only**, never Production. Locally set
-   `PREVIEW_URL`, the matching `SPIKE_SECRET`,
-   `VERCEL_AUTOMATION_BYPASS_SECRET`, and the live Supabase/Gemini variable
-   names documented in `supabase/README.md`. Do not paste their values here.
-3. From PowerShell, explicitly opt in and run only the deployed executor gate:
-
-   ```powershell
-   $env:RUN_LIVE_DB_TESTS='1'
-   $env:RUN_PLATFORM_SPIKE='1'
-   npx vitest run tests/platform-spike.test.ts -t "executes five distinct real 16 kHz mono WAV"
-   Remove-Item Env:RUN_PLATFORM_SPIKE
-   Remove-Item Env:RUN_LIVE_DB_TESTS
-   ```
-
-   Record the five wall-clock durations, p50, p95, maximum, failed-run count,
-   model actually used, Preview edge region, Preview function region, and gate
-   result printed by the test. Also record the Sinhala accuracy, timestamp, and
-   cost comparison for that model. Confirm the Supabase project region in the
-   Dashboard project settings. This test writes temporary rows and Storage
-   objects to the dev project and must be run only by the owner.
-4. In the Supabase SQL Editor, run this read-only Cron history query and record
+1. Confirm the Supabase project region in the Dashboard project settings and
+   replace the pending entry above. Do not copy credentials or project secrets.
+2. In the Supabase SQL Editor, run this read-only Cron history query and record
    the newest relevant invocation rows without copying secrets or request
    payloads:
 
@@ -171,5 +175,5 @@ seconds.
    limit 10;
    ```
 
-5. Visually review the editor shell/state screenshots in both light and dark
+3. Visually review the editor shell/state screenshots in both light and dark
    themes and replace the editor approval line above with the owner decision.
