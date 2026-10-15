@@ -55,7 +55,6 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
           <span
             id={`${inputId}-error`}
             className="cd-input-msg cd-input-error-msg"
-            role="alert"
           >
             {error}
           </span>

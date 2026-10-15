@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import {
@@ -39,6 +39,9 @@ export function LoginForm({
   const [fieldErrors, setFieldErrors] = useState<LoginFieldErrors>({});
   const [summaryRevision, setSummaryRevision] = useState(0);
   const summaryRef = useRef<HTMLDivElement>(null);
+  const formId = useId();
+  const emailId = `${formId}-email`;
+  const passwordId = `${formId}-password`;
   const isLoading = status === "loading";
   const statusMessage = getLoginStateMessage(status);
   const hasFieldErrors = hasLoginFieldErrors(fieldErrors);
@@ -127,8 +130,8 @@ export function LoginForm({
                 {fieldErrors.email && (
                   <li>
                     <a
-                      href="#login-email"
-                      onClick={(event) => focusField(event, "login-email")}
+                      href={`#${emailId}`}
+                      onClick={(event) => focusField(event, emailId)}
                     >
                       {fieldErrors.email}
                     </a>
@@ -137,8 +140,8 @@ export function LoginForm({
                 {fieldErrors.password && (
                   <li>
                     <a
-                      href="#login-password"
-                      onClick={(event) => focusField(event, "login-password")}
+                      href={`#${passwordId}`}
+                      onClick={(event) => focusField(event, passwordId)}
                     >
                       {fieldErrors.password}
                     </a>
@@ -153,7 +156,7 @@ export function LoginForm({
       )}
 
       <Input
-        id="login-email"
+        id={emailId}
         type="email"
         label="Email address"
         autoComplete="username"
@@ -166,7 +169,7 @@ export function LoginForm({
       />
 
       <Input
-        id="login-password"
+        id={passwordId}
         type={showPassword ? "text" : "password"}
         label="Password"
         autoComplete="current-password"

@@ -36,6 +36,9 @@ describe("Input", () => {
       "aria-describedby",
       "external-guidance account-email-error",
     );
+    expect(screen.getByText("Enter a valid email address.")).not.toHaveAttribute(
+      "role",
+    );
   });
 
   it("merges helper text with a caller-supplied description", () => {

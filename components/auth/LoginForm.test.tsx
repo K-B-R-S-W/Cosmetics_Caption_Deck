@@ -38,6 +38,30 @@ describe("LoginForm", () => {
     expect(fields().submit).toBeEnabled();
   });
 
+  it("keeps field and error IDs unique across multiple forms", () => {
+    render(
+      <>
+        <LoginForm />
+        <LoginForm />
+      </>,
+    );
+
+    for (const button of screen.getAllByRole("button", { name: "Sign In" })) {
+      fireEvent.click(button);
+    }
+
+    const ids = Array.from(document.querySelectorAll<HTMLElement>("[id]")).map(
+      (element) => element.id,
+    );
+    expect(new Set(ids).size).toBe(ids.length);
+
+    for (const link of screen.getAllByRole("link")) {
+      const targetId = link.getAttribute("href")?.slice(1);
+      expect(targetId).toBeTruthy();
+      expect(document.getElementById(targetId!)).not.toBeNull();
+    }
+  });
+
   it("renders loading as busy and blocks duplicate submission", async () => {
     let resolveAdapter!: (state: LoginFailureState) => void;
     const authenticate = vi.fn(
