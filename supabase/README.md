@@ -100,7 +100,7 @@ tests. Live tests run only when their flags have the exact value `1`:
 
 Other values, including `true`, `yes`, and `01`, do not opt in. The database
 suite reads these local variable names when opted in:
-`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`,
+`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`,
 `SUPABASE_SERVICE_ROLE_KEY`, `GEMINI_API_KEY`, and `DATABASE_URL`. The deployed
 executor gate additionally requires `PREVIEW_URL`, `SPIKE_SECRET`, and
 `VERCEL_AUTOMATION_BYPASS_SECRET`. Keep their values only in ignored local or
@@ -147,3 +147,103 @@ stored object path. Cleanup retries do not alter terminal job statuses.
 
 The local CLI directory `supabase/.temp/` is transient and must not be
 committed; it is covered by `.gitignore`.
+
+---
+
+## 8. Step 5 staff account administration
+
+The named account owner is **Ravindu Sankalpa (Super Admin)**. Step 5 supports
+only administrator-created email/password users. Public sign-up, invitations,
+self-service recovery, social login, and anonymous login are not application
+features in this phase.
+
+### Project Auth settings
+
+In the Supabase Dashboard, open **Authentication > Providers > Email** and keep
+**Allow new users to sign up** disabled. In the Auth general configuration,
+keep **Allow anonymous sign-ins** disabled. Supabase documents that disabling
+new-user sign-up still permits existing users to sign in.
+
+The browser and user-scoped SSR clients use only
+`NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`. Keep that variable configured locally
+and for the required Vercel environments. `SUPABASE_SERVICE_ROLE_KEY` remains a
+separate server-only credential and must never be exposed through a
+`NEXT_PUBLIC_` variable or browser bundle.
+
+### Create a user
+
+1. Open **Authentication > Users** in the Supabase Dashboard.
+2. Choose **Add user > Create new user**.
+3. Enter the staff member's email and a temporary password, then create the
+   account. Communicate the temporary password through a separate secure
+   channel.
+4. Confirm that the `handle_new_user` trigger created the matching
+   `public.profiles` row before granting the staff member access to CaptionDeck.
+
+Do not use **Send invitation** for Step 5. CaptionDeck does not yet provide the
+invite callback and password-setup flow; invitations are deferred to Phase 5.
+
+### Reset an admin-created user's password
+
+Supabase's documented reset mechanism that does not require a recovery page is
+the server-only Admin API:
+
+```ts
+await supabase.auth.admin.updateUserById(userId, {
+  password: "<NEW_TEMPORARY_PASSWORD>",
+});
+```
+
+Run this only from a trusted, temporary administrative process whose Supabase
+client holds the service-role credential. Never run it in CaptionDeck browser
+code, paste the credential into a browser console, or commit the temporary
+password. Check and handle the returned `error`, communicate the new temporary
+password securely, and remove the temporary process when finished. A
+user-facing recovery/change-password flow and forced replacement of temporary
+passwords remain Phase 5 work.
+
+Do not delete and recreate the user as a password-reset procedure. In this
+schema, deleting `auth.users` cascades to `public.profiles`; profile deletion
+then cascades to owned `projects`, `usage_ledger`, `transcription_jobs`, and
+`export_jobs`. Supabase also notes that user deletion can be blocked while the
+user owns Storage objects. Updating the existing Auth user's password is the
+least destructive supported procedure.
+
+### Disable access
+
+Use the Dashboard action for the user under **Authentication > Users** to ban
+the account (or use the server-only Admin API's `ban_duration` field). A ban
+blocks new sign-ins but does not immediately invalidate an access token that
+has already been issued. That token may remain usable until its expiry; the
+Supabase default JWT lifetime is one hour. The lifetime can be shortened under
+**Authentication > Sessions**, with the documented trade-off that very short
+lifetimes increase refresh load and clock-skew failures.
+
+Immediate revocation checks for sensitive operations, a staff allowlist, and
+the full account administration/recovery workflow are Phase 5 items. Until
+then, disabling an account must be treated as taking full effect no later than
+the access-token expiry window.
+
+### Session enforcement and offline/live verification
+
+CaptionDeck stores user sessions in cookies through `@supabase/ssr`. The proxy
+uses `getClaims()` only as an optimistic redirect and token-refresh layer.
+Protected pages and Route Handlers use the shared authoritative `getUser()`
+guard; authorization never trusts user-editable metadata or `getSession()`.
+Authenticated pages are dynamically rendered so responses that read or refresh
+cookies are not shared through a cache.
+
+The normal Playwright suites use the test-only local Auth stub started by the
+Playwright server runners. No application module imports that stub. To run the
+destructive live lifecycle test deliberately in PowerShell, use:
+
+```powershell
+$env:RUN_LIVE_DB_TESTS='1'
+npm run test:auth:live
+```
+
+Only the exact value `1` opts in. The live test creates and deletes its own
+test user, checks sign-in, `/editor`, sign-out, loss of access, and rejection of
+public sign-up. Run it only against the intended development project after
+reviewing its configured environment variable names; plain `npm test` never
+runs it.
