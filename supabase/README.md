@@ -76,3 +76,67 @@ In your Vercel Project Settings:
    - Environments: **Preview** only (uncheck Production and Development).
 3. If Vercel Deployment Protection is active on Preview, configure:
    - `VERCEL_AUTOMATION_BYPASS_SECRET`: `<YOUR_AUTOMATION_BYPASS_SECRET>`
+
+`SPIKE_SECRET` must never be enabled for the Production environment. The
+executor also rejects requests when `VERCEL_ENV` is `production`.
+
+---
+
+## 5. Explicit live-test opt-ins
+
+Plain `npm test` does not opt in to database, Storage, or deployed executor
+tests. Live tests run only when their flags have the exact value `1`:
+
+- `RUN_LIVE_DB_TESTS=1` enables the Supabase database and Storage suites.
+- `RUN_PLATFORM_SPIKE=1` enables the paid five-fixture executor gate, and only
+  when `RUN_LIVE_DB_TESTS=1` is also set.
+
+Other values, including `true`, `yes`, and `01`, do not opt in. The database
+suite reads these local variable names when opted in:
+`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`,
+`SUPABASE_SERVICE_ROLE_KEY`, `GEMINI_API_KEY`, and `DATABASE_URL`. The deployed
+executor gate additionally requires `PREVIEW_URL`, `SPIKE_SECRET`, and
+`VERCEL_AUTOMATION_BYPASS_SECRET`. Keep their values only in ignored local or
+host-managed environment configuration.
+
+---
+
+## 6. Read-only checkpoint verification
+
+Run [`verification/checkpoint1_readonly.sql`](verification/checkpoint1_readonly.sql)
+in the Supabase SQL Editor. It returns one result set with `check_name`,
+`status`, and `detail` rows for profile policy/grant hardening, the signup
+trigger, function ownership/search path/execute grants, and cleanup retry
+state. It does not mutate data and does not read Vault values.
+
+Use `supabase migration list` to compare local and remote migration history.
+Do not use `db push`, `migration up`, or any apply command for verification.
+
+---
+
+## 7. Retryable Storage cleanup rollout and behavior
+
+The rollout order is:
+
+1. Apply `20261014082501_make_storage_cleanup_retryable.sql`.
+2. Deploy `cleanup-expired-media` from the same reviewed revision.
+
+This order is backward compatible. The migration preserves the old
+`cleanup_expired_jobs(integer)` result shape, so the previously deployed Edge
+Function still runs if Cron fires between the two steps. It may delete an
+object without clearing the new pending marker; the new function subsequently
+reconciles that idempotent delete and clears the marker. The reverse order is
+also safe because the new function detects missing retry RPCs and uses its
+legacy path until the migration is present, but migration-first is the
+documented operational order.
+
+Quota is released once, during the active-to-`expired` transition. Storage
+deletion work is then claimed with a token and lease. A failed deletion keeps
+the object path and pending marker, records only a stable error code, and uses
+exponential backoff capped at one hour. Retries never stop. On the fifth failed
+attempt the row's operator-alert flag becomes true and remains a single flag,
+not a repeated alert event. A successful delete clears the pending state and
+stored object path. Cleanup retries do not alter terminal job statuses.
+
+The local CLI directory `supabase/.temp/` is transient and must not be
+committed; it is covered by `.gitignore`.
