@@ -10,6 +10,11 @@ import { Button } from "@/components/ui/Button";
 import { RenderCaption, RenderStyle } from "@/lib/renderer/canvasRenderer";
 import { exportCaptionedMp4 } from "@/lib/export/mediabunnyExporter";
 import { ensureFontsLoaded } from "@/lib/fonts/fontLoader";
+import type { EditorMediaState } from "@/components/editor/EditorStateMessage";
+import {
+  isSupportedEditorDuration,
+  isSupportedEditorVideo,
+} from "@/lib/editor/editorShellState";
 
 export default function EditorPage() {
   const [projectTitle, setProjectTitle] = useState("Untitled Caption Project");
@@ -17,6 +22,7 @@ export default function EditorPage() {
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
+  const [mediaState, setMediaState] = useState<EditorMediaState>("empty");
 
   // Inspector panel state (non-modal, persistent tab bar)
   const [activeTab, setActiveTab] = useState<string>("captions");
@@ -24,7 +30,7 @@ export default function EditorPage() {
   const [showSafeZone, setShowSafeZone] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const [exportNotice, setExportNotice] = useState<{
-    type: "success" | "warning";
+    type: "success" | "warning" | "error";
     message: string;
   } | null>(null);
 
@@ -54,7 +60,7 @@ export default function EditorPage() {
           };
         }
       })
-      .catch((err) => {
+      .catch(() => {
         setFontStatus("error");
         if (typeof window !== "undefined") {
           (
@@ -63,7 +69,7 @@ export default function EditorPage() {
             }
           ).__CAPTIONDECK_FONTS__ = {
             status: "error",
-            error: err instanceof Error ? err.message : String(err),
+            errorCode: "FONT_LOAD_FAILED",
           };
         }
       });
@@ -88,15 +94,41 @@ export default function EditorPage() {
   });
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const videoUrlRef = useRef<string | null>(null);
+
+  useEffect(
+    () => () => {
+      if (videoUrlRef.current) URL.revokeObjectURL(videoUrlRef.current);
+    },
+    [],
+  );
 
   const handleFileSelect = useCallback((file: File) => {
+    setExportNotice(null);
+    setDuration(0);
+    setCurrentTime(0);
+    setIsPlaying(false);
+    if (!isSupportedEditorVideo(file)) {
+      setVideoFile(null);
+      setMediaState("video-unsupported");
+      const video = videoRef.current;
+      if (video) {
+        video.removeAttribute("src");
+        video.load();
+      }
+      return;
+    }
+
     setVideoFile(file);
+    setMediaState("video-loading");
     setProjectTitle(file.name.replace(/\.[^.]+$/, ""));
     const v = videoRef.current;
     if (v) {
-      v.src = URL.createObjectURL(file);
+      if (videoUrlRef.current) URL.revokeObjectURL(videoUrlRef.current);
+      videoUrlRef.current = URL.createObjectURL(file);
+      v.src = videoUrlRef.current;
       v.currentTime = 0;
-      setIsPlaying(false);
+      v.load();
     }
   }, []);
 
@@ -182,13 +214,12 @@ export default function EditorPage() {
           message: `Export finished in ${speedInfo}! (Source file has no audio track)`,
         });
       }
-    } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : String(err);
+    } catch {
       setExportNotice({
-        type: "warning",
-        message: message.includes("canceled")
+        type: controller.signal.aborted ? "warning" : "error",
+        message: controller.signal.aborted
           ? "Export canceled."
-          : `Export error: ${message}`,
+          : "Export could not be completed. Your project is unchanged. Check the source video and try again.",
       });
     } finally {
       setIsExporting(false);
@@ -201,6 +232,13 @@ export default function EditorPage() {
     exportAbortRef.current?.abort();
   };
 
+  const stageState =
+    fontStatus === "loading"
+      ? "fonts-loading"
+      : fontStatus === "error"
+        ? "fonts-error"
+        : mediaState;
+
   return (
     <div className="cd-editor-root" data-font-status={fontStatus}>
       <TopBar
@@ -209,14 +247,16 @@ export default function EditorPage() {
         onExport={handleExport}
         onCancelExport={handleCancelExport}
         isExporting={isExporting}
-        canExport={Boolean(videoFile)}
+        canExport={
+          Boolean(videoFile) && mediaState === "ready" && fontStatus === "loaded"
+        }
         exportProgressText={exportProgressText}
       />
 
       {exportNotice && (
         <div
           className={`cd-export-notice cd-export-${exportNotice.type}`}
-          role="status"
+          role={exportNotice.type === "error" ? "alert" : "status"}
           aria-live="polite"
         >
           <span className="cd-notice-text">{exportNotice.message}</span>
@@ -238,7 +278,21 @@ export default function EditorPage() {
             playsInline
             className="cd-editor-video-source"
             onLoadedMetadata={() => {
-              setDuration(videoRef.current?.duration || 0);
+              const nextDuration = videoRef.current?.duration || 0;
+              if (!isSupportedEditorDuration(nextDuration)) {
+                setDuration(0);
+                setMediaState("video-unsupported");
+                return;
+              }
+              setDuration(nextDuration);
+              setMediaState("ready");
+            }}
+            onError={() => {
+              setDuration(0);
+              setIsPlaying(false);
+              setMediaState((state) =>
+                state === "video-unsupported" ? state : "video-error",
+              );
             }}
             onTimeUpdate={() => {
               setCurrentTime(videoRef.current?.currentTime || 0);
@@ -255,6 +309,7 @@ export default function EditorPage() {
             onStyleChange={setStyle}
             showSafeZone={showSafeZone}
             onFileSelect={handleFileSelect}
+            stageState={stageState}
           />
 
           <Transport
@@ -306,12 +361,14 @@ export default function EditorPage() {
               setActiveTab(id);
               setIsInspectorOpen(true);
             }}
-          />
-
+          >
+            {({ activeItem, panelId, labelledBy }) => (
           <InspectorPanel
+            id={panelId}
+            ariaLabelledBy={labelledBy}
             isOpen={isInspectorOpen}
             onClose={() => setIsInspectorOpen(false)}
-            title={activeTab.charAt(0).toUpperCase() + activeTab.slice(1)}
+            title={activeItem.label}
           >
             {activeTab === "captions" && (
               <div className="cd-panel-section">
@@ -454,6 +511,8 @@ export default function EditorPage() {
               </div>
             )}
           </InspectorPanel>
+            )}
+          </Tabs>
         </div>
       </div>
     </div>

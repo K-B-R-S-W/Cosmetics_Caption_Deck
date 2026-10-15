@@ -252,6 +252,61 @@
   backdrop-filter: blur(4px);
   border-radius: var(--r-sm);
 }
+.cd-editor-state {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: var(--sp-3);
+  width: 100%;
+  max-width: 420px;
+  color: var(--stage-text-primary);
+}
+.cd-editor-state-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 32px;
+  height: 32px;
+  border: 1px solid currentColor;
+  border-radius: var(--r-full);
+  color: var(--stage-text-secondary);
+  font-weight: 700;
+}
+.cd-editor-state-error .cd-editor-state-icon {
+  color: var(--danger);
+}
+.cd-editor-state-copy {
+  min-width: 0;
+  text-align: left;
+}
+.cd-editor-state-title {
+  margin: 0 0 var(--sp-1);
+  color: var(--stage-text-primary);
+  font-size: var(--fs-h3);
+  font-weight: 600;
+}
+.cd-editor-state-detail {
+  margin: 0;
+  color: var(--stage-text-secondary);
+  font-size: var(--fs-caption);
+  line-height: 1.5;
+}
+.cd-editor-state-actions {
+  margin-top: var(--sp-4);
+}
+.cd-editor-state-compact {
+  max-width: none;
+  align-items: center;
+  justify-content: flex-start;
+}
+.cd-editor-state-compact .cd-editor-state-icon {
+  width: 24px;
+  height: 24px;
+}
+.cd-editor-state-compact .cd-editor-state-title {
+  font-size: var(--fs-body);
+}
 .cd-empty-icon {
   display: flex;
   align-items: center;

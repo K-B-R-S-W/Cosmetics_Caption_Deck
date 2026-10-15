@@ -9,6 +9,7 @@ export interface InspectorPanelProps {
   headerAction?: React.ReactNode;
   className?: string;
   id?: string;
+  ariaLabelledBy?: string;
 }
 
 export function InspectorPanel({
@@ -19,14 +20,17 @@ export function InspectorPanel({
   headerAction,
   className = "",
   id,
+  ariaLabelledBy,
 }: InspectorPanelProps) {
   if (!isOpen) return null;
 
   return (
     <aside
       id={id}
+      role={ariaLabelledBy ? "tabpanel" : undefined}
+      aria-labelledby={ariaLabelledBy}
       className={`cd-inspector-panel ${className}`}
-      aria-label={title}
+      aria-label={ariaLabelledBy ? undefined : title}
     >
       <div className="cd-inspector-header">
         <h2 className="cd-inspector-title">{title}</h2>

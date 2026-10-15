@@ -7,6 +7,10 @@ import {
   RenderCaption,
   RenderStyle,
 } from "@/lib/renderer/canvasRenderer";
+import {
+  EditorStateMessage,
+  type EditorShellState,
+} from "./EditorStateMessage";
 
 export interface VideoStageProps {
   videoFile: File | null;
@@ -16,6 +20,7 @@ export interface VideoStageProps {
   onStyleChange?: (style: RenderStyle) => void;
   showSafeZone?: boolean;
   onFileSelect?: (file: File) => void;
+  stageState?: EditorShellState | "ready";
 }
 
 export function VideoStage({
@@ -26,6 +31,7 @@ export function VideoStage({
   onStyleChange,
   showSafeZone = false,
   onFileSelect,
+  stageState = videoFile ? "ready" : "empty",
 }: VideoStageProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [isDraggingY, setIsDraggingY] = useState(false);
@@ -148,44 +154,25 @@ export function VideoStage({
           }
         />
 
-        {!videoFile && (
+        {stageState !== "ready" && (
           <div className="cd-stage-empty">
-            <span className="cd-empty-icon" aria-hidden="true">
-              <svg
-                width="40"
-                height="40"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <rect x="2" y="2" width="20" height="20" rx="2.18" ry="2.18" />
-                <line x1="7" y1="2" x2="7" y2="22" />
-                <line x1="17" y1="2" x2="17" y2="22" />
-                <line x1="2" y1="12" x2="22" y2="12" />
-                <line x1="2" y1="7" x2="7" y2="7" />
-                <line x1="2" y1="17" x2="7" y2="17" />
-                <line x1="17" y1="17" x2="22" y2="17" />
-                <line x1="17" y1="7" x2="22" y2="7" />
-              </svg>
-            </span>
-            <p className="cd-empty-title">Select a video to edit</p>
-            <p className="cd-empty-sub">
-              MP4, MOV, or WebM (max 4 minutes). Original stays on your device.
-            </p>
-            <label className="cd-select-file-btn">
-              Choose Video
-              <input
-                type="file"
-                accept="video/*"
-                className="cd-hidden-file-input"
-                onChange={(e) => {
-                  if (e.target.files?.[0]) onFileSelect?.(e.target.files[0]);
-                }}
-              />
-            </label>
+            <EditorStateMessage state={stageState}>
+              {(stageState === "empty" ||
+                stageState === "video-unsupported" ||
+                stageState === "video-error") && (
+                <label className="cd-select-file-btn">
+                  {stageState === "empty" ? "Choose Video" : "Choose Another Video"}
+                  <input
+                    type="file"
+                    accept="video/mp4,video/quicktime,video/webm,.mp4,.mov,.webm"
+                    className="cd-hidden-file-input"
+                    onChange={(e) => {
+                      if (e.target.files?.[0]) onFileSelect?.(e.target.files[0]);
+                    }}
+                  />
+                </label>
+              )}
+            </EditorStateMessage>
           </div>
         )}
       </div>

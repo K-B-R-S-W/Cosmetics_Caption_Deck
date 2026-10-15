@@ -143,12 +143,14 @@ test("enforced production policy has no violations across core routes, 404, logi
     "/login",
     "/missing-csp-probe",
     "/dev/login-states",
+    "/dev/editor-states",
+    "/dev/modal-probe",
   ] as const) {
     currentRoute = route;
     const response = await page.goto(route);
     expect(response).not.toBeNull();
     expect(response!.status()).toBe(
-      route === "/missing-csp-probe" || route === "/dev/login-states"
+      route === "/missing-csp-probe" || route.startsWith("/dev/")
         ? 404
         : 200,
     );
@@ -190,6 +192,15 @@ test("enforced production policy has no violations across core routes, 404, logi
   await page.goto("/editor");
   await expect(page.locator(".cd-editor-root")).toBeVisible();
   await page.waitForSelector('.cd-editor-root[data-font-status="loaded"]');
+
+  await page.locator("input.cd-hidden-file-input").setInputFiles({
+    name: "unsupported.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("unsupported"),
+  });
+  await expect(
+    page.locator('[data-editor-state="video-unsupported"]'),
+  ).toBeVisible();
 
   const exportButton = page.getByRole("button", { name: "Export MP4" });
   await page.locator("input.cd-hidden-file-input").setInputFiles(fixturePath());

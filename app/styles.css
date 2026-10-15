@@ -225,6 +225,112 @@
 .cd-login-state-card h2 {
   margin-top: 0;
 }
+
+/* CSP-safe route and root error boundaries. */
+.cd-runtime-error {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--sp-6);
+  background-color: var(--canvas);
+}
+.cd-runtime-error-card {
+  width: 100%;
+  max-width: 480px;
+  padding: var(--sp-8);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background-color: var(--surface-1);
+  box-shadow: var(--shadow-md);
+  text-align: center;
+}
+.cd-runtime-error-logo {
+  display: block;
+  width: 48px;
+  height: 48px;
+  margin: 0 auto var(--sp-4);
+}
+.cd-runtime-error-card h1 {
+  margin: 0 0 var(--sp-2);
+  color: var(--text-primary);
+  font-size: var(--fs-h2);
+}
+.cd-runtime-error-card p {
+  margin: 0 0 var(--sp-6);
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+
+/* Development-only editor state and dialog review routes. */
+.cd-editor-states-page {
+  min-height: 100vh;
+  padding: var(--sp-8);
+  background-color: var(--canvas);
+}
+.cd-editor-states-header,
+.cd-editor-states-grid {
+  width: 100%;
+  max-width: 1320px;
+  margin-right: auto;
+  margin-left: auto;
+}
+.cd-editor-states-header {
+  margin-bottom: var(--sp-6);
+}
+.cd-editor-states-header h1,
+.cd-editor-states-header p,
+.cd-editor-state-review-card h2 {
+  margin-top: 0;
+}
+.cd-editor-states-header p {
+  color: var(--text-secondary);
+}
+.cd-editor-states-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-4);
+}
+.cd-editor-state-review-card {
+  min-width: 0;
+  padding: var(--sp-4);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background-color: var(--surface-1);
+}
+.cd-editor-state-review-card h2 {
+  color: var(--text-primary);
+  font-size: var(--fs-body);
+}
+.cd-editor-state-preview {
+  min-height: 150px;
+  display: flex;
+  align-items: center;
+  padding: var(--sp-6);
+  border-radius: var(--r-sm);
+  background-color: var(--stage-black);
+}
+.cd-modal-probe {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--sp-6);
+  background-color: var(--canvas);
+}
+.cd-modal-probe-content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+}
+@media (max-width: 900px) {
+  .cd-editor-states-page {
+    padding: var(--sp-4);
+  }
+  .cd-editor-states-grid {
+    grid-template-columns: 1fr;
+  }
+}
 .cd-login-states-header p {
   color: var(--text-secondary);
 }
@@ -313,6 +419,10 @@
 .cd-export-warning {
   background-color: var(--warning-wash);
   color: var(--warning);
+}
+.cd-export-error {
+  background-color: var(--danger-wash);
+  color: var(--danger);
 }
 .cd-notice-dismiss {
   background: transparent;
