@@ -11,6 +11,7 @@ import {
   isLiveDatabaseTestEnabled,
   isPlatformSpikeTestEnabled,
 } from "@/lib/security/liveTestGate";
+import { DEFAULT_GEMINI_MODEL } from "@/lib/transcription/geminiModel";
 
 function loadEnv() {
   const envPath = path.resolve(process.cwd(), ".env.local");
@@ -323,7 +324,7 @@ suite("Phase 2 — Platform Spike & Executor Gate", () => {
           audio_path: activeJobPath,
           expected_audio_bytes: 50000,
           status: "processing",
-          model: "gemini-2.5-flash",
+          model: DEFAULT_GEMINI_MODEL,
           lease_expiry: new Date(Date.now() + 60000).toISOString(),
         })
         .select()
@@ -339,7 +340,7 @@ suite("Phase 2 — Platform Spike & Executor Gate", () => {
           audio_path: `${testUserId}/conflict_job.wav`,
           expected_audio_bytes: 40000,
           status: "reserved",
-          model: "gemini-2.5-flash",
+          model: DEFAULT_GEMINI_MODEL,
         });
       expect(conflictErr).not.toBeNull();
       expect(conflictErr!.message).toMatch(/duplicate key value violates unique constraint/i);
@@ -361,7 +362,7 @@ suite("Phase 2 — Platform Spike & Executor Gate", () => {
           audio_path: `${testUserId}/unblocked_job.wav`,
           expected_audio_bytes: 60000,
           status: "reserved",
-          model: "gemini-2.5-flash",
+          model: DEFAULT_GEMINI_MODEL,
         })
         .select()
         .single();
@@ -387,7 +388,7 @@ suite("Phase 2 — Platform Spike & Executor Gate", () => {
             audio_path: `${testUserId}/lock_fail_test.wav`,
             expected_audio_bytes: 1000,
             status: "processing",
-            model: "gemini-2.5-flash",
+            model: DEFAULT_GEMINI_MODEL,
             lease_expiry: new Date(Date.now() - 60000).toISOString(),
           })
           .select("id")
@@ -446,7 +447,7 @@ suite("Phase 2 — Platform Spike & Executor Gate", () => {
           audio_path: `${testUserId}/expired_lease.wav`,
           expected_audio_bytes: 100000,
           status: "processing",
-          model: "gemini-2.5-flash",
+          model: DEFAULT_GEMINI_MODEL,
           lease_expiry: new Date(Date.now() - 10 * 60 * 1000).toISOString(),
         })
         .select()
@@ -526,7 +527,7 @@ suite("Phase 2 — Platform Spike & Executor Gate", () => {
           audio_path: testAudioPath,
           expected_audio_bytes: testBytes.length,
           status: "reserved",
-          model: "gemini-2.5-flash",
+          model: DEFAULT_GEMINI_MODEL,
           expires_at: pastIso,
           created_at: pastIso,
         })
@@ -542,7 +543,7 @@ suite("Phase 2 — Platform Spike & Executor Gate", () => {
           audio_path: `${testUserId}/preserve_completed.wav`,
           expected_audio_bytes: 1000,
           status: "completed",
-          model: "gemini-2.5-flash",
+          model: DEFAULT_GEMINI_MODEL,
           expires_at: pastIso,
         })
         .select()
@@ -556,7 +557,7 @@ suite("Phase 2 — Platform Spike & Executor Gate", () => {
           audio_path: `${testUserId}/preserve_timed_out.wav`,
           expected_audio_bytes: 1000,
           status: "timed_out",
-          model: "gemini-2.5-flash",
+          model: DEFAULT_GEMINI_MODEL,
           expires_at: pastIso,
         })
         .select()
@@ -653,7 +654,7 @@ suite("Phase 2 — Platform Spike & Executor Gate", () => {
           audio_path: audioPath,
           expected_audio_bytes: expectedBytes,
           status: "reserved",
-          model: "gemini-2.5-flash",
+          model: DEFAULT_GEMINI_MODEL,
           expires_at: pastIso,
           created_at: pastIso,
         })
@@ -769,7 +770,7 @@ suite("Phase 2 — Platform Spike & Executor Gate", () => {
           audio_path: `${testUserId}/concurrent_cleanup_${Date.now()}.wav`,
           expected_audio_bytes: 1000,
           status: "expired",
-          model: "gemini-2.5-flash",
+          model: DEFAULT_GEMINI_MODEL,
           cleanup_pending: true,
           cleanup_next_attempt_at: dueIso,
           created_at: dueIso,
@@ -810,7 +811,7 @@ suite("Phase 2 — Platform Spike & Executor Gate", () => {
             audio_path: `${testUserId}/${terminalStatus}_cleanup_${Date.now()}.wav`,
             expected_audio_bytes: 1000,
             status: terminalStatus,
-            model: "gemini-2.5-flash",
+            model: DEFAULT_GEMINI_MODEL,
             cleanup_pending: true,
             cleanup_next_attempt_at: dueIso,
             created_at: dueIso,
@@ -915,6 +916,7 @@ suite("Phase 2 — Platform Spike & Executor Gate", () => {
         serverParseMs?: number;
         serverDbWriteMs?: number;
         serverTotalMs?: number;
+        serverModel?: string;
         captionsCount?: number;
         errorDetails?: {
           elapsedMs: number;
@@ -924,6 +926,7 @@ suite("Phase 2 — Platform Spike & Executor Gate", () => {
       }> = [];
 
       let observedRegion = "unknown";
+      const observedModels = new Set<string>();
       let failedRuns = 0;
 
       for (let i = 0; i < fixtureFiles.length; i++) {
@@ -951,7 +954,7 @@ suite("Phase 2 — Platform Spike & Executor Gate", () => {
             audio_path: remoteAudioPath,
             expected_audio_bytes: fileBytes.length,
             status: "queued",
-            model: "gemini-2.5-flash",
+            model: DEFAULT_GEMINI_MODEL,
           })
           .select()
           .single();
@@ -1003,6 +1006,8 @@ suite("Phase 2 — Platform Spike & Executor Gate", () => {
         runLatenciesSec.push(elapsedSec);
         const execJson = await execRes.json();
         expect(execJson.success).toBe(true);
+        expect(execJson.stats?.model).toEqual(expect.any(String));
+        observedModels.add(execJson.stats.model);
 
         statsList.push({
           fixture: fixtureName,
@@ -1013,6 +1018,7 @@ suite("Phase 2 — Platform Spike & Executor Gate", () => {
           serverParseMs: execJson.stats?.parseMs,
           serverDbWriteMs: execJson.stats?.dbWriteMs,
           serverTotalMs: execJson.stats?.totalMs,
+          serverModel: execJson.stats?.model,
           captionsCount: execJson.captionsCount,
         });
 
@@ -1050,6 +1056,7 @@ suite("Phase 2 — Platform Spike & Executor Gate", () => {
         runsCompleted: runLatenciesSec.length,
         requiredRuns: 5,
         failedRuns,
+        model: [...observedModels][0] ?? "unknown",
         format: "16 kHz mono 16-bit PCM WAV (recombined from two source recordings ABA, BAB, AAB, BBA, ABB; 7.68 MB per 240s fixture)",
         region: observedRegion,
         p50Seconds: Number(p50.toFixed(2)),
@@ -1066,6 +1073,7 @@ suite("Phase 2 — Platform Spike & Executor Gate", () => {
 
       expect(failedRuns).toBe(0);
       expect(runLatenciesSec.length).toBe(5);
+      expect(observedModels.size).toBe(1);
       expect(p95).toBeLessThanOrEqual(240);
     }, 600000);
   });

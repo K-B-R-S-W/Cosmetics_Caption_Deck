@@ -7,6 +7,7 @@ import {
   assertLiveTestEnvironment,
   isLiveDatabaseTestEnabled,
 } from "@/lib/security/liveTestGate";
+import { DEFAULT_GEMINI_MODEL } from "@/lib/transcription/geminiModel";
 
 function loadEnv() {
   const envPath = path.resolve(process.cwd(), ".env.local");
@@ -357,7 +358,7 @@ suite("Supabase Database Schema & Tenant Isolation", () => {
         audio_path: `${userAId}/${project.id}/direct_job/audio.wav`,
         expected_audio_bytes: 1024000,
         status: "reserved",
-        model: "gemini-2.5-flash",
+        model: DEFAULT_GEMINI_MODEL,
       });
 
     expect(clientInsertJobErr).not.toBeNull();
@@ -370,7 +371,7 @@ suite("Supabase Database Schema & Tenant Isolation", () => {
         audio_path: `${userAId}/${project.id}/job1/audio.wav`,
         expected_audio_bytes: 1024000,
         status: "processing",
-        model: "gemini-2.5-flash",
+        model: DEFAULT_GEMINI_MODEL,
       })
       .select()
       .single();
@@ -398,7 +399,7 @@ suite("Supabase Database Schema & Tenant Isolation", () => {
         audio_path: `${userAId}/${project.id}/job2/audio.wav`,
         expected_audio_bytes: 2048000,
         status: "queued",
-        model: "gemini-2.5-flash",
+        model: DEFAULT_GEMINI_MODEL,
       });
 
     expect(duplicateActiveJobErr).not.toBeNull();
@@ -417,7 +418,7 @@ suite("Supabase Database Schema & Tenant Isolation", () => {
         audio_path: `${userAId}/${project.id}/job2/audio.wav`,
         expected_audio_bytes: 2048000,
         status: "reserved",
-        model: "gemini-2.5-flash",
+        model: DEFAULT_GEMINI_MODEL,
       })
       .select()
       .single();

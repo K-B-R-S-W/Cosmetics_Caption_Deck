@@ -109,6 +109,11 @@ The executor gate must run against a Vercel Preview built from the final
 checkpoint commit. All five runs must succeed and p95 must be no more than 240
 seconds.
 
+- Model configured for the next gate: `gemini-3.1-pro-preview`
+- Model reported by the executor during the gate: **PENDING (owner action)**
+- Sinhala accuracy, timestamp, latency, and cost re-validation for this model:
+  **PENDING (owner action)**
+
 - Fixture 1 duration: **PENDING (owner action)**
 - Fixture 2 duration: **PENDING (owner action)**
 - Fixture 3 duration: **PENDING (owner action)**
@@ -140,8 +145,10 @@ seconds.
    ```
 
    Record the five wall-clock durations, p50, p95, maximum, failed-run count,
-   and gate result printed by the test. This test writes temporary rows and
-   Storage objects to the dev project and must be run only by the owner.
+   model actually used, and gate result printed by the test. Also record the
+   Sinhala accuracy, timestamp, and cost comparison for that model. This test
+   writes temporary rows and Storage objects to the dev project and must be run
+   only by the owner.
 4. In the Supabase SQL Editor, run this read-only Cron history query and record
    the newest relevant invocation rows without copying secrets or request
    payloads:

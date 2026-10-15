@@ -74,11 +74,18 @@ In your Vercel Project Settings:
 2. Add `SPIKE_SECRET`:
    - Value: `<YOUR_RANDOM_SPIKE_SECRET>`
    - Environments: **Preview** only (uncheck Production and Development).
-3. If Vercel Deployment Protection is active on Preview, configure:
+3. Add `GEMINI_MODEL` for Preview with an allowlisted model identifier. The
+   default is `gemini-3.1-pro-preview` when the variable is absent or invalid.
+4. If Vercel Deployment Protection is active on Preview, configure:
    - `VERCEL_AUTOMATION_BYPASS_SECRET`: `<YOUR_AUTOMATION_BYPASS_SECRET>`
 
 `SPIKE_SECRET` must never be enabled for the Production environment. The
 executor also rejects requests when `VERCEL_ENV` is `production`.
+
+To switch the spike model, change `GEMINI_MODEL` in the Vercel Preview
+environment to an allowlisted value and redeploy the Preview. The executor
+never accepts a model from its request body. Keep the deployed model and the
+model reported by the five-fixture gate together in the evidence record.
 
 ---
 

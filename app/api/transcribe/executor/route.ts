@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-import { GoogleGenAI } from "@google/genai";
+import { GoogleGenAI, ThinkingLevel } from "@google/genai";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
   extractNumericUpstreamStatus,
   safeExecutorError,
   type ExecutorFailureStage,
 } from "@/lib/transcription/safeExecutorError";
+import { selectGeminiModel } from "@/lib/transcription/geminiModel";
 
 import crypto from "node:crypto";
 
@@ -130,10 +131,11 @@ export async function POST(req: NextRequest) {
     }
 
     const ai = new GoogleGenAI({ apiKey });
+    const geminiModel = selectGeminiModel(process.env.GEMINI_MODEL);
     const geminiT0 = performance.now();
 
     const geminiRes = await ai.models.generateContent({
-      model: "gemini-2.5-flash",
+      model: geminiModel,
       contents: [
         {
           role: "user",
@@ -150,6 +152,11 @@ export async function POST(req: NextRequest) {
           ],
         },
       ],
+      config: {
+        thinkingConfig: {
+          thinkingLevel: ThinkingLevel.LOW,
+        },
+      },
     });
 
     const geminiMs = Math.round(performance.now() - geminiT0);
@@ -237,6 +244,7 @@ export async function POST(req: NextRequest) {
       success: true,
       jobId,
       stats: {
+        model: geminiModel,
         downloadMs,
         geminiMs,
         parseMs,
