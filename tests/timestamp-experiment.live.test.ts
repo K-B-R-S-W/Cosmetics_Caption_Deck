@@ -4,6 +4,10 @@
  * PowerShell:
  *   $env:RUN_TIMESTAMP_EXPERIMENT='1'
  *   $env:EXPERIMENT_VARIANTS='V2,V3,V5' # optional; defaults to all variants
+ *   $env:EXPERIMENT_FIXTURES='2,3,4'      # optional
+ *   $env:EXPERIMENT_RUNS='1'             # optional; defaults to 5
+ *   $env:EXPERIMENT_MAX_CALLS='40'        # optional
+ *   $env:EXPERIMENT_MAX_TOTAL_TOKENS='300000' # optional
  *   npx vitest run tests/timestamp-experiment.live.test.ts --reporter=verbose
  *
  * The harness loads GEMINI_API_KEY from the process, falling back to
@@ -16,9 +20,11 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 import {
+  FinishReason,
   GoogleGenAI,
   ThinkingLevel,
   Type,
+  type GenerateContentResponseUsageMetadata,
   type Schema,
 } from "@google/genai";
 import { describe, test } from "vitest";
@@ -33,8 +39,12 @@ import { TRANSCRIPTION_PROMPT } from "../lib/transcription/executor";
 import { EXECUTOR_TIMING } from "../lib/transcription/executorTiming";
 import { selectGeminiModel } from "../lib/transcription/geminiModel";
 
-const RUNS_PER_VARIANT = 5;
-const FIXTURES = [2, 3, 4].map((number) => `fixture_4min_${number}.wav`);
+const DEFAULT_FIXTURE_NUMBERS = [2, 3, 4] as const;
+const DEFAULT_RUNS_PER_VARIANT = 5;
+const DEFAULT_MAX_CALLS = 40;
+const DEFAULT_MAX_TOTAL_TOKENS = 300_000;
+const FULL_FILE_MAX_OUTPUT_TOKENS = 8_192;
+const CHUNK_MAX_OUTPUT_TOKENS = 4_096;
 const PREFLIGHT_FIXTURE = "fixture_4min_3.wav";
 const CHUNK_SECONDS = 60;
 const CHUNK_COUNT = 4;
@@ -161,8 +171,15 @@ type PreparedFixture = Readonly<{
   chunks: readonly string[];
 }>;
 
+type TokenTotals = {
+  promptTokenCount: number;
+  candidatesTokenCount: number;
+  thoughtsTokenCount: number;
+  totalTokenCount: number;
+};
+
 type ProviderCallResult = Readonly<
-  | { ok: true; raw: string }
+  | { ok: true; raw: string; outputTruncated: boolean }
   | { ok: false; error: ProviderErrorDiagnostic }
 >;
 
@@ -191,6 +208,97 @@ function selectedVariants(): readonly Variant[] {
     );
   }
   return VARIANTS.filter(({ id }) => requested.has(id));
+}
+
+function positiveIntegerSetting(name: string, fallback: number): number {
+  const configured = process.env[name]?.trim();
+  if (!configured) return fallback;
+  if (!/^\d+$/.test(configured)) {
+    throw new Error(`${name} must be a positive integer.`);
+  }
+  const value = Number(configured);
+  if (!Number.isSafeInteger(value) || value <= 0) {
+    throw new Error(`${name} must be a positive integer.`);
+  }
+  return value;
+}
+
+function selectedFixtures(): readonly string[] {
+  const configured = process.env.EXPERIMENT_FIXTURES?.trim();
+  const values = configured
+    ? configured.split(",").map((value) => value.trim()).filter(Boolean)
+    : DEFAULT_FIXTURE_NUMBERS.map(String);
+  if (values.length === 0 || values.some((value) => !/^\d+$/.test(value))) {
+    throw new Error("EXPERIMENT_FIXTURES must be a comma list of fixture numbers.");
+  }
+  const unique = [...new Set(values.map(Number))];
+  if (unique.some((value) => !Number.isSafeInteger(value) || value <= 0)) {
+    throw new Error("EXPERIMENT_FIXTURES must contain positive fixture numbers.");
+  }
+  return unique.map((number) => `fixture_4min_${number}.wav`);
+}
+
+function emptyTokenTotals(): TokenTotals {
+  return {
+    promptTokenCount: 0,
+    candidatesTokenCount: 0,
+    thoughtsTokenCount: 0,
+    totalTokenCount: 0,
+  };
+}
+
+function addUsage(
+  target: TokenTotals,
+  usage: GenerateContentResponseUsageMetadata | undefined,
+): void {
+  target.promptTokenCount += usage?.promptTokenCount ?? 0;
+  target.candidatesTokenCount += usage?.candidatesTokenCount ?? 0;
+  target.thoughtsTokenCount += usage?.thoughtsTokenCount ?? 0;
+  target.totalTokenCount += usage?.totalTokenCount ?? 0;
+}
+
+function createTokenLedger(): {
+  grand: TokenTotals;
+  record: (
+    variant: VariantId,
+    usage: GenerateContentResponseUsageMetadata | undefined,
+  ) => void;
+  rows: (variants: readonly Variant[]) => readonly Record<string, string | number>[];
+} {
+  const grand = emptyTokenTotals();
+  const byVariant = new Map<VariantId, TokenTotals>();
+  return {
+    grand,
+    record(variant, usage) {
+      const totals = byVariant.get(variant) ?? emptyTokenTotals();
+      addUsage(totals, usage);
+      addUsage(grand, usage);
+      byVariant.set(variant, totals);
+    },
+    rows(variants) {
+      return [
+        ...variants.map(({ id }) => ({
+          variant: id,
+          ...(byVariant.get(id) ?? emptyTokenTotals()),
+        })),
+        { variant: "GRAND TOTAL", ...grand },
+      ];
+    },
+  };
+}
+
+function plannedCallCount(
+  variants: readonly Variant[],
+  fixtureCount: number,
+  runsPerVariant: number,
+): number {
+  const preflightCalls = variants.length;
+  const fullRunCalls = variants.reduce(
+    (total, variant) => total +
+      fixtureCount * runsPerVariant * (variant.chunked ? CHUNK_COUNT : 1),
+    0,
+  );
+  return preflightCalls + fullRunCalls;
 }
 
 function sanitizeProviderText(value: string, apiKey: string): string {
@@ -358,6 +466,23 @@ function providerFailure(
   };
 }
 
+function outputTruncatedFailure(
+  run: number,
+  chunkIndex: number | null = null,
+): FailureDiagnostic {
+  return {
+    run,
+    chunkIndex,
+    reason: "OUTPUT_TRUNCATED",
+    cueIndex: null,
+    cueCount: null,
+    offendingEnd: null,
+    maxEnd: null,
+    endPastDurationCount: null,
+    providerError: null,
+  };
+}
+
 function formatFailures(failures: readonly FailureDiagnostic[]): string {
   if (failures.length === 0) return "-";
   return failures.map((failure) => {
@@ -449,6 +574,10 @@ async function callProvider(
   variant: Variant,
   audioBase64: string,
   apiKey: string,
+  recordUsage: (
+    variant: VariantId,
+    usage: GenerateContentResponseUsageMetadata | undefined,
+  ) => void,
 ): Promise<ProviderCallResult> {
   try {
     const abortSignal = AbortSignal.timeout(EXECUTOR_TIMING.geminiDeadlineMs);
@@ -465,6 +594,9 @@ async function callProvider(
         thinkingConfig: { thinkingLevel: variant.thinkingLevel },
         httpOptions: { timeout: EXECUTOR_TIMING.geminiDeadlineMs },
         abortSignal,
+        maxOutputTokens: variant.chunked
+          ? CHUNK_MAX_OUTPUT_TOKENS
+          : FULL_FILE_MAX_OUTPUT_TOKENS,
         ...(variant.responseSchema
           ? {
               responseMimeType: "application/json",
@@ -473,7 +605,14 @@ async function callProvider(
           : {}),
       },
     });
-    return { ok: true, raw: response.text ?? "" };
+    recordUsage(variant.id, response.usageMetadata);
+    return {
+      ok: true,
+      raw: response.text ?? "",
+      outputTruncated: response.candidates?.some(
+        ({ finishReason }) => finishReason === FinishReason.MAX_TOKENS,
+      ) ?? false,
+    };
   } catch (error) {
     return { ok: false, error: providerErrorFor(error, apiKey) };
   }
@@ -496,6 +635,10 @@ async function runWholeFixture(
   run: number,
   apiKey: string,
   outputDirectory: string | null,
+  recordUsage: (
+    variant: VariantId,
+    usage: GenerateContentResponseUsageMetadata | undefined,
+  ) => void,
 ): Promise<RunResult> {
   const started = performance.now();
   const provider = await callProvider(
@@ -504,6 +647,7 @@ async function runWholeFixture(
     variant,
     fixture.audioBase64,
     apiKey,
+    recordUsage,
   );
   const wallClockMs = Math.round(performance.now() - started);
   if (!provider.ok) {
@@ -511,6 +655,18 @@ async function runWholeFixture(
       passed: false,
       wallClockMs,
       failures: [providerFailure(run, provider.error)],
+    };
+  }
+  if (provider.outputTruncated) {
+    await writeRawFailure(
+      outputDirectory,
+      `${variant.id}-${fixture.name}-run-${run}.txt`,
+      provider.raw,
+    );
+    return {
+      passed: false,
+      wallClockMs,
+      failures: [outputTruncatedFailure(run)],
     };
   }
 
@@ -546,6 +702,10 @@ async function runChunkedFixture(
   run: number,
   apiKey: string,
   outputDirectory: string | null,
+  recordUsage: (
+    variant: VariantId,
+    usage: GenerateContentResponseUsageMetadata | undefined,
+  ) => void,
 ): Promise<RunResult> {
   const started = performance.now();
   const providerResults = await Promise.all(
@@ -555,6 +715,7 @@ async function runChunkedFixture(
       variant,
       audioBase64,
       apiKey,
+      recordUsage,
     )),
   );
   const wallClockMs = Math.round(performance.now() - started);
@@ -565,6 +726,16 @@ async function runChunkedFixture(
     if (!provider.ok) {
       failures.push(providerFailure(run, provider.error, chunkIndex));
       chunkResults.push(null);
+      continue;
+    }
+    if (provider.outputTruncated) {
+      failures.push(outputTruncatedFailure(run, chunkIndex));
+      chunkResults.push(null);
+      await writeRawFailure(
+        outputDirectory,
+        `${variant.id}-${fixture.name}-run-${run}-chunk-${chunkIndex + 1}.txt`,
+        provider.raw,
+      );
       continue;
     }
     try {
@@ -619,10 +790,32 @@ async function runVariant(
   run: number,
   apiKey: string,
   outputDirectory: string | null,
+  recordUsage: (
+    variant: VariantId,
+    usage: GenerateContentResponseUsageMetadata | undefined,
+  ) => void,
 ): Promise<RunResult> {
   return variant.chunked
-    ? runChunkedFixture(ai, model, variant, fixture, run, apiKey, outputDirectory)
-    : runWholeFixture(ai, model, variant, fixture, run, apiKey, outputDirectory);
+    ? runChunkedFixture(
+        ai,
+        model,
+        variant,
+        fixture,
+        run,
+        apiKey,
+        outputDirectory,
+        recordUsage,
+      )
+    : runWholeFixture(
+        ai,
+        model,
+        variant,
+        fixture,
+        run,
+        apiKey,
+        outputDirectory,
+        recordUsage,
+      );
 }
 
 async function runPreflight(
@@ -631,9 +824,22 @@ async function runPreflight(
   variant: Variant,
   fixture: PreparedFixture,
   apiKey: string,
+  recordUsage: (
+    variant: VariantId,
+    usage: GenerateContentResponseUsageMetadata | undefined,
+  ) => void,
 ): Promise<RunResult> {
   if (!variant.chunked) {
-    return runWholeFixture(ai, model, variant, fixture, 0, apiKey, null);
+    return runWholeFixture(
+      ai,
+      model,
+      variant,
+      fixture,
+      0,
+      apiKey,
+      null,
+      recordUsage,
+    );
   }
 
   const started = performance.now();
@@ -643,6 +849,7 @@ async function runPreflight(
     variant,
     fixture.chunks[0],
     apiKey,
+    recordUsage,
   );
   const wallClockMs = Math.round(performance.now() - started);
   if (!provider.ok) {
@@ -650,6 +857,13 @@ async function runPreflight(
       passed: false,
       wallClockMs,
       failures: [providerFailure(0, provider.error, 0)],
+    };
+  }
+  if (provider.outputTruncated) {
+    return {
+      passed: false,
+      wallClockMs,
+      failures: [outputTruncatedFailure(0, 0)],
     };
   }
   try {
@@ -696,17 +910,47 @@ describe.skipIf(process.env.RUN_TIMESTAMP_EXPERIMENT !== "1")(
       if (!apiKey) throw new Error("GEMINI_API_KEY is missing.");
 
       const variants = selectedVariants();
+      const fixtures = selectedFixtures();
+      const runsPerVariant = positiveIntegerSetting(
+        "EXPERIMENT_RUNS",
+        DEFAULT_RUNS_PER_VARIANT,
+      );
+      const maxCalls = positiveIntegerSetting(
+        "EXPERIMENT_MAX_CALLS",
+        DEFAULT_MAX_CALLS,
+      );
+      const maxTotalTokens = positiveIntegerSetting(
+        "EXPERIMENT_MAX_TOTAL_TOKENS",
+        DEFAULT_MAX_TOTAL_TOKENS,
+      );
+      const callsPlanned = plannedCallCount(
+        variants,
+        fixtures.length,
+        runsPerVariant,
+      );
       const model = selectGeminiModel(process.env.GEMINI_MODEL);
       const ai = new GoogleGenAI({ apiKey });
+      const tokenLedger = createTokenLedger();
+      const recordUsage = tokenLedger.record;
       const session = new Date().toISOString().replace(/[:.]/g, "-");
       const outputDirectory = path.resolve("scratch/out", session);
       await mkdir(outputDirectory, { recursive: true });
       const results: GroupResult[] = [];
+      const skippedVariants = new Set<VariantId>();
+      let tokenBudgetExceeded = false;
+      let allPreflightsFailedWithProviderError = false;
 
       console.info(`Timestamp experiment model: ${model}`);
       console.info(`Selected variants: ${variants.map(({ id }) => id).join(", ")}`);
-      console.info(`Runs: ${variants.length * FIXTURES.length * RUNS_PER_VARIANT} sequential variant runs`);
+      console.info(`Selected fixtures: ${fixtures.join(", ")}`);
+      console.info(`Runs per variant per fixture: ${runsPerVariant}`);
+      console.info(`Planned Gemini calls: ${callsPlanned} (hard maximum: ${maxCalls})`);
       console.info(`Output folder: ${path.relative(process.cwd(), outputDirectory)}`);
+      if (callsPlanned > maxCalls) {
+        throw new Error(
+          `Planned Gemini calls (${callsPlanned}) exceed EXPERIMENT_MAX_CALLS (${maxCalls}); no calls were made.`,
+        );
+      }
 
       const preflightFixture = await prepareFixture(PREFLIGHT_FIXTURE);
       const preflight = [];
@@ -717,12 +961,19 @@ describe.skipIf(process.env.RUN_TIMESTAMP_EXPERIMENT !== "1")(
           variant,
           preflightFixture,
           apiKey,
+          recordUsage,
         );
         preflight.push({ variant, result });
+        if (tokenLedger.grand.totalTokenCount > maxTotalTokens) {
+          tokenBudgetExceeded = true;
+          variants.forEach(({ id }) => skippedVariants.add(id));
+          break;
+        }
       }
       console.table(preflight.map(({ variant, result }) => ({
         variant: variant.id,
         result: result.passed ? "PASS" : "FAIL",
+        failureReason: result.failures.map(({ reason }) => reason).join(", ") || "-",
         providerError: result.failures
           .filter(({ providerError }) => providerError !== null)
           .map(({ chunkIndex, providerError }) => [
@@ -731,15 +982,17 @@ describe.skipIf(process.env.RUN_TIMESTAMP_EXPERIMENT !== "1")(
           ].join(","))
           .join("; ") || "-",
       })));
-      if (preflight.every(({ result }) =>
-        !result.passed &&
-        result.failures.some(({ providerError }) => providerError !== null)
-      )) {
-        throw new Error("Every selected variant failed provider preflight; full run aborted.");
-      }
+      allPreflightsFailedWithProviderError =
+        preflight.length === variants.length &&
+        preflight.every(({ result }) =>
+          !result.passed &&
+          result.failures.some(({ providerError }) => providerError !== null)
+        );
 
-      for (const variant of variants) {
-        for (const fixtureName of FIXTURES) {
+      fullRun:
+      for (const [variantIndex, variant] of variants.entries()) {
+        if (tokenBudgetExceeded || allPreflightsFailedWithProviderError) break;
+        for (const [fixtureIndex, fixtureName] of fixtures.entries()) {
           const fixture = await prepareFixture(fixtureName);
           const geminiTimes: number[] = [];
           const failures: FailureDiagnostic[] = [];
@@ -747,7 +1000,8 @@ describe.skipIf(process.env.RUN_TIMESTAMP_EXPERIMENT !== "1")(
           let passes = 0;
           let alignmentWritten = false;
 
-          for (let run = 1; run <= RUNS_PER_VARIANT; run += 1) {
+          let stopAfterGroup = false;
+          for (let run = 1; run <= runsPerVariant; run += 1) {
             const result = await runVariant(
               ai,
               model,
@@ -756,6 +1010,7 @@ describe.skipIf(process.env.RUN_TIMESTAMP_EXPERIMENT !== "1")(
               run,
               apiKey,
               outputDirectory,
+              recordUsage,
             );
             geminiTimes.push(result.wallClockMs);
             failures.push(...result.failures);
@@ -771,6 +1026,17 @@ describe.skipIf(process.env.RUN_TIMESTAMP_EXPERIMENT !== "1")(
                 alignmentWritten = true;
               }
             }
+            if (tokenLedger.grand.totalTokenCount > maxTotalTokens) {
+              tokenBudgetExceeded = true;
+              if (run < runsPerVariant || fixtureIndex < fixtures.length - 1) {
+                skippedVariants.add(variant.id);
+              }
+              variants.slice(variantIndex + 1).forEach(({ id }) => {
+                skippedVariants.add(id);
+              });
+              stopAfterGroup = true;
+              break;
+            }
           }
 
           results.push({
@@ -781,13 +1047,14 @@ describe.skipIf(process.env.RUN_TIMESTAMP_EXPERIMENT !== "1")(
             failures,
             runs,
           });
+          if (stopAfterGroup) break fullRun;
         }
       }
 
       console.table(results.map((result) => ({
         variant: result.variant,
         fixture: result.fixture,
-        passes: `${result.passes}/${RUNS_PER_VARIANT}`,
+        passes: `${result.passes}/${runsPerVariant}`,
         medianGeminiMs: median(result.geminiTimes),
         failureDiagnostics: formatFailures(result.failures),
       })));
@@ -802,6 +1069,18 @@ describe.skipIf(process.env.RUN_TIMESTAMP_EXPERIMENT !== "1")(
         }))));
       }
       console.info(`Raw failing responses and alignment cues: ${path.relative(process.cwd(), outputDirectory)}`);
+      if (tokenBudgetExceeded) {
+        console.info(
+          `Token budget exceeded: ${tokenLedger.grand.totalTokenCount} > ${maxTotalTokens}. ` +
+          `Skipped variants: ${[...skippedVariants].join(", ") || "none (budget crossed after the final planned call)"}.`,
+        );
+      }
+      console.info("Token usage totals (preflight and full run):");
+      console.table(tokenLedger.rows(variants));
+
+      if (allPreflightsFailedWithProviderError) {
+        throw new Error("Every selected variant failed provider preflight; full run aborted.");
+      }
     }, 3_600_000);
   },
 );
