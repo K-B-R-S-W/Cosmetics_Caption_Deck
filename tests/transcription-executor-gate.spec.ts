@@ -1,5 +1,11 @@
-import { expect, test, type APIResponse } from "@playwright/test";
+import {
+  expect,
+  test,
+  type APIRequestContext,
+  type APIResponse,
+} from "@playwright/test";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { execFileSync } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -16,7 +22,10 @@ const FIXTURES = [1, 2, 3, 4, 5].map(
   (number) => `fixture_4min_${number}.wav`,
 );
 const ACTIVE_STATUSES = ["reserved", "uploading", "queued", "processing"];
+const TERMINAL_STATUSES = new Set(["completed", "failed", "timed_out", "expired"]);
 const BUCKET = "transcription-audio";
+const JOB_POLL_INTERVAL_MS = 5_000;
+const JOB_POLL_TIMEOUT_MS = 240_000;
 
 type FailedStep = "reserve" | "sign" | "upload" | "finalize" | "parse";
 
@@ -41,6 +50,9 @@ type RunReport = {
   errorCode: string | null;
   failedStep: FailedStep | null;
   errorName: string | null;
+  jobFinalStatus: string | null;
+  jobErrorCode: string | null;
+  jobCleanupPending: boolean | null;
   stage: string | null;
   upstreamStatus: number | null;
   reason: string | null;
@@ -116,6 +128,63 @@ function safeErrorName(error: unknown): string {
   } catch {
     return "UnknownError";
   }
+}
+
+function currentGitCommitSha(): string {
+  try {
+    const sha = execFileSync("git", ["rev-parse", "HEAD"], {
+      encoding: "utf8",
+    }).trim();
+    return /^[0-9a-f]{40}$/i.test(sha) ? sha : "PENDING";
+  } catch {
+    return "PENDING";
+  }
+}
+
+async function pollJobUntilTerminal(
+  request: APIRequestContext,
+  jobId: string,
+): Promise<{
+  jobFinalStatus: string | null;
+  jobErrorCode: string | null;
+  jobCleanupPending: boolean | null;
+}> {
+  const deadline = Date.now() + JOB_POLL_TIMEOUT_MS;
+  let jobFinalStatus: string | null = null;
+  let jobErrorCode: string | null = null;
+  let jobCleanupPending: boolean | null = null;
+
+  while (true) {
+    const requestBudgetMs = deadline - Date.now();
+    if (requestBudgetMs <= 0) break;
+    try {
+      const response = await request.get(`/api/transcription/jobs/${jobId}`, {
+        timeout: Math.min(30_000, requestBudgetMs),
+      });
+      if (response.status() === 200) {
+        const body = parseRecord(await responseText(response));
+        const job = body.job && typeof body.job === "object"
+          ? body.job as Record<string, unknown>
+          : {};
+        jobFinalStatus = stringOrNull(job.status);
+        jobErrorCode = stringOrNull(job.error_code);
+        jobCleanupPending = typeof job.cleanup_pending === "boolean"
+          ? job.cleanup_pending
+          : null;
+        if (jobFinalStatus && TERMINAL_STATUSES.has(jobFinalStatus)) break;
+      }
+    } catch {
+      // A transient status-request failure must not make cleanup race the worker.
+    }
+
+    const remainingMs = deadline - Date.now();
+    if (remainingMs <= 0) break;
+    await new Promise((resolve) => {
+      setTimeout(resolve, Math.min(JOB_POLL_INTERVAL_MS, remainingMs));
+    });
+  }
+
+  return { jobFinalStatus, jobErrorCode, jobCleanupPending };
 }
 
 function percentile(values: number[], fraction: number): number | null {
@@ -229,7 +298,7 @@ test("five authenticated production executor runs meet the deployed gate", async
   let endingCapacity: number | null = null;
   let cleanupPendingJobs: number | null = null;
   let remainingOwnedObjects: number | null = null;
-  let deployedCommitSha = "PENDING";
+  const deployedCommitSha = currentGitCommitSha();
 
   try {
     const previewUrl = requireVariable("PREVIEW_URL");
@@ -324,6 +393,9 @@ test("five authenticated production executor runs meet the deployed gate", async
         errorCode: null,
         failedStep: null,
         errorName: null,
+        jobFinalStatus: null,
+        jobErrorCode: null,
+        jobCleanupPending: null,
         stage: null,
         upstreamStatus: null,
         reason: null,
@@ -340,6 +412,7 @@ test("five authenticated production executor runs meet the deployed gate", async
       runs.push(report);
 
       let failedStep: FailedStep = "reserve";
+      let jobId: string | null = null;
       try {
         const fixturePath = path.resolve("tests/fixtures", fixture);
         const audio = await fs.readFile(fixturePath);
@@ -361,7 +434,7 @@ test("five authenticated production executor runs meet the deployed gate", async
         }
         failedStep = "sign";
         const reservationBody = parseRecord(await responseText(reservation));
-        const jobId = stringOrNull(reservationBody.jobId);
+        jobId = stringOrNull(reservationBody.jobId);
         const objectPath = stringOrNull(reservationBody.objectPath);
         const uploadToken = stringOrNull(reservationBody.uploadToken);
         if (!jobId || !objectPath || !uploadToken) {
@@ -435,10 +508,12 @@ test("five authenticated production executor runs meet the deployed gate", async
         );
         report.edgeRegion = regions.edgeRegion;
         report.functionRegion = regions.functionRegion;
-        deployedCommitSha = finalized.headers()["x-vercel-git-commit-sha"]
-          ?? deployedCommitSha;
 
         if (finalized.status() !== 200 || report.terminalStatus !== "completed") {
+          const polled = await pollJobUntilTerminal(page.request, jobId);
+          report.jobFinalStatus = polled.jobFinalStatus;
+          report.jobErrorCode = polled.jobErrorCode;
+          report.jobCleanupPending = polled.jobCleanupPending;
           try {
             await markActiveJobsFailed(admin, userId);
           } catch {
@@ -450,6 +525,12 @@ test("five authenticated production executor runs meet the deployed gate", async
         report.failedStep = failedStep;
         report.errorName = safeErrorName(error);
         if (admin && userId) {
+          if (jobId) {
+            const polled = await pollJobUntilTerminal(page.request, jobId);
+            report.jobFinalStatus = polled.jobFinalStatus;
+            report.jobErrorCode = polled.jobErrorCode;
+            report.jobCleanupPending = polled.jobCleanupPending;
+          }
           try {
             await markActiveJobsFailed(admin, userId);
           } catch {
