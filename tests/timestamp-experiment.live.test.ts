@@ -3,11 +3,12 @@
  *
  * PowerShell:
  *   $env:RUN_TIMESTAMP_EXPERIMENT='1'
+ *   $env:EXPERIMENT_VARIANTS='V2,V3,V5' # optional; defaults to all variants
  *   npx vitest run tests/timestamp-experiment.live.test.ts --reporter=verbose
  *
  * The harness loads GEMINI_API_KEY from the process, falling back to
- * .env.local without ever printing it. Raw failed responses are written only
- * below scratch/out/, which is git-ignored.
+ * .env.local without ever printing it. Raw failed responses and the first
+ * passing V1/V5 cues are written only below scratch/out/, which is git-ignored.
  */
 
 import { Buffer } from "node:buffer";
@@ -26,6 +27,7 @@ import {
   TranscriptionValidationError,
   validateCaptionResult,
   validatePcmWav,
+  type ValidatedCaptionResult,
 } from "../lib/transcription/captionResult";
 import { TRANSCRIPTION_PROMPT } from "../lib/transcription/executor";
 import { EXECUTOR_TIMING } from "../lib/transcription/executorTiming";
@@ -33,6 +35,11 @@ import { selectGeminiModel } from "../lib/transcription/geminiModel";
 
 const RUNS_PER_VARIANT = 5;
 const FIXTURES = [2, 3, 4].map((number) => `fixture_4min_${number}.wav`);
+const PREFLIGHT_FIXTURE = "fixture_4min_3.wav";
+const CHUNK_SECONDS = 60;
+const CHUNK_COUNT = 4;
+const SAMPLE_RATE = 16_000;
+const BYTES_PER_SAMPLE = 2;
 
 const EXACT_DURATION_PROMPT =
   `${TRANSCRIPTION_PROMPT} The audio is exactly 240 seconds long. No timestamp may exceed 240 seconds.`;
@@ -40,6 +47,8 @@ const MMSS_PROMPT = EXACT_DURATION_PROMPT.replace(
   'Return ONLY a JSON array [{"start":0.0,"end":2.5,"text":"..."}] in seconds,',
   'Return ONLY a JSON array [{"start":"00:00.0","end":"00:02.5","text":"..."}] with start and end as "MM:SS" strings,',
 );
+const CHUNK_DURATION_PROMPT =
+  `${TRANSCRIPTION_PROMPT} The audio is exactly 60 seconds long. No timestamp may exceed 60 seconds.`;
 
 function captionSchema(timestampType: Type): Schema {
   return {
@@ -57,12 +66,15 @@ function captionSchema(timestampType: Type): Schema {
   };
 }
 
+type VariantId = "V0" | "V1" | "V2" | "V3" | "V4" | "V5";
+
 type Variant = Readonly<{
-  id: "V0" | "V1" | "V2" | "V3" | "V4";
+  id: VariantId;
   prompt: string;
   thinkingLevel: ThinkingLevel;
   responseSchema?: Schema;
   convertMmSs?: boolean;
+  chunked?: boolean;
 }>;
 
 const VARIANTS: readonly Variant[] = [
@@ -96,25 +108,63 @@ const VARIANTS: readonly Variant[] = [
     responseSchema: captionSchema(Type.STRING),
     convertMmSs: true,
   },
+  {
+    id: "V5",
+    prompt: CHUNK_DURATION_PROMPT,
+    thinkingLevel: ThinkingLevel.LOW,
+    chunked: true,
+  },
 ];
+
+type ProviderErrorDiagnostic = Readonly<{
+  httpStatus: number | null;
+  status: string | null;
+  message: string;
+}>;
 
 type FailureDiagnostic = Readonly<{
   run: number;
+  chunkIndex: number | null;
   reason: string;
   cueIndex: number | null;
   cueCount: number | null;
   offendingEnd: number | null;
   maxEnd: number | null;
   endPastDurationCount: number | null;
+  providerError: ProviderErrorDiagnostic | null;
+}>;
+
+type RunResult = Readonly<{
+  passed: boolean;
+  wallClockMs: number;
+  failures: readonly FailureDiagnostic[];
+  result?: ValidatedCaptionResult;
 }>;
 
 type GroupResult = Readonly<{
-  variant: Variant["id"];
+  variant: VariantId;
   fixture: string;
   passes: number;
   geminiTimes: readonly number[];
   failures: readonly FailureDiagnostic[];
+  runs: readonly Readonly<{
+    run: number;
+    wallClockMs: number;
+    failures: readonly FailureDiagnostic[];
+  }>[];
 }>;
+
+type PreparedFixture = Readonly<{
+  name: string;
+  durationSeconds: number;
+  audioBase64: string;
+  chunks: readonly string[];
+}>;
+
+type ProviderCallResult = Readonly<
+  | { ok: true; raw: string }
+  | { ok: false; error: ProviderErrorDiagnostic }
+>;
 
 function loadLocalEnvironment(): void {
   if (process.env.GEMINI_API_KEY) return;
@@ -123,6 +173,100 @@ function loadLocalEnvironment(): void {
   } catch {
     // The explicit missing-key error below is intentionally content-free.
   }
+}
+
+function selectedVariants(): readonly Variant[] {
+  const configured = process.env.EXPERIMENT_VARIANTS?.trim();
+  if (!configured) return VARIANTS;
+
+  const requested = new Set(
+    configured.split(",").map((value) => value.trim().toUpperCase()).filter(Boolean),
+  );
+  const unknown = [...requested].filter(
+    (id) => !VARIANTS.some((variant) => variant.id === id),
+  );
+  if (unknown.length > 0 || requested.size === 0) {
+    throw new Error(
+      `EXPERIMENT_VARIANTS must contain only ${VARIANTS.map(({ id }) => id).join(", ")}.`,
+    );
+  }
+  return VARIANTS.filter(({ id }) => requested.has(id));
+}
+
+function sanitizeProviderText(value: string, apiKey: string): string {
+  return value
+    .split(apiKey).join("[REDACTED]")
+    .replace(/AIza[0-9A-Za-z_-]{20,}/g, "[REDACTED]");
+}
+
+function sanitizeProviderMessage(value: string, apiKey: string): string {
+  const sanitized = sanitizeProviderText(value, apiKey);
+  if (
+    /inlineData|audio\/wav|"contents"|"parts"/i.test(sanitized) ||
+    sanitized.includes(TRANSCRIPTION_PROMPT)
+  ) {
+    return "[REDACTED_REQUEST_BODY]";
+  }
+  return sanitized
+    .replace(/[A-Za-z0-9+/]{80,}={0,2}/g, "[REDACTED_DATA]")
+    .slice(0, 200);
+}
+
+function asHttpStatus(value: unknown): number | null {
+  const numeric = typeof value === "string" && /^\d{3}$/.test(value)
+    ? Number(value)
+    : value;
+  return typeof numeric === "number" &&
+      Number.isInteger(numeric) && numeric >= 100 && numeric <= 599
+    ? numeric
+    : null;
+}
+
+function providerErrorFor(error: unknown, apiKey: string): ProviderErrorDiagnostic {
+  const record = error && typeof error === "object"
+    ? error as Record<string, unknown>
+    : null;
+  const rawMessage = error instanceof Error
+    ? error.message
+    : typeof record?.message === "string"
+      ? record.message
+      : typeof error === "string"
+        ? error
+        : "Provider request failed";
+  let responseStatus: unknown;
+  let responseCode: unknown;
+  try {
+    const parsed = JSON.parse(rawMessage) as {
+      error?: { code?: unknown; status?: unknown };
+    };
+    responseStatus = parsed.error?.status;
+    responseCode = parsed.error?.code;
+  } catch {
+    // Non-JSON provider messages have no nested status string.
+  }
+  const httpStatus = asHttpStatus(record?.status ?? record?.code ?? responseCode);
+  const streamedStatus = /^got status:\s*([A-Z][A-Z0-9_]+)\./.exec(rawMessage)?.[1];
+  const rawStatus = typeof record?.status === "string"
+    ? record.status
+    : typeof record?.statusText === "string"
+      ? record.statusText
+      : typeof responseStatus === "string"
+        ? responseStatus
+        : streamedStatus ?? null;
+
+  return {
+    httpStatus,
+    status: rawStatus === null ? null : sanitizeProviderText(rawStatus, apiKey),
+    message: sanitizeProviderMessage(rawMessage, apiKey),
+  };
+}
+
+function formatProviderError(error: ProviderErrorDiagnostic): string {
+  return [
+    `httpStatus=${error.httpStatus ?? "-"}`,
+    `status=${error.status ?? "-"}`,
+    `message=${error.message}`,
+  ].join(",");
 }
 
 function parseMmSs(value: unknown): unknown {
@@ -168,40 +312,379 @@ function nullableNumber(value: number | undefined): number | null {
 function diagnosticFor(
   run: number,
   error: unknown,
+  chunkIndex: number | null = null,
 ): FailureDiagnostic {
   if (!(error instanceof TranscriptionValidationError)) {
     return {
       run,
+      chunkIndex,
       reason: "VALIDATION_EXCEPTION",
       cueIndex: null,
       cueCount: null,
       offendingEnd: null,
       maxEnd: null,
       endPastDurationCount: null,
+      providerError: null,
     };
   }
   return {
     run,
+    chunkIndex,
     reason: error.reason ?? error.code,
     cueIndex: nullableNumber(error.cueIndex),
     cueCount: nullableNumber(error.cueCount),
     offendingEnd: nullableNumber(error.offendingEnd),
     maxEnd: nullableNumber(error.maxEnd),
     endPastDurationCount: nullableNumber(error.endPastDurationCount),
+    providerError: null,
+  };
+}
+
+function providerFailure(
+  run: number,
+  error: ProviderErrorDiagnostic,
+  chunkIndex: number | null = null,
+): FailureDiagnostic {
+  return {
+    run,
+    chunkIndex,
+    reason: "PROVIDER_ERROR",
+    cueIndex: null,
+    cueCount: null,
+    offendingEnd: null,
+    maxEnd: null,
+    endPastDurationCount: null,
+    providerError: error,
   };
 }
 
 function formatFailures(failures: readonly FailureDiagnostic[]): string {
   if (failures.length === 0) return "-";
-  return failures.map((failure) => [
-    `run=${failure.run}`,
-    `reason=${failure.reason}`,
-    `cueIndex=${failure.cueIndex ?? "-"}`,
-    `cueCount=${failure.cueCount ?? "-"}`,
-    `offendingEnd=${failure.offendingEnd ?? "-"}`,
-    `maxEnd=${failure.maxEnd ?? "-"}`,
-    `endPastDurationCount=${failure.endPastDurationCount ?? "-"}`,
-  ].join(",")).join("; ");
+  return failures.map((failure) => {
+    const location = [
+      `run=${failure.run}`,
+      ...(failure.chunkIndex === null ? [] : [`chunk=${failure.chunkIndex + 1}`]),
+    ];
+    if (failure.providerError) {
+      return [...location, formatProviderError(failure.providerError)].join(",");
+    }
+    return [
+      ...location,
+      `reason=${failure.reason}`,
+      `cueIndex=${failure.cueIndex ?? "-"}`,
+      `cueCount=${failure.cueCount ?? "-"}`,
+      `offendingEnd=${failure.offendingEnd ?? "-"}`,
+      `maxEnd=${failure.maxEnd ?? "-"}`,
+      `endPastDurationCount=${failure.endPastDurationCount ?? "-"}`,
+    ].join(",");
+  }).join("; ");
+}
+
+function findPcmData(bytes: Uint8Array): Uint8Array {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let offset = 12;
+  while (offset + 8 <= bytes.byteLength) {
+    const chunkId = String.fromCharCode(...bytes.subarray(offset, offset + 4));
+    const chunkLength = view.getUint32(offset + 4, true);
+    const dataOffset = offset + 8;
+    if (dataOffset + chunkLength > bytes.byteLength) break;
+    if (chunkId === "data") return bytes.slice(dataOffset, dataOffset + chunkLength);
+    offset = dataOffset + chunkLength + (chunkLength % 2);
+  }
+  throw new Error("Fixture has no readable PCM data chunk.");
+}
+
+function buildPcmWav(pcm: Uint8Array): Uint8Array {
+  const wav = new Uint8Array(44 + pcm.byteLength);
+  const view = new DataView(wav.buffer);
+  const ascii = (offset: number, value: string): void => {
+    for (let index = 0; index < value.length; index += 1) {
+      wav[offset + index] = value.charCodeAt(index);
+    }
+  };
+  ascii(0, "RIFF");
+  view.setUint32(4, 36 + pcm.byteLength, true);
+  ascii(8, "WAVE");
+  ascii(12, "fmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, SAMPLE_RATE, true);
+  view.setUint32(28, SAMPLE_RATE * BYTES_PER_SAMPLE, true);
+  view.setUint16(32, BYTES_PER_SAMPLE, true);
+  view.setUint16(34, 16, true);
+  ascii(36, "data");
+  view.setUint32(40, pcm.byteLength, true);
+  wav.set(pcm, 44);
+  return wav;
+}
+
+function splitIntoMinuteWavs(bytes: Uint8Array): readonly Uint8Array[] {
+  const pcm = findPcmData(bytes);
+  const chunkBytes = CHUNK_SECONDS * SAMPLE_RATE * BYTES_PER_SAMPLE;
+  if (pcm.byteLength !== chunkBytes * CHUNK_COUNT) {
+    throw new Error("V5 requires an exact 240-second PCM fixture.");
+  }
+  return Array.from({ length: CHUNK_COUNT }, (_, index) => {
+    const start = index * chunkBytes;
+    return buildPcmWav(pcm.slice(start, start + chunkBytes));
+  });
+}
+
+async function prepareFixture(name: string): Promise<PreparedFixture> {
+  const file = await readFile(path.resolve("tests/fixtures", name));
+  const wavBuffer = Uint8Array.from(file).buffer;
+  const wav = validatePcmWav(wavBuffer, file.byteLength);
+  return {
+    name,
+    durationSeconds: wav.durationSeconds,
+    audioBase64: Buffer.from(wav.bytes).toString("base64"),
+    chunks: splitIntoMinuteWavs(wav.bytes).map((chunk) => Buffer.from(chunk).toString("base64")),
+  };
+}
+
+async function callProvider(
+  ai: GoogleGenAI,
+  model: string,
+  variant: Variant,
+  audioBase64: string,
+  apiKey: string,
+): Promise<ProviderCallResult> {
+  try {
+    const abortSignal = AbortSignal.timeout(EXECUTOR_TIMING.geminiDeadlineMs);
+    const response = await ai.models.generateContent({
+      model,
+      contents: [{
+        role: "user",
+        parts: [
+          { text: variant.prompt },
+          { inlineData: { mimeType: "audio/wav", data: audioBase64 } },
+        ],
+      }],
+      config: {
+        thinkingConfig: { thinkingLevel: variant.thinkingLevel },
+        httpOptions: { timeout: EXECUTOR_TIMING.geminiDeadlineMs },
+        abortSignal,
+        ...(variant.responseSchema
+          ? {
+              responseMimeType: "application/json",
+              responseSchema: variant.responseSchema,
+            }
+          : {}),
+      },
+    });
+    return { ok: true, raw: response.text ?? "" };
+  } catch (error) {
+    return { ok: false, error: providerErrorFor(error, apiKey) };
+  }
+}
+
+async function writeRawFailure(
+  outputDirectory: string | null,
+  filename: string,
+  raw: string,
+): Promise<void> {
+  if (!outputDirectory) return;
+  await writeFile(path.join(outputDirectory, filename), raw, "utf8");
+}
+
+async function runWholeFixture(
+  ai: GoogleGenAI,
+  model: string,
+  variant: Variant,
+  fixture: PreparedFixture,
+  run: number,
+  apiKey: string,
+  outputDirectory: string | null,
+): Promise<RunResult> {
+  const started = performance.now();
+  const provider = await callProvider(
+    ai,
+    model,
+    variant,
+    fixture.audioBase64,
+    apiKey,
+  );
+  const wallClockMs = Math.round(performance.now() - started);
+  if (!provider.ok) {
+    return {
+      passed: false,
+      wallClockMs,
+      failures: [providerFailure(run, provider.error)],
+    };
+  }
+
+  const validationInput = variant.convertMmSs
+    ? convertMmSsCues(provider.raw)
+    : provider.raw;
+  try {
+    return {
+      passed: true,
+      wallClockMs,
+      failures: [],
+      result: validateCaptionResult(validationInput, fixture.durationSeconds),
+    };
+  } catch (error) {
+    await writeRawFailure(
+      outputDirectory,
+      `${variant.id}-${fixture.name}-run-${run}.txt`,
+      provider.raw,
+    );
+    return {
+      passed: false,
+      wallClockMs,
+      failures: [diagnosticFor(run, error)],
+    };
+  }
+}
+
+async function runChunkedFixture(
+  ai: GoogleGenAI,
+  model: string,
+  variant: Variant,
+  fixture: PreparedFixture,
+  run: number,
+  apiKey: string,
+  outputDirectory: string | null,
+): Promise<RunResult> {
+  const started = performance.now();
+  const providerResults = await Promise.all(
+    fixture.chunks.map((audioBase64) => callProvider(
+      ai,
+      model,
+      variant,
+      audioBase64,
+      apiKey,
+    )),
+  );
+  const wallClockMs = Math.round(performance.now() - started);
+  const failures: FailureDiagnostic[] = [];
+  const chunkResults: Array<ValidatedCaptionResult | null> = [];
+
+  for (const [chunkIndex, provider] of providerResults.entries()) {
+    if (!provider.ok) {
+      failures.push(providerFailure(run, provider.error, chunkIndex));
+      chunkResults.push(null);
+      continue;
+    }
+    try {
+      chunkResults.push(validateCaptionResult(provider.raw, CHUNK_SECONDS));
+    } catch (error) {
+      failures.push(diagnosticFor(run, error, chunkIndex));
+      chunkResults.push(null);
+      await writeRawFailure(
+        outputDirectory,
+        `${variant.id}-${fixture.name}-run-${run}-chunk-${chunkIndex + 1}.txt`,
+        provider.raw,
+      );
+    }
+  }
+
+  if (failures.length > 0) return { passed: false, wallClockMs, failures };
+
+  const mergedCues = chunkResults.flatMap((chunk, chunkIndex) =>
+    (chunk?.captions ?? []).map((cue) => ({
+      start: cue.s + chunkIndex * CHUNK_SECONDS,
+      end: cue.e + chunkIndex * CHUNK_SECONDS,
+      text: cue.t,
+    })),
+  );
+  const mergedRaw = JSON.stringify(mergedCues);
+  try {
+    return {
+      passed: true,
+      wallClockMs,
+      failures: [],
+      result: validateCaptionResult(mergedRaw, fixture.durationSeconds),
+    };
+  } catch (error) {
+    await writeRawFailure(
+      outputDirectory,
+      `${variant.id}-${fixture.name}-run-${run}-merged.txt`,
+      mergedRaw,
+    );
+    return {
+      passed: false,
+      wallClockMs,
+      failures: [diagnosticFor(run, error)],
+    };
+  }
+}
+
+async function runVariant(
+  ai: GoogleGenAI,
+  model: string,
+  variant: Variant,
+  fixture: PreparedFixture,
+  run: number,
+  apiKey: string,
+  outputDirectory: string | null,
+): Promise<RunResult> {
+  return variant.chunked
+    ? runChunkedFixture(ai, model, variant, fixture, run, apiKey, outputDirectory)
+    : runWholeFixture(ai, model, variant, fixture, run, apiKey, outputDirectory);
+}
+
+async function runPreflight(
+  ai: GoogleGenAI,
+  model: string,
+  variant: Variant,
+  fixture: PreparedFixture,
+  apiKey: string,
+): Promise<RunResult> {
+  if (!variant.chunked) {
+    return runWholeFixture(ai, model, variant, fixture, 0, apiKey, null);
+  }
+
+  const started = performance.now();
+  const provider = await callProvider(
+    ai,
+    model,
+    variant,
+    fixture.chunks[0],
+    apiKey,
+  );
+  const wallClockMs = Math.round(performance.now() - started);
+  if (!provider.ok) {
+    return {
+      passed: false,
+      wallClockMs,
+      failures: [providerFailure(0, provider.error, 0)],
+    };
+  }
+  try {
+    return {
+      passed: true,
+      wallClockMs,
+      failures: [],
+      result: validateCaptionResult(provider.raw, CHUNK_SECONDS),
+    };
+  } catch (error) {
+    return {
+      passed: false,
+      wallClockMs,
+      failures: [diagnosticFor(0, error, 0)],
+    };
+  }
+}
+
+async function writeAlignmentCues(
+  outputDirectory: string,
+  variant: Variant,
+  fixture: PreparedFixture,
+  result: ValidatedCaptionResult,
+): Promise<void> {
+  const cues = result.captions.map((cue, index) => ({
+    index: index + 1,
+    start: cue.s,
+    end: cue.e,
+    text: cue.t,
+  }));
+  await writeFile(
+    path.join(outputDirectory, `${variant.id}-${fixture.name}-first-pass-cues.json`),
+    `${JSON.stringify(cues, null, 2)}\n`,
+    "utf8",
+  );
 }
 
 describe.skipIf(process.env.RUN_TIMESTAMP_EXPERIMENT !== "1")(
@@ -212,6 +695,7 @@ describe.skipIf(process.env.RUN_TIMESTAMP_EXPERIMENT !== "1")(
       const apiKey = process.env.GEMINI_API_KEY;
       if (!apiKey) throw new Error("GEMINI_API_KEY is missing.");
 
+      const variants = selectedVariants();
       const model = selectGeminiModel(process.env.GEMINI_MODEL);
       const ai = new GoogleGenAI({ apiKey });
       const session = new Date().toISOString().replace(/[:.]/g, "-");
@@ -220,78 +704,83 @@ describe.skipIf(process.env.RUN_TIMESTAMP_EXPERIMENT !== "1")(
       const results: GroupResult[] = [];
 
       console.info(`Timestamp experiment model: ${model}`);
-      console.info(`Runs: ${VARIANTS.length * FIXTURES.length * RUNS_PER_VARIANT} sequential calls`);
+      console.info(`Selected variants: ${variants.map(({ id }) => id).join(", ")}`);
+      console.info(`Runs: ${variants.length * FIXTURES.length * RUNS_PER_VARIANT} sequential variant runs`);
+      console.info(`Output folder: ${path.relative(process.cwd(), outputDirectory)}`);
 
-      for (const variant of VARIANTS) {
-        for (const fixture of FIXTURES) {
-          const fixturePath = path.resolve("tests/fixtures", fixture);
-          const file = await readFile(fixturePath);
-          const wavBuffer = Uint8Array.from(file).buffer;
-          const wav = validatePcmWav(wavBuffer, file.byteLength);
-          const audioBase64 = Buffer.from(wav.bytes).toString("base64");
+      const preflightFixture = await prepareFixture(PREFLIGHT_FIXTURE);
+      const preflight = [];
+      for (const variant of variants) {
+        const result = await runPreflight(
+          ai,
+          model,
+          variant,
+          preflightFixture,
+          apiKey,
+        );
+        preflight.push({ variant, result });
+      }
+      console.table(preflight.map(({ variant, result }) => ({
+        variant: variant.id,
+        result: result.passed ? "PASS" : "FAIL",
+        providerError: result.failures
+          .filter(({ providerError }) => providerError !== null)
+          .map(({ chunkIndex, providerError }) => [
+            `chunk=${chunkIndex === null ? "-" : chunkIndex + 1}`,
+            formatProviderError(providerError as ProviderErrorDiagnostic),
+          ].join(","))
+          .join("; ") || "-",
+      })));
+      if (preflight.every(({ result }) =>
+        !result.passed &&
+        result.failures.some(({ providerError }) => providerError !== null)
+      )) {
+        throw new Error("Every selected variant failed provider preflight; full run aborted.");
+      }
+
+      for (const variant of variants) {
+        for (const fixtureName of FIXTURES) {
+          const fixture = await prepareFixture(fixtureName);
           const geminiTimes: number[] = [];
           const failures: FailureDiagnostic[] = [];
+          const runs: GroupResult["runs"][number][] = [];
           let passes = 0;
+          let alignmentWritten = false;
 
           for (let run = 1; run <= RUNS_PER_VARIANT; run += 1) {
-            const started = performance.now();
-            let raw: string;
-            try {
-              const abortSignal = AbortSignal.timeout(EXECUTOR_TIMING.geminiDeadlineMs);
-              const response = await ai.models.generateContent({
-                model,
-                contents: [{
-                  role: "user",
-                  parts: [
-                    { text: variant.prompt },
-                    { inlineData: { mimeType: "audio/wav", data: audioBase64 } },
-                  ],
-                }],
-                config: {
-                  thinkingConfig: { thinkingLevel: variant.thinkingLevel },
-                  httpOptions: { timeout: EXECUTOR_TIMING.geminiDeadlineMs },
-                  abortSignal,
-                  ...(variant.responseSchema
-                    ? {
-                        responseMimeType: "application/json",
-                        responseSchema: variant.responseSchema,
-                      }
-                    : {}),
-                },
-              });
-              raw = response.text ?? "";
-              geminiTimes.push(Math.round(performance.now() - started));
-            } catch {
-              geminiTimes.push(Math.round(performance.now() - started));
-              failures.push({
-                run,
-                reason: "PROVIDER_ERROR",
-                cueIndex: null,
-                cueCount: null,
-                offendingEnd: null,
-                maxEnd: null,
-                endPastDurationCount: null,
-              });
-              continue;
-            }
-
-            const validationInput = variant.convertMmSs
-              ? convertMmSsCues(raw)
-              : raw;
-            try {
-              validateCaptionResult(validationInput, wav.durationSeconds);
+            const result = await runVariant(
+              ai,
+              model,
+              variant,
+              fixture,
+              run,
+              apiKey,
+              outputDirectory,
+            );
+            geminiTimes.push(result.wallClockMs);
+            failures.push(...result.failures);
+            runs.push({ run, wallClockMs: result.wallClockMs, failures: result.failures });
+            if (result.passed) {
               passes += 1;
-            } catch (error) {
-              failures.push(diagnosticFor(run, error));
-              await writeFile(
-                path.join(outputDirectory, `${variant.id}-${fixture}-run-${run}.txt`),
-                raw,
-                "utf8",
-              );
+              if (
+                !alignmentWritten &&
+                (variant.id === "V1" || variant.id === "V5") &&
+                result.result
+              ) {
+                await writeAlignmentCues(outputDirectory, variant, fixture, result.result);
+                alignmentWritten = true;
+              }
             }
           }
 
-          results.push({ variant: variant.id, fixture, passes, geminiTimes, failures });
+          results.push({
+            variant: variant.id,
+            fixture: fixture.name,
+            passes,
+            geminiTimes,
+            failures,
+            runs,
+          });
         }
       }
 
@@ -302,7 +791,17 @@ describe.skipIf(process.env.RUN_TIMESTAMP_EXPERIMENT !== "1")(
         medianGeminiMs: median(result.geminiTimes),
         failureDiagnostics: formatFailures(result.failures),
       })));
-      console.info(`Raw failing responses: ${path.relative(process.cwd(), outputDirectory)}`);
+      const chunkedResults = results.filter(({ variant }) => variant === "V5");
+      if (chunkedResults.length > 0) {
+        console.table(chunkedResults.flatMap((result) => result.runs.map((run) => ({
+          variant: result.variant,
+          fixture: result.fixture,
+          run: run.run,
+          wallClockMs: run.wallClockMs,
+          perChunkFailureDiagnostics: formatFailures(run.failures),
+        }))));
+      }
+      console.info(`Raw failing responses and alignment cues: ${path.relative(process.cwd(), outputDirectory)}`);
     }, 3_600_000);
   },
 );
