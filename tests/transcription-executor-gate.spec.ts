@@ -26,6 +26,7 @@ const TERMINAL_STATUSES = new Set(["completed", "failed", "timed_out", "expired"
 const BUCKET = "transcription-audio";
 const JOB_POLL_INTERVAL_MS = 5_000;
 const JOB_POLL_TIMEOUT_MS = 240_000;
+const CLEANUP_SETTLE_TIMEOUT_MS = 30_000;
 
 type FailedStep = "reserve" | "sign" | "upload" | "finalize" | "parse";
 
@@ -50,9 +51,12 @@ type RunReport = {
   errorCode: string | null;
   failedStep: FailedStep | null;
   errorName: string | null;
+  errorDetail: string | null;
   jobFinalStatus: string | null;
   jobErrorCode: string | null;
   jobCleanupPending: boolean | null;
+  jobCleanupSettledMs: number | null;
+  completedViaPoll: boolean;
   stage: string | null;
   upstreamStatus: number | null;
   reason: string | null;
@@ -130,6 +134,27 @@ function safeErrorName(error: unknown): string {
   }
 }
 
+function safeErrorDetail(error: unknown): string | null {
+  try {
+    if (!(error instanceof Error) || !error.message) return null;
+
+    const firstLine = error.message.split(/\r?\n/, 1)[0] ?? "";
+    const sanitized = firstLine
+      .replace(/\b(?:https?|wss?):\/\/\S+/gi, "[URL_REMOVED]")
+      .replace(/\b(?:token|secret|authorization|api[_-]?key)\b(?:\s*(?:[:=]|is)\s*|\s+)\S+/gi, "[TOKEN_REMOVED]")
+      .replace(/\beyJ[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+){1,2}\b/g, "[TOKEN_REMOVED]")
+      .replace(/\b[A-Za-z0-9_-]{32,}\b/g, "[TOKEN_REMOVED]")
+      .replace(/(?:[A-Za-z]:[\\/]|\\\\)[^\s"'<>]+/g, "[PATH_REMOVED]")
+      .replace(/(?:^|\s)\/(?:[^\s"'<>/]+\/)*[^\s"'<>]*/g, " [PATH_REMOVED]")
+      .replace(/\s+/g, " ")
+      .trim();
+
+    return sanitized ? sanitized.slice(0, 80) : null;
+  } catch {
+    return null;
+  }
+}
+
 function currentGitCommitSha(): string {
   try {
     const sha = execFileSync("git", ["rev-parse", "HEAD"], {
@@ -148,13 +173,18 @@ async function pollJobUntilTerminal(
   jobFinalStatus: string | null;
   jobErrorCode: string | null;
   jobCleanupPending: boolean | null;
+  jobCleanupSettledMs: number | null;
 }> {
-  const deadline = Date.now() + JOB_POLL_TIMEOUT_MS;
+  const terminalDeadline = Date.now() + JOB_POLL_TIMEOUT_MS;
+  let cleanupDeadline: number | null = null;
+  let terminalObservedAt: number | null = null;
   let jobFinalStatus: string | null = null;
   let jobErrorCode: string | null = null;
   let jobCleanupPending: boolean | null = null;
+  let jobCleanupSettledMs: number | null = null;
 
   while (true) {
+    const deadline = cleanupDeadline ?? terminalDeadline;
     const requestBudgetMs = deadline - Date.now();
     if (requestBudgetMs <= 0) break;
     try {
@@ -171,20 +201,32 @@ async function pollJobUntilTerminal(
         jobCleanupPending = typeof job.cleanup_pending === "boolean"
           ? job.cleanup_pending
           : null;
-        if (jobFinalStatus && TERMINAL_STATUSES.has(jobFinalStatus)) break;
+        if (jobFinalStatus && TERMINAL_STATUSES.has(jobFinalStatus)) {
+          terminalObservedAt ??= Date.now();
+          cleanupDeadline ??= terminalObservedAt + CLEANUP_SETTLE_TIMEOUT_MS;
+          if (jobCleanupPending === false) {
+            jobCleanupSettledMs = Date.now() - terminalObservedAt;
+            break;
+          }
+        }
       }
     } catch {
       // A transient status-request failure must not make cleanup race the worker.
     }
 
-    const remainingMs = deadline - Date.now();
+    const remainingMs = (cleanupDeadline ?? terminalDeadline) - Date.now();
     if (remainingMs <= 0) break;
     await new Promise((resolve) => {
       setTimeout(resolve, Math.min(JOB_POLL_INTERVAL_MS, remainingMs));
     });
   }
 
-  return { jobFinalStatus, jobErrorCode, jobCleanupPending };
+  return {
+    jobFinalStatus,
+    jobErrorCode,
+    jobCleanupPending,
+    jobCleanupSettledMs,
+  };
 }
 
 function percentile(values: number[], fraction: number): number | null {
@@ -393,9 +435,12 @@ test("five authenticated production executor runs meet the deployed gate", async
         errorCode: null,
         failedStep: null,
         errorName: null,
+        errorDetail: null,
         jobFinalStatus: null,
         jobErrorCode: null,
         jobCleanupPending: null,
+        jobCleanupSettledMs: null,
+        completedViaPoll: false,
         stage: null,
         upstreamStatus: null,
         reason: null,
@@ -514,6 +559,7 @@ test("five authenticated production executor runs meet the deployed gate", async
           report.jobFinalStatus = polled.jobFinalStatus;
           report.jobErrorCode = polled.jobErrorCode;
           report.jobCleanupPending = polled.jobCleanupPending;
+          report.jobCleanupSettledMs = polled.jobCleanupSettledMs;
           try {
             await markActiveJobsFailed(admin, userId);
           } catch {
@@ -524,12 +570,16 @@ test("five authenticated production executor runs meet the deployed gate", async
         report.terminalStatus = "request_failed";
         report.failedStep = failedStep;
         report.errorName = safeErrorName(error);
+        report.errorDetail = safeErrorDetail(error);
         if (admin && userId) {
           if (jobId) {
             const polled = await pollJobUntilTerminal(page.request, jobId);
             report.jobFinalStatus = polled.jobFinalStatus;
             report.jobErrorCode = polled.jobErrorCode;
             report.jobCleanupPending = polled.jobCleanupPending;
+            report.jobCleanupSettledMs = polled.jobCleanupSettledMs;
+            report.completedViaPoll = failedStep === "finalize"
+              && polled.jobFinalStatus === "completed";
           }
           try {
             await markActiveJobsFailed(admin, userId);
@@ -598,8 +648,12 @@ test("five authenticated production executor runs meet the deployed gate", async
       .map((run) => run.stats.totalMs)
       .filter((value): value is number => value !== null);
     const p95TotalMs = percentile(totals, 0.95);
-    const completedRuns = runs.filter(
-      (run) => run.terminalStatus === "completed",
+    const completedByResponse = runs.filter(
+      (run) => run.httpStatus === 200 && run.terminalStatus === "completed",
+    ).length;
+    const completedViaPoll = runs.filter((run) => run.completedViaPoll).length;
+    const clientDropped = runs.filter(
+      (run) => run.terminalStatus === "request_failed",
     ).length;
     const passed = gateFailure === null
       && cleanupErrors.length === 0
@@ -622,7 +676,9 @@ test("five authenticated production executor runs meet the deployed gate", async
       deployedCommitSha,
       runs,
       summary: {
-        completedRuns,
+        completedByResponse,
+        completedViaPoll,
+        client_dropped: clientDropped,
         p50TotalMs: percentile(totals, 0.5),
         p95TotalMs,
         maxTotalMs: totals.length > 0 ? Math.max(...totals) : null,
