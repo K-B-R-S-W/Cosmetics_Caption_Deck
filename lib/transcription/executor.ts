@@ -20,6 +20,69 @@ import {
 export const TRANSCRIPTION_PROMPT =
   'Transcribe this audio exactly as spoken (Sinhala in Sinhala script, English words in English). Return ONLY a JSON array [{"start":0.0,"end":2.5,"text":"..."}] in seconds, 1-2 short sentences per item. Return raw JSON without markdown code fences.';
 
+const NUMERIC_TIMESTAMP_INSTRUCTION =
+  'Return ONLY a JSON array [{"start":0.0,"end":2.5,"text":"..."}] in seconds,';
+const MMSS_TIMESTAMP_INSTRUCTION =
+  'Return ONLY a JSON array [{"start":"00:00.0","end":"00:02.5","text":"..."}] with start and end as "MM:SS" strings,';
+const MMSS_TIMESTAMP_PATTERN = /^(\d{1,3}):([0-5]\d(?:\.\d+)?)$/;
+
+export function buildTranscriptionPrompt(audioDurationSeconds: number): string {
+  const mmssPrompt = TRANSCRIPTION_PROMPT.replace(
+    NUMERIC_TIMESTAMP_INSTRUCTION,
+    MMSS_TIMESTAMP_INSTRUCTION,
+  );
+  return `${mmssPrompt} The audio is exactly ${audioDurationSeconds} seconds long. ` +
+    `No timestamp may exceed ${audioDurationSeconds} seconds.`;
+}
+
+function parseMmSsTimestamp(value: unknown): number | null {
+  if (typeof value !== "string") return null;
+  const match = MMSS_TIMESTAMP_PATTERN.exec(value.trim());
+  if (!match) return null;
+  return Number(match[1]) * 60 + Number(match[2]);
+}
+
+export function convertMmSsCaptionTimestamps(text: string): string {
+  const trimmed = text.trim();
+  const unfenced = /^```(?:json)?\s*([\s\S]*?)\s*```$/i.exec(trimmed)?.[1] ?? trimmed;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(unfenced);
+  } catch {
+    return text;
+  }
+
+  const candidate = Array.isArray(parsed)
+    ? parsed
+    : parsed && typeof parsed === "object" &&
+        Array.isArray((parsed as { captions?: unknown }).captions)
+      ? (parsed as { captions: unknown[] }).captions
+      : null;
+  if (!candidate) return text;
+
+  const converted = candidate.map((item, cueIndex) => {
+    if (!item || typeof item !== "object" || Array.isArray(item)) return item;
+    const record = item as Record<string, unknown>;
+    const start = parseMmSsTimestamp(record.start);
+    const end = parseMmSsTimestamp(record.end);
+    if (start === null || end === null) {
+      throw new TranscriptionValidationError(
+        "RESULT_INVALID",
+        "BAD_TIMESTAMP_FORMAT",
+        cueIndex,
+        candidate.length,
+      );
+    }
+    return { ...record, start, end };
+  });
+
+  return JSON.stringify(
+    Array.isArray(parsed)
+      ? converted
+      : { ...(parsed as Record<string, unknown>), captions: converted },
+  );
+}
+
 export type ExecutionMode = "initial" | "retry";
 
 export type ClaimRow = Readonly<{
@@ -66,7 +129,7 @@ export interface ExecutorDependencies {
     prompt: string;
     signal: AbortSignal;
     timeoutMs: number;
-  }) => Promise<{ text: string }>;
+  }) => Promise<{ text: string; finishReason?: string }>;
   complete: (input: {
     jobId: string;
     leaseOwner: string;
@@ -326,16 +389,15 @@ export async function executeTranscriptionJob(
     }
 
     const geminiStarted = now();
-    let providerText: string;
+    let providerResponse: { text: string; finishReason?: string };
     try {
-      const response = await dependencies.generate({
+      providerResponse = await dependencies.generate({
         model,
         audioBase64: Buffer.from(wav.bytes).toString("base64"),
-        prompt: TRANSCRIPTION_PROMPT,
+        prompt: buildTranscriptionPrompt(wav.durationSeconds),
         signal: overallController.signal,
         timeoutMs: EXECUTOR_TIMING.geminiDeadlineMs,
       });
-      providerText = response.text;
     } catch (error) {
       stats.geminiMs = duration(now, geminiStarted);
       const timedOut = overallController.signal.aborted ||
@@ -347,11 +409,20 @@ export async function executeTranscriptionJob(
       );
     }
     stats.geminiMs = duration(now, geminiStarted);
+    if (providerResponse.finishReason === "MAX_TOKENS") {
+      throw new ExecutionFailure(
+        "RESULT_INVALID",
+        "parse",
+        null,
+        { reason: "OUTPUT_TRUNCATED" },
+      );
+    }
 
     const parseStarted = now();
     let result: ValidatedCaptionResult;
     try {
-      result = validateCaptionResult(providerText, wav.durationSeconds);
+      const numericTimestamps = convertMmSsCaptionTimestamps(providerResponse.text);
+      result = validateCaptionResult(numericTimestamps, wav.durationSeconds);
     } catch (error) {
       stats.parseMs = duration(now, parseStarted);
       const code = error instanceof TranscriptionValidationError

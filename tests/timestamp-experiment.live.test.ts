@@ -12,7 +12,7 @@
  *
  * The harness loads GEMINI_API_KEY from the process, falling back to
  * .env.local without ever printing it. Raw failed responses and the first
- * passing V1/V5 cues are written only below scratch/out/, which is git-ignored.
+ * passing V1/V3/V5 cues are written only below scratch/out/, which is git-ignored.
  */
 
 import { Buffer } from "node:buffer";
@@ -1019,7 +1019,7 @@ describe.skipIf(process.env.RUN_TIMESTAMP_EXPERIMENT !== "1")(
               passes += 1;
               if (
                 !alignmentWritten &&
-                (variant.id === "V1" || variant.id === "V5") &&
+                ["V1", "V3", "V5"].includes(variant.id) &&
                 result.result
               ) {
                 await writeAlignmentCues(outputDirectory, variant, fixture, result.result);

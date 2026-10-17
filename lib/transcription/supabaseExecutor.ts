@@ -1,11 +1,27 @@
 import "server-only";
 
-import { GoogleGenAI, ThinkingLevel } from "@google/genai";
+import { GoogleGenAI, ThinkingLevel, Type } from "@google/genai";
 
 import { createAdminClient } from "@/lib/supabase/admin";
 
 import type { ExecutorDependencies } from "./executor";
 import { TRANSCRIPTION_AUDIO_BUCKET } from "./reservation";
+
+export const TRANSCRIPTION_MAX_OUTPUT_TOKENS = 8_192;
+
+const TRANSCRIPTION_RESPONSE_SCHEMA = {
+  type: Type.ARRAY,
+  items: {
+    type: Type.OBJECT,
+    properties: {
+      start: { type: Type.STRING },
+      end: { type: Type.STRING },
+      text: { type: Type.STRING },
+    },
+    required: ["start", "end", "text"],
+    propertyOrdering: ["start", "end", "text"],
+  },
+};
 
 function requireGeminiKey(): string {
   const apiKey = process.env.GEMINI_API_KEY;
@@ -55,9 +71,15 @@ export function createSupabaseExecutorDependencies(): ExecutorDependencies {
           thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
           httpOptions: { timeout: timeoutMs },
           abortSignal,
+          responseMimeType: "application/json",
+          responseSchema: TRANSCRIPTION_RESPONSE_SCHEMA,
+          maxOutputTokens: TRANSCRIPTION_MAX_OUTPUT_TOKENS,
         },
       });
-      return { text: response.text ?? "" };
+      return {
+        text: response.text ?? "",
+        finishReason: response.candidates?.[0]?.finishReason,
+      };
     },
     complete: async ({ jobId, leaseOwner, result, metadata }) => {
       const { data, error } = await admin.rpc("complete_transcription_job", {

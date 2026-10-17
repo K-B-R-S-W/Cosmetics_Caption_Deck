@@ -36,6 +36,8 @@ export const TRANSCRIPTION_VALIDATION_REASONS = [
   "END_PAST_DURATION",
   "TEXT_EMPTY",
   "TEXT_TOO_LONG",
+  "BAD_TIMESTAMP_FORMAT",
+  "OUTPUT_TRUNCATED",
 ] as const;
 
 export type TranscriptionValidationReason =

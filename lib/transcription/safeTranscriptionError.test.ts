@@ -80,6 +80,31 @@ describe("safeTranscriptionError", () => {
     expect(JSON.stringify(safe)).not.toContain("private transcript text");
   });
 
+  it.each(["BAD_TIMESTAMP_FORMAT", "OUTPUT_TRUNCATED"] as const)(
+    "allows only the exact content-free reason %s",
+    (reason) => {
+      vi.spyOn(console, "error").mockImplementation(() => undefined);
+      expect(safeTranscriptionError(
+        "RESULT_INVALID",
+        "parse",
+        null,
+        "correlation",
+        { reason },
+      )).toMatchObject({ reason });
+
+      const privateText = `${reason}: private transcript content`;
+      const rejected = safeTranscriptionError(
+        "RESULT_INVALID",
+        "parse",
+        null,
+        "correlation",
+        { reason: privateText },
+      );
+      expect(rejected).not.toHaveProperty("reason");
+      expect(JSON.stringify(rejected)).not.toContain(privateText);
+    },
+  );
+
   it("drops arbitrary validation strings and diagnostics on other errors", () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     const arbitrary = safeTranscriptionError(

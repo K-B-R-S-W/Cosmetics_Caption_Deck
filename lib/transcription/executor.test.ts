@@ -40,7 +40,7 @@ function dependencies(overrides: Partial<ExecutorDependencies> = {}): ExecutorDe
     }),
     download: vi.fn().mockResolvedValue(blob),
     generate: vi.fn().mockResolvedValue({
-      text: '[{"start":0,"end":0.6,"text":"Hello"}]',
+      text: '[{"start":"00:00","end":"00:00.6","text":"Hello"}]',
     }),
     complete: vi.fn().mockImplementation(async ({ result, metadata }) => ({
       data: {
@@ -82,6 +82,16 @@ describe("executeTranscriptionJob", () => {
     });
     expect(deps.download).toHaveBeenCalledOnce();
     expect(deps.generate).toHaveBeenCalledOnce();
+    expect(deps.generate).toHaveBeenCalledWith(expect.objectContaining({
+      prompt: expect.stringContaining(
+        'start and end as "MM:SS" strings, 1-2 short sentences per item.',
+      ),
+    }));
+    const prompt = vi.mocked(deps.generate).mock.calls[0][0].prompt;
+    expect(prompt).toContain(
+      "The audio is exactly 1 seconds long. No timestamp may exceed 1 seconds.",
+    );
+    expect(prompt).not.toContain("exactly 240 seconds");
     expect(deps.complete).toHaveBeenCalledOnce();
     expect(deps.deleteObject).toHaveBeenCalledOnce();
     expect(deps.markCleanupSucceeded).toHaveBeenCalledOnce();
@@ -99,6 +109,83 @@ describe("executeTranscriptionJob", () => {
     expect(response.status).toBe(200);
     expect(response.body).toMatchObject({ status: "completed", cleanupPending: true });
     expect(deps.markCleanupFailed).toHaveBeenCalledOnce();
+  });
+
+  it("converts MM:SS and MM:SS.s timestamps before validation", async () => {
+    const deps = dependencies({
+      generate: vi.fn().mockResolvedValue({
+        text: JSON.stringify([
+          { start: "00:00", end: "00:00.3", text: "One" },
+          { start: "00:00.3", end: "00:01", text: "Two" },
+        ]),
+      }),
+    });
+    const response = await executeTranscriptionJob(
+      { mode: "initial", userId: "user", jobId: "job" },
+      deps,
+    );
+    expect(response.body).toMatchObject({
+      status: "completed",
+      result: {
+        captions: [
+          { s: 0, e: 0.3, t: "One" },
+          { s: 0.3, e: 1, t: "Two" },
+        ],
+      },
+    });
+  });
+
+  it("rejects malformed timestamp strings with a content-free reason", async () => {
+    const privateTimestamp = "not-a-time private transcript";
+    const deps = dependencies({
+      generate: vi.fn().mockResolvedValue({
+        text: JSON.stringify([
+          { start: privateTimestamp, end: "00:00.6", text: "private transcript" },
+        ]),
+      }),
+    });
+    const response = await executeTranscriptionJob(
+      { mode: "initial", userId: "user", jobId: "job" },
+      deps,
+    );
+    expect(response.status).toBe(500);
+    expect(response.body).toMatchObject({
+      errorCode: "RESULT_INVALID",
+      stage: "parse",
+      reason: "BAD_TIMESTAMP_FORMAT",
+      cueIndex: 0,
+      cueCount: 1,
+    });
+    expect(JSON.stringify(response)).not.toContain(privateTimestamp);
+    expect(deps.fail).toHaveBeenCalledWith(expect.objectContaining({
+      errorCode: "RESULT_INVALID",
+    }));
+  });
+
+  it("maps MAX_TOKENS to OUTPUT_TRUNCATED without validating partial output", async () => {
+    const partialOutput = "private truncated transcript";
+    const deps = dependencies({
+      generate: vi.fn().mockResolvedValue({
+        text: partialOutput,
+        finishReason: "MAX_TOKENS",
+      }),
+    });
+    const response = await executeTranscriptionJob(
+      { mode: "initial", userId: "user", jobId: "job" },
+      deps,
+    );
+    expect(response.status).toBe(500);
+    expect(response.body).toMatchObject({
+      errorCode: "RESULT_INVALID",
+      stage: "parse",
+      reason: "OUTPUT_TRUNCATED",
+    });
+    expect(response.body).not.toHaveProperty("cueIndex");
+    expect(JSON.stringify(response)).not.toContain(partialOutput);
+    expect(deps.complete).not.toHaveBeenCalled();
+    expect(deps.fail).toHaveBeenCalledWith(expect.objectContaining({
+      errorCode: "RESULT_INVALID",
+    }));
   });
 
   it("replays a completed result without Storage or Gemini", async () => {
@@ -196,7 +283,8 @@ describe("executeTranscriptionJob", () => {
 
   it("returns content-free validation diagnostics and measured failure timings", async () => {
     let clock = 0;
-    const providerText = '[{"start":0,"end":0.1,"text":"private transcript"}]';
+    const providerText =
+      '[{"start":"00:00","end":"00:00.1","text":"private transcript"}]';
     const deps = dependencies({
       now: () => {
         clock += 5;
