@@ -18,6 +18,8 @@ const FIXTURES = [1, 2, 3, 4, 5].map(
 const ACTIVE_STATUSES = ["reserved", "uploading", "queued", "processing"];
 const BUCKET = "transcription-audio";
 
+type FailedStep = "reserve" | "sign" | "upload" | "finalize" | "parse";
+
 type TimingStats = {
   downloadMs: number | null;
   geminiMs: number | null;
@@ -37,6 +39,8 @@ type RunReport = {
   edgeRegion: string;
   functionRegion: string;
   errorCode: string | null;
+  failedStep: FailedStep | null;
+  errorName: string | null;
   stage: string | null;
   upstreamStatus: number | null;
   reason: string | null;
@@ -89,6 +93,29 @@ function numberOrNull(value: unknown): number | null {
 
 function stringOrNull(value: unknown): string | null {
   return typeof value === "string" ? value : null;
+}
+
+function safeErrorName(error: unknown): string {
+  try {
+    if (typeof error !== "object" || error === null) return "UnknownError";
+
+    const constructorName = error.constructor?.name;
+    const safeConstructorName = typeof constructorName === "string"
+      && /^[A-Za-z][A-Za-z0-9_$]{0,63}$/.test(constructorName)
+      ? constructorName
+      : "UnknownError";
+    const code = "code" in error ? error.code : null;
+    const safeCode = (
+      (typeof code === "string" && /^[A-Z0-9_]{1,64}$/.test(code))
+      || (typeof code === "number" && Number.isFinite(code))
+    )
+      ? String(code)
+      : null;
+
+    return safeCode ? `${safeConstructorName} ${safeCode}` : safeConstructorName;
+  } catch {
+    return "UnknownError";
+  }
 }
 
 function percentile(values: number[], fraction: number): number | null {
@@ -295,6 +322,8 @@ test("five authenticated production executor runs meet the deployed gate", async
         edgeRegion: "unknown",
         functionRegion: "unknown",
         errorCode: null,
+        failedStep: null,
+        errorName: null,
         stage: null,
         upstreamStatus: null,
         reason: null,
@@ -310,6 +339,7 @@ test("five authenticated production executor runs meet the deployed gate", async
       };
       runs.push(report);
 
+      let failedStep: FailedStep = "reserve";
       try {
         const fixturePath = path.resolve("tests/fixtures", fixture);
         const audio = await fs.readFile(fixturePath);
@@ -329,6 +359,7 @@ test("five authenticated production executor runs meet the deployed gate", async
           ).errorCode);
           continue;
         }
+        failedStep = "sign";
         const reservationBody = parseRecord(await responseText(reservation));
         const jobId = stringOrNull(reservationBody.jobId);
         const objectPath = stringOrNull(reservationBody.objectPath);
@@ -338,6 +369,7 @@ test("five authenticated production executor runs meet the deployed gate", async
           continue;
         }
 
+        failedStep = "upload";
         const uploaded = await uploadClient.storage.from(BUCKET)
           .uploadToSignedUrl(objectPath, uploadToken, audio, {
             contentType: "audio/wav",
@@ -352,11 +384,13 @@ test("five authenticated production executor runs meet the deployed gate", async
           continue;
         }
 
+        failedStep = "finalize";
         const finalized = await page.request.post(
           `/api/transcription/jobs/${jobId}/finalize`,
           { timeout: 300_000 },
         );
         report.httpStatus = finalized.status();
+        failedStep = "parse";
         const responseBody = parseRecord(await responseText(finalized));
         const stats = responseBody.stats && typeof responseBody.stats === "object"
           ? responseBody.stats as Record<string, unknown>
@@ -411,8 +445,10 @@ test("five authenticated production executor runs meet the deployed gate", async
             cleanupErrors.push("INTER_RUN_ACTIVE_JOB_CLEANUP_FAILED");
           }
         }
-      } catch {
+      } catch (error) {
         report.terminalStatus = "request_failed";
+        report.failedStep = failedStep;
+        report.errorName = safeErrorName(error);
         if (admin && userId) {
           try {
             await markActiveJobsFailed(admin, userId);
@@ -481,6 +517,9 @@ test("five authenticated production executor runs meet the deployed gate", async
       .map((run) => run.stats.totalMs)
       .filter((value): value is number => value !== null);
     const p95TotalMs = percentile(totals, 0.95);
+    const completedRuns = runs.filter(
+      (run) => run.terminalStatus === "completed",
+    ).length;
     const passed = gateFailure === null
       && cleanupErrors.length === 0
       && runs.length === 5
@@ -502,6 +541,7 @@ test("five authenticated production executor runs meet the deployed gate", async
       deployedCommitSha,
       runs,
       summary: {
+        completedRuns,
         p50TotalMs: percentile(totals, 0.5),
         p95TotalMs,
         maxTotalMs: totals.length > 0 ? Math.max(...totals) : null,
