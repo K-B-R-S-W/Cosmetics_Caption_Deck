@@ -1,0 +1,226 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  createProjectDocument,
+  fromTranscriptionResult,
+  hasApproximateTiming,
+  recalculateApproximateWords,
+  toRenderCaptions,
+  validateDocument,
+  type CaptionCue,
+  type DocumentValidationErrorCode,
+} from "./document";
+
+function sequentialIds(): () => string {
+  let sequence = 0;
+  return () => `stable-${++sequence}`;
+}
+
+function cue(overrides: Partial<CaptionCue> = {}): CaptionCue {
+  return {
+    id: "cue-1",
+    startMs: 1_000,
+    endMs: 2_000,
+    text: "hello world",
+    words: [
+      {
+        id: "word-1",
+        text: "hello",
+        startMs: 1_000,
+        endMs: 1_500,
+        timingSource: "approximate",
+      },
+      {
+        id: "word-2",
+        text: "world",
+        startMs: 1_500,
+        endMs: 2_000,
+        timingSource: "approximate",
+      },
+    ],
+    ...overrides,
+  };
+}
+
+function errorCodes(overrides: Partial<CaptionCue>, duration = 3_000) {
+  const result = validateDocument(
+    createProjectDocument({ cues: [cue(overrides)] }),
+    duration,
+  );
+  return result.errors.map((error) => error.code);
+}
+
+describe("caption project document", () => {
+  it("converts sentence-level transcription results without regrouping", () => {
+    const cues = fromTranscriptionResult(
+      [
+        { s: 0.25, e: 1.25, t: "Hello brave world" },
+        { s: 1.5, e: 2.1, t: "Second sentence" },
+      ],
+      sequentialIds(),
+    );
+
+    expect(cues).toHaveLength(2);
+    expect(cues[0]).toMatchObject({
+      id: "stable-1",
+      startMs: 250,
+      endMs: 1_250,
+      text: "Hello brave world",
+      sourceSentenceId: "sentence-1",
+    });
+    expect(cues[0].words.map((word) => word.timingSource)).toEqual([
+      "approximate",
+      "approximate",
+      "approximate",
+    ]);
+    expect(cues[0].words.map((word) => [word.startMs, word.endMs])).toEqual([
+      [250, 583],
+      [583, 917],
+      [917, 1_250],
+    ]);
+  });
+
+  it("adapts millisecond cues to the unchanged renderer shape", () => {
+    const source = [
+      { s: 0.3, e: 1.6, t: "One sentence" },
+      { s: 1.7, e: 2.5, t: "Two" },
+    ];
+    const cues = fromTranscriptionResult(source, sequentialIds());
+
+    expect(toRenderCaptions(cues)).toEqual(source);
+    expect(toRenderCaptions(createProjectDocument({ cues }))).toEqual(source);
+  });
+
+  it("assigns unique stable cue and word IDs", () => {
+    const cues = fromTranscriptionResult(
+      [{ s: 0, e: 1, t: "one two three" }],
+      sequentialIds(),
+    );
+    const ids = [cues[0].id, ...cues[0].words.map((word) => word.id)];
+
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(recalculateApproximateWords(cues[0]).id).toBe(cues[0].id);
+  });
+
+  it("derives approximate timing rather than storing a document flag", () => {
+    const document = createProjectDocument({ cues: [cue()] });
+
+    expect(hasApproximateTiming(document)).toBe(true);
+    expect(document).not.toHaveProperty("hasApproximateTiming");
+  });
+
+  it("recalculates approximate intervals after text and boundary edits", () => {
+    const original = cue();
+    const updated = recalculateApproximateWords(
+      original,
+      { text: "hello new wide world", startMs: 2_000, endMs: 3_000 },
+      sequentialIds(),
+    );
+
+    expect(updated.words.map((word) => word.text)).toEqual([
+      "hello",
+      "new",
+      "wide",
+      "world",
+    ]);
+    expect(updated.words.map((word) => [word.startMs, word.endMs])).toEqual([
+      [2_000, 2_250],
+      [2_250, 2_500],
+      [2_500, 2_750],
+      [2_750, 3_000],
+    ]);
+    expect(updated.words[0].id).toBe("word-1");
+  });
+
+  it("does not recalculate a manually adjusted matching word", () => {
+    const original = cue({
+      words: [
+        {
+          id: "manual-1",
+          text: "hello",
+          startMs: 1_050,
+          endMs: 1_420,
+          timingSource: "manual",
+        },
+        cue().words[1],
+      ],
+    });
+    const updated = recalculateApproximateWords(original, { endMs: 2_200 });
+
+    expect(updated.words[0]).toEqual(original.words[0]);
+    expect(updated.words[1]).toMatchObject({
+      startMs: 1_600,
+      endMs: 2_200,
+      timingSource: "approximate",
+    });
+  });
+
+  it.each([
+    ["START_NEGATIVE", { startMs: -1 }],
+    ["END_NOT_AFTER_START", { endMs: 1_000 }],
+    ["CUE_TOO_SHORT", { endMs: 1_299 }],
+    ["END_PAST_DURATION", { endMs: 3_001 }],
+    [
+      "WORD_OUTSIDE_CUE",
+      {
+        words: [
+          {
+            id: "outside",
+            text: "outside",
+            startMs: 999,
+            endMs: 1_500,
+            timingSource: "approximate" as const,
+          },
+        ],
+      },
+    ],
+  ] satisfies ReadonlyArray<
+    readonly [DocumentValidationErrorCode, Partial<CaptionCue>]
+  >)("returns %s without throwing", (code, overrides) => {
+    expect(errorCodes(overrides)).toContain(code);
+  });
+
+  it("rejects overlapping cues", () => {
+    const result = validateDocument(
+      createProjectDocument({
+        cues: [cue(), cue({ id: "cue-2", startMs: 1_900, endMs: 2_500 })],
+      }),
+      3_000,
+    );
+
+    expect(result.errors.map((error) => error.code)).toContain("CUE_OVERLAP");
+  });
+
+  it("rejects duplicate stable cue and word IDs", () => {
+    const result = validateDocument(
+      createProjectDocument({
+        cues: [
+          cue(),
+          cue({
+            startMs: 2_100,
+            endMs: 3_100,
+            words: [
+              {
+                ...cue().words[0],
+                startMs: 2_100,
+                endMs: 2_500,
+              },
+            ],
+          }),
+        ],
+      }),
+      4_000,
+    );
+
+    expect(result.errors.map((error) => error.code)).toEqual(
+      expect.arrayContaining(["DUPLICATE_CUE_ID", "DUPLICATE_WORD_ID"]),
+    );
+  });
+
+  it("accepts a valid document unchanged", () => {
+    const document = createProjectDocument({ cues: [cue()] });
+
+    expect(validateDocument(document, 3_000)).toEqual({ valid: true, errors: [] });
+    expect(document.cues[0]).toEqual(cue());
+  });
+});
