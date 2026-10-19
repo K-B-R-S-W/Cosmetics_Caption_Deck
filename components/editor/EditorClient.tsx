@@ -11,6 +11,7 @@ import React, {
 import { TopBar } from "@/components/editor/TopBar";
 import { VideoStage } from "@/components/editor/VideoStage";
 import { Transport } from "@/components/editor/Transport";
+import { Timeline } from "@/components/editor/Timeline";
 import { InspectorPanel } from "@/components/ui/InspectorPanel";
 import { Tabs } from "@/components/ui/Tabs";
 import { Button } from "@/components/ui/Button";
@@ -310,6 +311,35 @@ export function EditorClient({ projectId }: { projectId?: string }) {
     setCurrentTime(time);
   };
 
+  const selectCueAndSeek = useCallback((cueId: string) => {
+    const cue = captionDocument.cues.find((item) => item.id === cueId);
+    if (!cue) return;
+    dispatchCaption({ type: "selectCue", cueId });
+    handleSeek(cue.startMs / 1_000);
+  }, [captionDocument.cues]);
+
+  const seekAdjacentCue = useCallback((direction: -1 | 1) => {
+    if (captionDocument.cues.length === 0) return;
+    const currentIndex = captionDocument.selectedCueId
+      ? captionDocument.cues.findIndex(
+        (cue) => cue.id === captionDocument.selectedCueId,
+      )
+      : captionDocument.cues.findIndex(
+        (cue) => currentTime * 1_000 < cue.endMs,
+      );
+    const fallbackIndex = direction < 0
+      ? captionDocument.cues.length - 1
+      : 0;
+    const targetIndex = Math.max(
+      0,
+      Math.min(
+        captionDocument.cues.length - 1,
+        (currentIndex < 0 ? fallbackIndex : currentIndex) + direction,
+      ),
+    );
+    selectCueAndSeek(captionDocument.cues[targetIndex].id);
+  }, [captionDocument.cues, captionDocument.selectedCueId, currentTime, selectCueAndSeek]);
+
   // Keyboard shortcuts: playback plus document history outside native fields.
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -570,46 +600,56 @@ export function EditorClient({ projectId }: { projectId?: string }) {
             currentTime={currentTime}
             duration={duration}
             onSeek={handleSeek}
+            onPrevCue={() => seekAdjacentCue(-1)}
+            onNextCue={() => seekAdjacentCue(1)}
           />
 
-          {/* Timeline Shell (Interactive tracks added in Step 11/12) */}
-          <div className="cd-timeline-shell">
-            <div className="cd-timeline-toolbar">
-              <span className="cd-timeline-meta">
-                {captions.length} captions · {duration.toFixed(1)}s
-              </span>
-              <div className="cd-timeline-toolbar-actions">
-                {videoFile && (
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={handleRemoveSource}
-                  >
-                    Remove Source
-                  </Button>
-                )}
-                <label className="cd-safezone-toggle">
-                  <input
-                    type="checkbox"
-                    checked={showSafeZone}
-                    onChange={(e) => dispatchCaption({
-                      type: "setSafeZone",
-                      safeZone: e.target.checked,
-                    })}
-                  />
-                  <span>Safe Zone</span>
-                </label>
-              </div>
-            </div>
-            <div className="cd-timeline-track-placeholder">
-              {captionDocument.cues.map((cue, i) => (
-                <div key={cue.id} className="cd-cue-chip">
-                  <span className="cd-cue-num">#{i + 1}</span>
-                  <span className="cd-cue-text">{cue.text}</span>
-                </div>
-              ))}
-            </div>
+          <div className="cd-editor-source-actions">
+            {videoFile && (
+              <Button size="sm" variant="secondary" onClick={handleRemoveSource}>
+                Remove Source
+              </Button>
+            )}
+            <label className="cd-safezone-toggle">
+              <input
+                type="checkbox"
+                checked={showSafeZone}
+                onChange={(event) => dispatchCaption({
+                  type: "setSafeZone",
+                  safeZone: event.target.checked,
+                })}
+              />
+              <span>Safe Zone</span>
+            </label>
           </div>
+          <Timeline
+            cues={captionDocument.cues}
+            durationMs={Math.round(duration * 1_000)}
+            currentTimeMs={Math.round(currentTime * 1_000)}
+            zoom={captionDocument.timelineZoom}
+            selectedCueId={captionDocument.selectedCueId}
+            canUndo={captionState.past.length > 0}
+            canRedo={captionState.future.length > 0}
+            onSeek={(timeMs) => handleSeek(timeMs / 1_000)}
+            onSelectCue={(cueId) => dispatchCaption({ type: "selectCue", cueId })}
+            onZoomChange={(timelineZoom) => dispatchCaption({
+              type: "setTimelineZoom",
+              timelineZoom,
+            })}
+            onUndo={() => dispatchCaption({ type: "undo" })}
+            onRedo={() => dispatchCaption({ type: "redo" })}
+            onAdd={() => dispatchCaption(createAddCueCommand(
+              Math.round(currentTime * 1_000),
+            ))}
+            onDelete={() => {
+              if (captionDocument.selectedCueId) {
+                dispatchCaption({
+                  type: "deleteCue",
+                  cueId: captionDocument.selectedCueId,
+                });
+              }
+            }}
+          />
         </main>
 
         {/* Non-modal Inspector Sidebar */}
@@ -700,7 +740,16 @@ export function EditorClient({ projectId }: { projectId?: string }) {
                     )}
                     <div className="cd-caption-rows">
                       {captionDocument.cues.map((cue, i) => (
-                        <div key={cue.id} className="cd-caption-item">
+                        <div
+                          key={cue.id}
+                          className={`cd-caption-item${
+                            captionDocument.selectedCueId === cue.id
+                              ? " cd-caption-item-selected"
+                              : ""
+                          }`}
+                          data-selected={captionDocument.selectedCueId === cue.id}
+                          onClick={() => selectCueAndSeek(cue.id)}
+                        >
                           <div className="cd-caption-timing">
                             <span>
                               {(cue.startMs / 1_000).toFixed(2)}s →{" "}
@@ -721,10 +770,7 @@ export function EditorClient({ projectId }: { projectId?: string }) {
                             type="text"
                             className="cd-caption-input"
                             value={cue.text}
-                            onFocus={() => dispatchCaption({
-                              type: "selectCue",
-                              cueId: cue.id,
-                            })}
+                            onFocus={() => selectCueAndSeek(cue.id)}
                             onChange={(e) => dispatchCaption({
                               type: "updateCueText",
                               cueId: cue.id,

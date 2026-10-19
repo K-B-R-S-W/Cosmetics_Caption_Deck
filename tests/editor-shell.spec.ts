@@ -17,7 +17,7 @@ test("signed-out editor access redirects to login", async ({ browser }) => {
   await context.close();
 });
 
-test("empty editor exposes shell controls without timeline editing", async ({
+test("empty editor exposes the real timeline without later editing controls", async ({
   page,
 }) => {
   await page.goto(EDITOR_URL);
@@ -26,12 +26,46 @@ test("empty editor exposes shell controls without timeline editing", async ({
   await expect(page.locator('[data-editor-state="empty"]')).toBeVisible();
   await expect(page.getByRole("button", { name: "Export MP4" })).toBeDisabled();
   await expect(page.locator(".cd-scrubber-slider")).toBeDisabled();
-  await expect(
-    page.locator(
-      '.cd-timeline-track-placeholder button, .cd-timeline-track-placeholder input, .cd-timeline-track-placeholder [draggable="true"]',
-    ),
-  ).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Caption timeline" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add", exact: true })).toBeDisabled();
+  await expect(page.getByRole("button", { name: /split|merge|duplicate/i }))
+    .toHaveCount(0);
 });
+
+test("timeline selection, keyboard navigation, and transport stay synchronized", async ({
+  page,
+}) => {
+  await page.goto(EDITOR_URL);
+  await page.waitForSelector('.cd-editor-root[data-font-status="loaded"]');
+  const first = page.getByRole("button", { name: /Caption 1:/ });
+  const second = page.getByRole("button", { name: /Caption 2:/ });
+
+  await first.click();
+  await expect(first).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".cd-caption-item").first()).toHaveAttribute(
+    "data-selected",
+    "true",
+  );
+  await first.press("ArrowRight");
+  await expect(second).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".cd-caption-item").nth(1)).toHaveAttribute(
+    "data-selected",
+    "true",
+  );
+});
+
+for (const theme of ["light", "dark"] as const) {
+  test(`timeline visual ${theme}`, async ({ page }) => {
+    await page.addInitScript((value) => localStorage.setItem("captiondeck-theme", value), theme);
+    await page.goto(EDITOR_URL);
+    await page.waitForSelector('.cd-editor-root[data-font-status="loaded"]');
+    await page.getByRole("button", { name: /Caption 1:/ }).click();
+    await expect(page.locator(".cd-timeline-shell")).toHaveScreenshot(
+      `timeline-${theme}.png`,
+      { animations: "disabled", caret: "hide", maxDiffPixelRatio: 0.002 },
+    );
+  });
+}
 
 test("caption cards and status preserve their Unicode symbols", async ({
   page,
@@ -51,7 +85,7 @@ test("caption cards and status preserve their Unicode symbols", async ({
   );
 });
 
-test("unsupported files and browser decode failures reach actionable states", async ({
+test("unsupported and unreadable files reach actionable states", async ({
   page,
 }) => {
   await page.goto(EDITOR_URL);
@@ -72,8 +106,8 @@ test("unsupported files and browser decode failures reach actionable states", as
     mimeType: "video/mp4",
     buffer: Buffer.from("not an mp4"),
   });
-  await expect(page.locator('[data-editor-state="video-error"]')).toContainText(
-    "codec this browser cannot decode",
+  await expect(page.locator('[data-editor-state="video-unsupported"]')).toContainText(
+    "not a readable video",
   );
 });
 
