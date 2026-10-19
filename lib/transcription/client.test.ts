@@ -255,6 +255,29 @@ describe("transcribeVideo", () => {
     expect(JSON.stringify(logFailure.mock.calls)).not.toContain("private decoder text");
   });
 
+  it("rejects an oversized extracted WAV before reserving", async () => {
+    const fetchMock = vi.fn();
+    const logFailure = vi.fn();
+    const oversized = new Blob([], { type: "audio/wav" });
+    Object.defineProperty(oversized, "size", { value: 16_777_217 });
+
+    const error = await transcribeVideo(
+      { video: video(), projectId: PROJECT_ID },
+      {
+        ...dependencies(fetchMock),
+        extractAudio: vi.fn().mockResolvedValue(oversized),
+        logFailure,
+      },
+    ).catch((caught: unknown) => caught);
+
+    expect(error).toMatchObject({ code: "AUDIO_TOO_LARGE" });
+    expect(getTranscriptionErrorMessage(error)).toBe(
+      "This video's extracted audio is too large to transcribe. Choose a shorter video.",
+    );
+    expect(logFailure).toHaveBeenCalledWith("extract", "AUDIO_TOO_LARGE");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it("logs a sanitized Supabase upload error code", async () => {
     const logFailure = vi.fn();
     const uploadError = {

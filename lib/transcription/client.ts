@@ -7,6 +7,7 @@ import {
 
 import { createClient } from "@/lib/supabase/client";
 import type { RenderCaption } from "@/lib/renderer/canvasRenderer";
+import { MAX_TRANSCRIPTION_AUDIO_BYTES } from "./audioLimits";
 
 const OUTPUT_SAMPLE_RATE = 16_000;
 const POLL_INTERVAL_MS = 3_000;
@@ -99,7 +100,7 @@ export type TranscriptionClientDependencies = Readonly<{
 
 export class TranscriptionClientError extends Error {
   constructor(
-    readonly code: "AUDIO_EXTRACTION_FAILED" | "RESERVATION_FAILED" | "UPLOAD_FAILED" | "STATUS_FAILED" | "RESULT_INVALID",
+    readonly code: "AUDIO_EXTRACTION_FAILED" | "AUDIO_TOO_LARGE" | "RESERVATION_FAILED" | "UPLOAD_FAILED" | "STATUS_FAILED" | "RESULT_INVALID",
     readonly reservationErrorCode?: ReservationErrorCode,
     readonly failureLogged = false,
   ) {
@@ -109,6 +110,12 @@ export class TranscriptionClientError extends Error {
 }
 
 export function getTranscriptionErrorMessage(error: unknown): string {
+  if (
+    error instanceof TranscriptionClientError &&
+    error.code === "AUDIO_TOO_LARGE"
+  ) {
+    return RESERVATION_ERROR_MESSAGES.AUDIO_TOO_LARGE;
+  }
   if (
     error instanceof TranscriptionClientError &&
     error.reservationErrorCode
@@ -399,6 +406,12 @@ function resampleMono(samples: Float32Array, sourceRate: number): Float32Array {
   return output;
 }
 
+function assertAudioWithinLimit(audio: Blob): void {
+  if (audio.size > MAX_TRANSCRIPTION_AUDIO_BYTES) {
+    throw new TranscriptionClientError("AUDIO_TOO_LARGE");
+  }
+}
+
 export async function extractPcmWav(video: File): Promise<Blob> {
   try {
     const input = new Input({ source: new BlobSource(video), formats: ALL_FORMATS });
@@ -444,7 +457,9 @@ export async function extractPcmWav(video: File): Promise<Blob> {
     for (const chunk of chunks) {
       joined.set(chunk.samples, chunk.startFrame);
     }
-    return encodePcm16Wav(resampleMono(joined, sourceRate));
+    const audio = encodePcm16Wav(resampleMono(joined, sourceRate));
+    assertAudioWithinLimit(audio);
+    return audio;
   } catch (error) {
     if (error instanceof TranscriptionClientError) throw error;
     throw new TranscriptionClientError("AUDIO_EXTRACTION_FAILED");
@@ -568,8 +583,13 @@ export async function transcribeVideo(
   let audio: Blob;
   try {
     audio = await extract(input.video);
+    assertAudioWithinLimit(audio);
   } catch (error) {
-    logFailure(dependencies, "extract", "AUDIO_EXTRACTION_FAILED");
+    const code = error instanceof TranscriptionClientError &&
+        error.code === "AUDIO_TOO_LARGE"
+      ? "AUDIO_TOO_LARGE"
+      : "AUDIO_EXTRACTION_FAILED";
+    logFailure(dependencies, "extract", code);
     if (error instanceof TranscriptionClientError) throw error;
     throw new TranscriptionClientError("AUDIO_EXTRACTION_FAILED");
   }
