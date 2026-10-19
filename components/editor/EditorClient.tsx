@@ -18,10 +18,11 @@ import {
   type TranscriptionResult,
 } from "@/lib/transcription/client";
 import type { EditorMediaState } from "@/components/editor/EditorStateMessage";
+import { isSupportedEditorDuration } from "@/lib/editor/editorShellState";
 import {
-  isSupportedEditorDuration,
-  isSupportedEditorVideo,
-} from "@/lib/editor/editorShellState";
+  probeSource,
+  type SourceProbeMetadata,
+} from "@/lib/media/sourceProbe";
 
 type TranscriptionUiState = "idle" | "uploading" | "transcribing" | "done" | "failed";
 
@@ -32,6 +33,8 @@ export function EditorClient({ projectId }: { projectId?: string }) {
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [mediaState, setMediaState] = useState<EditorMediaState>("empty");
+  const [mediaStateDetail, setMediaStateDetail] = useState<string>();
+  const [sourceProbe, setSourceProbe] = useState<SourceProbeMetadata | null>(null);
 
   // Inspector panel state (non-modal, persistent tab bar)
   const [activeTab, setActiveTab] = useState<string>("captions");
@@ -113,6 +116,7 @@ export function EditorClient({ projectId }: { projectId?: string }) {
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const videoUrlRef = useRef<string | null>(null);
+  const sourceSelectionRef = useRef(0);
 
   useEffect(
     () => () => {
@@ -121,7 +125,9 @@ export function EditorClient({ projectId }: { projectId?: string }) {
     [],
   );
 
-  const handleFileSelect = useCallback((file: File) => {
+  const handleFileSelect = useCallback(async (file: File) => {
+    const selection = sourceSelectionRef.current + 1;
+    sourceSelectionRef.current = selection;
     setExportNotice(null);
     setTranscriptionState("idle");
     setRetryJob(null);
@@ -129,9 +135,17 @@ export function EditorClient({ projectId }: { projectId?: string }) {
     setDuration(0);
     setCurrentTime(0);
     setIsPlaying(false);
-    if (!isSupportedEditorVideo(file)) {
+    setVideoFile(null);
+    setSourceProbe(null);
+    setMediaStateDetail(undefined);
+    setMediaState("video-loading");
+
+    const outcome = await probeSource(file);
+    if (sourceSelectionRef.current !== selection) return;
+    if (!outcome.ok) {
       setVideoFile(null);
       setMediaState("video-unsupported");
+      setMediaStateDetail(outcome.message);
       const video = videoRef.current;
       if (video) {
         video.removeAttribute("src");
@@ -140,8 +154,8 @@ export function EditorClient({ projectId }: { projectId?: string }) {
       return;
     }
 
+    setSourceProbe(outcome.metadata);
     setVideoFile(file);
-    setMediaState("video-loading");
     setProjectTitle(file.name.replace(/\.[^.]+$/, ""));
     const v = videoRef.current;
     if (v) {
@@ -349,7 +363,7 @@ export function EditorClient({ projectId }: { projectId?: string }) {
             playsInline
             className="cd-editor-video-source"
             onLoadedMetadata={() => {
-              const nextDuration = videoRef.current?.duration || 0;
+              const nextDuration = sourceProbe?.duration ?? videoRef.current?.duration ?? 0;
               if (!isSupportedEditorDuration(nextDuration)) {
                 setDuration(0);
                 setMediaState("video-unsupported");
@@ -381,6 +395,7 @@ export function EditorClient({ projectId }: { projectId?: string }) {
             showSafeZone={showSafeZone}
             onFileSelect={handleFileSelect}
             stageState={stageState}
+            stageDetail={mediaStateDetail}
           />
 
           <Transport

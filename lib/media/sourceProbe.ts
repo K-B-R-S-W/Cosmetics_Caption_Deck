@@ -1,0 +1,178 @@
+import {
+  ALL_FORMATS,
+  BlobSource,
+  Input,
+  Mp4OutputFormat,
+  type Rotation,
+} from "mediabunny";
+
+import { MAX_EDITOR_VIDEO_SECONDS } from "@/lib/editor/editorShellState";
+
+const SUPPORTED_INPUT_CONTAINERS = new Set(["video/mp4", "video/quicktime"]);
+
+export type SourceProbeMetadata = Readonly<{
+  container: string;
+  videoCodec: string | null;
+  audioCodec: string | null;
+  width: number;
+  height: number;
+  rotation: Rotation;
+  duration: number;
+  videoDecodable: boolean;
+  audioDecodable: boolean;
+}>;
+
+export type SourceProbeFailureCode =
+  | "SOURCE_UNREADABLE"
+  | "VIDEO_TRACK_MISSING"
+  | "VIDEO_CODEC_UNSUPPORTED"
+  | "VIDEO_DECODE_UNSUPPORTED"
+  | "AUDIO_TRACK_MISSING"
+  | "AUDIO_CODEC_UNSUPPORTED"
+  | "AUDIO_DECODE_UNSUPPORTED"
+  | "DURATION_UNSUPPORTED";
+
+export type SourceProbeOutcome =
+  | Readonly<{ ok: true; metadata: SourceProbeMetadata }>
+  | Readonly<{
+      ok: false;
+      code: SourceProbeFailureCode;
+      message: string;
+    }>;
+
+const CONVERT_INSTRUCTION =
+  "Convert unsupported video to H.264/AAC MP4 before editing.";
+
+function failure(
+  code: SourceProbeFailureCode,
+  message: string,
+): SourceProbeOutcome {
+  return { ok: false, code, message };
+}
+
+export function assessSourceMetadata(
+  metadata: SourceProbeMetadata,
+  mp4AudioCodecs: readonly string[],
+): SourceProbeOutcome {
+  if (!SUPPORTED_INPUT_CONTAINERS.has(metadata.container)) {
+    return failure(
+      "SOURCE_UNREADABLE",
+      `This video container is not supported. ${CONVERT_INSTRUCTION}`,
+    );
+  }
+  if (!metadata.videoCodec) {
+    return failure(
+      "VIDEO_TRACK_MISSING",
+      `No supported video track was found. ${CONVERT_INSTRUCTION}`,
+    );
+  }
+  if (metadata.videoCodec !== "avc") {
+    const reason = metadata.videoCodec === "hevc"
+      ? "HEVC video is not supported."
+      : "This video codec is not supported.";
+    return failure(
+      "VIDEO_CODEC_UNSUPPORTED",
+      `${reason} ${CONVERT_INSTRUCTION}`,
+    );
+  }
+  if (!metadata.videoDecodable) {
+    return failure(
+      "VIDEO_DECODE_UNSUPPORTED",
+      `This browser cannot decode the video track. ${CONVERT_INSTRUCTION}`,
+    );
+  }
+  if (!metadata.audioCodec) {
+    return failure(
+      "AUDIO_TRACK_MISSING",
+      "This video has no audio track. Add an AAC audio track or convert it to an H.264/AAC MP4 before editing.",
+    );
+  }
+  if (!mp4AudioCodecs.includes(metadata.audioCodec)) {
+    return failure(
+      "AUDIO_CODEC_UNSUPPORTED",
+      `This audio codec cannot be preserved in an MP4 export. ${CONVERT_INSTRUCTION}`,
+    );
+  }
+  if (!metadata.audioDecodable) {
+    return failure(
+      "AUDIO_DECODE_UNSUPPORTED",
+      `This browser cannot decode the audio track. ${CONVERT_INSTRUCTION}`,
+    );
+  }
+  if (
+    !Number.isFinite(metadata.duration) ||
+    metadata.duration <= 0 ||
+    metadata.duration > MAX_EDITOR_VIDEO_SECONDS
+  ) {
+    return failure(
+      "DURATION_UNSUPPORTED",
+      "Choose a video longer than zero seconds and no longer than four minutes.",
+    );
+  }
+  return { ok: true, metadata };
+}
+
+export async function probeSource(file: File): Promise<SourceProbeOutcome> {
+  const input = new Input({ source: new BlobSource(file), formats: ALL_FORMATS });
+  try {
+    if (!(await input.canRead())) {
+      return failure(
+        "SOURCE_UNREADABLE",
+        `This file is not a readable video. ${CONVERT_INSTRUCTION}`,
+      );
+    }
+
+    const [format, videoTrack, audioTrack, duration] = await Promise.all([
+      input.getFormat(),
+      input.getPrimaryVideoTrack(),
+      input.getPrimaryAudioTrack(),
+      input.computeDuration(),
+    ]);
+    if (!videoTrack) {
+      return failure(
+        "VIDEO_TRACK_MISSING",
+        `No supported video track was found. ${CONVERT_INSTRUCTION}`,
+      );
+    }
+
+    const [
+      videoCodec,
+      videoDecodable,
+      width,
+      height,
+      rotation,
+      audioCodec,
+      audioDecodable,
+    ] = await Promise.all([
+      videoTrack.getCodec(),
+      videoTrack.canDecode(),
+      videoTrack.getDisplayWidth(),
+      videoTrack.getDisplayHeight(),
+      videoTrack.getRotation(),
+      audioTrack?.getCodec() ?? Promise.resolve(null),
+      audioTrack?.canDecode() ?? Promise.resolve(false),
+    ]);
+
+    return assessSourceMetadata(
+      {
+        container: format.mimeType,
+        videoCodec,
+        audioCodec,
+        width,
+        height,
+        rotation,
+        duration,
+        videoDecodable,
+        audioDecodable,
+      },
+      new Mp4OutputFormat().getSupportedAudioCodecs(),
+    );
+  } catch {
+    return failure(
+      "SOURCE_UNREADABLE",
+      `This file could not be inspected safely. ${CONVERT_INSTRUCTION}`,
+    );
+  } finally {
+    input.dispose();
+  }
+}

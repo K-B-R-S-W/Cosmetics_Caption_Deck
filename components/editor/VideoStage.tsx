@@ -21,6 +21,7 @@ export interface VideoStageProps {
   showSafeZone?: boolean;
   onFileSelect?: (file: File) => void;
   stageState?: EditorShellState | "ready";
+  stageDetail?: string;
 }
 
 export function VideoStage({
@@ -32,6 +33,7 @@ export function VideoStage({
   showSafeZone = false,
   onFileSelect,
   stageState = videoFile ? "ready" : "empty",
+  stageDetail,
 }: VideoStageProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [isDraggingY, setIsDraggingY] = useState(false);
@@ -156,7 +158,7 @@ export function VideoStage({
 
         {stageState !== "ready" && (
           <div className="cd-stage-empty">
-            <EditorStateMessage state={stageState}>
+            <EditorStateMessage state={stageState} detail={stageDetail}>
               {(stageState === "empty" ||
                 stageState === "video-unsupported" ||
                 stageState === "video-error") && (
