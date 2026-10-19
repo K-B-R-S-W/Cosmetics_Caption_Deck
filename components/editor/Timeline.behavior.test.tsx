@@ -153,4 +153,17 @@ describe("Timeline interactions", () => {
     expect(props.onDuplicateCue).toHaveBeenCalledWith("a");
     expect(props.onDelete).toHaveBeenCalledOnce();
   });
+
+  it("shows loading and non-fatal waveform failure states", () => {
+    const { rerender, props } = renderTimeline({
+      waveformStatus: "loading",
+      waveformProgress: 0.5,
+    });
+    expect(screen.getByText("Loading waveform… 50%")).toBeInTheDocument();
+
+    rerender(<Timeline {...props} waveformStatus="error" />);
+    expect(screen.getByText(
+      "Waveform unavailable. Caption editing still works.",
+    )).toBeInTheDocument();
+  });
 });

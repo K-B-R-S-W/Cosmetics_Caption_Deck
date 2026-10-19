@@ -12,6 +12,9 @@ import React, {
 import { Button } from "@/components/ui/Button";
 import { ModalDialog } from "@/components/ui/ModalDialog";
 import type { CaptionCue } from "@/lib/captions";
+import type { SilenceRegion, WaveformPeaks } from "@/lib/media/waveform";
+import { silenceEdges } from "@/lib/media/waveform";
+import { WaveformCanvas } from "./WaveformCanvas";
 import {
   previewTimelineDrag,
   type TimelineDragMode,
@@ -96,6 +99,10 @@ type TimelineProps = Readonly<{
   onSplitCue: (cueId: string) => void;
   onMergeCue: (cueId: string) => void;
   onDuplicateCue: (cueId: string) => void;
+  waveformStatus?: "idle" | "loading" | "ready" | "error";
+  waveformProgress?: number;
+  waveformPeaks?: WaveformPeaks | null;
+  silenceRegions?: readonly SilenceRegion[];
 }>;
 
 function CueBlock({
@@ -231,12 +238,17 @@ export function Timeline({
   onSplitCue,
   onMergeCue,
   onDuplicateCue,
+  waveformStatus = "idle",
+  waveformProgress = 0,
+  waveformPeaks = null,
+  silenceRegions = [],
 }: TimelineProps) {
   const viewportRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const playheadRef = useRef<HTMLButtonElement>(null);
   const lastManualScrollAt = useRef(Number.NEGATIVE_INFINITY);
   const [focusedCueId, setFocusedCueId] = useState<string | null>(null);
+  const [viewportState, setViewportState] = useState({ scrollLeft: 0, width: 0 });
   const [helpOpen, setHelpOpen] = useState(false);
   const [drag, setDrag] = useState<Readonly<{
     cueId: string;
@@ -267,6 +279,31 @@ export function Timeline({
     [effectiveDurationMs, zoom],
   );
   const pixelsPerMs = timelinePixelsPerSecond(zoom) / 1_000;
+  const waveformSilenceEdges = useMemo(
+    () => silenceEdges(silenceRegions),
+    [silenceRegions],
+  );
+
+  useEffect(() => {
+    const viewport = viewportRef.current;
+    if (!viewport) return;
+    const update = () => setViewportState({
+      scrollLeft: viewport.scrollLeft,
+      width: viewport.clientWidth,
+    });
+    update();
+    const observer = typeof ResizeObserver === "undefined"
+      ? null
+      : new ResizeObserver(update);
+    observer?.observe(viewport);
+    if (!observer) window.addEventListener("resize", update);
+    viewport.addEventListener("scroll", update, { passive: true });
+    return () => {
+      observer?.disconnect();
+      if (!observer) window.removeEventListener("resize", update);
+      viewport.removeEventListener("scroll", update);
+    };
+  }, []);
 
   useEffect(() => {
     if (!drag) return;
@@ -279,6 +316,7 @@ export function Timeline({
         durationMs,
         zoom,
         playheadMs: currentTimeMs,
+        silenceEdgesMs: waveformSilenceEdges,
       });
       if (preview) {
         setDrag((current) => current && ({
@@ -315,7 +353,7 @@ export function Timeline({
       window.removeEventListener("pointerup", handlePointerUp);
       window.removeEventListener("keydown", handleKeyDown);
     };
-  }, [cues, currentTimeMs, drag, durationMs, onMoveCue, onResizeCue, pixelsPerMs, zoom]);
+  }, [cues, currentTimeMs, drag, durationMs, onMoveCue, onResizeCue, pixelsPerMs, waveformSilenceEdges, zoom]);
 
   useEffect(() => {
     contentRef.current?.style.setProperty(
@@ -468,6 +506,7 @@ export function Timeline({
         onPointerDown={() => { lastManualScrollAt.current = Date.now(); }}
         onKeyDown={() => { lastManualScrollAt.current = Date.now(); }}
         data-manual-scroll-idle-ms={TIMELINE_AUTO_SCROLL_IDLE_MS}
+        data-waveform-status={waveformStatus}
       >
         <div ref={contentRef} className="cd-timeline-content">
           <div className="cd-timeline-ruler" aria-hidden="true">
@@ -483,6 +522,25 @@ export function Timeline({
               </span>
             ))}
           </div>
+          {waveformStatus === "loading" && (
+            <div className="cd-waveform-status" role="status">
+              Loading waveform… {Math.round(waveformProgress * 100)}%
+            </div>
+          )}
+          {waveformStatus === "error" && (
+            <div className="cd-waveform-status" role="status">
+              Waveform unavailable. Caption editing still works.
+            </div>
+          )}
+          {waveformStatus === "ready" && waveformPeaks && (
+            <WaveformCanvas
+              peaks={waveformPeaks}
+              silenceRegions={silenceRegions}
+              scrollLeftPx={viewportState.scrollLeft}
+              viewportWidthPx={viewportState.width}
+              pixelsPerMs={pixelsPerMs}
+            />
+          )}
           <div className="cd-timeline-cue-lane">
             {displayCues.map((cue, index) => (
               <CueBlock

@@ -37,6 +37,11 @@ import {
   createSourceFingerprint,
   type SourceFingerprintV1,
 } from "@/lib/media/sourceFingerprint";
+import { loadWaveformPeaks } from "@/lib/media/waveformClient";
+import {
+  detectSilenceRegions,
+  type WaveformPeaks,
+} from "@/lib/media/waveform";
 import {
   clearSourceHandle,
   chooseSourceFile,
@@ -98,6 +103,11 @@ export function EditorClient({ projectId }: { projectId?: string }) {
   const [sourceProbe, setSourceProbe] = useState<SourceProbeMetadata | null>(null);
   const [sourceFingerprint, setSourceFingerprint] =
     useState<SourceFingerprintV1 | null>(null);
+  const [waveformState, setWaveformState] = useState<
+    "idle" | "loading" | "ready" | "error"
+  >("idle");
+  const [waveformProgress, setWaveformProgress] = useState(0);
+  const [waveformPeaks, setWaveformPeaks] = useState<WaveformPeaks | null>(null);
 
   // Inspector panel state (non-modal, persistent tab bar)
   const [activeTab, setActiveTab] = useState<string>("captions");
@@ -175,6 +185,32 @@ export function EditorClient({ projectId }: { projectId?: string }) {
   const sourceSelectionRef = useRef(0);
   const recoveryAttemptedForProjectRef = useRef<string | null>(null);
 
+  const silenceRegions = useMemo(
+    () => waveformPeaks ? detectSilenceRegions(waveformPeaks) : [],
+    [waveformPeaks],
+  );
+
+  useEffect(() => {
+    if (!videoFile || !sourceFingerprint) return;
+    const controller = new AbortController();
+    void loadWaveformPeaks(videoFile, sourceFingerprint, {
+      signal: controller.signal,
+      onProgress: setWaveformProgress,
+    }).then((result) => {
+      if (controller.signal.aborted) return;
+      setWaveformPeaks(result.peaks);
+      setWaveformProgress(1);
+      setWaveformState("ready");
+    }).catch((error: unknown) => {
+      if (controller.signal.aborted || (error instanceof DOMException && error.name === "AbortError")) {
+        return;
+      }
+      setWaveformPeaks(null);
+      setWaveformState("error");
+    });
+    return () => controller.abort();
+  }, [sourceFingerprint, videoFile]);
+
   useEffect(
     () => () => {
       if (videoUrlRef.current) URL.revokeObjectURL(videoUrlRef.current);
@@ -199,6 +235,9 @@ export function EditorClient({ projectId }: { projectId?: string }) {
     setVideoFile(null);
     setSourceProbe(null);
     setSourceFingerprint(null);
+    setWaveformState("idle");
+    setWaveformProgress(0);
+    setWaveformPeaks(null);
     setMediaStateDetail(undefined);
     setMediaState("video-loading");
 
@@ -230,6 +269,9 @@ export function EditorClient({ projectId }: { projectId?: string }) {
     if (sourceSelectionRef.current !== selection) return;
 
     setSourceProbe(outcome.metadata);
+    setWaveformState("loading");
+    setWaveformProgress(0);
+    setWaveformPeaks(null);
     setSourceFingerprint(fingerprint);
     setVideoFile(file);
     if (projectId && handle) {
@@ -287,6 +329,9 @@ export function EditorClient({ projectId }: { projectId?: string }) {
     setVideoFile(null);
     setSourceProbe(null);
     setSourceFingerprint(null);
+    setWaveformState("idle");
+    setWaveformProgress(0);
+    setWaveformPeaks(null);
     setMediaState("empty");
     setMediaStateDetail(undefined);
     setDuration(0);
@@ -693,6 +738,10 @@ export function EditorClient({ projectId }: { projectId?: string }) {
             onDuplicateCue={(cueId) => applyTimingCommand(
               createDuplicateCueCommand(cueId),
             )}
+            waveformStatus={waveformState}
+            waveformProgress={waveformProgress}
+            waveformPeaks={waveformPeaks}
+            silenceRegions={silenceRegions}
           />
         </main>
 

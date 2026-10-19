@@ -114,6 +114,19 @@ for (const theme of ["light", "dark"] as const) {
       { animations: "disabled", caret: "hide", maxDiffPixelRatio: 0.002 },
     );
   });
+
+  test(`waveform visual ${theme}`, async ({ page }) => {
+    await page.addInitScript((value) => localStorage.setItem("captiondeck-theme", value), theme);
+    await page.goto(EDITOR_URL);
+    await page.waitForSelector('.cd-editor-root[data-font-status="loaded"]');
+    await page.locator("input.cd-hidden-file-input").setInputFiles("tests/fixtures/sample.mp4");
+    await expect(page.locator('[data-waveform-status="ready"]')).toBeVisible();
+    await expect(page.getByRole("img", { name: /Audio waveform with/ })).toBeVisible();
+    await expect(page.locator(".cd-timeline-shell")).toHaveScreenshot(
+      `waveform-${theme}.png`,
+      { animations: "disabled", caret: "hide", maxDiffPixelRatio: 0.002 },
+    );
+  });
 }
 
 test("caption cards and status preserve their Unicode symbols", async ({

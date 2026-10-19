@@ -17,6 +17,7 @@ export function previewTimelineDrag(input: Readonly<{
   durationMs: number;
   zoom: number;
   playheadMs: number;
+  silenceEdgesMs?: readonly number[];
   snapThresholdPx?: number;
 }>): TimelineDragPreview | null {
   const sorted = [...input.cues].sort((left, right) => left.startMs - right.startMs);
@@ -33,6 +34,7 @@ export function previewTimelineDrag(input: Readonly<{
     playheadMs: input.playheadMs,
     neighborEdgesMs: neighborEdges,
     durationMs: input.durationMs,
+    silenceEdgesMs: input.silenceEdgesMs,
   });
   let startMs = cue.startMs;
   let endMs = cue.endMs;

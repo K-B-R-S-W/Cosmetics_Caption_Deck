@@ -69,6 +69,21 @@ describe("timeline drag preview", () => {
     expect(preview?.snapped).toBe(true);
   });
 
+  it("snaps an edited edge to a waveform silence boundary", () => {
+    const preview = previewTimelineDrag({
+      cues,
+      cueId: "b",
+      mode: "resize-end",
+      deltaMs: 480,
+      durationMs: 4_000,
+      zoom: 1,
+      playheadMs: 4_000,
+      silenceEdgesMs: [2_000, 2_500],
+    });
+    expect(preview?.cue.endMs).toBe(2_500);
+    expect(preview?.snapped).toBe(true);
+  });
+
   it("handles a dense 300-cue fixture without overlaps", () => {
     const dense = Array.from({ length: 300 }, (_, index) =>
       cue(`cue-${index}`, index * 800, index * 800 + 300)
