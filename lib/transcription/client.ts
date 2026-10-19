@@ -35,11 +35,6 @@ type ReservationErrorCode = keyof typeof RESERVATION_ERROR_MESSAGES;
 type ReservationDiagnosticCode = ReservationErrorCode | "IDEMPOTENCY_CONFLICT";
 type FailureStep = "extract" | "reserve" | "upload" | "finalize" | "poll";
 type SessionStorageLike = Pick<Storage, "getItem" | "setItem" | "removeItem">;
-type UploadFailureDetail = Readonly<{
-  name: string;
-  source: "supabase" | "fetch";
-  statusCode?: number;
-}>;
 type UploadClientLike = Readonly<{
   storage: {
     from: (bucket: string) => {
@@ -98,11 +93,7 @@ export type TranscriptionClientDependencies = Readonly<{
   pollIntervalMs?: number;
   pollTimeoutMs?: number;
   sessionStorage?: SessionStorageLike | null;
-  logFailure?: (
-    step: FailureStep,
-    code: string,
-    detail?: UploadFailureDetail,
-  ) => void;
+  logFailure?: (step: FailureStep, code: string) => void;
   createUploadClient?: () => UploadClientLike;
 }>;
 
@@ -164,12 +155,7 @@ function parseReservationDiagnosticCode(
 function defaultFailureLogger(
   step: FailureStep,
   code: string,
-  detail?: UploadFailureDetail,
 ): void {
-  if (detail) {
-    console.warn(`[captiondeck-transcription] ${step}:${code}`, detail);
-    return;
-  }
   console.warn(`[captiondeck-transcription] ${step}:${code}`);
 }
 
@@ -177,13 +163,8 @@ function logFailure(
   dependencies: TranscriptionClientDependencies,
   step: FailureStep,
   code: string,
-  detail?: UploadFailureDetail,
 ): void {
   const logger = dependencies.logFailure ?? defaultFailureLogger;
-  if (detail) {
-    logger(step, code, detail);
-    return;
-  }
   logger(step, code);
 }
 
@@ -283,10 +264,7 @@ function sleep(milliseconds: number): Promise<void> {
   return new Promise((resolve) => window.setTimeout(resolve, milliseconds));
 }
 
-function uploadFailureDetail(
-  error: unknown,
-  source: UploadFailureDetail["source"],
-): UploadFailureDetail {
+function uploadFailureCode(error: unknown): string {
   let rawName: unknown;
   let rawStatusCode: unknown;
   try {
@@ -309,9 +287,7 @@ function uploadFailureDetail(
       rawStatusCode <= 599
     ? rawStatusCode
     : undefined;
-  return statusCode === undefined
-    ? { name, source }
-    : { name, source, statusCode };
+  return statusCode === undefined ? name : `${name}:${statusCode}`;
 }
 
 async function uploadAudio(
@@ -346,8 +322,7 @@ async function uploadAudio(
       logFailure(
         dependencies,
         "upload",
-        "UPLOAD_FAILED",
-        uploadFailureDetail(error, "supabase"),
+        uploadFailureCode(error),
       );
       throw new TranscriptionClientError(
         "UPLOAD_FAILED",
@@ -362,8 +337,7 @@ async function uploadAudio(
     logFailure(
       dependencies,
       "upload",
-      "UPLOAD_FAILED",
-      uploadFailureDetail(error, "fetch"),
+      uploadFailureCode(error),
     );
     throw new TranscriptionClientError(
       "UPLOAD_FAILED",
