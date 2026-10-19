@@ -247,4 +247,184 @@ describe("caption command history", () => {
       targetIsContentEditable: true,
     })).toBeNull();
   });
+
+  it("moves and nudges a cue as one undo step each", () => {
+    const initial = reduce(state(), { type: "setVideoDuration", durationMs: 3_000 });
+    const moved = captionEditorReducer(initial, {
+      type: "moveCue",
+      cueId: "cue-1",
+      deltaMs: 500,
+    });
+    const nudged = captionEditorReducer(moved, {
+      type: "nudgeCue",
+      cueId: "cue-1",
+      deltaMs: 30,
+    });
+
+    expect(moved.present.cues[0]).toMatchObject({ startMs: 500, endMs: 1_500 });
+    expect(nudged.present.cues[0]).toMatchObject({ startMs: 530, endMs: 1_530 });
+    expect(nudged.past).toHaveLength(2);
+    expect(captionEditorReducer(nudged, { type: "undo" }).present).toEqual(moved.present);
+  });
+
+  it("resizes either edge and recalculates approximate words", () => {
+    const initial = reduce(state(), { type: "setVideoDuration", durationMs: 3_000 });
+    const start = captionEditorReducer(initial, {
+      type: "resizeCue",
+      cueId: "cue-1",
+      edge: "start",
+      timeMs: 200,
+    });
+    const end = captionEditorReducer(start, {
+      type: "resizeCue",
+      cueId: "cue-1",
+      edge: "end",
+      timeMs: 1_500,
+    });
+
+    expect(end.present.cues[0]).toMatchObject({ startMs: 200, endMs: 1_500 });
+    expect(end.present.cues[0].words.at(-1)?.endMs).toBe(1_500);
+  });
+
+  it.each([
+    [{ type: "moveCue", cueId: "cue-1", deltaMs: -1 }],
+    [{ type: "resizeCue", cueId: "cue-1", edge: "end", timeMs: 299 }],
+    [{ type: "nudgeCue", cueId: "cue-1", deltaMs: 2_100 }],
+  ] as const)("rejects an invariant-breaking timing command", (command) => {
+    const initial = reduce(state(), { type: "setVideoDuration", durationMs: 2_000 });
+    const rejected = captionEditorReducer(initial, command);
+
+    expect(rejected.present).toBe(initial.present);
+    expect(rejected.notice).not.toBeNull();
+  });
+
+  it("rejects cue movement into a neighbor", () => {
+    const initial = reduce(state([
+      cue("cue-1", 0, 1_000),
+      cue("cue-2", 1_100, 2_000),
+    ]), { type: "setVideoDuration", durationMs: 3_000 });
+    const rejected = captionEditorReducer(initial, {
+      type: "moveCue",
+      cueId: "cue-1",
+      deltaMs: 200,
+    });
+
+    expect(rejected.present).toBe(initial.present);
+    expect(rejected.notice?.code).toBe("CUE_OVERLAP");
+  });
+
+  it("splits at the playhead, assigns words by side, and undoes once", () => {
+    const source = cue("cue-1", 0, 1_200, "one two three four");
+    const initial = reduce(state([source]), {
+      type: "setVideoDuration",
+      durationMs: 2_000,
+    });
+    const split = captionEditorReducer(initial, {
+      type: "splitCue",
+      cueId: "cue-1",
+      playheadMs: 600,
+      newCueId: "cue-2",
+      newWordIdPrefix: "split-word",
+    });
+
+    expect(split.present.cues.map((item) => item.text)).toEqual([
+      "one two",
+      "three four",
+    ]);
+    expect(split.past).toHaveLength(1);
+    expect(captionEditorReducer(split, { type: "undo" }).present).toEqual(initial.present);
+  });
+
+  it("puts a straddling word on its nearer side when splitting", () => {
+    const source = cue("cue-1", 0, 1_200, "one two three");
+    source.words = [
+      { id: "one", text: "one", startMs: 0, endMs: 300, timingSource: "provider" },
+      { id: "two", text: "two", startMs: 300, endMs: 850, timingSource: "provider" },
+      { id: "three", text: "three", startMs: 850, endMs: 1_200, timingSource: "provider" },
+    ];
+    const initial = reduce(state([source]), { type: "setVideoDuration", durationMs: 2_000 });
+    const split = captionEditorReducer(initial, {
+      type: "splitCue",
+      cueId: "cue-1",
+      playheadMs: 700,
+      newCueId: "cue-2",
+      newWordIdPrefix: "word",
+    });
+
+    expect(split.present.cues.map((item) => item.text)).toEqual(["one two", "three"]);
+  });
+
+  it("rejects a split inside the minimum-duration boundary", () => {
+    const initial = reduce(state(), { type: "setVideoDuration", durationMs: 2_000 });
+    const rejected = captionEditorReducer(initial, {
+      type: "splitCue",
+      cueId: "cue-1",
+      playheadMs: 200,
+      newCueId: "cue-2",
+      newWordIdPrefix: "word",
+    });
+
+    expect(rejected.present).toBe(initial.present);
+    expect(rejected.notice?.code).toBe("SPLIT_NOT_AVAILABLE");
+  });
+
+  it("merges with the next cue and recalculates timing", () => {
+    const initial = state([
+      cue("cue-1", 0, 1_000, "first cue"),
+      cue("cue-2", 1_100, 2_000, "second cue"),
+    ]);
+    const merged = captionEditorReducer(initial, {
+      type: "mergeWithNext",
+      cueId: "cue-1",
+    });
+
+    expect(merged.present.cues).toHaveLength(1);
+    expect(merged.present.cues[0]).toMatchObject({
+      id: "cue-1",
+      startMs: 0,
+      endMs: 2_000,
+      text: "first cue second cue",
+    });
+  });
+
+  it("rejects merging the final cue", () => {
+    const initial = state();
+    const rejected = captionEditorReducer(initial, {
+      type: "mergeWithNext",
+      cueId: "cue-1",
+    });
+    expect(rejected.present).toBe(initial.present);
+    expect(rejected.notice?.code).toBe("CUE_NOT_FOUND");
+  });
+
+  it("duplicates into the nearest fitting gap with new stable IDs", () => {
+    const initial = reduce(state(), { type: "setVideoDuration", durationMs: 3_000 });
+    const duplicated = captionEditorReducer(initial, {
+      type: "duplicateCue",
+      cueId: "cue-1",
+      newCueId: "copy",
+      newWordIdPrefix: "copy-word",
+    });
+
+    expect(duplicated.present.cues[1]).toMatchObject({
+      id: "copy",
+      startMs: 1_000,
+      endMs: 2_000,
+    });
+    expect(duplicated.present.cues[1].words.every((word) =>
+      word.id.startsWith("copy-word-")
+    )).toBe(true);
+  });
+
+  it("rejects duplication when no fitting gap exists", () => {
+    const initial = reduce(state(), { type: "setVideoDuration", durationMs: 1_000 });
+    const rejected = captionEditorReducer(initial, {
+      type: "duplicateCue",
+      cueId: "cue-1",
+      newCueId: "copy",
+      newWordIdPrefix: "copy-word",
+    });
+    expect(rejected.present).toBe(initial.present);
+    expect(rejected.notice?.code).toBe("NO_AVAILABLE_GAP");
+  });
 });

@@ -16,6 +16,7 @@ export type CaptionCommandNoticeCode =
   | DocumentValidationErrorCode
   | "CUE_NOT_FOUND"
   | "NO_AVAILABLE_GAP"
+  | "SPLIT_NOT_AVAILABLE"
   | "VIDEO_DURATION_REQUIRED"
   | "INVALID_ZOOM";
 
@@ -48,6 +49,28 @@ export type CaptionCommand =
       wordId: string;
     }>
   | Readonly<{ type: "deleteCue"; cueId: string }>
+  | Readonly<{ type: "moveCue"; cueId: string; deltaMs: number }>
+  | Readonly<{
+      type: "resizeCue";
+      cueId: string;
+      edge: "start" | "end";
+      timeMs: number;
+    }>
+  | Readonly<{ type: "nudgeCue"; cueId: string; deltaMs: number }>
+  | Readonly<{
+      type: "splitCue";
+      cueId: string;
+      playheadMs: number;
+      newCueId: string;
+      newWordIdPrefix: string;
+    }>
+  | Readonly<{ type: "mergeWithNext"; cueId: string }>
+  | Readonly<{
+      type: "duplicateCue";
+      cueId: string;
+      newCueId: string;
+      newWordIdPrefix: string;
+    }>
   | Readonly<{ type: "removeAllCues" }>
   | Readonly<{ type: "setStyle"; style: CaptionGlobalStyle }>
   | Readonly<{ type: "setPosition"; position: CaptionPosition }>
@@ -78,6 +101,28 @@ export function createAddCueCommand(playheadMs: number): CaptionCommand {
   };
 }
 
+export function createSplitCueCommand(
+  cueId: string,
+  playheadMs: number,
+): CaptionCommand {
+  return {
+    type: "splitCue",
+    cueId,
+    playheadMs,
+    newCueId: createCaptionId("cue"),
+    newWordIdPrefix: createCaptionId("word"),
+  };
+}
+
+export function createDuplicateCueCommand(cueId: string): CaptionCommand {
+  return {
+    type: "duplicateCue",
+    cueId,
+    newCueId: createCaptionId("cue"),
+    newWordIdPrefix: createCaptionId("word"),
+  };
+}
+
 export function createCaptionEditorState(
   document: ProjectDocument,
 ): CaptionEditorState {
@@ -96,6 +141,8 @@ function notice(
 ): CaptionCommandNotice {
   const message = code === "NO_AVAILABLE_GAP"
     ? "There is no free caption gap of at least 300 ms."
+    : code === "SPLIT_NOT_AVAILABLE"
+      ? "This caption cannot be split at the current playhead position."
     : code === "VIDEO_DURATION_REQUIRED"
       ? "Load a video before adding a caption."
       : code === "CUE_NOT_FOUND"
@@ -195,6 +242,126 @@ function findGaps(cues: readonly CaptionCue[], durationMs: number): Gap[] {
   return gaps;
 }
 
+function replaceCue(
+  state: CaptionEditorState,
+  cueId: string,
+  update: (cue: CaptionCue, index: number) => CaptionCue | CaptionCue[],
+): CaptionEditorState {
+  const index = state.present.cues.findIndex((cue) => cue.id === cueId);
+  if (index < 0) return reject(state, "CUE_NOT_FOUND");
+  const replacement = update(state.present.cues[index], index);
+  const cues = [
+    ...state.present.cues.slice(0, index),
+    ...(Array.isArray(replacement) ? replacement : [replacement]),
+    ...state.present.cues.slice(index + 1),
+  ].sort((left, right) => left.startMs - right.startMs);
+  return commit(state, { ...state.present, cues });
+}
+
+function moveCue(
+  state: CaptionEditorState,
+  cueId: string,
+  deltaMs: number,
+): CaptionEditorState {
+  if (!Number.isFinite(deltaMs)) return reject(state, "TIME_NOT_FINITE");
+  return replaceCue(state, cueId, (cue) => recalculateApproximateWords(cue, {
+    startMs: Math.round(cue.startMs + deltaMs),
+    endMs: Math.round(cue.endMs + deltaMs),
+  }));
+}
+
+function splitCue(
+  state: CaptionEditorState,
+  command: Extract<CaptionCommand, { type: "splitCue" }>,
+): CaptionEditorState {
+  const existing = state.present.cues.find((cue) => cue.id === command.cueId);
+  if (!existing) return reject(state, "CUE_NOT_FOUND");
+  const splitMs = Math.round(command.playheadMs);
+  if (
+    splitMs - existing.startMs < MINIMUM_CUE_DURATION_MS ||
+    existing.endMs - splitMs < MINIMUM_CUE_DURATION_MS ||
+    existing.text.trim().split(/\s+/u).filter(Boolean).length < 2
+  ) {
+    return reject(state, "SPLIT_NOT_AVAILABLE");
+  }
+  return replaceCue(state, command.cueId, (cue) => {
+    const leftWords: string[] = [];
+    const rightWords: string[] = [];
+    for (const word of cue.words) {
+      if (word.endMs <= splitMs) leftWords.push(word.text);
+      else if (word.startMs >= splitMs) rightWords.push(word.text);
+      else {
+        const leftDistance = splitMs - word.startMs;
+        const rightDistance = word.endMs - splitMs;
+        (leftDistance >= rightDistance ? leftWords : rightWords).push(word.text);
+      }
+    }
+    if (leftWords.length === 0 || rightWords.length === 0) {
+      const tokens = cue.text.trim().split(/\s+/u).filter(Boolean);
+      const ratio = (splitMs - cue.startMs) / (cue.endMs - cue.startMs);
+      const splitIndex = Math.max(1, Math.min(tokens.length - 1, Math.round(tokens.length * ratio)));
+      leftWords.splice(0, leftWords.length, ...tokens.slice(0, splitIndex));
+      rightWords.splice(0, rightWords.length, ...tokens.slice(splitIndex));
+    }
+    if (leftWords.length === 0 || rightWords.length === 0) {
+      return cue;
+    }
+    let leftSequence = 0;
+    let rightSequence = 0;
+    const left = recalculateApproximateWords({
+      ...cue,
+      text: leftWords.join(" "),
+      endMs: splitMs,
+      words: [],
+    }, {}, () => `${cue.id}-split-${++leftSequence}`);
+    const right = recalculateApproximateWords({
+      ...cue,
+      id: command.newCueId,
+      text: rightWords.join(" "),
+      startMs: splitMs,
+      words: [],
+    }, {}, () => `${command.newWordIdPrefix}-${++rightSequence}`);
+    return [left, right];
+  });
+}
+
+function duplicateCue(
+  state: CaptionEditorState,
+  command: Extract<CaptionCommand, { type: "duplicateCue" }>,
+): CaptionEditorState {
+  const source = state.present.cues.find((cue) => cue.id === command.cueId);
+  if (!source) return reject(state, "CUE_NOT_FOUND");
+  const durationMs = state.videoDurationMs ?? historyDuration(state, state.present);
+  const sourceDuration = source.endMs - source.startMs;
+  const gaps = findGaps(state.present.cues, durationMs)
+    .filter((gap) => gap.endMs - gap.startMs >= sourceDuration)
+    .sort(
+      (left, right) =>
+        distanceToGap(source.endMs, left) - distanceToGap(source.endMs, right),
+    );
+  const gap = gaps[0];
+  if (!gap) return reject(state, "NO_AVAILABLE_GAP");
+  const startMs = Math.max(
+    gap.startMs,
+    Math.min(source.endMs, gap.endMs - sourceDuration),
+  );
+  let wordSequence = 0;
+  const duplicate = recalculateApproximateWords({
+    ...source,
+    id: command.newCueId,
+    startMs,
+    endMs: startMs + sourceDuration,
+    words: [],
+  }, {}, () => `${command.newWordIdPrefix}-${++wordSequence}`);
+  return commit(state, {
+    ...state.present,
+    cues: [...state.present.cues, duplicate].sort(
+      (left, right) => left.startMs - right.startMs,
+    ),
+    selectedCueId: duplicate.id,
+  });
+}
+
 function distanceToGap(playheadMs: number, gap: Gap): number {
   if (playheadMs < gap.startMs) return gap.startMs - playheadMs;
   if (playheadMs > gap.endMs) return playheadMs - gap.endMs;
@@ -288,6 +455,45 @@ export function captionEditorReducer(
           : state.present.selectedCueId,
       });
     }
+    case "moveCue":
+      return moveCue(state, command.cueId, command.deltaMs);
+    case "nudgeCue":
+      return moveCue(state, command.cueId, command.deltaMs);
+    case "resizeCue":
+      if (!Number.isFinite(command.timeMs)) return reject(state, "TIME_NOT_FINITE");
+      return replaceCue(state, command.cueId, (cue) =>
+        recalculateApproximateWords(cue, command.edge === "start"
+          ? { startMs: Math.round(command.timeMs) }
+          : { endMs: Math.round(command.timeMs) })
+      );
+    case "splitCue":
+      return splitCue(state, command);
+    case "mergeWithNext": {
+      const index = state.present.cues.findIndex((cue) => cue.id === command.cueId);
+      if (index < 0 || index === state.present.cues.length - 1) {
+        return reject(state, "CUE_NOT_FOUND");
+      }
+      const cue = state.present.cues[index];
+      const next = state.present.cues[index + 1];
+      let sequence = 0;
+      const merged = recalculateApproximateWords({
+        ...cue,
+        endMs: next.endMs,
+        text: `${cue.text} ${next.text}`.trim(),
+        words: [],
+      }, {}, () => `${cue.id}-merge-${++sequence}`);
+      return commit(state, {
+        ...state.present,
+        cues: [
+          ...state.present.cues.slice(0, index),
+          merged,
+          ...state.present.cues.slice(index + 2),
+        ],
+        selectedCueId: cue.id,
+      });
+    }
+    case "duplicateCue":
+      return duplicateCue(state, command);
     case "removeAllCues":
       return state.present.cues.length === 0
         ? { ...state, notice: null }
