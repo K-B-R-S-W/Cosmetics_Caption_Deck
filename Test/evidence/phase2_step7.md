@@ -1,6 +1,6 @@
 # Phase 2 Step 7 evidence
 
-Status: **PENDING (owner action)**
+Status: **PARTIAL: database, live suite and gate evidence recorded; owner sign-off pending**
 
 This file is an evidence template. Empty fields and `PENDING (owner action)`
 labels are not results. Do not paste credentials, cookies, signed upload tokens,
@@ -8,7 +8,7 @@ private object paths, response bodies, or Vault values here.
 
 ## Migration parity
 
-Result: **PENDING (owner action)**
+Result: **PASS**
 
 Command:
 
@@ -17,12 +17,13 @@ npx supabase migration list --linked
 ```
 
 - Local Step 7 migration: `20261015074848_phase2_step7_executor_lifecycle.sql`
-- Remote migration entry: _owner fill-in_
-- Parity conclusion: _owner fill-in_
+- Remote migration entry: all 11 local migrations match the remote, including
+  `20261015074848_phase2_step7_executor_lifecycle.sql`.
+- Parity conclusion: local and remote are identical as of 2026-10-19.
 
 ## Step 7 read-only verification
 
-Result: **PENDING (owner action)**
+Result: **PASS**
 
 Command:
 
@@ -30,14 +31,17 @@ Command:
 npx supabase db query --linked --file supabase/verification/step7_readonly.sql
 ```
 
-- Run date/time UTC: _owner fill-in_
-- Checks reported: _owner fill-in_
-- PASS count: _owner fill-in_
-- FAIL/REVIEW rows: _owner fill-in_
+- Run date/time UTC: 2026-10-19
+- Checks reported: 10
+- PASS count: 10
+- FAIL/REVIEW rows: none
+- Storage capacity reported `reserved_bytes = 33554432`, representing two
+  expired manual-test reservations awaiting hourly cleanup.
+- Follow-up: **PENDING (owner action)** — confirm `reserved_bytes` returns to 0.
 
 ## Opt-in live-suite result
 
-Result: **PENDING (owner action)**
+Result: **PASS**
 
 Command:
 
@@ -47,11 +51,11 @@ npm run test:executor:live
 Remove-Item Env:RUN_LIVE_DB_TESTS
 ```
 
-- Run date/time UTC: _owner fill-in_
-- Passed: _owner fill-in_
-- Failed: _owner fill-in_
-- Skipped: _owner fill-in_
-- Cleanup confirmation: _owner fill-in_
+- Run date/time UTC: 2026-10-19 at about 10:29 UTC (15:59 local)
+- Passed: 8
+- Failed: 0
+- Skipped: 0
+- Cleanup confirmation: **PENDING (owner action)**
 
 ## Deployed Preview identity
 
@@ -85,11 +89,11 @@ Remove-Item Env:RUN_LIVE_DB_TESTS
 
 | Fixture | HTTP | Terminal status | Download ms | Gemini ms | Parse ms | DB write ms | Cleanup ms | Total ms | Model | Cleanup pending | Edge region | Function region |
 |---|---:|---|---:|---:|---:|---:|---:|---:|---|---|---|---|
-| `fixture_4min_1.wav` | 200 | completed | 469 | 24971 | 0 | 50 | 367 | 25895 | `gemini-3.1-pro-preview` | false | **PENDING (owner action)** | `bom1` |
-| `fixture_4min_2.wav` | 200 | completed | 434 | 9542 | 0 | 44 | 197 | 10243 | `gemini-3.1-pro-preview` | false | **PENDING (owner action)** | `bom1` |
+| `fixture_4min_1.wav` | 200 | completed | 469 | 24971 | 0 | 50 | 367 | 25895 | `gemini-3.1-pro-preview` | false | `sin1` | `bom1` |
+| `fixture_4min_2.wav` | 200 | completed | 434 | 9542 | 0 | 44 | 197 | 10243 | `gemini-3.1-pro-preview` | false | `sin1` | `bom1` |
 | `fixture_4min_3.wav` | request dropped (`read ECONNRESET`) | completed via poll | not available | not available | not available | not available | not available | not available | `gemini-3.1-pro-preview` | false; settled at 0 ms via poll | **PENDING (owner action)** | `bom1` |
-| `fixture_4min_4.wav` | 200 | completed | 509 | 22362 | 0 | 381 | 361 | 23673 | `gemini-3.1-pro-preview` | false | **PENDING (owner action)** | `bom1` |
-| `fixture_4min_5.wav` | 200 | completed | 473 | 17054 | 0 | 67 | 157 | 17790 | `gemini-3.1-pro-preview` | false | **PENDING (owner action)** | `bom1` |
+| `fixture_4min_4.wav` | 200 | completed | 509 | 22362 | 0 | 381 | 361 | 23673 | `gemini-3.1-pro-preview` | false | `sin1` | `bom1` |
+| `fixture_4min_5.wav` | 200 | completed | 473 | 17054 | 0 | 67 | 157 | 17790 | `gemini-3.1-pro-preview` | false | `sin1` | `bom1` |
 
 ### Latency summary
 
@@ -103,13 +107,13 @@ Remove-Item Env:RUN_LIVE_DB_TESTS
 This run used the same deployed commit. All five fixtures completed by response;
 there were no dropped finalize requests.
 
-| Fixture | HTTP | Terminal status | Download ms | Gemini ms | Parse ms | DB write ms | Cleanup ms | Total ms |
-|---|---:|---|---:|---:|---:|---:|---:|---:|
-| `fixture_4min_1.wav` | 200 | completed | 605 | 26450 | 1 | 275 | 124 | 27490 |
-| `fixture_4min_2.wav` | 200 | completed | 399 | 20694 | 0 | 59 | 127 | 21320 |
-| `fixture_4min_3.wav` | 200 | completed | 466 | 17960 | 0 | 53 | 139 | 18752 |
-| `fixture_4min_4.wav` | 200 | completed | 481 | 8140 | 0 | 283 | 365 | 9304 |
-| `fixture_4min_5.wav` | 200 | completed | 740 | 22814 | 0 | 58 | 106 | 23768 |
+| Fixture | HTTP | Terminal status | Download ms | Gemini ms | Parse ms | DB write ms | Cleanup ms | Total ms | Edge region |
+|---|---:|---|---:|---:|---:|---:|---:|---:|---|
+| `fixture_4min_1.wav` | 200 | completed | 605 | 26450 | 1 | 275 | 124 | 27490 | `sin1` |
+| `fixture_4min_2.wav` | 200 | completed | 399 | 20694 | 0 | 59 | 127 | 21320 | `sin1` |
+| `fixture_4min_3.wav` | 200 | completed | 466 | 17960 | 0 | 53 | 139 | 18752 | `sin1` |
+| `fixture_4min_4.wav` | 200 | completed | 481 | 8140 | 0 | 283 | 365 | 9304 | `sin1` |
+| `fixture_4min_5.wav` | 200 | completed | 740 | 22814 | 0 | 58 | 106 | 23768 | `sin1` |
 
 - p50 total: `21320 ms`
 - p95 total: `27490 ms`
