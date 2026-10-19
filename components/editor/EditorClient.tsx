@@ -10,13 +10,20 @@ import { Button } from "@/components/ui/Button";
 import { RenderCaption, RenderStyle } from "@/lib/renderer/canvasRenderer";
 import { exportCaptionedMp4 } from "@/lib/export/mediabunnyExporter";
 import { ensureFontsLoaded } from "@/lib/fonts/fontLoader";
+import {
+  retryTranscription,
+  transcribeVideo,
+  type TranscriptionResult,
+} from "@/lib/transcription/client";
 import type { EditorMediaState } from "@/components/editor/EditorStateMessage";
 import {
   isSupportedEditorDuration,
   isSupportedEditorVideo,
 } from "@/lib/editor/editorShellState";
 
-export function EditorClient() {
+type TranscriptionUiState = "idle" | "uploading" | "transcribing" | "done" | "failed";
+
+export function EditorClient({ projectId }: { projectId?: string }) {
   const [projectTitle, setProjectTitle] = useState("Untitled Caption Project");
   const [videoFile, setVideoFile] = useState<File | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -33,6 +40,9 @@ export function EditorClient() {
     type: "success" | "warning" | "error";
     message: string;
   } | null>(null);
+  const [transcriptionState, setTranscriptionState] =
+    useState<TranscriptionUiState>("idle");
+  const [retryJob, setRetryJob] = useState<string | null>(null);
 
   const [fontStatus, setFontStatus] = useState<"loading" | "loaded" | "error">(
     "loading",
@@ -109,6 +119,8 @@ export function EditorClient() {
 
   const handleFileSelect = useCallback((file: File) => {
     setExportNotice(null);
+    setTranscriptionState("idle");
+    setRetryJob(null);
     setDuration(0);
     setCurrentTime(0);
     setIsPlaying(false);
@@ -234,6 +246,48 @@ export function EditorClient() {
 
   const handleCancelExport = () => {
     exportAbortRef.current?.abort();
+  };
+
+  const applyTranscriptionResult = useCallback((result: TranscriptionResult) => {
+    if (result.status === "completed") {
+      setCaptions([...result.captions]);
+      setTranscriptionState("done");
+      setRetryJob(null);
+      return;
+    }
+    setTranscriptionState("failed");
+    setRetryJob(result.retryAvailable ? result.jobId : null);
+  }, []);
+
+  const handleTranscribe = async () => {
+    if (!videoFile || !projectId) {
+      setTranscriptionState("failed");
+      setRetryJob(null);
+      return;
+    }
+    setRetryJob(null);
+    try {
+      const result = await transcribeVideo({
+        video: videoFile,
+        projectId,
+        onProgress: setTranscriptionState,
+      });
+      applyTranscriptionResult(result);
+    } catch {
+      setTranscriptionState("failed");
+      setRetryJob(null);
+    }
+  };
+
+  const handleTranscriptionRetry = async () => {
+    if (!retryJob) return;
+    setTranscriptionState("transcribing");
+    try {
+      applyTranscriptionResult(await retryTranscription(retryJob));
+    } catch {
+      setTranscriptionState("failed");
+      setRetryJob(null);
+    }
   };
 
   const stageState =
@@ -381,6 +435,23 @@ export function EditorClient() {
                     <div className="cd-panel-row">
                       <Button
                         size="sm"
+                        variant="primary"
+                        disabled={
+                          !videoFile ||
+                          mediaState !== "ready" ||
+                          transcriptionState === "uploading" ||
+                          transcriptionState === "transcribing"
+                        }
+                        onClick={handleTranscribe}
+                      >
+                        {transcriptionState === "uploading"
+                          ? "Uploading audio…"
+                          : transcriptionState === "transcribing"
+                            ? "Transcribing…"
+                            : "Transcribe Video"}
+                      </Button>
+                      <Button
+                        size="sm"
                         variant="secondary"
                         onClick={() => {
                           const t = +(currentTime || 0).toFixed(2);
@@ -393,6 +464,33 @@ export function EditorClient() {
                         + Add Caption
                       </Button>
                     </div>
+                    {transcriptionState !== "idle" && (
+                      <div
+                        className="cd-panel-desc"
+                        role={transcriptionState === "failed" ? "alert" : "status"}
+                        aria-live="polite"
+                      >
+                        {transcriptionState === "uploading" &&
+                          "Preparing and uploading audio…"}
+                        {transcriptionState === "transcribing" &&
+                          "Transcribing. You can keep this page open while CaptionDeck checks progress."}
+                        {transcriptionState === "done" &&
+                          "Transcription complete. Captions are ready to review."}
+                        {transcriptionState === "failed" &&
+                          (projectId
+                            ? "Transcription could not be completed. Your video and existing captions are unchanged."
+                            : "Open a saved project before starting transcription.")}
+                        {transcriptionState === "failed" && retryJob && (
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            onClick={handleTranscriptionRetry}
+                          >
+                            Retry Transcription
+                          </Button>
+                        )}
+                      </div>
+                    )}
                     <div className="cd-caption-rows">
                       {captions.map((c, i) => (
                         <div key={i} className="cd-caption-item">
