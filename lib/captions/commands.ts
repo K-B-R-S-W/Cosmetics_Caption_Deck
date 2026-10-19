@@ -41,6 +41,7 @@ export type CaptionEditorState = Readonly<{
 
 export type CaptionCommand =
   | Readonly<{ type: "loadTranscription"; cues: readonly CaptionCue[] }>
+  | Readonly<{ type: "importSrt"; cues: readonly CaptionCue[] }>
   | Readonly<{ type: "updateCueText"; cueId: string; text: string; at: number }>
   | Readonly<{
       type: "addCue";
@@ -416,7 +417,8 @@ export function captionEditorReducer(
   command: CaptionCommand,
 ): CaptionEditorState {
   switch (command.type) {
-    case "loadTranscription": {
+    case "loadTranscription":
+    case "importSrt": {
       const cues = command.cues.map((cue) => ({
         ...cue,
         words: cue.words.map((word) => ({ ...word })),

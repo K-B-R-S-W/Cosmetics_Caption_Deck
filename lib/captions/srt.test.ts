@@ -2,12 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import { validateDocument } from "./document";
 import {
-  MAX_SRT_BYTES,
   normalizeSrtCues,
   parseUnicodeSrt,
   srtCuesToCaptionCues,
   type ParsedSrtCue,
 } from "./srt";
+import { SRT_FIXTURES } from "@/tests/fixtures/srtFixtures";
 
 const encode = (value: string) => new TextEncoder().encode(value);
 
@@ -29,6 +29,14 @@ describe("parseUnicodeSrt", () => {
     expect(encode(result.cues[1].text)).toEqual(encode(texts[1]));
   });
 
+  it("preserves the dedicated Sinhala and mixed-language fixtures byte for byte", () => {
+    const sinhala = parseUnicodeSrt(SRT_FIXTURES.sinhalaWithJoiners);
+    const mixed = parseUnicodeSrt(SRT_FIXTURES.mixedSinhalaEnglishEmojiBomCrlf);
+
+    expect(sinhala.ok && sinhala.cues[0].text).toBe("ක්‍රීම\u200D සහ සිංහල\u200Cපාඨය");
+    expect(mixed.ok && mixed.cues[0].text).toBe("සිංහල English 😀");
+  });
+
   it("accepts a UTF-8 BOM, CR-only lines, missing indexes and extra blanks", () => {
     const body = "\uFEFF\r\r00:00:00.000 --> 00:00:00.500\rFirst\r\r\r" +
       "42\r00:00:00,600 --> 00:00:01,000\rSecond";
@@ -41,11 +49,11 @@ describe("parseUnicodeSrt", () => {
   });
 
   it.each([
-    ["empty", new Uint8Array(), "NO_VALID_CUES"],
+    ["empty", SRT_FIXTURES.empty, "NO_VALID_CUES"],
     ["malformed", encode("not an srt"), "NO_VALID_CUES"],
-    ["UTF-16", new Uint8Array([0xff, 0xfe, 0x31, 0x00]), "INVALID_UTF8"],
+    ["UTF-16", SRT_FIXTURES.utf16, "INVALID_UTF8"],
     ["invalid UTF-8", new Uint8Array([0xc3, 0x28]), "INVALID_UTF8"],
-    ["over 1 MB", new Uint8Array(MAX_SRT_BYTES + 1), "FILE_TOO_LARGE"],
+    ["over 1 MB", SRT_FIXTURES.oversized, "FILE_TOO_LARGE"],
   ])("returns an actionable typed error for %s input", (_name, bytes, code) => {
     const result = parseUnicodeSrt(bytes as Uint8Array);
     expect(result).toMatchObject({ ok: false, error: { code } });
@@ -80,6 +88,23 @@ describe("normalizeSrtCues", () => {
       expect.objectContaining({ sourceIndex: 1, reasons: expect.arrayContaining(["SORTED_BY_START", "SHORT_EXTENDED"]) }),
       expect.objectContaining({ sourceIndex: 3, reasons: expect.arrayContaining(["CLAMPED_TO_DURATION"]) }),
     ]));
+  });
+
+  it("normalizes the overlapping, short and past-duration fixture", () => {
+    const parsed = parseUnicodeSrt(SRT_FIXTURES.overlappingSub300PastDuration);
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    const result = normalizeSrtCues(parsed.cues, 2_000);
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.adjustments.flatMap((item) => item.reasons)).toEqual(
+      expect.arrayContaining([
+        "OVERLAP_TRIMMED",
+        "SHORT_EXTENDED",
+        "CLAMPED_TO_DURATION",
+      ]),
+    );
   });
 
   it("trims an overlap at the previous cue boundary", () => {

@@ -675,6 +675,23 @@
   margin: 0;
   color: var(--text-secondary);
 }
+.cd-srt-preview {
+  display: grid;
+  gap: var(--sp-3);
+}
+.cd-srt-preview p {
+  margin: 0;
+}
+.cd-srt-adjustments,
+.cd-srt-cue-preview {
+  margin: 0;
+  padding-inline-start: var(--sp-5);
+  color: var(--text-secondary);
+}
+.cd-srt-cue-preview li {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 .cd-caption-rows {
   display: flex;
   flex-direction: column;

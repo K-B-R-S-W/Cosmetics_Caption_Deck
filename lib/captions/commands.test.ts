@@ -76,6 +76,23 @@ describe("caption command history", () => {
     );
   });
 
+  it("imports an SRT as one undoable replacement", () => {
+    const initial = reduce(state([cue("old", 0, 500, "old")]), {
+      type: "setVideoDuration",
+      durationMs: 2_000,
+    });
+    const importedCues = [cue("srt-1", 500, 1_000, "අලුත්")];
+    const imported = captionEditorReducer(initial, {
+      type: "importSrt",
+      cues: importedCues,
+    });
+
+    expect(imported.present.cues).toEqual(importedCues);
+    expect(imported.past).toHaveLength(1);
+    expect(captionEditorReducer(imported, { type: "undo" }).present.cues)
+      .toEqual(initial.present.cues);
+  });
+
   it("coalesces same-cue text edits within one second", () => {
     const edited = reduce(
       state(),

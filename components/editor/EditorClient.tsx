@@ -12,6 +12,7 @@ import { TopBar } from "@/components/editor/TopBar";
 import { VideoStage } from "@/components/editor/VideoStage";
 import { Transport } from "@/components/editor/Transport";
 import { Timeline } from "@/components/editor/Timeline";
+import { SrtImportControl } from "@/components/editor/SrtImportControl";
 import { InspectorPanel } from "@/components/ui/InspectorPanel";
 import { Tabs } from "@/components/ui/Tabs";
 import { Button } from "@/components/ui/Button";
@@ -758,6 +759,15 @@ export function EditorClient({ projectId }: { projectId?: string }) {
                       >
                         Remove All Captions
                       </Button>
+                      <SrtImportControl
+                        durationMs={Math.round(duration * 1_000)}
+                        existingCueCount={captionDocument.cues.length}
+                        disabled={!videoFile || mediaState !== "ready"}
+                        onConfirm={(cues) => dispatchCaption({
+                          type: "importSrt",
+                          cues,
+                        })}
+                      />
                     </div>
                     {transcriptionState !== "idle" && (
                       <div

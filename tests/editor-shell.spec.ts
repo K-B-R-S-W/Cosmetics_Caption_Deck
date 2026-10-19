@@ -77,6 +77,32 @@ test("Remove All confirms once and restores all captions with one undo", async (
   await expect(page.locator(".cd-caption-item")).toHaveCount(2);
 });
 
+test("Unicode SRT preview replaces captions only after confirmation and undoes once", async ({
+  page,
+}) => {
+  await page.goto(EDITOR_URL);
+  await page.waitForSelector('.cd-editor-root[data-font-status="loaded"]');
+  await page.locator("input.cd-hidden-file-input").setInputFiles("tests/fixtures/sample.mp4");
+  await expect(page.getByRole("button", { name: "Import Unicode SRT" })).toBeEnabled();
+
+  await page.getByLabel("Choose Unicode SRT file").setInputFiles({
+    name: "unicode.srt",
+    mimeType: "application/x-subrip",
+    buffer: Buffer.from(
+      "1\r\n00:00:00,000 --> 00:00:01,000\r\nක්‍රීම‍ English 😀\r\n",
+      "utf8",
+    ),
+  });
+  const dialog = page.getByRole("dialog", { name: "Preview Unicode SRT import" });
+  await expect(dialog).toContainText("1 cues");
+  await expect(page.locator(".cd-caption-item")).toHaveCount(2);
+
+  await dialog.getByRole("button", { name: "Replace existing captions" }).click();
+  await expect(page.locator(".cd-caption-input")).toHaveValue("ක්‍රීම‍ English 😀");
+  await page.getByRole("button", { name: "Undo" }).first().click();
+  await expect(page.locator(".cd-caption-item")).toHaveCount(2);
+});
+
 for (const theme of ["light", "dark"] as const) {
   test(`timeline visual ${theme}`, async ({ page }) => {
     await page.addInitScript((value) => localStorage.setItem("captiondeck-theme", value), theme);
