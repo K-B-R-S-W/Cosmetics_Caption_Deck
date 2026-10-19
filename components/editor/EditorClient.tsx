@@ -27,6 +27,13 @@ import {
   createSourceFingerprint,
   type SourceFingerprintV1,
 } from "@/lib/media/sourceFingerprint";
+import {
+  clearSourceHandle,
+  chooseSourceFile,
+  recoverSourceFile,
+  saveSourceHandle,
+  type SourceFileHandle,
+} from "@/lib/media/sourceHandleStore";
 
 type TranscriptionUiState = "idle" | "uploading" | "transcribing" | "done" | "failed";
 
@@ -123,6 +130,7 @@ export function EditorClient({ projectId }: { projectId?: string }) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const videoUrlRef = useRef<string | null>(null);
   const sourceSelectionRef = useRef(0);
+  const recoveryAttemptedForProjectRef = useRef<string | null>(null);
 
   useEffect(
     () => () => {
@@ -131,7 +139,10 @@ export function EditorClient({ projectId }: { projectId?: string }) {
     [],
   );
 
-  const handleFileSelect = useCallback(async (file: File) => {
+  const handleFileSelect = useCallback(async (
+    file: File,
+    handle?: SourceFileHandle,
+  ) => {
     const selection = sourceSelectionRef.current + 1;
     sourceSelectionRef.current = selection;
     setExportNotice(null);
@@ -177,6 +188,9 @@ export function EditorClient({ projectId }: { projectId?: string }) {
     setSourceProbe(outcome.metadata);
     setSourceFingerprint(fingerprint);
     setVideoFile(file);
+    if (projectId && handle) {
+      void saveSourceHandle(projectId, handle).catch(() => {});
+    }
     setProjectTitle(file.name.replace(/\.[^.]+$/, ""));
     const v = videoRef.current;
     if (v) {
@@ -186,7 +200,58 @@ export function EditorClient({ projectId }: { projectId?: string }) {
       v.currentTime = 0;
       v.load();
     }
-  }, []);
+  }, [projectId]);
+
+  const handleChooseFile = useCallback(async () => {
+    const result = await chooseSourceFile();
+    if (result.status === "unsupported") return false;
+    if (result.status === "selected") {
+      await handleFileSelect(result.file, result.handle);
+    }
+    return true;
+  }, [handleFileSelect]);
+
+  useEffect(() => {
+    if (
+      !projectId ||
+      recoveryAttemptedForProjectRef.current === projectId
+    ) return;
+    recoveryAttemptedForProjectRef.current = projectId;
+    let cancelled = false;
+
+    void recoverSourceFile(projectId).then((result) => {
+      if (!cancelled && result.status === "recovered") {
+        void handleFileSelect(result.file, result.handle);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [handleFileSelect, projectId]);
+
+  const handleRemoveSource = useCallback(() => {
+    sourceSelectionRef.current += 1;
+    if (videoUrlRef.current) {
+      URL.revokeObjectURL(videoUrlRef.current);
+      videoUrlRef.current = null;
+    }
+    const video = videoRef.current;
+    if (video) {
+      video.removeAttribute("src");
+      video.load();
+    }
+    setVideoFile(null);
+    setSourceProbe(null);
+    setSourceFingerprint(null);
+    setMediaState("empty");
+    setMediaStateDetail(undefined);
+    setDuration(0);
+    setCurrentTime(0);
+    setIsPlaying(false);
+    if (projectId) {
+      void clearSourceHandle(projectId).catch(() => {});
+    }
+  }, [projectId]);
 
   const handlePlayPause = useCallback(() => {
     const v = videoRef.current;
@@ -415,6 +480,7 @@ export function EditorClient({ projectId }: { projectId?: string }) {
             onStyleChange={setStyle}
             showSafeZone={showSafeZone}
             onFileSelect={handleFileSelect}
+            onChooseFile={handleChooseFile}
             stageState={stageState}
             stageDetail={mediaStateDetail}
           />
@@ -433,14 +499,25 @@ export function EditorClient({ projectId }: { projectId?: string }) {
               <span className="cd-timeline-meta">
                 {captions.length} captions · {duration.toFixed(1)}s
               </span>
-              <label className="cd-safezone-toggle">
-                <input
-                  type="checkbox"
-                  checked={showSafeZone}
-                  onChange={(e) => setShowSafeZone(e.target.checked)}
-                />
-                <span>Safe Zone</span>
-              </label>
+              <div className="cd-timeline-toolbar-actions">
+                {videoFile && (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={handleRemoveSource}
+                  >
+                    Remove Source
+                  </Button>
+                )}
+                <label className="cd-safezone-toggle">
+                  <input
+                    type="checkbox"
+                    checked={showSafeZone}
+                    onChange={(e) => setShowSafeZone(e.target.checked)}
+                  />
+                  <span>Safe Zone</span>
+                </label>
+              </div>
             </div>
             <div className="cd-timeline-track-placeholder">
               {captions.map((c, i) => (

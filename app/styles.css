@@ -439,6 +439,11 @@
   font-size: var(--fs-caption);
   color: var(--text-tertiary);
 }
+.cd-timeline-toolbar-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
 .cd-safezone-toggle {
   display: inline-flex;
   align-items: center;
