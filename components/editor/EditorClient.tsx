@@ -23,6 +23,10 @@ import {
   probeSource,
   type SourceProbeMetadata,
 } from "@/lib/media/sourceProbe";
+import {
+  createSourceFingerprint,
+  type SourceFingerprintV1,
+} from "@/lib/media/sourceFingerprint";
 
 type TranscriptionUiState = "idle" | "uploading" | "transcribing" | "done" | "failed";
 
@@ -35,6 +39,8 @@ export function EditorClient({ projectId }: { projectId?: string }) {
   const [mediaState, setMediaState] = useState<EditorMediaState>("empty");
   const [mediaStateDetail, setMediaStateDetail] = useState<string>();
   const [sourceProbe, setSourceProbe] = useState<SourceProbeMetadata | null>(null);
+  const [sourceFingerprint, setSourceFingerprint] =
+    useState<SourceFingerprintV1 | null>(null);
 
   // Inspector panel state (non-modal, persistent tab bar)
   const [activeTab, setActiveTab] = useState<string>("captions");
@@ -137,6 +143,7 @@ export function EditorClient({ projectId }: { projectId?: string }) {
     setIsPlaying(false);
     setVideoFile(null);
     setSourceProbe(null);
+    setSourceFingerprint(null);
     setMediaStateDetail(undefined);
     setMediaState("video-loading");
 
@@ -154,7 +161,21 @@ export function EditorClient({ projectId }: { projectId?: string }) {
       return;
     }
 
+    let fingerprint: SourceFingerprintV1;
+    try {
+      fingerprint = await createSourceFingerprint(file, outcome.metadata);
+    } catch {
+      if (sourceSelectionRef.current !== selection) return;
+      setMediaState("video-unsupported");
+      setMediaStateDetail(
+        "This file could not be fingerprinted safely. Choose the file again or convert it to H.264/AAC MP4.",
+      );
+      return;
+    }
+    if (sourceSelectionRef.current !== selection) return;
+
     setSourceProbe(outcome.metadata);
+    setSourceFingerprint(fingerprint);
     setVideoFile(file);
     setProjectTitle(file.name.replace(/\.[^.]+$/, ""));
     const v = videoRef.current;
@@ -280,7 +301,7 @@ export function EditorClient({ projectId }: { projectId?: string }) {
   }, []);
 
   const handleTranscribe = async () => {
-    if (!videoFile || !projectId) {
+    if (!videoFile || !sourceFingerprint || !projectId) {
       setTranscriptionState("failed");
       setTranscriptionErrorMessage("Open a saved project before starting transcription.");
       setRetryJob(null);
