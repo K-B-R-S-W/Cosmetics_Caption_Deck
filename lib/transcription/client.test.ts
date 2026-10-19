@@ -1,8 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 
 import {
+  GENERIC_TRANSCRIPTION_ERROR_MESSAGE,
+  getTranscriptionErrorMessage,
   retryTranscription,
   transcribeVideo,
+  TranscriptionClientError,
   type TranscriptionClientDependencies,
 } from "./client";
 
@@ -13,13 +16,17 @@ function json(body: unknown, status = 200): Response {
   return Response.json(body, { status });
 }
 
-function reservation(): Response {
+function reservation(
+  uploadToken = "test-upload-token",
+  replayed = false,
+): Response {
   return json({
     jobId: JOB_ID,
     projectId: PROJECT_ID,
     bucket: "transcription-audio",
     objectPath: `${PROJECT_ID}/${JOB_ID}/audio`,
-    uploadToken: "test-upload-token",
+    uploadToken,
+    replayed,
   }, 201);
 }
 
@@ -55,8 +62,58 @@ function dependencies(fetchMock: ReturnType<typeof vi.fn>): TranscriptionClientD
     uploadAudio: vi.fn().mockResolvedValue(undefined),
     createIdempotencyKey: () => "33333333-3333-4333-8333-333333333333",
     sleep: vi.fn().mockResolvedValue(undefined),
+    logFailure: vi.fn(),
   };
 }
+
+function memorySessionStorage() {
+  const values = new Map<string, string>();
+  return {
+    values,
+    storage: {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => values.set(key, value),
+      removeItem: (key: string) => values.delete(key),
+    },
+  };
+}
+
+describe("safe transcription error messages", () => {
+  it.each([
+    [
+      "ACTIVE_JOB_EXISTS",
+      "A transcription is already running for your account. Wait for it to finish, then try again.",
+    ],
+    [
+      "RESERVATION_RATE_LIMITED",
+      "Too many transcription requests were made recently. Wait a minute, then try again.",
+    ],
+    [
+      "DAILY_QUOTA_EXCEEDED",
+      "Your daily transcription quota has been reached. Try again after the quota resets.",
+    ],
+    [
+      "STORAGE_BUDGET_EXCEEDED",
+      "CaptionDeck's temporary audio storage is full. Try again later.",
+    ],
+    [
+      "AUDIO_TOO_LARGE",
+      "This video's extracted audio is too large to transcribe. Choose a shorter video.",
+    ],
+  ] as const)("maps %s to approved copy", (code, message) => {
+    expect(getTranscriptionErrorMessage(
+      new TranscriptionClientError("RESERVATION_FAILED", code),
+    )).toBe(message);
+  });
+
+  it("uses the existing generic copy for every other failure", () => {
+    expect(getTranscriptionErrorMessage(
+      new TranscriptionClientError("RESERVATION_FAILED"),
+    )).toBe(GENERIC_TRANSCRIPTION_ERROR_MESSAGE);
+    expect(getTranscriptionErrorMessage(new Error("private provider text")))
+      .toBe(GENERIC_TRANSCRIPTION_ERROR_MESSAGE);
+  });
+});
 
 describe("transcribeVideo", () => {
   it("loads captions from polling after a normal finalize response", async () => {
@@ -102,13 +159,15 @@ describe("transcribeVideo", () => {
       throw new Error("Unexpected request");
     });
 
+    const logFailure = vi.fn();
     const result = await transcribeVideo(
       { video: video(), projectId: PROJECT_ID },
-      dependencies(fetchMock),
+      { ...dependencies(fetchMock), logFailure },
     );
 
     expect(result.status).toBe("completed");
     expect(polls).toBe(2);
+    expect(logFailure).toHaveBeenCalledWith("finalize", "REQUEST_FAILED");
   });
 
   it("returns the safe failed state and server-computed retry flag", async () => {
@@ -129,14 +188,16 @@ describe("transcribeVideo", () => {
       throw new Error("Unexpected request");
     });
 
+    const logFailure = vi.fn();
     await expect(transcribeVideo(
       { video: video(), projectId: PROJECT_ID },
-      dependencies(fetchMock),
+      { ...dependencies(fetchMock), logFailure },
     )).resolves.toEqual({
       status: "failed",
       jobId: JOB_ID,
       retryAvailable: true,
     });
+    expect(logFailure).toHaveBeenCalledWith("poll", "JOB_FAILED");
   });
 
   it("stops polling after the client timeout", async () => {
@@ -151,6 +212,7 @@ describe("transcribeVideo", () => {
       throw new Error("Unexpected request");
     });
     const deps = dependencies(fetchMock);
+    const logFailure = vi.fn();
 
     const result = await transcribeVideo(
       { video: video(), projectId: PROJECT_ID },
@@ -162,6 +224,7 @@ describe("transcribeVideo", () => {
         sleep: async (milliseconds) => {
           clock += milliseconds;
         },
+        logFailure,
       },
     );
 
@@ -171,6 +234,25 @@ describe("transcribeVideo", () => {
       retryAvailable: false,
     });
     expect(fetchMock.mock.calls.filter(([url]) => String(url) === `/api/transcription/jobs/${JOB_ID}`)).toHaveLength(2);
+    expect(logFailure).toHaveBeenCalledWith("poll", "TIMEOUT");
+  });
+
+  it("logs a fixed extraction failure code without provider details", async () => {
+    const logFailure = vi.fn();
+    await expect(transcribeVideo(
+      { video: video(), projectId: PROJECT_ID },
+      {
+        ...dependencies(vi.fn()),
+        extractAudio: vi.fn().mockRejectedValue(new Error("private decoder text")),
+        logFailure,
+      },
+    )).rejects.toMatchObject({ code: "AUDIO_EXTRACTION_FAILED" });
+
+    expect(logFailure).toHaveBeenCalledWith(
+      "extract",
+      "AUDIO_EXTRACTION_FAILED",
+    );
+    expect(JSON.stringify(logFailure.mock.calls)).not.toContain("private decoder text");
   });
 
   it("does not mistake the pre-claim failed row for a finished retry", async () => {
@@ -194,5 +276,94 @@ describe("transcribeVideo", () => {
 
     expect(result.status).toBe("completed");
     expect(polls).toBe(2);
+  });
+
+  it("reuses the file-scoped idempotency key after an upload failure", async () => {
+    const requests: Array<Record<string, unknown>> = [];
+    const fetchMock = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+      const url = String(input);
+      if (url === "/api/transcription/reservations") {
+        requests.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
+        return requests.length === 1
+          ? reservation()
+          : json({ errorCode: "ACTIVE_JOB_EXISTS" }, 409);
+      }
+      throw new Error("Unexpected request");
+    });
+    const session = memorySessionStorage();
+    const logFailure = vi.fn();
+    const createIdempotencyKey = vi.fn(() => "33333333-3333-4333-8333-333333333333");
+    const deps: TranscriptionClientDependencies = {
+      ...dependencies(fetchMock),
+      sessionStorage: session.storage,
+      createIdempotencyKey,
+      uploadAudio: vi.fn().mockRejectedValue(new Error("private upload error")),
+      logFailure,
+    };
+    const selectedVideo = video();
+
+    await expect(transcribeVideo(
+      { video: selectedVideo, projectId: PROJECT_ID },
+      deps,
+    )).rejects.toMatchObject({ code: "UPLOAD_FAILED" });
+    await expect(transcribeVideo(
+      { video: selectedVideo, projectId: PROJECT_ID },
+      deps,
+    )).rejects.toMatchObject({
+      code: "RESERVATION_FAILED",
+      reservationErrorCode: "ACTIVE_JOB_EXISTS",
+    });
+
+    expect(requests[0].idempotencyKey).toBe(requests[1].idempotencyKey);
+    expect(createIdempotencyKey).toHaveBeenCalledTimes(1);
+    expect(session.values.size).toBe(1);
+    expect(logFailure).toHaveBeenCalledWith("upload", "UPLOAD_FAILED");
+    expect(logFailure).toHaveBeenCalledWith("reserve", "ACTIVE_JOB_EXISTS");
+    expect(JSON.stringify(logFailure.mock.calls)).not.toContain("private upload error");
+  });
+
+  it("uploads with a replay's fresh token and clears the key at terminal status", async () => {
+    let reservations = 0;
+    const requestKeys: unknown[] = [];
+    const fetchMock = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+      const url = String(input);
+      if (url === "/api/transcription/reservations") {
+        requestKeys.push(
+          (JSON.parse(String(init?.body)) as Record<string, unknown>).idempotencyKey,
+        );
+        reservations += 1;
+        return reservations === 1
+          ? reservation("first-token")
+          : reservation("fresh-replay-token", true);
+      }
+      if (url.endsWith("/finalize")) return json({ status: "processing" }, 202);
+      if (url === `/api/transcription/jobs/${JOB_ID}`) return json(completedJob());
+      throw new Error("Unexpected request");
+    });
+    const session = memorySessionStorage();
+    const uploadedTokens: string[] = [];
+    const uploadAudio = vi.fn(async (details: { uploadToken: string }) => {
+      uploadedTokens.push(details.uploadToken);
+      if (uploadedTokens.length === 1) throw new Error("first upload failed");
+    });
+    const deps: TranscriptionClientDependencies = {
+      ...dependencies(fetchMock),
+      sessionStorage: session.storage,
+      uploadAudio,
+    };
+    const selectedVideo = video();
+
+    await expect(transcribeVideo(
+      { video: selectedVideo, projectId: PROJECT_ID },
+      deps,
+    )).rejects.toMatchObject({ code: "UPLOAD_FAILED" });
+    await expect(transcribeVideo(
+      { video: selectedVideo, projectId: PROJECT_ID },
+      deps,
+    )).resolves.toMatchObject({ status: "completed" });
+
+    expect(requestKeys[0]).toBe(requestKeys[1]);
+    expect(uploadedTokens).toEqual(["first-token", "fresh-replay-token"]);
+    expect(session.values.size).toBe(0);
   });
 });

@@ -11,6 +11,8 @@ import { RenderCaption, RenderStyle } from "@/lib/renderer/canvasRenderer";
 import { exportCaptionedMp4 } from "@/lib/export/mediabunnyExporter";
 import { ensureFontsLoaded } from "@/lib/fonts/fontLoader";
 import {
+  GENERIC_TRANSCRIPTION_ERROR_MESSAGE,
+  getTranscriptionErrorMessage,
   retryTranscription,
   transcribeVideo,
   type TranscriptionResult,
@@ -43,6 +45,8 @@ export function EditorClient({ projectId }: { projectId?: string }) {
   const [transcriptionState, setTranscriptionState] =
     useState<TranscriptionUiState>("idle");
   const [retryJob, setRetryJob] = useState<string | null>(null);
+  const [transcriptionErrorMessage, setTranscriptionErrorMessage] =
+    useState(GENERIC_TRANSCRIPTION_ERROR_MESSAGE);
 
   const [fontStatus, setFontStatus] = useState<"loading" | "loaded" | "error">(
     "loading",
@@ -121,6 +125,7 @@ export function EditorClient({ projectId }: { projectId?: string }) {
     setExportNotice(null);
     setTranscriptionState("idle");
     setRetryJob(null);
+    setTranscriptionErrorMessage(GENERIC_TRANSCRIPTION_ERROR_MESSAGE);
     setDuration(0);
     setCurrentTime(0);
     setIsPlaying(false);
@@ -256,16 +261,19 @@ export function EditorClient({ projectId }: { projectId?: string }) {
       return;
     }
     setTranscriptionState("failed");
+    setTranscriptionErrorMessage(GENERIC_TRANSCRIPTION_ERROR_MESSAGE);
     setRetryJob(result.retryAvailable ? result.jobId : null);
   }, []);
 
   const handleTranscribe = async () => {
     if (!videoFile || !projectId) {
       setTranscriptionState("failed");
+      setTranscriptionErrorMessage("Open a saved project before starting transcription.");
       setRetryJob(null);
       return;
     }
     setRetryJob(null);
+    setTranscriptionErrorMessage(GENERIC_TRANSCRIPTION_ERROR_MESSAGE);
     try {
       const result = await transcribeVideo({
         video: videoFile,
@@ -273,8 +281,9 @@ export function EditorClient({ projectId }: { projectId?: string }) {
         onProgress: setTranscriptionState,
       });
       applyTranscriptionResult(result);
-    } catch {
+    } catch (error) {
       setTranscriptionState("failed");
+      setTranscriptionErrorMessage(getTranscriptionErrorMessage(error));
       setRetryJob(null);
     }
   };
@@ -282,10 +291,12 @@ export function EditorClient({ projectId }: { projectId?: string }) {
   const handleTranscriptionRetry = async () => {
     if (!retryJob) return;
     setTranscriptionState("transcribing");
+    setTranscriptionErrorMessage(GENERIC_TRANSCRIPTION_ERROR_MESSAGE);
     try {
       applyTranscriptionResult(await retryTranscription(retryJob));
-    } catch {
+    } catch (error) {
       setTranscriptionState("failed");
+      setTranscriptionErrorMessage(getTranscriptionErrorMessage(error));
       setRetryJob(null);
     }
   };
@@ -477,9 +488,7 @@ export function EditorClient({ projectId }: { projectId?: string }) {
                         {transcriptionState === "done" &&
                           "Transcription complete. Captions are ready to review."}
                         {transcriptionState === "failed" &&
-                          (projectId
-                            ? "Transcription could not be completed. Your video and existing captions are unchanged."
-                            : "Open a saved project before starting transcription.")}
+                          transcriptionErrorMessage}
                         {transcriptionState === "failed" && retryJob && (
                           <Button
                             size="sm"

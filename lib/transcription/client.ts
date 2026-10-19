@@ -11,6 +11,29 @@ import type { RenderCaption } from "@/lib/renderer/canvasRenderer";
 const OUTPUT_SAMPLE_RATE = 16_000;
 const POLL_INTERVAL_MS = 3_000;
 const POLL_TIMEOUT_MS = 240_000;
+const IDEMPOTENCY_STORAGE_PREFIX = "captiondeck:transcription:idempotency:";
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+export const GENERIC_TRANSCRIPTION_ERROR_MESSAGE =
+  "Transcription could not be completed. Your video and existing captions are unchanged.";
+
+const RESERVATION_ERROR_MESSAGES = {
+  ACTIVE_JOB_EXISTS:
+    "A transcription is already running for your account. Wait for it to finish, then try again.",
+  RESERVATION_RATE_LIMITED:
+    "Too many transcription requests were made recently. Wait a minute, then try again.",
+  DAILY_QUOTA_EXCEEDED:
+    "Your daily transcription quota has been reached. Try again after the quota resets.",
+  STORAGE_BUDGET_EXCEEDED:
+    "CaptionDeck's temporary audio storage is full. Try again later.",
+  AUDIO_TOO_LARGE:
+    "This video's extracted audio is too large to transcribe. Choose a shorter video.",
+} as const;
+
+type ReservationErrorCode = keyof typeof RESERVATION_ERROR_MESSAGES;
+type FailureStep = "extract" | "reserve" | "upload" | "finalize" | "poll";
+type SessionStorageLike = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
 export type TranscriptionProgress = "uploading" | "transcribing";
 export type TerminalTranscriptionStatus = "completed" | "failed" | "timed_out";
@@ -56,13 +79,28 @@ export type TranscriptionClientDependencies = Readonly<{
   now?: () => number;
   pollIntervalMs?: number;
   pollTimeoutMs?: number;
+  sessionStorage?: SessionStorageLike | null;
+  logFailure?: (step: FailureStep, code: string) => void;
 }>;
 
 export class TranscriptionClientError extends Error {
-  constructor(readonly code: "AUDIO_EXTRACTION_FAILED" | "RESERVATION_FAILED" | "UPLOAD_FAILED" | "STATUS_FAILED" | "RESULT_INVALID") {
+  constructor(
+    readonly code: "AUDIO_EXTRACTION_FAILED" | "RESERVATION_FAILED" | "UPLOAD_FAILED" | "STATUS_FAILED" | "RESULT_INVALID",
+    readonly reservationErrorCode?: ReservationErrorCode,
+  ) {
     super(code);
     this.name = "TranscriptionClientError";
   }
+}
+
+export function getTranscriptionErrorMessage(error: unknown): string {
+  if (
+    error instanceof TranscriptionClientError &&
+    error.reservationErrorCode
+  ) {
+    return RESERVATION_ERROR_MESSAGES[error.reservationErrorCode];
+  }
+  return GENERIC_TRANSCRIPTION_ERROR_MESSAGE;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -87,6 +125,75 @@ function parseReservation(value: unknown): Reservation | null {
       typeof uploadToken === "string"
     ? { jobId, bucket, objectPath, uploadToken }
     : null;
+}
+
+function parseReservationErrorCode(value: unknown): ReservationErrorCode | undefined {
+  if (!isRecord(value) || typeof value.errorCode !== "string") return undefined;
+  return Object.hasOwn(RESERVATION_ERROR_MESSAGES, value.errorCode)
+    ? value.errorCode as ReservationErrorCode
+    : undefined;
+}
+
+function defaultFailureLogger(step: FailureStep, code: string): void {
+  console.warn(`[captiondeck-transcription] ${step}:${code}`);
+}
+
+function logFailure(
+  dependencies: TranscriptionClientDependencies,
+  step: FailureStep,
+  code: string,
+): void {
+  (dependencies.logFailure ?? defaultFailureLogger)(step, code);
+}
+
+function browserSessionStorage(): SessionStorageLike | null {
+  try {
+    return typeof window === "undefined" ? null : window.sessionStorage;
+  } catch {
+    return null;
+  }
+}
+
+function idempotencyStorageKey(projectId: string, video: File): string {
+  return `${IDEMPOTENCY_STORAGE_PREFIX}${projectId}:${encodeURIComponent(video.name)}:${video.size}:${video.lastModified}`;
+}
+
+function getOrCreateIdempotencyKey(
+  input: Pick<Parameters<typeof transcribeVideo>[0], "projectId" | "video">,
+  dependencies: TranscriptionClientDependencies,
+): { key: string; storage: SessionStorageLike | null; storageKey: string } {
+  const storage = dependencies.sessionStorage === undefined
+    ? browserSessionStorage()
+    : dependencies.sessionStorage;
+  const storageKey = idempotencyStorageKey(input.projectId, input.video);
+  try {
+    const existing = storage?.getItem(storageKey);
+    if (existing && UUID_PATTERN.test(existing)) {
+      return { key: existing, storage, storageKey };
+    }
+    if (existing) storage?.removeItem(storageKey);
+  } catch {
+    // Storage may be blocked; fall back to an in-memory key for this attempt.
+  }
+
+  const key = dependencies.createIdempotencyKey?.() ?? crypto.randomUUID();
+  try {
+    storage?.setItem(storageKey, key);
+  } catch {
+    // A blocked sessionStorage must not prevent transcription.
+  }
+  return { key, storage, storageKey };
+}
+
+function clearIdempotencyKey(
+  storage: SessionStorageLike | null,
+  storageKey: string,
+): void {
+  try {
+    storage?.removeItem(storageKey);
+  } catch {
+    // Best-effort cleanup when sessionStorage becomes unavailable.
+  }
 }
 
 function parseCaptions(value: unknown): readonly RenderCaption[] | null {
@@ -248,6 +355,7 @@ async function pollJob(
   const interval = dependencies.pollIntervalMs ?? POLL_INTERVAL_MS;
   const timeout = dependencies.pollTimeoutMs ?? POLL_TIMEOUT_MS;
   const startedAt = now();
+  let loggedNetworkFailure = false;
 
   while (now() - startedAt < timeout) {
     let response: Response | null = null;
@@ -258,14 +366,24 @@ async function pollJob(
       });
     } catch {
       // A transient client/network failure is not a job failure. Poll again.
+      if (!loggedNetworkFailure) {
+        logFailure(dependencies, "poll", "REQUEST_FAILED");
+        loggedNetworkFailure = true;
+      }
     }
 
     if (response?.ok) {
       const job = parseJobStatus(await readJson(response));
-      if (!job) throw new TranscriptionClientError("STATUS_FAILED");
+      if (!job) {
+        logFailure(dependencies, "poll", "INVALID_RESPONSE");
+        throw new TranscriptionClientError("STATUS_FAILED");
+      }
       if (job.status === "completed") {
         const captions = parseCaptions(job.result_document);
-        if (!captions) throw new TranscriptionClientError("RESULT_INVALID");
+        if (!captions) {
+          logFailure(dependencies, "poll", "RESULT_INVALID");
+          throw new TranscriptionClientError("RESULT_INVALID");
+        }
         return { status: "completed", jobId, captions };
       }
       if (job.status === "failed" || job.status === "timed_out") {
@@ -276,6 +394,11 @@ async function pollJob(
           await wait(interval);
           continue;
         }
+        logFailure(
+          dependencies,
+          "poll",
+          job.status === "failed" ? "JOB_FAILED" : "JOB_TIMED_OUT",
+        );
         return {
           status: job.status,
           jobId,
@@ -283,12 +406,14 @@ async function pollJob(
         };
       }
     } else if (response && [401, 403, 404].includes(response.status)) {
+      logFailure(dependencies, "poll", `HTTP_${response.status}`);
       throw new TranscriptionClientError("STATUS_FAILED");
     }
 
     await wait(interval);
   }
 
+  logFailure(dependencies, "poll", "TIMEOUT");
   return { status: "poll_timeout", jobId, retryAvailable: false };
 }
 
@@ -303,7 +428,17 @@ async function finalizeAndPoll(
   const finalize = request(
     `/api/transcription/jobs/${encodeURIComponent(jobId)}/${suffix}`,
     { method: "POST", signal: controller.signal },
-  ).catch(() => null);
+  ).then((response) => {
+    if (!response.ok) {
+      logFailure(dependencies, "finalize", `HTTP_${response.status}`);
+    }
+    return response;
+  }).catch(() => {
+    if (!controller.signal.aborted) {
+      logFailure(dependencies, "finalize", "REQUEST_FAILED");
+    }
+    return null;
+  });
 
   try {
     return await pollJob(jobId, mode, dependencies);
@@ -327,11 +462,13 @@ export async function transcribeVideo(
   try {
     audio = await extract(input.video);
   } catch (error) {
+    logFailure(dependencies, "extract", "AUDIO_EXTRACTION_FAILED");
     if (error instanceof TranscriptionClientError) throw error;
     throw new TranscriptionClientError("AUDIO_EXTRACTION_FAILED");
   }
 
   const request = dependencies.fetch ?? fetch;
+  const idempotency = getOrCreateIdempotencyKey(input, dependencies);
   let response: Response;
   try {
     response = await request("/api/transcription/reservations", {
@@ -340,26 +477,42 @@ export async function transcribeVideo(
       body: JSON.stringify({
         projectId: input.projectId,
         expectedAudioBytes: audio.size,
-        idempotencyKey: dependencies.createIdempotencyKey?.() ?? crypto.randomUUID(),
+        idempotencyKey: idempotency.key,
       }),
     });
   } catch {
+    logFailure(dependencies, "reserve", "REQUEST_FAILED");
     throw new TranscriptionClientError("RESERVATION_FAILED");
   }
-  const reservation = response.ok ? parseReservation(await readJson(response)) : null;
+  const responseBody = await readJson(response);
+  const reservation = response.ok ? parseReservation(responseBody) : null;
   if (response.status !== 201 || !reservation) {
-    throw new TranscriptionClientError("RESERVATION_FAILED");
+    const reservationErrorCode = parseReservationErrorCode(responseBody);
+    logFailure(
+      dependencies,
+      "reserve",
+      reservationErrorCode ?? `HTTP_${response.status}`,
+    );
+    throw new TranscriptionClientError(
+      "RESERVATION_FAILED",
+      reservationErrorCode,
+    );
   }
 
   try {
     await (dependencies.uploadAudio ?? uploadAudio)(reservation, audio);
   } catch (error) {
+    logFailure(dependencies, "upload", "UPLOAD_FAILED");
     if (error instanceof TranscriptionClientError) throw error;
     throw new TranscriptionClientError("UPLOAD_FAILED");
   }
 
   input.onProgress?.("transcribing");
-  return finalizeAndPoll(reservation.jobId, "initial", dependencies);
+  const result = await finalizeAndPoll(reservation.jobId, "initial", dependencies);
+  if (result.status !== "poll_timeout") {
+    clearIdempotencyKey(idempotency.storage, idempotency.storageKey);
+  }
+  return result;
 }
 
 export async function retryTranscription(
