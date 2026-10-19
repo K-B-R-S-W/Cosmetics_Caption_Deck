@@ -455,6 +455,14 @@
   gap: var(--sp-2);
   flex-wrap: wrap;
 }
+.cd-timeline-selection-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+  padding-inline-start: var(--sp-2);
+  border-inline-start: 1px solid var(--border);
+}
 .cd-safezone-toggle {
   display: inline-flex;
   align-items: center;
@@ -538,6 +546,12 @@
   overflow: hidden;
   cursor: pointer;
   font-size: var(--fs-caption);
+  user-select: none;
+  touch-action: none;
+}
+.cd-timeline-cue:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 .cd-timeline-cue:hover {
   border-color: var(--border-strong);
@@ -546,6 +560,40 @@
   background: var(--accent-wash);
   border-color: var(--accent);
   box-shadow: inset 0 -3px 0 var(--accent);
+}
+.cd-timeline-cue-blocked {
+  border-color: var(--danger);
+  box-shadow: inset 0 0 0 1px var(--danger);
+}
+.cd-timeline-cue-snapped::after {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  border: 1px dashed var(--accent);
+  border-radius: var(--r-sm);
+  pointer-events: none;
+}
+.cd-timeline-resize-handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 10px;
+  cursor: ew-resize;
+  opacity: 0;
+  background: var(--accent-wash);
+  border-inline: 1px solid var(--accent);
+  z-index: 2;
+}
+.cd-timeline-cue:hover .cd-timeline-resize-handle,
+.cd-timeline-cue:focus-visible .cd-timeline-resize-handle,
+.cd-timeline-cue-selected .cd-timeline-resize-handle {
+  opacity: 1;
+}
+.cd-timeline-resize-start {
+  left: 0;
+}
+.cd-timeline-resize-end {
+  right: 0;
 }
 .cd-timeline-cue-number {
   color: var(--accent-text);
@@ -600,6 +648,32 @@
 .cd-panel-row {
   display: flex;
   justify-content: flex-end;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+}
+.cd-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--sp-2);
+  margin-top: var(--sp-4);
+}
+.cd-shortcuts-list {
+  display: grid;
+  gap: var(--sp-2);
+  margin: 0;
+}
+.cd-shortcuts-list > div {
+  display: grid;
+  grid-template-columns: minmax(150px, auto) 1fr;
+  gap: var(--sp-3);
+}
+.cd-shortcuts-list dt {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+.cd-shortcuts-list dd {
+  margin: 0;
+  color: var(--text-secondary);
 }
 .cd-caption-rows {
   display: flex;

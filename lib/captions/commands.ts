@@ -284,7 +284,7 @@ function splitCue(
   ) {
     return reject(state, "SPLIT_NOT_AVAILABLE");
   }
-  return replaceCue(state, command.cueId, (cue) => {
+  const result = replaceCue(state, command.cueId, (cue) => {
     const leftWords: string[] = [];
     const rightWords: string[] = [];
     for (const word of cue.words) {
@@ -323,6 +323,12 @@ function splitCue(
     }, {}, () => `${command.newWordIdPrefix}-${++rightSequence}`);
     return [left, right];
   });
+  return result.present.cues.some((cue) => cue.id === command.newCueId)
+    ? {
+      ...result,
+      present: { ...result.present, selectedCueId: command.newCueId },
+    }
+    : result;
 }
 
 function duplicateCue(

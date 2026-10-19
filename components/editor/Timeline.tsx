@@ -6,10 +6,16 @@ import React, {
   useRef,
   useState,
   type KeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
 } from "react";
 
 import { Button } from "@/components/ui/Button";
+import { ModalDialog } from "@/components/ui/ModalDialog";
 import type { CaptionCue } from "@/lib/captions";
+import {
+  previewTimelineDrag,
+  type TimelineDragMode,
+} from "./timelineInteraction";
 
 export const TIMELINE_BASE_PIXELS_PER_SECOND = 48;
 export const TIMELINE_AUTO_SCROLL_IDLE_MS = 1_500;
@@ -84,6 +90,12 @@ type TimelineProps = Readonly<{
   onRedo: () => void;
   onAdd: () => void;
   onDelete: () => void;
+  onMoveCue: (cueId: string, deltaMs: number) => void;
+  onResizeCue: (cueId: string, edge: "start" | "end", timeMs: number) => void;
+  onNudgeCue: (cueId: string, deltaMs: number) => void;
+  onSplitCue: (cueId: string) => void;
+  onMergeCue: (cueId: string) => void;
+  onDuplicateCue: (cueId: string) => void;
 }>;
 
 function CueBlock({
@@ -92,18 +104,34 @@ function CueBlock({
   layout,
   selected,
   tabIndex,
+  blocked,
+  snapped,
   onActivate,
   onNavigate,
+  onNudge,
+  onSplit,
+  onMerge,
+  onDuplicate,
+  onDelete,
+  onDragStart,
 }: Readonly<{
   cue: CaptionCue;
   index: number;
   layout: TimelineCueLayout;
   selected: boolean;
   tabIndex: number;
+  blocked: boolean;
+  snapped: boolean;
   onActivate: () => void;
   onNavigate: (direction: -1 | 1) => void;
+  onNudge: (deltaMs: number) => void;
+  onSplit: () => void;
+  onMerge: () => void;
+  onDuplicate: () => void;
+  onDelete: () => void;
+  onDragStart: (mode: TimelineDragMode, event: ReactPointerEvent) => void;
 }>) {
-  const ref = useRef<HTMLButtonElement>(null);
+  const ref = useRef<HTMLDivElement>(null);
   const approximate = cue.words.some(
     (word) => word.timingSource === "approximate",
   );
@@ -112,22 +140,38 @@ function CueBlock({
     ref.current?.style.setProperty("--cd-cue-width", `${layout.widthPx}px`);
   }, [layout.leftPx, layout.widthPx]);
 
-  function handleKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
+  function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
       event.preventDefault();
-      onNavigate(event.key === "ArrowLeft" ? -1 : 1);
+      if (event.altKey) {
+        onNavigate(event.key === "ArrowLeft" ? -1 : 1);
+      } else {
+        onNudge((event.key === "ArrowLeft" ? -30 : 30) * (event.shiftKey ? 10 : 1));
+      }
     } else if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
       onActivate();
+    } else if (event.key.toLowerCase() === "s") {
+      event.preventDefault();
+      onSplit();
+    } else if (event.key.toLowerCase() === "m") {
+      event.preventDefault();
+      onMerge();
+    } else if (event.key.toLowerCase() === "d") {
+      event.preventDefault();
+      onDuplicate();
+    } else if (event.key === "Delete") {
+      event.preventDefault();
+      onDelete();
     }
   }
 
   return (
-    <button
+    <div
       ref={ref}
-      type="button"
-      className={`cd-timeline-cue${selected ? " cd-timeline-cue-selected" : ""}`}
-      aria-label={`Caption ${index + 1}: ${cue.text}${approximate ? ", approximate timing" : ""}`}
+      role="button"
+      className={`cd-timeline-cue${selected ? " cd-timeline-cue-selected" : ""}${blocked ? " cd-timeline-cue-blocked" : ""}${snapped ? " cd-timeline-cue-snapped" : ""}`}
+      aria-label={`Caption ${index + 1}: ${cue.text}${approximate ? ", approximate timing" : ""}${blocked ? ", at timing boundary" : ""}`}
       aria-pressed={selected}
       data-cue-id={cue.id}
       data-start-ms={cue.startMs}
@@ -135,7 +179,17 @@ function CueBlock({
       tabIndex={tabIndex}
       onClick={onActivate}
       onKeyDown={handleKeyDown}
+      onPointerDown={(event) => onDragStart("move", event)}
     >
+      <span
+        className="cd-timeline-resize-handle cd-timeline-resize-start"
+        role="separator"
+        aria-label={`Resize start of caption ${index + 1}`}
+        onPointerDown={(event) => {
+          event.stopPropagation();
+          onDragStart("resize-start", event);
+        }}
+      />
       <span className="cd-timeline-cue-number">#{index + 1}</span>
       <span className="cd-timeline-cue-text" aria-hidden="true">
         {cue.text}
@@ -143,7 +197,16 @@ function CueBlock({
       {approximate && (
         <span className="cd-timeline-approx" aria-hidden="true">≈</span>
       )}
-    </button>
+      <span
+        className="cd-timeline-resize-handle cd-timeline-resize-end"
+        role="separator"
+        aria-label={`Resize end of caption ${index + 1}`}
+        onPointerDown={(event) => {
+          event.stopPropagation();
+          onDragStart("resize-end", event);
+        }}
+      />
+    </div>
   );
 }
 
@@ -162,26 +225,97 @@ export function Timeline({
   onRedo,
   onAdd,
   onDelete,
+  onMoveCue,
+  onResizeCue,
+  onNudgeCue,
+  onSplitCue,
+  onMergeCue,
+  onDuplicateCue,
 }: TimelineProps) {
   const viewportRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const playheadRef = useRef<HTMLButtonElement>(null);
   const lastManualScrollAt = useRef(Number.NEGATIVE_INFINITY);
   const [focusedCueId, setFocusedCueId] = useState<string | null>(null);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [drag, setDrag] = useState<Readonly<{
+    cueId: string;
+    mode: TimelineDragMode;
+    originClientX: number;
+    original: CaptionCue;
+    preview: CaptionCue;
+    blocked: boolean;
+    snapped: boolean;
+  }> | null>(null);
   const effectiveDurationMs = Math.max(
     durationMs,
     ...cues.map((cue) => cue.endMs),
     1_000,
   );
+  const displayCues = useMemo(
+    () => drag
+      ? cues.map((cue) => cue.id === drag.cueId ? drag.preview : cue)
+      : cues,
+    [cues, drag],
+  );
   const layouts = useMemo(
-    () => layoutTimelineCues(cues, zoom),
-    [cues, zoom],
+    () => layoutTimelineCues(displayCues, zoom),
+    [displayCues, zoom],
   );
   const ticks = useMemo(
     () => timelineTicks(effectiveDurationMs, zoom),
     [effectiveDurationMs, zoom],
   );
   const pixelsPerMs = timelinePixelsPerSecond(zoom) / 1_000;
+
+  useEffect(() => {
+    if (!drag) return;
+    const handlePointerMove = (event: PointerEvent) => {
+      const preview = previewTimelineDrag({
+        cues,
+        cueId: drag.cueId,
+        mode: drag.mode,
+        deltaMs: (event.clientX - drag.originClientX) / pixelsPerMs,
+        durationMs,
+        zoom,
+        playheadMs: currentTimeMs,
+      });
+      if (preview) {
+        setDrag((current) => current && ({
+          ...current,
+          preview: preview.cue,
+          blocked: preview.blocked,
+          snapped: preview.snapped,
+        }));
+      }
+    };
+    const handlePointerUp = () => {
+      if (drag.mode === "move") {
+        onMoveCue(drag.cueId, drag.preview.startMs - drag.original.startMs);
+      } else {
+        onResizeCue(
+          drag.cueId,
+          drag.mode === "resize-start" ? "start" : "end",
+          drag.mode === "resize-start" ? drag.preview.startMs : drag.preview.endMs,
+        );
+      }
+      setDrag(null);
+    };
+    const handleKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setDrag(null);
+      }
+    };
+    window.addEventListener("pointermove", handlePointerMove);
+    window.addEventListener("pointerup", handlePointerUp, { once: true });
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("pointermove", handlePointerMove);
+      window.removeEventListener("pointerup", handlePointerUp);
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [cues, currentTimeMs, drag, durationMs, onMoveCue, onResizeCue, pixelsPerMs, zoom]);
 
   useEffect(() => {
     contentRef.current?.style.setProperty(
@@ -231,6 +365,21 @@ export function Timeline({
     });
   }
 
+  function startDrag(cue: CaptionCue, mode: TimelineDragMode, event: ReactPointerEvent) {
+    if (durationMs <= 0) return;
+    event.preventDefault();
+    activate(cue);
+    setDrag({
+      cueId: cue.id,
+      mode,
+      originClientX: event.clientX,
+      original: cue,
+      preview: cue,
+      blocked: false,
+      snapped: false,
+    });
+  }
+
   function seekFromPointer(clientX: number) {
     const viewport = viewportRef.current;
     if (!viewport || durationMs <= 0) return;
@@ -277,10 +426,38 @@ export function Timeline({
             Add
           </Button>
           {selectedCueId && (
-            <Button size="sm" variant="danger" onClick={onDelete}>
-              Delete
-            </Button>
+            <div className="cd-timeline-selection-actions" aria-label="Selected caption actions">
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => onNudgeCue(selectedCueId, -30)}
+              >
+                −30 ms
+              </Button>
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => onNudgeCue(selectedCueId, 30)}
+              >
+                +30 ms
+              </Button>
+              <Button size="sm" variant="secondary" onClick={() => onSplitCue(selectedCueId)}>
+                Split
+              </Button>
+              <Button size="sm" variant="secondary" onClick={() => onMergeCue(selectedCueId)}>
+                Merge next
+              </Button>
+              <Button size="sm" variant="secondary" onClick={() => onDuplicateCue(selectedCueId)}>
+                Duplicate
+              </Button>
+              <Button size="sm" variant="danger" onClick={onDelete}>
+                Delete
+              </Button>
+            </div>
           )}
+          <Button size="sm" variant="secondary" onClick={() => setHelpOpen(true)}>
+            Shortcuts
+          </Button>
         </div>
       </div>
       <div
@@ -307,7 +484,7 @@ export function Timeline({
             ))}
           </div>
           <div className="cd-timeline-cue-lane">
-            {cues.map((cue, index) => (
+            {displayCues.map((cue, index) => (
               <CueBlock
                 key={cue.id}
                 cue={cue}
@@ -315,8 +492,16 @@ export function Timeline({
                 layout={layouts[index]}
                 selected={selectedCueId === cue.id}
                 tabIndex={activeRovingId === cue.id ? 0 : -1}
+                blocked={Boolean(drag?.cueId === cue.id && drag.blocked)}
+                snapped={Boolean(drag?.cueId === cue.id && drag.snapped)}
                 onActivate={() => activate(cue)}
                 onNavigate={(direction) => navigate(index, direction)}
+                onNudge={(deltaMs) => onNudgeCue(cue.id, deltaMs)}
+                onSplit={() => onSplitCue(cue.id)}
+                onMerge={() => onMergeCue(cue.id)}
+                onDuplicate={() => onDuplicateCue(cue.id)}
+                onDelete={onDelete}
+                onDragStart={(mode, event) => startDrag(cue, mode, event)}
               />
             ))}
           </div>
@@ -340,6 +525,22 @@ export function Timeline({
           </button>
         </div>
       </div>
+      <ModalDialog
+        isOpen={helpOpen}
+        onClose={() => setHelpOpen(false)}
+        title="Timeline keyboard shortcuts"
+      >
+        <dl className="cd-shortcuts-list">
+          <div><dt>Left / Right</dt><dd>Nudge 30 ms</dd></div>
+          <div><dt>Shift + Left / Right</dt><dd>Nudge 300 ms</dd></div>
+          <div><dt>Alt + Left / Right</dt><dd>Select adjacent caption</dd></div>
+          <div><dt>S</dt><dd>Split at playhead</dd></div>
+          <div><dt>M</dt><dd>Merge with next</dd></div>
+          <div><dt>D</dt><dd>Duplicate</dd></div>
+          <div><dt>Delete</dt><dd>Delete selected caption</dd></div>
+          <div><dt>Escape</dt><dd>Cancel drag</dd></div>
+        </dl>
+      </ModalDialog>
     </section>
   );
 }

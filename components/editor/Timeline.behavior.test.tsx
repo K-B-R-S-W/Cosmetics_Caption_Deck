@@ -42,6 +42,12 @@ function renderTimeline(overrides: Partial<React.ComponentProps<typeof Timeline>
     onRedo: vi.fn(),
     onAdd: vi.fn(),
     onDelete: vi.fn(),
+    onMoveCue: vi.fn(),
+    onResizeCue: vi.fn(),
+    onNudgeCue: vi.fn(),
+    onSplitCue: vi.fn(),
+    onMergeCue: vi.fn(),
+    onDuplicateCue: vi.fn(),
     ...overrides,
   };
   return { props, ...render(<Timeline {...props} />) };
@@ -56,16 +62,27 @@ describe("Timeline interactions", () => {
     expect(props.onSeek).toHaveBeenCalledWith(1_200);
   });
 
-  it("uses roving tabindex and arrow-key navigation", () => {
+  it("uses roving tabindex and Alt+Arrow navigation", () => {
     const { props } = renderTimeline({ selectedCueId: "a" });
     const first = screen.getByRole("button", { name: "Caption 1: Alpha full text" });
     const second = screen.getByRole("button", { name: /Caption 2:/ });
     expect(first).toHaveAttribute("tabindex", "0");
     expect(second).toHaveAttribute("tabindex", "-1");
 
-    fireEvent.keyDown(first, { key: "ArrowRight" });
+    fireEvent.keyDown(first, { key: "ArrowRight", altKey: true });
     expect(props.onSelectCue).toHaveBeenCalledWith("b");
     expect(props.onSeek).toHaveBeenCalledWith(1_200);
+  });
+
+  it("nudges by 30 ms, or 300 ms with Shift", () => {
+    const { props } = renderTimeline({ selectedCueId: "a" });
+    const first = screen.getByRole("button", { name: "Caption 1: Alpha full text" });
+
+    fireEvent.keyDown(first, { key: "ArrowRight" });
+    fireEvent.keyDown(first, { key: "ArrowLeft", shiftKey: true });
+
+    expect(props.onNudgeCue).toHaveBeenNthCalledWith(1, "a", 30);
+    expect(props.onNudgeCue).toHaveBeenNthCalledWith(2, "a", -300);
   });
 
   it("activates the focused block with Enter or Space", () => {
@@ -77,12 +94,63 @@ describe("Timeline interactions", () => {
     expect(props.onSelectCue).toHaveBeenCalledTimes(2);
   });
 
-  it("only renders working Step 11 toolbar actions", () => {
+  it("renders the working Step 12 toolbar actions", () => {
     renderTimeline({ selectedCueId: "a", canUndo: true });
-    for (const name of ["Undo", "Redo", "Zoom out timeline", "Zoom in timeline", "Add", "Delete"]) {
+    for (const name of [
+      "Undo",
+      "Redo",
+      "Zoom out timeline",
+      "Zoom in timeline",
+      "Add",
+      "−30 ms",
+      "+30 ms",
+      "Split",
+      "Merge next",
+      "Duplicate",
+      "Delete",
+      "Shortcuts",
+    ]) {
       expect(screen.getByRole("button", { name })).toBeInTheDocument();
     }
-    expect(screen.queryByRole("button", { name: /split|merge|duplicate|nudge/i }))
-      .not.toBeInTheDocument();
+  });
+
+  it("shows a live drag preview and commits one move on pointer-up", () => {
+    const { props } = renderTimeline({ selectedCueId: "b" });
+    const block = screen.getByRole("button", { name: /Caption 2:/ });
+
+    fireEvent.pointerDown(block, { clientX: 100 });
+    fireEvent.pointerMove(window, { clientX: 124 });
+    expect(block).toHaveAttribute("data-start-ms", "1700");
+    expect(props.onMoveCue).not.toHaveBeenCalled();
+
+    fireEvent.pointerUp(window);
+    expect(props.onMoveCue).toHaveBeenCalledTimes(1);
+    expect(props.onMoveCue).toHaveBeenCalledWith("b", 500);
+  });
+
+  it("cancels a drag with Escape without committing", () => {
+    const { props } = renderTimeline({ selectedCueId: "b" });
+    const block = screen.getByRole("button", { name: /Caption 2:/ });
+
+    fireEvent.pointerDown(block, { clientX: 100 });
+    fireEvent.pointerMove(window, { clientX: 124 });
+    fireEvent.keyDown(window, { key: "Escape" });
+
+    expect(block).toHaveAttribute("data-start-ms", "1200");
+    expect(props.onMoveCue).not.toHaveBeenCalled();
+  });
+
+  it("routes the editing keyboard shortcuts to commands", () => {
+    const { props } = renderTimeline({ selectedCueId: "a" });
+    const first = screen.getByRole("button", { name: "Caption 1: Alpha full text" });
+
+    for (const key of ["s", "m", "d", "Delete"]) {
+      fireEvent.keyDown(first, { key });
+    }
+
+    expect(props.onSplitCue).toHaveBeenCalledWith("a");
+    expect(props.onMergeCue).toHaveBeenCalledWith("a");
+    expect(props.onDuplicateCue).toHaveBeenCalledWith("a");
+    expect(props.onDelete).toHaveBeenCalledOnce();
   });
 });

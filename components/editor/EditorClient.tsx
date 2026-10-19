@@ -15,6 +15,7 @@ import { Timeline } from "@/components/editor/Timeline";
 import { InspectorPanel } from "@/components/ui/InspectorPanel";
 import { Tabs } from "@/components/ui/Tabs";
 import { Button } from "@/components/ui/Button";
+import { ModalDialog } from "@/components/ui/ModalDialog";
 import type { RenderStyle } from "@/lib/renderer/canvasRenderer";
 import { exportCaptionedMp4 } from "@/lib/export/mediabunnyExporter";
 import { ensureFontsLoaded } from "@/lib/fonts/fontLoader";
@@ -46,10 +47,13 @@ import {
   captionEditorReducer,
   createAddCueCommand,
   createCaptionEditorState,
+  createDuplicateCueCommand,
   createProjectDocument,
+  createSplitCueCommand,
   fromTranscriptionResult,
   getHistoryShortcut,
   toRenderCaptions,
+  type CaptionCommand,
 } from "@/lib/captions";
 
 type TranscriptionUiState = "idle" | "uploading" | "transcribing" | "done" | "failed";
@@ -98,6 +102,7 @@ export function EditorClient({ projectId }: { projectId?: string }) {
   const [activeTab, setActiveTab] = useState<string>("captions");
   const [isInspectorOpen, setIsInspectorOpen] = useState(true);
   const [isExporting, setIsExporting] = useState(false);
+  const [removeAllOpen, setRemoveAllOpen] = useState(false);
   const [exportNotice, setExportNotice] = useState<{
     type: "success" | "warning" | "error";
     message: string;
@@ -304,19 +309,31 @@ export function EditorClient({ projectId }: { projectId?: string }) {
     }
   }, []);
 
-  const handleSeek = (time: number) => {
+  const handleSeek = useCallback((time: number) => {
     const v = videoRef.current;
     if (!v) return;
     v.currentTime = time;
     setCurrentTime(time);
-  };
+  }, []);
 
   const selectCueAndSeek = useCallback((cueId: string) => {
     const cue = captionDocument.cues.find((item) => item.id === cueId);
     if (!cue) return;
     dispatchCaption({ type: "selectCue", cueId });
     handleSeek(cue.startMs / 1_000);
-  }, [captionDocument.cues]);
+  }, [captionDocument.cues, handleSeek]);
+
+  const applyTimingCommand = useCallback((command: CaptionCommand) => {
+    const nextState = captionEditorReducer(captionState, command);
+    dispatchCaption(command);
+    if (nextState.present === captionState.present) return;
+    const selected = nextState.present.selectedCueId
+      ? nextState.present.cues.find(
+        (cue) => cue.id === nextState.present.selectedCueId,
+      )
+      : null;
+    if (selected) handleSeek(selected.startMs / 1_000);
+  }, [captionState, handleSeek]);
 
   const seekAdjacentCue = useCallback((direction: -1 | 1) => {
     if (captionDocument.cues.length === 0) return;
@@ -649,6 +666,32 @@ export function EditorClient({ projectId }: { projectId?: string }) {
                 });
               }
             }}
+            onMoveCue={(cueId, deltaMs) => applyTimingCommand({
+              type: "moveCue",
+              cueId,
+              deltaMs,
+            })}
+            onResizeCue={(cueId, edge, timeMs) => applyTimingCommand({
+              type: "resizeCue",
+              cueId,
+              edge,
+              timeMs,
+            })}
+            onNudgeCue={(cueId, deltaMs) => applyTimingCommand({
+              type: "nudgeCue",
+              cueId,
+              deltaMs,
+            })}
+            onSplitCue={(cueId) => applyTimingCommand(
+              createSplitCueCommand(cueId, Math.round(currentTime * 1_000)),
+            )}
+            onMergeCue={(cueId) => applyTimingCommand({
+              type: "mergeWithNext",
+              cueId,
+            })}
+            onDuplicateCue={(cueId) => applyTimingCommand(
+              createDuplicateCueCommand(cueId),
+            )}
           />
         </main>
 
@@ -706,6 +749,14 @@ export function EditorClient({ projectId }: { projectId?: string }) {
                         }}
                       >
                         + Add Caption
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="danger"
+                        disabled={captionDocument.cues.length === 0}
+                        onClick={() => setRemoveAllOpen(true)}
+                      >
+                        Remove All Captions
                       </Button>
                     </div>
                     {transcriptionState !== "idle" && (
@@ -888,6 +939,27 @@ export function EditorClient({ projectId }: { projectId?: string }) {
           </Tabs>
         </div>
       </div>
+      <ModalDialog
+        isOpen={removeAllOpen}
+        onClose={() => setRemoveAllOpen(false)}
+        title="Remove all captions?"
+      >
+        <p>This removes every caption as one undoable edit.</p>
+        <div className="cd-dialog-actions">
+          <Button variant="secondary" onClick={() => setRemoveAllOpen(false)}>
+            Cancel
+          </Button>
+          <Button
+            variant="danger"
+            onClick={() => {
+              dispatchCaption({ type: "removeAllCues" });
+              setRemoveAllOpen(false);
+            }}
+          >
+            Remove All
+          </Button>
+        </div>
+      </ModalDialog>
     </div>
   );
 }

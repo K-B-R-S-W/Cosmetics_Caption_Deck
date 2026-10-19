@@ -331,6 +331,7 @@ describe("caption command history", () => {
       "one two",
       "three four",
     ]);
+    expect(split.present.selectedCueId).toBe("cue-2");
     expect(split.past).toHaveLength(1);
     expect(captionEditorReducer(split, { type: "undo" }).present).toEqual(initial.present);
   });

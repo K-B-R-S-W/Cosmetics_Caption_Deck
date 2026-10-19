@@ -17,7 +17,7 @@ test("signed-out editor access redirects to login", async ({ browser }) => {
   await context.close();
 });
 
-test("empty editor exposes the real timeline without later editing controls", async ({
+test("empty editor exposes the timeline and only available editing controls", async ({
   page,
 }) => {
   await page.goto(EDITOR_URL);
@@ -46,12 +46,35 @@ test("timeline selection, keyboard navigation, and transport stay synchronized",
     "data-selected",
     "true",
   );
-  await first.press("ArrowRight");
+  await first.press("Alt+ArrowRight");
   await expect(second).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator(".cd-caption-item").nth(1)).toHaveAttribute(
     "data-selected",
     "true",
   );
+
+  const startBefore = Number(await second.getAttribute("data-start-ms"));
+  await second.press("ArrowRight");
+  await expect(second).toHaveAttribute(
+    "data-start-ms",
+    String(startBefore + 30),
+  );
+});
+
+test("Remove All confirms once and restores all captions with one undo", async ({
+  page,
+}) => {
+  await page.goto(EDITOR_URL);
+  await page.waitForSelector('.cd-editor-root[data-font-status="loaded"]');
+
+  await page.getByRole("button", { name: "Remove All Captions" }).click();
+  const dialog = page.getByRole("dialog", { name: "Remove all captions?" });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "Remove All", exact: true }).click();
+  await expect(page.locator(".cd-caption-item")).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Undo" }).first().click();
+  await expect(page.locator(".cd-caption-item")).toHaveCount(2);
 });
 
 for (const theme of ["light", "dark"] as const) {
