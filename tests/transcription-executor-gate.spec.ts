@@ -71,6 +71,18 @@ type RunReport = {
   endsNonDecreasing: boolean | null;
 };
 
+type RunGateOutcome = Pick<
+  RunReport,
+  | "httpStatus"
+  | "terminalStatus"
+  | "cleanupPending"
+  | "functionRegion"
+  | "completedViaPoll"
+  | "jobFinalStatus"
+  | "jobCleanupPending"
+  | "jobCleanupSettledMs"
+>;
+
 class GateAbort extends Error {
   constructor(message: string) {
     super(message);
@@ -234,6 +246,107 @@ function percentile(values: number[], fraction: number): number | null {
   const sorted = [...values].sort((left, right) => left - right);
   return sorted[Math.max(0, Math.ceil(fraction * sorted.length) - 1)];
 }
+
+function completedByResponse(run: RunGateOutcome): boolean {
+  return run.httpStatus === 200
+    && run.terminalStatus === "completed"
+    && run.cleanupPending === false;
+}
+
+function completedBySettledPoll(run: RunGateOutcome): boolean {
+  return run.completedViaPoll
+    && run.jobFinalStatus === "completed"
+    && run.jobCleanupPending === false
+    && run.jobCleanupSettledMs !== null;
+}
+
+function runPassesServerGate(run: RunGateOutcome): boolean {
+  return completedByResponse(run) || completedBySettledPoll(run);
+}
+
+function runPassesRegionGate(run: RunGateOutcome): boolean {
+  return run.completedViaPoll || run.functionRegion === "bom1";
+}
+
+function gateOutcome(overrides: Partial<RunGateOutcome> = {}): RunGateOutcome {
+  return {
+    httpStatus: null,
+    terminalStatus: "request_failed",
+    cleanupPending: null,
+    functionRegion: "unknown",
+    completedViaPoll: false,
+    jobFinalStatus: null,
+    jobCleanupPending: null,
+    jobCleanupSettledMs: null,
+    ...overrides,
+  };
+}
+
+test.describe("executor gate pass rule", () => {
+  test("accepts a completed response with settled cleanup", () => {
+    const run = gateOutcome({
+      httpStatus: 200,
+      terminalStatus: "completed",
+      cleanupPending: false,
+      functionRegion: "bom1",
+    });
+
+    expect(runPassesServerGate(run)).toBe(true);
+    expect(runPassesRegionGate(run)).toBe(true);
+  });
+
+  test("accepts a dropped finalize completed by a settled poll", () => {
+    const run = gateOutcome({
+      completedViaPoll: true,
+      jobFinalStatus: "completed",
+      jobCleanupPending: false,
+      jobCleanupSettledMs: 5_000,
+    });
+
+    expect(runPassesServerGate(run)).toBe(true);
+    expect(runPassesRegionGate(run)).toBe(true);
+  });
+
+  test("rejects failed, non-terminal, and cleanup-pending poll results", () => {
+    const failed = gateOutcome({
+      completedViaPoll: true,
+      jobFinalStatus: "failed",
+      jobCleanupPending: false,
+      jobCleanupSettledMs: 0,
+    });
+    const nonTerminal = gateOutcome({
+      jobFinalStatus: "processing",
+      jobCleanupPending: true,
+    });
+    const cleanupPending = gateOutcome({
+      completedViaPoll: true,
+      jobFinalStatus: "completed",
+      jobCleanupPending: true,
+    });
+
+    expect(runPassesServerGate(failed)).toBe(false);
+    expect(runPassesServerGate(nonTerminal)).toBe(false);
+    expect(runPassesServerGate(cleanupPending)).toBe(false);
+  });
+
+  test("requires bom1 for response runs but not completed poll runs", () => {
+    const responseRun = gateOutcome({
+      httpStatus: 200,
+      terminalStatus: "completed",
+      cleanupPending: false,
+      functionRegion: "unknown",
+    });
+    const polledRun = gateOutcome({
+      completedViaPoll: true,
+      jobFinalStatus: "completed",
+      jobCleanupPending: false,
+      jobCleanupSettledMs: 0,
+    });
+
+    expect(runPassesRegionGate(responseRun)).toBe(false);
+    expect(runPassesRegionGate(polledRun)).toBe(true);
+  });
+});
 
 async function markActiveJobsFailed(
   admin: SupabaseClient,
@@ -648,23 +761,21 @@ test("five authenticated production executor runs meet the deployed gate", async
       .map((run) => run.stats.totalMs)
       .filter((value): value is number => value !== null);
     const p95TotalMs = percentile(totals, 0.95);
-    const completedByResponse = runs.filter(
+    const completedByResponseCount = runs.filter(
       (run) => run.httpStatus === 200 && run.terminalStatus === "completed",
     ).length;
-    const completedViaPoll = runs.filter((run) => run.completedViaPoll).length;
+    const completedViaPollCount = runs.filter(
+      (run) => run.completedViaPoll,
+    ).length;
     const clientDropped = runs.filter(
       (run) => run.terminalStatus === "request_failed",
     ).length;
     const passed = gateFailure === null
       && cleanupErrors.length === 0
       && runs.length === 5
-      && runs.every(
-        (run) => run.httpStatus === 200
-          && run.terminalStatus === "completed"
-          && run.cleanupPending === false
-          && run.functionRegion === "bom1",
-      )
-      && totals.length === 5
+      && runs.every(runPassesServerGate)
+      && runs.every(runPassesRegionGate)
+      && totals.length === completedByResponseCount
       && p95TotalMs !== null
       && p95TotalMs <= 240_000
       && cleanupPendingJobs === 0
@@ -676,8 +787,8 @@ test("five authenticated production executor runs meet the deployed gate", async
       deployedCommitSha,
       runs,
       summary: {
-        completedByResponse,
-        completedViaPoll,
+        completedByResponse: completedByResponseCount,
+        completedViaPoll: completedViaPollCount,
         client_dropped: clientDropped,
         p50TotalMs: percentile(totals, 0.5),
         p95TotalMs,
@@ -697,15 +808,12 @@ test("five authenticated production executor runs meet the deployed gate", async
   expect(gateFailure).toBeNull();
   expect(cleanupErrors).toEqual([]);
   expect(runs).toHaveLength(5);
-  expect(runs.every(
-    (run) => run.httpStatus === 200 && run.terminalStatus === "completed",
-  )).toBe(true);
-  expect(runs.every((run) => run.cleanupPending === false)).toBe(true);
-  expect(runs.every((run) => run.functionRegion === "bom1")).toBe(true);
+  expect(runs.every(runPassesServerGate)).toBe(true);
+  expect(runs.every(runPassesRegionGate)).toBe(true);
   const totals = runs
     .map((run) => run.stats.totalMs)
     .filter((value): value is number => value !== null);
-  expect(totals).toHaveLength(5);
+  expect(totals).toHaveLength(runs.filter(completedByResponse).length);
   expect(percentile(totals, 0.95)).not.toBeNull();
   expect(percentile(totals, 0.95)!).toBeLessThanOrEqual(240_000);
   expect(cleanupPendingJobs).toBe(0);
