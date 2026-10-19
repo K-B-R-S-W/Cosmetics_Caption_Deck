@@ -1,13 +1,20 @@
 "use client";
 
-import React, { useState, useRef, useEffect, useCallback } from "react";
+import React, {
+  useState,
+  useRef,
+  useEffect,
+  useCallback,
+  useMemo,
+  useReducer,
+} from "react";
 import { TopBar } from "@/components/editor/TopBar";
 import { VideoStage } from "@/components/editor/VideoStage";
 import { Transport } from "@/components/editor/Transport";
 import { InspectorPanel } from "@/components/ui/InspectorPanel";
 import { Tabs } from "@/components/ui/Tabs";
 import { Button } from "@/components/ui/Button";
-import { RenderCaption, RenderStyle } from "@/lib/renderer/canvasRenderer";
+import type { RenderStyle } from "@/lib/renderer/canvasRenderer";
 import { exportCaptionedMp4 } from "@/lib/export/mediabunnyExporter";
 import { ensureFontsLoaded } from "@/lib/fonts/fontLoader";
 import {
@@ -34,8 +41,45 @@ import {
   saveSourceHandle,
   type SourceFileHandle,
 } from "@/lib/media/sourceHandleStore";
+import {
+  captionEditorReducer,
+  createAddCueCommand,
+  createCaptionEditorState,
+  createProjectDocument,
+  fromTranscriptionResult,
+  getHistoryShortcut,
+  toRenderCaptions,
+} from "@/lib/captions";
 
 type TranscriptionUiState = "idle" | "uploading" | "transcribing" | "done" | "failed";
+
+const INITIAL_CAPTION_DOCUMENT = (() => {
+  let id = 0;
+  return createProjectDocument({
+    cues: fromTranscriptionResult(
+      [
+        { s: 0, e: 2.5, t: "Welcome to Cosmetics.lk" },
+        {
+          s: 2.6,
+          e: 5.2,
+          t: "අද අපි බලමු හොඳම skincare products",
+        },
+      ],
+      () => `prototype-${++id}`,
+    ),
+  });
+})();
+
+function sameGlobalStyle(left: RenderStyle, right: RenderStyle): boolean {
+  return left.lay === right.lay &&
+    left.fs === right.fs &&
+    left.fc === right.fc &&
+    left.sc === right.sc &&
+    left.sw === right.sw &&
+    left.bold === right.bold &&
+    left.bar === right.bar &&
+    left.pill === right.pill;
+}
 
 export function EditorClient({ projectId }: { projectId?: string }) {
   const [projectTitle, setProjectTitle] = useState("Untitled Caption Project");
@@ -52,7 +96,6 @@ export function EditorClient({ projectId }: { projectId?: string }) {
   // Inspector panel state (non-modal, persistent tab bar)
   const [activeTab, setActiveTab] = useState<string>("captions");
   const [isInspectorOpen, setIsInspectorOpen] = useState(true);
-  const [showSafeZone, setShowSafeZone] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const [exportNotice, setExportNotice] = useState<{
     type: "success" | "warning" | "error";
@@ -67,6 +110,21 @@ export function EditorClient({ projectId }: { projectId?: string }) {
   const [fontStatus, setFontStatus] = useState<"loading" | "loaded" | "error">(
     "loading",
   );
+  const [captionState, dispatchCaption] = useReducer(
+    captionEditorReducer,
+    INITIAL_CAPTION_DOCUMENT,
+    createCaptionEditorState,
+  );
+  const captionDocument = captionState.present;
+  const captions = useMemo(
+    () => toRenderCaptions(captionDocument),
+    [captionDocument],
+  );
+  const style = useMemo<RenderStyle>(() => ({
+    ...captionDocument.globalStyle,
+    yPosition: captionDocument.position.y,
+  }), [captionDocument.globalStyle, captionDocument.position.y]);
+  const showSafeZone = captionDocument.safeZone;
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -105,28 +163,6 @@ export function EditorClient({ projectId }: { projectId?: string }) {
       });
   }, []);
 
-  // Default prototype captions and styles
-  const [captions, setCaptions] = useState<RenderCaption[]>([
-    { s: 0.0, e: 2.5, t: "Welcome to Cosmetics.lk" },
-    {
-      s: 2.6,
-      e: 5.2,
-      t: "අද අපි බලමු හොඳම skincare products",
-    },
-  ]);
-
-  const [style, setStyle] = useState<RenderStyle>({
-    lay: "over",
-    fs: 0.055,
-    fc: "#ffffff",
-    sc: "#000000",
-    sw: 0.18,
-    bold: true,
-    bar: 0.22,
-    pill: false,
-    yPosition: 0.72,
-  });
-
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const videoUrlRef = useRef<string | null>(null);
   const sourceSelectionRef = useRef(0);
@@ -150,6 +186,7 @@ export function EditorClient({ projectId }: { projectId?: string }) {
     setRetryJob(null);
     setTranscriptionErrorMessage(GENERIC_TRANSCRIPTION_ERROR_MESSAGE);
     setDuration(0);
+    dispatchCaption({ type: "setVideoDuration", durationMs: null });
     setCurrentTime(0);
     setIsPlaying(false);
     setVideoFile(null);
@@ -246,6 +283,7 @@ export function EditorClient({ projectId }: { projectId?: string }) {
     setMediaState("empty");
     setMediaStateDetail(undefined);
     setDuration(0);
+    dispatchCaption({ type: "setVideoDuration", durationMs: null });
     setCurrentTime(0);
     setIsPlaying(false);
     if (projectId) {
@@ -272,13 +310,27 @@ export function EditorClient({ projectId }: { projectId?: string }) {
     setCurrentTime(time);
   };
 
-  // Keyboard shortcut: Spacebar play/pause
+  // Keyboard shortcuts: playback plus document history outside native fields.
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      const target = e.target instanceof HTMLElement ? e.target : null;
+      const historyShortcut = getHistoryShortcut({
+        key: e.key,
+        ctrlKey: e.ctrlKey,
+        metaKey: e.metaKey,
+        shiftKey: e.shiftKey,
+        targetTagName: target?.tagName,
+        targetIsContentEditable: target?.isContentEditable,
+      });
+      if (historyShortcut) {
+        e.preventDefault();
+        dispatchCaption({ type: historyShortcut });
+        return;
+      }
       if (
         e.code === "Space" &&
         !["INPUT", "TEXTAREA", "SELECT"].includes(
-          (document.activeElement as HTMLElement)?.tagName,
+          target?.tagName ?? "",
         )
       ) {
         e.preventDefault();
@@ -355,7 +407,10 @@ export function EditorClient({ projectId }: { projectId?: string }) {
 
   const applyTranscriptionResult = useCallback((result: TranscriptionResult) => {
     if (result.status === "completed") {
-      setCaptions([...result.captions]);
+      dispatchCaption({
+        type: "loadTranscription",
+        cues: fromTranscriptionResult(result.captions),
+      });
       setTranscriptionState("done");
       setRetryJob(null);
       return;
@@ -413,6 +468,10 @@ export function EditorClient({ projectId }: { projectId?: string }) {
       <TopBar
         projectTitle={projectTitle}
         onTitleChange={setProjectTitle}
+        canUndo={captionState.past.length > 0}
+        canRedo={captionState.future.length > 0}
+        onUndo={() => dispatchCaption({ type: "undo" })}
+        onRedo={() => dispatchCaption({ type: "redo" })}
         onExport={handleExport}
         onCancelExport={handleCancelExport}
         isExporting={isExporting}
@@ -452,14 +511,20 @@ export function EditorClient({ projectId }: { projectId?: string }) {
               const nextDuration = sourceProbe?.duration ?? videoRef.current?.duration ?? 0;
               if (!isSupportedEditorDuration(nextDuration)) {
                 setDuration(0);
+                dispatchCaption({ type: "setVideoDuration", durationMs: null });
                 setMediaState("video-unsupported");
                 return;
               }
               setDuration(nextDuration);
+              dispatchCaption({
+                type: "setVideoDuration",
+                durationMs: Math.round(nextDuration * 1_000),
+              });
               setMediaState("ready");
             }}
             onError={() => {
               setDuration(0);
+              dispatchCaption({ type: "setVideoDuration", durationMs: null });
               setIsPlaying(false);
               setMediaState((state) =>
                 state === "video-unsupported" ? state : "video-error",
@@ -477,7 +542,21 @@ export function EditorClient({ projectId }: { projectId?: string }) {
             videoRef={videoRef}
             captions={captions}
             captionStyle={style}
-            onStyleChange={setStyle}
+            onStyleChange={(nextStyle) => {
+              const { yPosition, ...globalStyle } = nextStyle;
+              if (!sameGlobalStyle(style, nextStyle)) {
+                dispatchCaption({ type: "setStyle", style: globalStyle });
+              }
+              if (
+                yPosition !== undefined &&
+                yPosition !== captionDocument.position.y
+              ) {
+                dispatchCaption({
+                  type: "setPosition",
+                  position: { ...captionDocument.position, y: yPosition },
+                });
+              }
+            }}
             showSafeZone={showSafeZone}
             onFileSelect={handleFileSelect}
             onChooseFile={handleChooseFile}
@@ -513,17 +592,20 @@ export function EditorClient({ projectId }: { projectId?: string }) {
                   <input
                     type="checkbox"
                     checked={showSafeZone}
-                    onChange={(e) => setShowSafeZone(e.target.checked)}
+                    onChange={(e) => dispatchCaption({
+                      type: "setSafeZone",
+                      safeZone: e.target.checked,
+                    })}
                   />
                   <span>Safe Zone</span>
                 </label>
               </div>
             </div>
             <div className="cd-timeline-track-placeholder">
-              {captions.map((c, i) => (
-                <div key={i} className="cd-cue-chip">
+              {captionDocument.cues.map((cue, i) => (
+                <div key={cue.id} className="cd-cue-chip">
                   <span className="cd-cue-num">#{i + 1}</span>
-                  <span className="cd-cue-text">{c.t}</span>
+                  <span className="cd-cue-text">{cue.text}</span>
                 </div>
               ))}
             </div>
@@ -578,11 +660,9 @@ export function EditorClient({ projectId }: { projectId?: string }) {
                         size="sm"
                         variant="secondary"
                         onClick={() => {
-                          const t = +(currentTime || 0).toFixed(2);
-                          setCaptions([
-                            ...captions,
-                            { s: t, e: +(t + 2).toFixed(2), t: "New caption" },
-                          ]);
+                          dispatchCaption(createAddCueCommand(
+                            Math.round(currentTime * 1_000),
+                          ));
                         }}
                       >
                         + Add Caption
@@ -613,21 +693,26 @@ export function EditorClient({ projectId }: { projectId?: string }) {
                         )}
                       </div>
                     )}
+                    {captionState.notice && (
+                      <div className="cd-panel-desc" role="alert">
+                        {captionState.notice.message}
+                      </div>
+                    )}
                     <div className="cd-caption-rows">
-                      {captions.map((c, i) => (
-                        <div key={i} className="cd-caption-item">
+                      {captionDocument.cues.map((cue, i) => (
+                        <div key={cue.id} className="cd-caption-item">
                           <div className="cd-caption-timing">
                             <span>
-                              {c.s.toFixed(2)}s → {c.e.toFixed(2)}s
+                              {(cue.startMs / 1_000).toFixed(2)}s →{" "}
+                              {(cue.endMs / 1_000).toFixed(2)}s
                             </span>
                             <button
                               className="cd-del-btn"
                               aria-label={`Delete caption ${i + 1}`}
-                              onClick={() => {
-                                setCaptions(
-                                  captions.filter((_, idx) => idx !== i),
-                                );
-                              }}
+                              onClick={() => dispatchCaption({
+                                type: "deleteCue",
+                                cueId: cue.id,
+                              })}
                             >
                               ✕
                             </button>
@@ -635,15 +720,17 @@ export function EditorClient({ projectId }: { projectId?: string }) {
                           <input
                             type="text"
                             className="cd-caption-input"
-                            value={c.t}
-                            onChange={(e) => {
-                              const val = e.target.value;
-                              setCaptions(
-                                captions.map((cap, idx) =>
-                                  idx === i ? { ...cap, t: val } : cap,
-                                ),
-                              );
-                            }}
+                            value={cue.text}
+                            onFocus={() => dispatchCaption({
+                              type: "selectCue",
+                              cueId: cue.id,
+                            })}
+                            onChange={(e) => dispatchCaption({
+                              type: "updateCueText",
+                              cueId: cue.id,
+                              text: e.target.value,
+                              at: Date.now(),
+                            })}
                           />
                         </div>
                       ))}
@@ -659,9 +746,12 @@ export function EditorClient({ projectId }: { projectId?: string }) {
                         className="cd-control-select"
                         value={style.lay}
                         onChange={(e) =>
-                          setStyle({
-                            ...style,
-                            lay: e.target.value as "over" | "bar" | "above",
+                          dispatchCaption({
+                            type: "setStyle",
+                            style: {
+                              ...captionDocument.globalStyle,
+                              lay: e.target.value as "over" | "bar" | "above",
+                            },
                           })
                         }
                       >
@@ -679,9 +769,13 @@ export function EditorClient({ projectId }: { projectId?: string }) {
                         <input
                           type="checkbox"
                           checked={style.pill}
-                          onChange={(e) =>
-                            setStyle({ ...style, pill: e.target.checked })
-                          }
+                          onChange={(e) => dispatchCaption({
+                            type: "setStyle",
+                            style: {
+                              ...captionDocument.globalStyle,
+                              pill: e.target.checked,
+                            },
+                          })}
                         />
                         <span>Enable dark pill background</span>
                       </label>
@@ -693,9 +787,13 @@ export function EditorClient({ projectId }: { projectId?: string }) {
                         <input
                           type="checkbox"
                           checked={style.bold}
-                          onChange={(e) =>
-                            setStyle({ ...style, bold: e.target.checked })
-                          }
+                          onChange={(e) => dispatchCaption({
+                            type: "setStyle",
+                            style: {
+                              ...captionDocument.globalStyle,
+                              bold: e.target.checked,
+                            },
+                          })}
                         />
                         <span>Bold typography</span>
                       </label>
@@ -719,12 +817,13 @@ export function EditorClient({ projectId }: { projectId?: string }) {
                         min={8}
                         max={95}
                         value={Math.round((style.yPosition ?? 0.72) * 100)}
-                        onChange={(e) =>
-                          setStyle({
-                            ...style,
-                            yPosition: parseInt(e.target.value, 10) / 100,
-                          })
-                        }
+                        onChange={(e) => dispatchCaption({
+                          type: "setPosition",
+                          position: {
+                            ...captionDocument.position,
+                            y: parseInt(e.target.value, 10) / 100,
+                          },
+                        })}
                         className="cd-panel-range"
                       />
                     </div>
