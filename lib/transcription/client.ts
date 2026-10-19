@@ -32,6 +32,7 @@ const RESERVATION_ERROR_MESSAGES = {
 } as const;
 
 type ReservationErrorCode = keyof typeof RESERVATION_ERROR_MESSAGES;
+type ReservationDiagnosticCode = ReservationErrorCode | "IDEMPOTENCY_CONFLICT";
 type FailureStep = "extract" | "reserve" | "upload" | "finalize" | "poll";
 type SessionStorageLike = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
@@ -127,10 +128,13 @@ function parseReservation(value: unknown): Reservation | null {
     : null;
 }
 
-function parseReservationErrorCode(value: unknown): ReservationErrorCode | undefined {
+function parseReservationDiagnosticCode(
+  value: unknown,
+): ReservationDiagnosticCode | undefined {
   if (!isRecord(value) || typeof value.errorCode !== "string") return undefined;
+  if (value.errorCode === "IDEMPOTENCY_CONFLICT") return value.errorCode;
   return Object.hasOwn(RESERVATION_ERROR_MESSAGES, value.errorCode)
-    ? value.errorCode as ReservationErrorCode
+    ? value.errorCode as ReservationDiagnosticCode
     : undefined;
 }
 
@@ -183,6 +187,20 @@ function getOrCreateIdempotencyKey(
     // A blocked sessionStorage must not prevent transcription.
   }
   return { key, storage, storageKey };
+}
+
+function replaceIdempotencyKey(
+  current: ReturnType<typeof getOrCreateIdempotencyKey>,
+  dependencies: TranscriptionClientDependencies,
+): ReturnType<typeof getOrCreateIdempotencyKey> {
+  clearIdempotencyKey(current.storage, current.storageKey);
+  const key = dependencies.createIdempotencyKey?.() ?? crypto.randomUUID();
+  try {
+    current.storage?.setItem(current.storageKey, key);
+  } catch {
+    // A blocked sessionStorage must not prevent the one-time conflict retry.
+  }
+  return { ...current, key };
 }
 
 function clearIdempotencyKey(
@@ -468,34 +486,64 @@ export async function transcribeVideo(
   }
 
   const request = dependencies.fetch ?? fetch;
-  const idempotency = getOrCreateIdempotencyKey(input, dependencies);
-  let response: Response;
-  try {
-    response = await request("/api/transcription/reservations", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        projectId: input.projectId,
-        expectedAudioBytes: audio.size,
-        idempotencyKey: idempotency.key,
-      }),
-    });
-  } catch {
-    logFailure(dependencies, "reserve", "REQUEST_FAILED");
-    throw new TranscriptionClientError("RESERVATION_FAILED");
-  }
-  const responseBody = await readJson(response);
-  const reservation = response.ok ? parseReservation(responseBody) : null;
-  if (response.status !== 201 || !reservation) {
-    const reservationErrorCode = parseReservationErrorCode(responseBody);
+  let idempotency = getOrCreateIdempotencyKey(input, dependencies);
+  const reserve = async () => {
+    try {
+      const response = await request("/api/transcription/reservations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          projectId: input.projectId,
+          expectedAudioBytes: audio.size,
+          idempotencyKey: idempotency.key,
+        }),
+      });
+      const body = await readJson(response);
+      return { response, body, reservation: parseReservation(body) };
+    } catch {
+      logFailure(dependencies, "reserve", "REQUEST_FAILED");
+      throw new TranscriptionClientError("RESERVATION_FAILED");
+    }
+  };
+
+  let reserved = await reserve();
+  let reservationCode = parseReservationDiagnosticCode(reserved.body);
+  if (
+    reserved.response.status === 409 &&
+    reservationCode !== "ACTIVE_JOB_EXISTS"
+  ) {
     logFailure(
       dependencies,
       "reserve",
-      reservationErrorCode ?? `HTTP_${response.status}`,
+      reservationCode ?? "HTTP_409",
+    );
+    idempotency = replaceIdempotencyKey(idempotency, dependencies);
+    reserved = await reserve();
+    reservationCode = parseReservationDiagnosticCode(reserved.body);
+    if (reserved.response.status !== 201 || !reserved.reservation) {
+      logFailure(
+        dependencies,
+        "reserve",
+        reservationCode ?? `HTTP_${reserved.response.status}`,
+      );
+      throw new TranscriptionClientError("RESERVATION_FAILED");
+    }
+  }
+
+  const reservation = reserved.response.status === 201
+    ? reserved.reservation
+    : null;
+  if (!reservation) {
+    logFailure(
+      dependencies,
+      "reserve",
+      reservationCode ?? `HTTP_${reserved.response.status}`,
     );
     throw new TranscriptionClientError(
       "RESERVATION_FAILED",
-      reservationErrorCode,
+      reservationCode && reservationCode !== "IDEMPOTENCY_CONFLICT"
+        ? reservationCode
+        : undefined,
     );
   }
 

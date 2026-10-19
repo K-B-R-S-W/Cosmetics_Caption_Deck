@@ -322,6 +322,110 @@ describe("transcribeVideo", () => {
     expect(JSON.stringify(logFailure.mock.calls)).not.toContain("private upload error");
   });
 
+  it("replaces a conflicting key and retries the reservation once", async () => {
+    const requestKeys: unknown[] = [];
+    let reservationCalls = 0;
+    const fetchMock = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+      const url = String(input);
+      if (url === "/api/transcription/reservations") {
+        requestKeys.push(
+          (JSON.parse(String(init?.body)) as Record<string, unknown>).idempotencyKey,
+        );
+        reservationCalls += 1;
+        return reservationCalls === 1
+          ? json({ errorCode: "IDEMPOTENCY_CONFLICT" }, 409)
+          : reservation("replacement-token");
+      }
+      if (url.endsWith("/finalize")) return json({ status: "processing" }, 202);
+      if (url === `/api/transcription/jobs/${JOB_ID}`) return json(completedJob());
+      throw new Error("Unexpected request");
+    });
+    const createIdempotencyKey = vi.fn()
+      .mockReturnValueOnce("33333333-3333-4333-8333-333333333333")
+      .mockReturnValueOnce("44444444-4444-4444-8444-444444444444");
+    const logFailure = vi.fn();
+
+    await expect(transcribeVideo(
+      { video: video(), projectId: PROJECT_ID },
+      {
+        ...dependencies(fetchMock),
+        sessionStorage: memorySessionStorage().storage,
+        createIdempotencyKey,
+        logFailure,
+      },
+    )).resolves.toMatchObject({ status: "completed" });
+
+    expect(requestKeys).toEqual([
+      "33333333-3333-4333-8333-333333333333",
+      "44444444-4444-4444-8444-444444444444",
+    ]);
+    expect(logFailure).toHaveBeenCalledWith(
+      "reserve",
+      "IDEMPOTENCY_CONFLICT",
+    );
+  });
+
+  it("returns the generic failure after two idempotency conflicts", async () => {
+    const requestKeys: unknown[] = [];
+    const fetchMock = vi.fn(async (_input: string | URL | Request, init?: RequestInit) => {
+      requestKeys.push(
+        (JSON.parse(String(init?.body)) as Record<string, unknown>).idempotencyKey,
+      );
+      return json({ errorCode: "IDEMPOTENCY_CONFLICT" }, 409);
+    });
+    const createIdempotencyKey = vi.fn()
+      .mockReturnValueOnce("33333333-3333-4333-8333-333333333333")
+      .mockReturnValueOnce("44444444-4444-4444-8444-444444444444");
+    let failure: unknown;
+    try {
+      await transcribeVideo(
+        { video: video(), projectId: PROJECT_ID },
+        {
+          ...dependencies(fetchMock),
+          sessionStorage: memorySessionStorage().storage,
+          createIdempotencyKey,
+        },
+      );
+    } catch (error) {
+      failure = error;
+    }
+
+    expect(requestKeys).toHaveLength(2);
+    expect(failure).toMatchObject({
+      code: "RESERVATION_FAILED",
+      reservationErrorCode: undefined,
+    });
+    expect(getTranscriptionErrorMessage(failure))
+      .toBe(GENERIC_TRANSCRIPTION_ERROR_MESSAGE);
+  });
+
+  it("does not reset the key for ACTIVE_JOB_EXISTS", async () => {
+    const requestKeys: unknown[] = [];
+    const fetchMock = vi.fn(async (_input: string | URL | Request, init?: RequestInit) => {
+      requestKeys.push(
+        (JSON.parse(String(init?.body)) as Record<string, unknown>).idempotencyKey,
+      );
+      return json({ errorCode: "ACTIVE_JOB_EXISTS" }, 409);
+    });
+    const createIdempotencyKey = vi.fn(() =>
+      "33333333-3333-4333-8333-333333333333"
+    );
+
+    await expect(transcribeVideo(
+      { video: video(), projectId: PROJECT_ID },
+      {
+        ...dependencies(fetchMock),
+        sessionStorage: memorySessionStorage().storage,
+        createIdempotencyKey,
+      },
+    )).rejects.toMatchObject({
+      reservationErrorCode: "ACTIVE_JOB_EXISTS",
+    });
+
+    expect(requestKeys).toEqual(["33333333-3333-4333-8333-333333333333"]);
+    expect(createIdempotencyKey).toHaveBeenCalledTimes(1);
+  });
+
   it("uploads with a replay's fresh token and clears the key at terminal status", async () => {
     let reservations = 0;
     const requestKeys: unknown[] = [];
