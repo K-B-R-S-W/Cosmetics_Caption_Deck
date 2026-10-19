@@ -35,6 +35,23 @@ type ReservationErrorCode = keyof typeof RESERVATION_ERROR_MESSAGES;
 type ReservationDiagnosticCode = ReservationErrorCode | "IDEMPOTENCY_CONFLICT";
 type FailureStep = "extract" | "reserve" | "upload" | "finalize" | "poll";
 type SessionStorageLike = Pick<Storage, "getItem" | "setItem" | "removeItem">;
+type UploadFailureDetail = Readonly<{
+  name: string;
+  source: "supabase" | "fetch";
+  statusCode?: number;
+}>;
+type UploadClientLike = Readonly<{
+  storage: {
+    from: (bucket: string) => {
+      uploadToSignedUrl: (
+        path: string,
+        token: string,
+        audio: Blob,
+        options: { contentType: "audio/wav" },
+      ) => PromiseLike<{ error: unknown }>;
+    };
+  };
+}>;
 
 export type TranscriptionProgress = "uploading" | "transcribing";
 export type TerminalTranscriptionStatus = "completed" | "failed" | "timed_out";
@@ -81,13 +98,19 @@ export type TranscriptionClientDependencies = Readonly<{
   pollIntervalMs?: number;
   pollTimeoutMs?: number;
   sessionStorage?: SessionStorageLike | null;
-  logFailure?: (step: FailureStep, code: string) => void;
+  logFailure?: (
+    step: FailureStep,
+    code: string,
+    detail?: UploadFailureDetail,
+  ) => void;
+  createUploadClient?: () => UploadClientLike;
 }>;
 
 export class TranscriptionClientError extends Error {
   constructor(
     readonly code: "AUDIO_EXTRACTION_FAILED" | "RESERVATION_FAILED" | "UPLOAD_FAILED" | "STATUS_FAILED" | "RESULT_INVALID",
     readonly reservationErrorCode?: ReservationErrorCode,
+    readonly failureLogged = false,
   ) {
     super(code);
     this.name = "TranscriptionClientError";
@@ -138,7 +161,15 @@ function parseReservationDiagnosticCode(
     : undefined;
 }
 
-function defaultFailureLogger(step: FailureStep, code: string): void {
+function defaultFailureLogger(
+  step: FailureStep,
+  code: string,
+  detail?: UploadFailureDetail,
+): void {
+  if (detail) {
+    console.warn(`[captiondeck-transcription] ${step}:${code}`, detail);
+    return;
+  }
   console.warn(`[captiondeck-transcription] ${step}:${code}`);
 }
 
@@ -146,8 +177,14 @@ function logFailure(
   dependencies: TranscriptionClientDependencies,
   step: FailureStep,
   code: string,
+  detail?: UploadFailureDetail,
 ): void {
-  (dependencies.logFailure ?? defaultFailureLogger)(step, code);
+  const logger = dependencies.logFailure ?? defaultFailureLogger;
+  if (detail) {
+    logger(step, code, detail);
+    return;
+  }
+  logger(step, code);
 }
 
 function browserSessionStorage(): SessionStorageLike | null {
@@ -246,16 +283,94 @@ function sleep(milliseconds: number): Promise<void> {
   return new Promise((resolve) => window.setTimeout(resolve, milliseconds));
 }
 
-async function uploadAudio(reservation: Reservation, audio: Blob): Promise<void> {
-  const { error } = await createClient().storage
-    .from(reservation.bucket)
-    .uploadToSignedUrl(
-      reservation.objectPath,
-      reservation.uploadToken,
-      audio,
-      { contentType: "audio/wav" },
+function uploadFailureDetail(
+  error: unknown,
+  source: UploadFailureDetail["source"],
+): UploadFailureDetail {
+  let rawName: unknown;
+  let rawStatusCode: unknown;
+  try {
+    rawName = error && typeof error === "object"
+      ? (error as { name?: unknown }).name
+      : undefined;
+    rawStatusCode = error && typeof error === "object"
+      ? (error as { statusCode?: unknown }).statusCode
+      : undefined;
+  } catch {
+    rawName = undefined;
+    rawStatusCode = undefined;
+  }
+  const name = typeof rawName === "string" && /^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(rawName)
+    ? rawName
+    : "Error";
+  const statusCode = typeof rawStatusCode === "number" &&
+      Number.isInteger(rawStatusCode) &&
+      rawStatusCode >= 100 &&
+      rawStatusCode <= 599
+    ? rawStatusCode
+    : undefined;
+  return statusCode === undefined
+    ? { name, source }
+    : { name, source, statusCode };
+}
+
+async function uploadAudio(
+  reservation: Reservation,
+  audio: Blob,
+  dependencies: TranscriptionClientDependencies,
+): Promise<void> {
+  let client: UploadClientLike;
+  try {
+    client = dependencies.createUploadClient
+      ? dependencies.createUploadClient()
+      : createClient() as unknown as UploadClientLike;
+  } catch {
+    logFailure(dependencies, "upload", "SUPABASE_CLIENT_UNAVAILABLE");
+    throw new TranscriptionClientError(
+      "UPLOAD_FAILED",
+      undefined,
+      true,
     );
-  if (error) throw new TranscriptionClientError("UPLOAD_FAILED");
+  }
+
+  try {
+    const { error } = await client.storage
+      .from(reservation.bucket)
+      .uploadToSignedUrl(
+        reservation.objectPath,
+        reservation.uploadToken,
+        audio,
+        { contentType: "audio/wav" },
+      );
+    if (error) {
+      logFailure(
+        dependencies,
+        "upload",
+        "UPLOAD_FAILED",
+        uploadFailureDetail(error, "supabase"),
+      );
+      throw new TranscriptionClientError(
+        "UPLOAD_FAILED",
+        undefined,
+        true,
+      );
+    }
+  } catch (error) {
+    if (error instanceof TranscriptionClientError && error.failureLogged) {
+      throw error;
+    }
+    logFailure(
+      dependencies,
+      "upload",
+      "UPLOAD_FAILED",
+      uploadFailureDetail(error, "fetch"),
+    );
+    throw new TranscriptionClientError(
+      "UPLOAD_FAILED",
+      undefined,
+      true,
+    );
+  }
 }
 
 function encodePcm16Wav(samples: Float32Array): Blob {
@@ -548,9 +663,15 @@ export async function transcribeVideo(
   }
 
   try {
-    await (dependencies.uploadAudio ?? uploadAudio)(reservation, audio);
+    if (dependencies.uploadAudio) {
+      await dependencies.uploadAudio(reservation, audio);
+    } else {
+      await uploadAudio(reservation, audio, dependencies);
+    }
   } catch (error) {
-    logFailure(dependencies, "upload", "UPLOAD_FAILED");
+    if (!(error instanceof TranscriptionClientError && error.failureLogged)) {
+      logFailure(dependencies, "upload", "UPLOAD_FAILED");
+    }
     if (error instanceof TranscriptionClientError) throw error;
     throw new TranscriptionClientError("UPLOAD_FAILED");
   }

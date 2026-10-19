@@ -255,6 +255,113 @@ describe("transcribeVideo", () => {
     expect(JSON.stringify(logFailure.mock.calls)).not.toContain("private decoder text");
   });
 
+  it("logs sanitized Supabase client detail for a returned upload error", async () => {
+    const logFailure = vi.fn();
+    const uploadError = {
+      name: "StorageApiError",
+      statusCode: 403,
+      message: "failed at https://storage.example.invalid/private/path?token=secret-token",
+    };
+    const createUploadClient = () => ({
+      storage: {
+        from: () => ({
+          uploadToSignedUrl: async () => ({ error: uploadError }),
+        }),
+      },
+    });
+    const fetchMock = vi.fn(async (input: string | URL | Request) => {
+      if (String(input) === "/api/transcription/reservations") return reservation();
+      throw new Error("Unexpected request");
+    });
+
+    await expect(transcribeVideo(
+      { video: video(), projectId: PROJECT_ID },
+      {
+        ...dependencies(fetchMock),
+        uploadAudio: undefined,
+        createUploadClient,
+        logFailure,
+      },
+    )).rejects.toMatchObject({ code: "UPLOAD_FAILED" });
+
+    expect(logFailure).toHaveBeenCalledWith("upload", "UPLOAD_FAILED", {
+      name: "StorageApiError",
+      source: "supabase",
+      statusCode: 403,
+    });
+    const logged = JSON.stringify(logFailure.mock.calls);
+    expect(logged).not.toContain("https://");
+    expect(logged).not.toContain("secret-token");
+    expect(logged).not.toContain(`${PROJECT_ID}/${JOB_ID}/audio`);
+  });
+
+  it("logs sanitized fetch detail when signed upload throws", async () => {
+    const logFailure = vi.fn();
+    const thrown = Object.assign(
+      new TypeError("fetch failed for https://storage.example.invalid?token=secret-token"),
+      { statusCode: 503 },
+    );
+    const createUploadClient = () => ({
+      storage: {
+        from: () => ({
+          uploadToSignedUrl: async () => {
+            throw thrown;
+          },
+        }),
+      },
+    });
+    const fetchMock = vi.fn(async (input: string | URL | Request) => {
+      if (String(input) === "/api/transcription/reservations") return reservation();
+      throw new Error("Unexpected request");
+    });
+
+    await expect(transcribeVideo(
+      { video: video(), projectId: PROJECT_ID },
+      {
+        ...dependencies(fetchMock),
+        uploadAudio: undefined,
+        createUploadClient,
+        logFailure,
+      },
+    )).rejects.toMatchObject({ code: "UPLOAD_FAILED" });
+
+    expect(logFailure).toHaveBeenCalledWith("upload", "UPLOAD_FAILED", {
+      name: "TypeError",
+      source: "fetch",
+      statusCode: 503,
+    });
+    const logged = JSON.stringify(logFailure.mock.calls);
+    expect(logged).not.toContain("https://");
+    expect(logged).not.toContain("secret-token");
+  });
+
+  it("logs SUPABASE_CLIENT_UNAVAILABLE without thrown client detail", async () => {
+    const logFailure = vi.fn();
+    const fetchMock = vi.fn(async (input: string | URL | Request) => {
+      if (String(input) === "/api/transcription/reservations") return reservation();
+      throw new Error("Unexpected request");
+    });
+
+    await expect(transcribeVideo(
+      { video: video(), projectId: PROJECT_ID },
+      {
+        ...dependencies(fetchMock),
+        uploadAudio: undefined,
+        createUploadClient: () => {
+          throw new Error("https://private.invalid?token=secret-token");
+        },
+        logFailure,
+      },
+    )).rejects.toMatchObject({ code: "UPLOAD_FAILED" });
+
+    expect(logFailure.mock.calls).toEqual([
+      ["upload", "SUPABASE_CLIENT_UNAVAILABLE"],
+    ]);
+    const logged = JSON.stringify(logFailure.mock.calls);
+    expect(logged).not.toContain("https://");
+    expect(logged).not.toContain("secret-token");
+  });
+
   it("does not mistake the pre-claim failed row for a finished retry", async () => {
     let polls = 0;
     const fetchMock = vi.fn(async (input: string | URL | Request) => {
