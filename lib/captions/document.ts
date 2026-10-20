@@ -38,7 +38,7 @@ export type CaptionBackgroundStyle = Readonly<{
   radiusEm: number;
 }>;
 
-export type CaptionGlobalStyle = Omit<RenderStyle, "yPosition"> & Readonly<{
+export type CaptionGlobalStyle = Omit<RenderStyle, "yPosition" | "placement"> & Readonly<{
   fontFamily: CaptionFontFamily;
   fontSize: number;
   fontWeight: CaptionFontWeight;

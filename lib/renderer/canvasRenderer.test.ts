@@ -46,6 +46,28 @@ describe("paintSafeZone", () => {
     expect(context.save).toHaveBeenCalledOnce();
     expect(context.restore).toHaveBeenCalledOnce();
   });
+
+  it.each([
+    [1_000, 1_000, [80, 100, 840, 800], "Proposed 1:1 Safe Area"],
+    [1_600, 900, [80, 72, 1_440, 756], "Proposed 16:9 Safe Area"],
+  ] as const)("draws the named %sx%s proposed safe zone", (
+    width,
+    height,
+    rectangle,
+    label,
+  ) => {
+    const context = {
+      save: vi.fn(), restore: vi.fn(), setLineDash: vi.fn(),
+      strokeRect: vi.fn(), fillRect: vi.fn(), fillText: vi.fn(),
+    } as unknown as CanvasRenderingContext2D;
+    paintSafeZone(context, width, height);
+    expect(context.strokeRect).toHaveBeenCalledWith(...rectangle);
+    expect(context.fillText).toHaveBeenCalledWith(
+      label,
+      width / 2,
+      expect.any(Number),
+    );
+  });
 });
 
 describe("caption style renderer", () => {
@@ -105,5 +127,23 @@ describe("caption style renderer", () => {
     expect(context.shadowBlur).toBe(0);
     expect(context.roundRect).toHaveBeenCalled();
     expect(context.fillText).toHaveBeenCalled();
+  });
+
+  it("returns an explicit warning without moving a caption outside the safe zone", () => {
+    const context = rendererContext();
+    const result = paintFrame(context, {} as CanvasImageSource, 1_080, 1_920, 0, [
+      { s: 0, e: 1, t: "Outside", style: {
+        ...style,
+        placement: {
+          x: 0.95,
+          y: 0.95,
+          clampToFrame: false,
+          snapToSafeZone: false,
+        },
+      } },
+    ], style, 1_080, 1_920);
+    expect(result.captionPlacement?.outsideSafeZone).toBe(true);
+    expect(result.captionPlacement?.centerX).toBe(1_026);
+    expect(result.captionPlacement?.centerY).toBe(1_824);
   });
 });

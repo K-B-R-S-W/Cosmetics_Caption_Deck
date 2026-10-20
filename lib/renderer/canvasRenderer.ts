@@ -15,6 +15,12 @@ export interface RenderStyle {
   bar: number;
   pill: boolean;
   yPosition?: number;
+  placement?: {
+    x: number;
+    y: number;
+    clampToFrame: boolean;
+    snapToSafeZone: boolean;
+  };
   fontFamily?: "noto-sans-sinhala" | "inter";
   fontSize?: number;
   fontWeight?: 400 | 700;
@@ -50,6 +56,10 @@ export type PreparedCaptionLayout = Readonly<{
   fontSizePx: number;
   lineHeightPx: number;
   maxWidthPx: number;
+}>;
+
+export type PaintFrameResult = Readonly<{
+  captionPlacement: CaptionPlacementResult | null;
 }>;
 
 const layoutCache = new Map<string, PreparedCaptionLayout>();
@@ -214,7 +224,7 @@ export function paintFrame(
   globalStyle: RenderStyle,
   sourceW: number,
   sourceH: number,
-): void {
+): PaintFrameResult {
   ctx.fillStyle = "black";
   ctx.fillRect(0, 0, canvasW, canvasH);
   const activeCaption = captions.find((caption) =>
@@ -231,26 +241,47 @@ export function paintFrame(
     ? barHeight
     : styleInput.lay === "bar" ? 0 : (canvasH - dh) / 2;
   ctx.drawImage(videoSrc, (canvasW - dw) / 2, videoY, dw, dh);
-  if (!activeCaption?.t) return;
+  if (!activeCaption?.t) return { captionPlacement: null };
 
   const style = resolved(styleInput);
   const layout = prepareCaptionLayout(ctx, activeCaption.t, canvasW, styleInput);
-  const centerY = styleInput.lay === "bar"
+  const requestedY = styleInput.lay === "bar"
     ? canvasH - barHeight / 2
     : styleInput.lay === "above"
       ? barHeight / 2
-      : (styleInput.yPosition ?? 0.72) * canvasH;
-  const y0 = centerY - layout.lines.length * layout.lineHeightPx / 2;
+      : (styleInput.placement?.y ?? styleInput.yPosition ?? 0.72) * canvasH;
   const widest = Math.max(0, ...layout.lines.map((line) => line.width));
-  const left = style.alignment === "left"
-    ? (canvasW - layout.maxWidthPx) / 2
-    : style.alignment === "right"
-      ? (canvasW + layout.maxWidthPx) / 2 - widest
-      : (canvasW - widest) / 2;
+  const padX = style.background.mode !== "none"
+    ? layout.fontSizePx * style.background.paddingEm
+    : 0;
+  const padY = style.background.mode !== "none" ? padX * 0.55 : 0;
+  const placement = placeCaptionBox(canvasW, canvasH, {
+    contentWidth: widest,
+    contentHeight: layout.lines.length * layout.lineHeightPx,
+    backgroundPaddingX: padX,
+    backgroundPaddingY: padY,
+    outlineWidth: layout.fontSizePx * style.outlineWidthEm,
+    shadowBlur: layout.fontSizePx * style.shadowBlurEm,
+    shadowOffsetX: layout.fontSizePx * style.shadowOffsetXEm,
+    shadowOffsetY: layout.fontSizePx * style.shadowOffsetYEm,
+  }, styleInput.lay === "over"
+    ? styleInput.placement ?? {
+      x: 0.5,
+      y: styleInput.yPosition ?? 0.72,
+      clampToFrame: true,
+      snapToSafeZone: false,
+    }
+    : {
+      x: 0.5,
+      y: requestedY / canvasH,
+      clampToFrame: false,
+      snapToSafeZone: false,
+    });
+  const centerY = placement.centerY;
+  const y0 = centerY - layout.lines.length * layout.lineHeightPx / 2;
+  const left = placement.centerX - widest / 2;
 
   if (style.background.mode !== "none") {
-    const padX = layout.fontSizePx * style.background.paddingEm;
-    const padY = padX * 0.55;
     ctx.save();
     ctx.globalAlpha = style.background.opacity;
     ctx.fillStyle = style.background.color;
@@ -285,10 +316,10 @@ export function paintFrame(
   ctx.shadowOffsetY = layout.fontSizePx * style.shadowOffsetYEm;
   layout.lines.forEach((line, index) => {
     let x = style.alignment === "center"
-      ? (canvasW - line.width) / 2
+      ? placement.centerX - line.width / 2
       : style.alignment === "right"
-        ? (canvasW + layout.maxWidthPx) / 2 - line.width
-        : (canvasW - layout.maxWidthPx) / 2;
+        ? left + widest - line.width
+        : left;
     const y = y0 + layout.lineHeightPx * index + layout.lineHeightPx / 2;
     for (const run of line.runs) {
       drawRun(ctx, run, x, y, layout.fontSizePx, style);
@@ -298,14 +329,16 @@ export function paintFrame(
   ctx.shadowBlur = 0;
   ctx.shadowOffsetX = 0;
   ctx.shadowOffsetY = 0;
+  return { captionPlacement: placement };
 }
 
 export function paintSafeZone(ctx: CanvasRenderingContext2D, canvasW: number, canvasH: number): void {
   ctx.save();
-  const top = canvasH * 0.08;
-  const bot = canvasH * 0.22;
-  const right = canvasW * 0.14;
-  const left = canvasW * 0.04;
+  const definition = getSafeZone(canvasW, canvasH);
+  const left = canvasW * definition.rect.left;
+  const top = canvasH * definition.rect.top;
+  const right = canvasW - canvasW * definition.rect.right;
+  const bot = canvasH - canvasH * definition.rect.bottom;
   ctx.strokeStyle = "rgba(255,68,68,0.75)";
   ctx.lineWidth = Math.max(2, canvasW * 0.003);
   ctx.setLineDash([canvasW * 0.015, canvasW * 0.01]);
@@ -317,7 +350,12 @@ export function paintSafeZone(ctx: CanvasRenderingContext2D, canvasW: number, ca
   ctx.fillStyle = "rgba(255,255,255,0.85)";
   ctx.font = `600 ${Math.round(canvasW * 0.024)}px "Inter", sans-serif`;
   ctx.textAlign = "center";
-  ctx.fillText("TikTok / Shorts / Reels Safe Area", canvasW / 2, top + canvasW * 0.04);
+  ctx.fillText(definition.label, canvasW / 2, top + canvasW * 0.04);
   ctx.fillText("Social Buttons & Caption Area", canvasW / 2, canvasH - bot / 2);
   ctx.restore();
 }
+import {
+  getSafeZone,
+  placeCaptionBox,
+  type CaptionPlacementResult,
+} from "./placement";
