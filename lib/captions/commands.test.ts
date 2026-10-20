@@ -268,6 +268,23 @@ describe("caption command history", () => {
     expect(result.past).toEqual([]);
   });
 
+  it("restores the exact placement policy and coordinates with undo", () => {
+    const initial = state();
+    const moved = captionEditorReducer(initial, {
+      type: "setPosition",
+      position: {
+        x: 0.2,
+        y: 0.3,
+        clampToFrame: false,
+        snapToSafeZone: true,
+      },
+    });
+
+    expect(captionEditorReducer(moved, { type: "undo" }).present.position)
+      .toEqual(initial.present.position);
+    expect(moved.past).toHaveLength(1);
+  });
+
   it.each([
     [{ key: "z", ctrlKey: true, metaKey: false, shiftKey: false }, "undo"],
     [{ key: "z", ctrlKey: false, metaKey: true, shiftKey: true }, "redo"],

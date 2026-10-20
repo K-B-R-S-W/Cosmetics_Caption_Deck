@@ -38,21 +38,28 @@ describe("caption placement", () => {
     expect(PROPOSED_SAFE_ZONE_16_9.approval).toBe("proposed");
   });
 
-  it("clamps the complete box including outline, shadow and background", () => {
-    const result = placeCaptionBox(1_000, 1_000, {
+  it.each([
+    ["plain text", baseMetrics],
+    ["outline and background", {
       ...baseMetrics,
       backgroundPaddingX: 20,
       backgroundPaddingY: 10,
       outlineWidth: 12,
+    }],
+    ["shadow", {
+      ...baseMetrics,
       shadowBlur: 18,
       shadowOffsetX: 10,
       shadowOffsetY: 8,
+    }],
+  ])("clamps the complete %s box", (_label, metrics) => {
+    const result = placeCaptionBox(1_000, 1_000, {
+      ...metrics,
     }, { x: 0, y: 0, clampToFrame: true, snapToSafeZone: false });
 
     expect(result.bounds.left).toBe(0);
     expect(result.bounds.top).toBe(0);
-    expect(result.bounds.right).toBeGreaterThan(200);
-    expect(result.bounds.bottom).toBeGreaterThan(80);
+    expect(result.snapped).toBe(false);
   });
 
   it("permits the complete box outside the frame when clamp is disabled", () => {

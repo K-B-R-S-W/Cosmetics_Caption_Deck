@@ -155,6 +155,7 @@ export function placeCaptionBox(
       safe.bottom - afterY,
     ], frameHeight * SAFE_ZONE_SNAP_THRESHOLD_NORMALIZED);
   }
+  const snapped = centerX !== originalX || centerY !== originalY;
 
   if (options.clampToFrame) {
     centerX = clampCenter(centerX, beforeX, afterX, frameWidth);
@@ -176,6 +177,6 @@ export function placeCaptionBox(
     safeZone,
     outsideSafeZone: bounds.left < safe.left || bounds.right > safe.right ||
       bounds.top < safe.top || bounds.bottom > safe.bottom,
-    snapped: centerX !== originalX || centerY !== originalY,
+    snapped,
   };
 }
