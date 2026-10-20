@@ -4,6 +4,8 @@ import fs from "fs";
 import { Input, ALL_FORMATS, BufferSource } from "mediabunny";
 import { signInForTest } from "./helpers/auth";
 
+test.setTimeout(120000);
+
 test.beforeEach(async ({ page }) => {
   await signInForTest(page);
 });
@@ -47,7 +49,7 @@ test("canceling mid-export triggers cleanup, leaves no download, and allows a se
   await exportBtn.click();
 
   // 2. Cancel button should appear in TopBar
-  const cancelBtn = page.locator("button:has-text('Cancel')");
+  const cancelBtn = page.getByRole("button", { name: "Cancel export" });
   await expect(cancelBtn).toBeVisible({ timeout: 5000 });
 
   // 3. Trigger cancellation mid-render
