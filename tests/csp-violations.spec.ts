@@ -221,7 +221,7 @@ test("enforced production policy has no violations across core routes, 404, logi
     /[2-9]|\d{2,}/,
   );
 
-  await page.getByRole("button", { name: "Play" }).click();
+  await page.getByRole("button", { name: "Play", exact: true }).click();
   await page.waitForTimeout(300);
   await page.getByRole("button", { name: "Pause" }).click();
   await page.locator(".cd-scrubber-slider").evaluate((element) => {
