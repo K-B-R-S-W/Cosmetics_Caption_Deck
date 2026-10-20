@@ -85,7 +85,7 @@ Automated model, reducer, font loading/failure, renderer, cache, inspector,
 keyboard and light/dark snapshot tests pass. The new style inspector snapshots
 remain PENDING (owner action) for visual approval.
 
-Phase 3 piece 3.2 is implemented through commit `c801b82`. Caption document v3
+Phase 3 piece 3.2 is implemented through commit `1cc882a`. Caption document v3
 migrates vertical-only v1/v2 placement into normalized X/Y with explicit clamp
 and safe-zone snap settings. Preview and export share complete-box placement,
 including outline, shadow and background extents. The non-modal Position
