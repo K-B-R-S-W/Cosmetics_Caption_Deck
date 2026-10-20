@@ -11,7 +11,7 @@ import {
 const style: RenderStyle = {
   lay: "over", fs: 0.1, fc: "white", sc: "black", sw: 0.1,
   bold: true, bar: 0.2, pill: false,
-  fontFamily: "noto-sans-sinhala", fontSize: 0.1, fontWeight: 700,
+  fontFamily: "inter", fontSize: 0.1, fontWeight: 700,
   italic: false, letterSpacingEm: 0, lineHeight: 1.2, alignment: "center",
   fillColor: "#ffffff", outlineColor: "#000000", outlineWidthEm: 0.1,
   shadowColor: "#000000", shadowBlurEm: 0.1, shadowOffsetXEm: 0,
@@ -69,6 +69,16 @@ describe("caption style renderer", () => {
     const firstCount = vi.mocked(context.measureText).mock.calls.length;
     prepareCaptionLayout(context, "සිංහල mixed text", 1_000, style);
     expect(vi.mocked(context.measureText)).toHaveBeenCalledTimes(firstCount);
+  });
+
+  it("uses the selected Noto family for Latin while retaining Sinhala coverage", () => {
+    clearCaptionLayoutCacheForTests();
+    const layout = prepareCaptionLayout(rendererContext(), "සිංහල English", 1_000, {
+      ...style,
+      fontFamily: "noto-sans-sinhala",
+    });
+    expect(layout.lines.flatMap((line) => line.runs).map((run) => run.family))
+      .toEqual(["Noto Sans Sinhala"]);
   });
 
   it("applies every resolved paint property through the shared frame path", () => {

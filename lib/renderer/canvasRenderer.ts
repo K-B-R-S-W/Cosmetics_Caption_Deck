@@ -72,6 +72,7 @@ function isSinhala(value: string): boolean {
 
 function resolved(style: RenderStyle) {
   return {
+    fontFamily: style.fontFamily ?? "inter",
     fontSize: style.fontSize ?? style.fs,
     fontWeight: style.fontWeight ?? (style.bold ? 700 : 400),
     italic: style.italic ?? false,
@@ -124,7 +125,9 @@ function prepareRuns(
     const last = runs.at(-1);
     const family = /^\s+$/u.test(cluster) && last
       ? last.family
-      : isSinhala(cluster) ? "Noto Sans Sinhala" : "Inter";
+      : isSinhala(cluster) || style.fontFamily === "noto-sans-sinhala"
+        ? "Noto Sans Sinhala"
+        : "Inter";
     if (last?.family === family) last.text += cluster;
     else runs.push({ text: cluster, family });
   }

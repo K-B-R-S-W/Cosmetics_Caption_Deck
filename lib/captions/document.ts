@@ -81,7 +81,7 @@ export const DEFAULT_GLOBAL_STYLE: CaptionGlobalStyle = {
   bold: true,
   bar: 0.22,
   pill: false,
-  fontFamily: "noto-sans-sinhala",
+  fontFamily: "inter",
   fontSize: 0.055,
   fontWeight: 700,
   italic: false,
