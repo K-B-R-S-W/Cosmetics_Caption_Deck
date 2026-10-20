@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import {
   GENERIC_TRANSCRIPTION_ERROR_MESSAGE,
+  getTranscriptionPollDelay,
   getTranscriptionErrorMessage,
   retryTranscription,
   transcribeVideo,
@@ -112,6 +113,59 @@ describe("safe transcription error messages", () => {
     )).toBe(GENERIC_TRANSCRIPTION_ERROR_MESSAGE);
     expect(getTranscriptionErrorMessage(new Error("private provider text")))
       .toBe(GENERIC_TRANSCRIPTION_ERROR_MESSAGE);
+  });
+});
+
+describe("transcription polling cadence", () => {
+  it("polls every two seconds while visible, then backs off to ten seconds", () => {
+    expect([1, 2, 3, 4, 5, 6, 7].map((count) =>
+      getTranscriptionPollDelay(count, "visible")
+    )).toEqual([2_000, 2_000, 2_000, 4_000, 6_000, 8_000, 10_000]);
+  });
+
+  it("uses the maximum interval while the document is hidden", () => {
+    expect(getTranscriptionPollDelay(1, "hidden")).toBe(10_000);
+  });
+
+  it("observes visibility changes between polls with fake timers", async () => {
+    vi.useFakeTimers();
+    let visibility: DocumentVisibilityState = "visible";
+    let polls = 0;
+    const fetchMock = vi.fn(async (input: string | URL | Request) => {
+      const url = String(input);
+      if (url === "/api/transcription/reservations") return reservation();
+      if (url.endsWith("/finalize")) return json({ status: "processing" }, 202);
+      if (url === `/api/transcription/jobs/${JOB_ID}`) {
+        polls += 1;
+        return polls === 3
+          ? json(completedJob())
+          : json({ job: { id: JOB_ID, status: "processing" } });
+      }
+      throw new Error("Unexpected request");
+    });
+
+    const resultPromise = transcribeVideo(
+      { video: video(), projectId: PROJECT_ID },
+      {
+        ...dependencies(fetchMock),
+        sleep: (milliseconds) => new Promise((resolve) =>
+          setTimeout(resolve, milliseconds)
+        ),
+        getVisibilityState: () => visibility,
+      },
+    );
+
+    await vi.advanceTimersByTimeAsync(0);
+    expect(polls).toBe(1);
+    visibility = "hidden";
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(polls).toBe(2);
+    visibility = "visible";
+    await vi.advanceTimersByTimeAsync(9_999);
+    expect(polls).toBe(2);
+    await vi.advanceTimersByTimeAsync(1);
+    await expect(resultPromise).resolves.toMatchObject({ status: "completed" });
+    vi.useRealTimers();
   });
 });
 

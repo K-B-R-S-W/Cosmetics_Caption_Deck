@@ -10,7 +10,9 @@ import type { RenderCaption } from "@/lib/renderer/canvasRenderer";
 import { MAX_TRANSCRIPTION_AUDIO_BYTES } from "./audioLimits";
 
 const OUTPUT_SAMPLE_RATE = 16_000;
-const POLL_INTERVAL_MS = 3_000;
+const VISIBLE_POLL_INTERVAL_MS = 2_000;
+const MAX_POLL_INTERVAL_MS = 10_000;
+const POLL_BACKOFF_AFTER_RESULTS = 3;
 const POLL_TIMEOUT_MS = 240_000;
 const IDEMPOTENCY_STORAGE_PREFIX = "captiondeck:transcription:idempotency:";
 const UUID_PATTERN =
@@ -93,6 +95,7 @@ export type TranscriptionClientDependencies = Readonly<{
   now?: () => number;
   pollIntervalMs?: number;
   pollTimeoutMs?: number;
+  getVisibilityState?: () => DocumentVisibilityState;
   sessionStorage?: SessionStorageLike | null;
   logFailure?: (step: FailureStep, code: string) => void;
   createUploadClient?: () => UploadClientLike;
@@ -269,6 +272,24 @@ function parseJobStatus(value: unknown): JobStatus | null {
 
 function sleep(milliseconds: number): Promise<void> {
   return new Promise((resolve) => window.setTimeout(resolve, milliseconds));
+}
+
+function browserVisibilityState(): DocumentVisibilityState {
+  return typeof document === "undefined" ? "visible" : document.visibilityState;
+}
+
+export function getTranscriptionPollDelay(
+  nonTerminalResults: number,
+  visibilityState: DocumentVisibilityState,
+): number {
+  if (visibilityState !== "visible") return MAX_POLL_INTERVAL_MS;
+  if (nonTerminalResults <= POLL_BACKOFF_AFTER_RESULTS) {
+    return VISIBLE_POLL_INTERVAL_MS;
+  }
+  return Math.min(
+    MAX_POLL_INTERVAL_MS,
+    VISIBLE_POLL_INTERVAL_MS * (nonTerminalResults - POLL_BACKOFF_AFTER_RESULTS + 1),
+  );
 }
 
 function uploadFailureCode(error: unknown): string {
@@ -474,10 +495,20 @@ async function pollJob(
   const request = dependencies.fetch ?? fetch;
   const wait = dependencies.sleep ?? sleep;
   const now = dependencies.now ?? Date.now;
-  const interval = dependencies.pollIntervalMs ?? POLL_INTERVAL_MS;
   const timeout = dependencies.pollTimeoutMs ?? POLL_TIMEOUT_MS;
+  const getVisibilityState = dependencies.getVisibilityState ?? browserVisibilityState;
   const startedAt = now();
   let loggedNetworkFailure = false;
+  let nonTerminalResults = 0;
+
+  const waitForNextPoll = async () => {
+    nonTerminalResults += 1;
+    const delay = dependencies.pollIntervalMs ?? getTranscriptionPollDelay(
+      nonTerminalResults,
+      getVisibilityState(),
+    );
+    await wait(delay);
+  };
 
   while (now() - startedAt < timeout) {
     let response: Response | null = null;
@@ -513,7 +544,7 @@ async function pollJob(
         // first-attempt terminal row is stale until the retry RPC clears its
         // server-computed retry flag and moves the job back to processing.
         if (mode === "retry" && job.retryAvailable === true) {
-          await wait(interval);
+          await waitForNextPoll();
           continue;
         }
         logFailure(
@@ -532,7 +563,7 @@ async function pollJob(
       throw new TranscriptionClientError("STATUS_FAILED");
     }
 
-    await wait(interval);
+    await waitForNextPoll();
   }
 
   logFailure(dependencies, "poll", "TIMEOUT");
