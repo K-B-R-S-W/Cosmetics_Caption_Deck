@@ -69,3 +69,20 @@ and visual approvals recorded on 2026-10-20. Phase 2 status is **COMPLETE
 pending Step 7 owner sign-off**. Step 7 itself is not marked accepted; its
 owner sign-off remains PENDING (owner action) in
 `Test/evidence/phase2_step7.md`.
+
+## Phase 3 follow-on status
+
+Phase 3 piece 3.1 is implemented through commit `789873a`. The version-2
+caption document stores a complete global Unicode caption style plus partial
+per-cue overrides, with version-1 migration, property/whole-cue resets and
+one-step reducer history. The bundled Inter 4.001 and Noto Sans Sinhala 2.006
+files have hash-verified inventory and SIL OFL notices; `FontFace` loading is
+local-only and cached by font ID plus binary hash. The Styles inspector exposes
+Styles/Fonts and Global/Selected-cue scopes, and preview/export share cached,
+grapheme-safe mixed Sinhala/Latin canvas layout and painting.
+
+Automated model, reducer, font loading/failure, renderer, cache, inspector,
+keyboard and light/dark snapshot tests pass. The new inspector snapshots remain
+PENDING (owner action) for visual approval. FM/4u legacy fonts, highlights,
+transitions, templates, presets, position changes and migrations remain outside
+piece 3.1.
