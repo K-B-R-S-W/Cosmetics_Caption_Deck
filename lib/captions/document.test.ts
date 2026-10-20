@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   DEFAULT_GLOBAL_STYLE,
+  DEFAULT_CAPTION_POSITION,
   createProjectDocument,
   fromTranscriptionResult,
   hasApproximateTiming,
@@ -246,7 +247,7 @@ describe("caption project document", () => {
       },
     };
     const migrated = migrateProjectDocument(legacy);
-    expect(migrated.version).toBe(2);
+    expect(migrated.version).toBe(3);
     expect(migrated.cues).toEqual(legacy.cues);
     expect(migrated.globalStyle).toMatchObject({
       fontSize: 0.07,
@@ -255,6 +256,37 @@ describe("caption project document", () => {
       outlineColor: "#111111",
       outlineWidthEm: 0.2,
       background: { mode: "pill" },
+    });
+    expect(migrated.position).toEqual(DEFAULT_CAPTION_POSITION);
+  });
+
+  it("migrates version 2 normalized coordinates to the placement policy", () => {
+    const current = createProjectDocument({ cues: [cue()] });
+    const versionTwo = {
+      ...current,
+      version: 2 as const,
+      position: { x: 0.25, y: 0.8 },
+    };
+
+    expect(migrateProjectDocument(versionTwo).position).toEqual({
+      x: 0.25,
+      y: 0.8,
+      clampToFrame: true,
+      snapToSafeZone: false,
+    });
+  });
+
+  it("defaults new documents to the lower safe zone", () => {
+    expect(createProjectDocument().position).toEqual(DEFAULT_CAPTION_POSITION);
+    expect(DEFAULT_CAPTION_POSITION.y).toBeGreaterThan(0.5);
+  });
+
+  it("rejects non-normalized positions", () => {
+    const document = createProjectDocument({
+      position: { ...DEFAULT_CAPTION_POSITION, x: 1.01 },
+    });
+    expect(validateDocument(document, 3_000).errors).toContainEqual({
+      code: "POSITION_OUT_OF_RANGE",
     });
   });
 

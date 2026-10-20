@@ -218,13 +218,25 @@ describe("caption command history", () => {
         type: "setStyle",
         style: { ...initial.present.globalStyle, bold: false },
       },
-      { type: "setPosition", position: { x: 0.4, y: 0.6 } },
+      {
+        type: "setPosition",
+        position: {
+          ...initial.present.position,
+          x: 0.4,
+          y: 0.6,
+        },
+      },
       { type: "setSafeZone", safeZone: true },
     );
 
     expect(changed.past).toHaveLength(3);
     expect(changed.present.globalStyle.bold).toBe(false);
-    expect(changed.present.position).toEqual({ x: 0.4, y: 0.6 });
+    expect(changed.present.position).toEqual({
+      x: 0.4,
+      y: 0.6,
+      clampToFrame: true,
+      snapToSafeZone: false,
+    });
     expect(changed.present.safeZone).toBe(true);
   });
 
@@ -233,11 +245,27 @@ describe("caption command history", () => {
     for (let index = 1; index <= CAPTION_HISTORY_LIMIT + 5; index += 1) {
       current = captionEditorReducer(current, {
         type: "setPosition",
-        position: { x: 0.5, y: index / 1_000 },
+        position: {
+          ...current.present.position,
+          x: 0.5,
+          y: index / 1_000,
+        },
       });
     }
 
     expect(current.past).toHaveLength(CAPTION_HISTORY_LIMIT);
+  });
+
+  it("rejects an out-of-range position without changing the document", () => {
+    const initial = state();
+    const result = captionEditorReducer(initial, {
+      type: "setPosition",
+      position: { ...initial.present.position, x: -0.01 },
+    });
+
+    expect(result.present).toBe(initial.present);
+    expect(result.notice?.code).toBe("POSITION_OUT_OF_RANGE");
+    expect(result.past).toEqual([]);
   });
 
   it.each([

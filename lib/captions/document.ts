@@ -1,6 +1,6 @@
 import type { RenderCaption, RenderStyle } from "@/lib/renderer/canvasRenderer";
 
-export const PROJECT_DOCUMENT_VERSION = 2 as const;
+export const PROJECT_DOCUMENT_VERSION = 3 as const;
 export const MINIMUM_CUE_DURATION_MS = 300;
 
 export type CaptionTransition = unknown;
@@ -60,10 +60,19 @@ export type CaptionGlobalStyle = Omit<RenderStyle, "yPosition"> & Readonly<{
 export type CaptionPosition = {
   x: number;
   y: number;
+  clampToFrame: boolean;
+  snapToSafeZone: boolean;
+};
+
+export const DEFAULT_CAPTION_POSITION: CaptionPosition = {
+  x: 0.5,
+  y: 0.72,
+  clampToFrame: true,
+  snapToSafeZone: false,
 };
 
 export type ProjectDocument = {
-  version: 2;
+  version: 3;
   cues: CaptionCue[];
   globalStyle: CaptionGlobalStyle;
   position: CaptionPosition;
@@ -105,31 +114,45 @@ export const DEFAULT_GLOBAL_STYLE: CaptionGlobalStyle = {
   maxLineWidth: 0.9,
 };
 
-export type LegacyProjectDocumentV1 = Omit<ProjectDocument, "version" | "globalStyle"> & {
+export type LegacyProjectDocumentV2 = Omit<ProjectDocument, "version" | "position"> & {
+  version: 2;
+  position: Pick<CaptionPosition, "x" | "y">;
+};
+
+export type LegacyProjectDocumentV1 = Omit<LegacyProjectDocumentV2, "version" | "globalStyle"> & {
   version: 1;
   globalStyle: Omit<RenderStyle, "yPosition">;
 };
 
 export function migrateProjectDocument(
-  input: ProjectDocument | LegacyProjectDocumentV1,
+  input: ProjectDocument | LegacyProjectDocumentV2 | LegacyProjectDocumentV1,
 ): ProjectDocument {
   if (input.version === PROJECT_DOCUMENT_VERSION) return input;
-  const legacy = input.globalStyle;
+  const globalStyle = input.version === 1
+    ? migrateLegacyStyle(input.globalStyle)
+    : input.globalStyle;
   return {
     ...input,
     version: PROJECT_DOCUMENT_VERSION,
-    globalStyle: {
-      ...DEFAULT_GLOBAL_STYLE,
-      ...legacy,
-      fontSize: legacy.fs,
-      fontWeight: legacy.bold ? 700 : 400,
-      fillColor: legacy.fc,
-      outlineColor: legacy.sc,
-      outlineWidthEm: legacy.sw,
-      background: {
-        ...DEFAULT_GLOBAL_STYLE.background,
-        mode: legacy.pill ? "pill" : "none",
-      },
+    globalStyle,
+    position: { ...DEFAULT_CAPTION_POSITION, ...input.position },
+  };
+}
+
+function migrateLegacyStyle(
+  legacy: LegacyProjectDocumentV1["globalStyle"],
+): CaptionGlobalStyle {
+  return {
+    ...DEFAULT_GLOBAL_STYLE,
+    ...legacy,
+    fontSize: legacy.fs,
+    fontWeight: legacy.bold ? 700 : 400,
+    fillColor: legacy.fc,
+    outlineColor: legacy.sc,
+    outlineWidthEm: legacy.sw,
+    background: {
+      ...DEFAULT_GLOBAL_STYLE.background,
+      mode: legacy.pill ? "pill" : "none",
     },
   };
 }
@@ -155,7 +178,7 @@ export function createProjectDocument(
     version: PROJECT_DOCUMENT_VERSION,
     cues: [],
     globalStyle: { ...DEFAULT_GLOBAL_STYLE },
-    position: { x: 0.5, y: 0.72 },
+    position: { ...DEFAULT_CAPTION_POSITION },
     safeZone: false,
     selectedCueId: null,
     timelineZoom: 1,
@@ -272,11 +295,12 @@ export type DocumentValidationErrorCode =
   | "WORD_OUTSIDE_CUE"
   | "CUE_OVERLAP"
   | "DUPLICATE_CUE_ID"
-  | "DUPLICATE_WORD_ID";
+  | "DUPLICATE_WORD_ID"
+  | "POSITION_OUT_OF_RANGE";
 
 export type DocumentValidationError = Readonly<{
   code: DocumentValidationErrorCode;
-  cueId: string;
+  cueId?: string;
   wordId?: string;
 }>;
 
@@ -291,6 +315,17 @@ export function validateDocument(
   const errors: DocumentValidationError[] = [];
   const cueIds = new Set<string>();
   const wordIds = new Set<string>();
+
+  if (
+    !Number.isFinite(document.position.x) ||
+    !Number.isFinite(document.position.y) ||
+    document.position.x < 0 ||
+    document.position.x > 1 ||
+    document.position.y < 0 ||
+    document.position.y > 1
+  ) {
+    errors.push({ code: "POSITION_OUT_OF_RANGE" });
+  }
 
   for (const cue of document.cues) {
     if (cueIds.has(cue.id)) {

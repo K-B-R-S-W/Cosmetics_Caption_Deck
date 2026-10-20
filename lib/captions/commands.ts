@@ -649,7 +649,6 @@ export function captionEditorReducer(
       return commit(
         state,
         { ...state.present, position: { ...command.position } },
-        { validate: false },
       );
     case "setSafeZone":
       return commit(
