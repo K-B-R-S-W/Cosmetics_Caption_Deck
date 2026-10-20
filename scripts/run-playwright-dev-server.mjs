@@ -8,6 +8,7 @@ import {
 const authServer = await startSupabaseAuthStub();
 const environment = {
   ...process.env,
+  PLAYWRIGHT_TEST: "1",
   NEXT_PUBLIC_SUPABASE_URL: AUTH_STUB_URL,
   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: AUTH_STUB_PUBLISHABLE_KEY,
 };
