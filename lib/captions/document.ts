@@ -88,8 +88,8 @@ export const DEFAULT_GLOBAL_STYLE: CaptionGlobalStyle = {
   letterSpacingEm: 0,
   lineHeight: 1.35,
   alignment: "center",
-  fillColor: "white",
-  outlineColor: "black",
+  fillColor: "#ffffff",
+  outlineColor: "#000000",
   outlineWidthEm: 0.18,
   shadowColor: "rgba(0,0,0,0.55)",
   shadowBlurEm: 0.15,
@@ -97,7 +97,7 @@ export const DEFAULT_GLOBAL_STYLE: CaptionGlobalStyle = {
   shadowOffsetYEm: 0,
   background: {
     mode: "none",
-    color: "black",
+    color: "#000000",
     opacity: 0.65,
     paddingEm: 0.45,
     radiusEm: 0.25,
@@ -248,10 +248,12 @@ export function toRenderCaptions(
   const cues = "cues" in documentOrCues
     ? documentOrCues.cues
     : documentOrCues;
+  const document = "cues" in documentOrCues ? documentOrCues as ProjectDocument : null;
   return cues.map((cue) => ({
     s: cue.startMs / 1_000,
     e: cue.endMs / 1_000,
     t: cue.text,
+    ...(document ? { style: resolveCaptionStyle(document, cue) } : {}),
   }));
 }
 

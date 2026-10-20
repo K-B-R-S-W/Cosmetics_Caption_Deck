@@ -1,6 +1,31 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { paintSafeZone } from "./canvasRenderer";
+import {
+  clearCaptionLayoutCacheForTests,
+  paintFrame,
+  paintSafeZone,
+  prepareCaptionLayout,
+  type RenderStyle,
+} from "./canvasRenderer";
+
+const style: RenderStyle = {
+  lay: "over", fs: 0.1, fc: "white", sc: "black", sw: 0.1,
+  bold: true, bar: 0.2, pill: false,
+  fontFamily: "noto-sans-sinhala", fontSize: 0.1, fontWeight: 700,
+  italic: false, letterSpacingEm: 0, lineHeight: 1.2, alignment: "center",
+  fillColor: "#ffffff", outlineColor: "#000000", outlineWidthEm: 0.1,
+  shadowColor: "#000000", shadowBlurEm: 0.1, shadowOffsetXEm: 0,
+  shadowOffsetYEm: 0, maxLineWidth: 0.8,
+  background: { mode: "none", color: "#000000", opacity: 0.5, paddingEm: 0.4, radiusEm: 0.2 },
+};
+
+function rendererContext() {
+  return {
+    fillRect: vi.fn(), drawImage: vi.fn(), measureText: vi.fn((text: string) => ({ width: text.length * 10 })),
+    fillText: vi.fn(), strokeText: vi.fn(), beginPath: vi.fn(), rect: vi.fn(),
+    roundRect: vi.fn(), fill: vi.fn(), save: vi.fn(), restore: vi.fn(),
+  } as unknown as CanvasRenderingContext2D;
+}
 
 describe("paintSafeZone", () => {
   it("draws the planned safe-zone boundaries at exact output pixels", () => {
@@ -20,5 +45,55 @@ describe("paintSafeZone", () => {
     expect(context.fillRect).toHaveBeenNthCalledWith(2, 0, 1_560, 1_000, 440);
     expect(context.save).toHaveBeenCalledOnce();
     expect(context.restore).toHaveBeenCalledOnce();
+  });
+});
+
+describe("caption style renderer", () => {
+  it.each([
+    ["English text", ["Inter"]],
+    ["සිංහල පාඨය", ["Noto Sans Sinhala"]],
+    ["සිංහල Caption", ["Noto Sans Sinhala", "Inter"]],
+  ])("prepares grapheme-safe script runs for %s", (text, families) => {
+    clearCaptionLayoutCacheForTests();
+    const layout = prepareCaptionLayout(rendererContext(), text, 1_000, style);
+    expect([...new Set(layout.lines.flatMap((line) => line.runs.map((run) => run.family)))])
+      .toEqual(families);
+    expect(layout.lines.flatMap((line) => line.runs).map((run) => run.text).join(""))
+      .toBe(text);
+  });
+
+  it("caches measured wrapping instead of recomputing each frame", () => {
+    clearCaptionLayoutCacheForTests();
+    const context = rendererContext();
+    prepareCaptionLayout(context, "සිංහල mixed text", 1_000, style);
+    const firstCount = vi.mocked(context.measureText).mock.calls.length;
+    prepareCaptionLayout(context, "සිංහල mixed text", 1_000, style);
+    expect(vi.mocked(context.measureText)).toHaveBeenCalledTimes(firstCount);
+  });
+
+  it("applies every resolved paint property through the shared frame path", () => {
+    clearCaptionLayoutCacheForTests();
+    const context = rendererContext();
+    const styled = {
+      ...style,
+      alignment: "right" as const,
+      fillColor: "#123456",
+      outlineColor: "#654321",
+      outlineWidthEm: 0.2,
+      shadowColor: "#111111",
+      shadowBlurEm: 0.3,
+      shadowOffsetXEm: 0.1,
+      shadowOffsetYEm: 0.2,
+      background: { mode: "pill" as const, color: "#222222", opacity: 0.4, paddingEm: 0.5, radiusEm: 0.3 },
+    };
+    paintFrame(context, {} as CanvasImageSource, 1_000, 500, 0, [
+      { s: 0, e: 1, t: "සිංහල English", style: styled },
+    ], style, 1_000, 500);
+    expect(context.fillStyle).toBe("#123456");
+    expect(context.strokeStyle).toBe("#654321");
+    expect(context.lineWidth).toBe(20);
+    expect(context.shadowBlur).toBe(0);
+    expect(context.roundRect).toHaveBeenCalled();
+    expect(context.fillText).toHaveBeenCalled();
   });
 });

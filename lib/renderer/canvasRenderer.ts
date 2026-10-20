@@ -1,39 +1,204 @@
 export interface RenderCaption {
-  s: number; // start in seconds
-  e: number; // end in seconds
-  t: string; // text
+  s: number;
+  e: number;
+  t: string;
+  style?: RenderStyle;
 }
 
 export interface RenderStyle {
   lay: "over" | "bar" | "above";
-  fs: number; // font size ratio relative to width (e.g. 0.055)
-  fc: string; // foreground text color
-  sc: string; // stroke outline color
-  sw: number; // stroke width ratio relative to font size (e.g. 0.18)
+  fs: number;
+  fc: string;
+  sc: string;
+  sw: number;
   bold: boolean;
-  bar: number; // bar height ratio relative to height (e.g. 0.22)
+  bar: number;
   pill: boolean;
-  yPosition?: number; // normalized Y position 0.08 to 0.95 (default ~0.72)
+  yPosition?: number;
+  fontFamily?: "noto-sans-sinhala" | "inter";
+  fontSize?: number;
+  fontWeight?: 400 | 700;
+  italic?: boolean;
+  letterSpacingEm?: number;
+  lineHeight?: number;
+  alignment?: "left" | "center" | "right";
+  fillColor?: string;
+  outlineColor?: string;
+  outlineWidthEm?: number;
+  shadowColor?: string;
+  shadowBlurEm?: number;
+  shadowOffsetXEm?: number;
+  shadowOffsetYEm?: number;
+  background?: {
+    mode: "none" | "box" | "pill";
+    color: string;
+    opacity: number;
+    paddingEm: number;
+    radiusEm: number;
+  };
+  maxLineWidth?: number;
 }
 
-export function wrapText(
+type PreparedRun = Readonly<{
+  text: string;
+  family: "Inter" | "Noto Sans Sinhala";
+  width: number;
+}>;
+
+export type PreparedCaptionLayout = Readonly<{
+  lines: readonly Readonly<{ runs: readonly PreparedRun[]; width: number }>[];
+  fontSizePx: number;
+  lineHeightPx: number;
+  maxWidthPx: number;
+}>;
+
+const layoutCache = new Map<string, PreparedCaptionLayout>();
+
+export function clearCaptionLayoutCacheForTests(): void {
+  layoutCache.clear();
+}
+
+function graphemes(text: string): string[] {
+  if (typeof Intl.Segmenter === "function") {
+    const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+    return Array.from(segmenter.segment(text), (item) => item.segment);
+  }
+  return Array.from(text);
+}
+
+function isSinhala(value: string): boolean {
+  return /[\u0d80-\u0dff]/u.test(value);
+}
+
+function resolved(style: RenderStyle) {
+  return {
+    fontSize: style.fontSize ?? style.fs,
+    fontWeight: style.fontWeight ?? (style.bold ? 700 : 400),
+    italic: style.italic ?? false,
+    letterSpacingEm: style.letterSpacingEm ?? 0,
+    lineHeight: style.lineHeight ?? 1.35,
+    alignment: style.alignment ?? "center",
+    fillColor: style.fillColor ?? style.fc,
+    outlineColor: style.outlineColor ?? style.sc,
+    outlineWidthEm: style.outlineWidthEm ?? style.sw,
+    shadowColor: style.shadowColor ?? "rgba(0,0,0,0.55)",
+    shadowBlurEm: style.shadowBlurEm ?? 0.15,
+    shadowOffsetXEm: style.shadowOffsetXEm ?? 0,
+    shadowOffsetYEm: style.shadowOffsetYEm ?? 0,
+    background: style.background ?? {
+      mode: style.pill ? "pill" as const : "none" as const,
+      color: "black",
+      opacity: 0.65,
+      paddingEm: 0.45,
+      radiusEm: 0.25,
+    },
+    maxLineWidth: style.maxLineWidth ?? 0.9,
+  };
+}
+
+function fontString(style: ReturnType<typeof resolved>, family: string, fontSizePx: number) {
+  return `${style.italic ? "italic " : ""}${style.fontWeight} ${fontSizePx}px "${family}"`;
+}
+
+function measureRun(
   ctx: CanvasRenderingContext2D,
   text: string,
-  maxW: number
-): string[] {
-  const lines: string[] = [];
-  let cur = "";
-  for (const word of text.split(" ")) {
-    const candidate = cur ? `${cur} ${word}` : word;
-    if (ctx.measureText(candidate).width > maxW && cur) {
-      lines.push(cur);
-      cur = word;
-    } else {
-      cur = candidate;
-    }
+  family: PreparedRun["family"],
+  fontSizePx: number,
+  style: ReturnType<typeof resolved>,
+): number {
+  ctx.font = fontString(style, family, fontSizePx);
+  const pieces = graphemes(text);
+  return pieces.reduce((sum, piece) => sum + ctx.measureText(piece).width, 0) +
+    Math.max(0, pieces.length - 1) * fontSizePx * style.letterSpacingEm;
+}
+
+function prepareRuns(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  fontSizePx: number,
+  style: ReturnType<typeof resolved>,
+): PreparedRun[] {
+  const runs: Array<{ text: string; family: PreparedRun["family"] }> = [];
+  for (const cluster of graphemes(text)) {
+    const last = runs.at(-1);
+    const family = /^\s+$/u.test(cluster) && last
+      ? last.family
+      : isSinhala(cluster) ? "Noto Sans Sinhala" : "Inter";
+    if (last?.family === family) last.text += cluster;
+    else runs.push({ text: cluster, family });
   }
-  if (cur) lines.push(cur);
-  return lines;
+  return runs.map((run) => ({
+    ...run,
+    width: measureRun(ctx, run.text, run.family, fontSizePx, style),
+  }));
+}
+
+export function prepareCaptionLayout(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  canvasW: number,
+  styleInput: RenderStyle,
+): PreparedCaptionLayout {
+  const style = resolved(styleInput);
+  const fontSizePx = Math.round(canvasW * style.fontSize);
+  const maxWidthPx = canvasW * style.maxLineWidth;
+  const key = JSON.stringify([text, canvasW, style]);
+  const cached = layoutCache.get(key);
+  if (cached) return cached;
+  const words = text.trim().split(/\s+/u).filter(Boolean);
+  const lineTexts: string[] = [];
+  let current = "";
+  for (const word of words) {
+    const candidate = current ? `${current} ${word}` : word;
+    const width = prepareRuns(ctx, candidate, fontSizePx, style)
+      .reduce((sum, run) => sum + run.width, 0);
+    if (width > maxWidthPx && current) {
+      lineTexts.push(current);
+      current = word;
+    } else current = candidate;
+  }
+  if (current) lineTexts.push(current);
+  const lines = lineTexts.map((line) => {
+    const runs = prepareRuns(ctx, line, fontSizePx, style);
+    return { runs, width: runs.reduce((sum, run) => sum + run.width, 0) };
+  });
+  const prepared = {
+    lines,
+    fontSizePx,
+    lineHeightPx: fontSizePx * style.lineHeight,
+    maxWidthPx,
+  };
+  layoutCache.set(key, prepared);
+  return prepared;
+}
+
+export function wrapText(ctx: CanvasRenderingContext2D, text: string, maxW: number): string[] {
+  const fallback: RenderStyle = {
+    lay: "over", fs: 1, fc: "white", sc: "black", sw: 0, bold: false,
+    bar: 0, pill: false, maxLineWidth: maxW,
+  };
+  return prepareCaptionLayout(ctx, text, 1, fallback).lines.map((line) =>
+    line.runs.map((run) => run.text).join("")
+  );
+}
+
+function drawRun(
+  ctx: CanvasRenderingContext2D,
+  run: PreparedRun,
+  x: number,
+  y: number,
+  fontSizePx: number,
+  style: ReturnType<typeof resolved>,
+) {
+  ctx.font = fontString(style, run.family, fontSizePx);
+  let cursor = x;
+  for (const cluster of graphemes(run.text)) {
+    const width = ctx.measureText(cluster).width;
+    if (style.outlineWidthEm > 0) ctx.strokeText(cluster, cursor, y);
+    ctx.fillText(cluster, cursor, y);
+    cursor += width + fontSizePx * style.letterSpacingEm;
+  }
 }
 
 export function paintFrame(
@@ -43,117 +208,109 @@ export function paintFrame(
   canvasH: number,
   currentTimeSec: number,
   captions: RenderCaption[],
-  style: RenderStyle,
+  globalStyle: RenderStyle,
   sourceW: number,
-  sourceH: number
+  sourceH: number,
 ): void {
-  // Clear canvas with true black
   ctx.fillStyle = "black";
   ctx.fillRect(0, 0, canvasW, canvasH);
-
-  // Compute layout & scaling
-  const barHeight =
-    style.lay === "bar" || style.lay === "above" ? canvasH * style.bar : 0;
-  const scale = Math.min(
-    canvasW / sourceW,
-    (canvasH - barHeight) / sourceH
+  const activeCaption = captions.find((caption) =>
+    currentTimeSec >= caption.s && currentTimeSec < caption.e
   );
+  const styleInput = activeCaption?.style ?? globalStyle;
+  const barHeight = styleInput.lay === "bar" || styleInput.lay === "above"
+    ? canvasH * styleInput.bar
+    : 0;
+  const scale = Math.min(canvasW / sourceW, (canvasH - barHeight) / sourceH);
   const dw = sourceW * scale;
   const dh = sourceH * scale;
-
-  const videoY =
-    style.lay === "above"
-      ? barHeight
-      : style.lay === "bar"
-      ? 0
-      : (canvasH - dh) / 2;
-
+  const videoY = styleInput.lay === "above"
+    ? barHeight
+    : styleInput.lay === "bar" ? 0 : (canvasH - dh) / 2;
   ctx.drawImage(videoSrc, (canvasW - dw) / 2, videoY, dw, dh);
+  if (!activeCaption?.t) return;
 
-  // Find active caption
-  const activeCaption = captions.find(
-    (c) => currentTimeSec >= c.s && currentTimeSec < c.e
-  );
-  if (!activeCaption || !activeCaption.t) return;
-
-  const fontSizePx = Math.round(canvasW * style.fs);
-  ctx.font = `${style.bold ? 700 : 400} ${fontSizePx}px "Noto Sans Sinhala", "Inter", sans-serif`;
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-
-  const lines = wrapText(ctx, activeCaption.t, canvasW * 0.9);
-  const lineHeight = fontSizePx * 1.35;
-
-  const yNormalized = style.yPosition !== undefined ? style.yPosition : 0.72;
-  const centerY =
-    style.lay === "bar"
-      ? canvasH - barHeight / 2
-      : style.lay === "above"
+  const style = resolved(styleInput);
+  const layout = prepareCaptionLayout(ctx, activeCaption.t, canvasW, styleInput);
+  const centerY = styleInput.lay === "bar"
+    ? canvasH - barHeight / 2
+    : styleInput.lay === "above"
       ? barHeight / 2
-      : yNormalized * canvasH;
+      : (styleInput.yPosition ?? 0.72) * canvasH;
+  const y0 = centerY - layout.lines.length * layout.lineHeightPx / 2;
+  const widest = Math.max(0, ...layout.lines.map((line) => line.width));
+  const left = style.alignment === "left"
+    ? (canvasW - layout.maxWidthPx) / 2
+    : style.alignment === "right"
+      ? (canvasW + layout.maxWidthPx) / 2 - widest
+      : (canvasW - widest) / 2;
 
-  const y0 = centerY - (lines.length * lineHeight) / 2;
-
-  // Draw pill background if enabled
-  if (style.pill) {
-    const maxLineW = Math.max(...lines.map((l) => ctx.measureText(l).width));
-    const padX = fontSizePx * 0.45;
-    const padY = fontSizePx * 0.25;
-    const boxW = maxLineW + padX * 2;
-    const boxH = lines.length * lineHeight + padY * 2;
-    const boxX = canvasW / 2 - boxW / 2;
-    const boxY = y0 - padY;
-
-    ctx.fillStyle = "rgba(0,0,0,0.65)";
+  if (style.background.mode !== "none") {
+    const padX = layout.fontSizePx * style.background.paddingEm;
+    const padY = padX * 0.55;
+    ctx.save();
+    ctx.globalAlpha = style.background.opacity;
+    ctx.fillStyle = style.background.color;
     ctx.beginPath();
-    if (typeof ctx.roundRect === "function") {
-      ctx.roundRect(boxX, boxY, boxW, boxH, fontSizePx * 0.25);
+    const radius = style.background.mode === "pill"
+      ? layout.fontSizePx * style.background.radiusEm
+      : 0;
+    if (radius > 0 && typeof ctx.roundRect === "function") {
+      ctx.roundRect(
+        left - padX,
+        y0 - padY,
+        widest + padX * 2,
+        layout.lines.length * layout.lineHeightPx + padY * 2,
+        radius,
+      );
     } else {
-      ctx.rect(boxX, boxY, boxW, boxH);
+      ctx.rect(left - padX, y0 - padY, widest + padX * 2, layout.lines.length * layout.lineHeightPx + padY * 2);
     }
     ctx.fill();
+    ctx.restore();
   }
 
-  // Draw text with outline and shadow
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
   ctx.lineJoin = "round";
-  ctx.lineWidth = fontSizePx * style.sw;
-  ctx.strokeStyle = style.sc;
-  ctx.shadowColor = "rgba(0,0,0,0.55)";
-  ctx.shadowBlur = fontSizePx * 0.15;
-  ctx.fillStyle = style.fc;
-
-  lines.forEach((line, i) => {
-    const y = y0 + lineHeight * i + lineHeight / 2;
-    if (style.sw > 0) {
-      ctx.strokeText(line, canvasW / 2, y);
+  ctx.lineWidth = layout.fontSizePx * style.outlineWidthEm;
+  ctx.strokeStyle = style.outlineColor;
+  ctx.fillStyle = style.fillColor;
+  ctx.shadowColor = style.shadowColor;
+  ctx.shadowBlur = layout.fontSizePx * style.shadowBlurEm;
+  ctx.shadowOffsetX = layout.fontSizePx * style.shadowOffsetXEm;
+  ctx.shadowOffsetY = layout.fontSizePx * style.shadowOffsetYEm;
+  layout.lines.forEach((line, index) => {
+    let x = style.alignment === "center"
+      ? (canvasW - line.width) / 2
+      : style.alignment === "right"
+        ? (canvasW + layout.maxWidthPx) / 2 - line.width
+        : (canvasW - layout.maxWidthPx) / 2;
+    const y = y0 + layout.lineHeightPx * index + layout.lineHeightPx / 2;
+    for (const run of line.runs) {
+      drawRun(ctx, run, x, y, layout.fontSizePx, style);
+      x += run.width;
     }
-    ctx.fillText(line, canvasW / 2, y);
   });
-
   ctx.shadowBlur = 0;
+  ctx.shadowOffsetX = 0;
+  ctx.shadowOffsetY = 0;
 }
 
-export function paintSafeZone(
-  ctx: CanvasRenderingContext2D,
-  canvasW: number,
-  canvasH: number
-): void {
+export function paintSafeZone(ctx: CanvasRenderingContext2D, canvasW: number, canvasH: number): void {
   ctx.save();
   const top = canvasH * 0.08;
   const bot = canvasH * 0.22;
   const right = canvasW * 0.14;
   const left = canvasW * 0.04;
-
   ctx.strokeStyle = "rgba(255,68,68,0.75)";
   ctx.lineWidth = Math.max(2, canvasW * 0.003);
   ctx.setLineDash([canvasW * 0.015, canvasW * 0.01]);
   ctx.strokeRect(left, top, canvasW - left - right, canvasH - top - bot);
   ctx.setLineDash([]);
-
   ctx.fillStyle = "rgba(255,68,68,0.12)";
   ctx.fillRect(canvasW - right, top, right, canvasH - top - bot);
   ctx.fillRect(0, canvasH - bot, canvasW, bot);
-
   ctx.fillStyle = "rgba(255,255,255,0.85)";
   ctx.font = `600 ${Math.round(canvasW * 0.024)}px "Inter", sans-serif`;
   ctx.textAlign = "center";

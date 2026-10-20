@@ -91,7 +91,9 @@ describe("caption project document", () => {
     const cues = fromTranscriptionResult(source, sequentialIds());
 
     expect(toRenderCaptions(cues)).toEqual(source);
-    expect(toRenderCaptions(createProjectDocument({ cues }))).toEqual(source);
+    expect(toRenderCaptions(createProjectDocument({ cues }))).toEqual(
+      source.map((caption) => ({ ...caption, style: DEFAULT_GLOBAL_STYLE })),
+    );
   });
 
   it("assigns unique stable cue and word IDs", () => {

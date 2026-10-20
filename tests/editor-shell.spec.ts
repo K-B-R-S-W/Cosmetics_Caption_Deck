@@ -196,6 +196,22 @@ test("tabs use focus-follows-selection keyboard navigation", async ({
   await expect(page.getByRole("tab", { name: "Styles" })).toBeFocused();
 });
 
+for (const theme of ["light", "dark"] as const) {
+  test(`caption style inspector visual ${theme}`, async ({ page }) => {
+    await page.addInitScript((selectedTheme) => {
+      localStorage.setItem("captiondeck-theme", selectedTheme);
+    }, theme);
+    await page.goto(EDITOR_URL);
+    await page.waitForSelector('.cd-editor-root[data-font-status="loaded"]');
+    await page.getByRole("tab", { name: "Styles" }).click();
+    await page.getByText("Fonts", { exact: true }).click();
+    await expect(page.locator(".cd-inspector-panel")).toHaveScreenshot(
+      `caption-style-inspector-${theme}.png`,
+      { animations: "disabled", caret: "hide", maxDiffPixelRatio: 0.002 },
+    );
+  });
+}
+
 test("shell actions make no Supabase or Gemini requests", async ({ page }) => {
   const forbiddenRequests: string[] = [];
   page.on("request", (request) => {

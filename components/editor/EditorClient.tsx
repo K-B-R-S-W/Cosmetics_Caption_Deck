@@ -14,6 +14,7 @@ import { Transport } from "@/components/editor/Transport";
 import { Timeline } from "@/components/editor/Timeline";
 import { SrtImportControl } from "@/components/editor/SrtImportControl";
 import { WordGroupingControl } from "@/components/editor/WordGroupingControl";
+import { StyleInspector } from "@/components/editor/StyleInspector";
 import { InspectorPanel } from "@/components/ui/InspectorPanel";
 import { Tabs } from "@/components/ui/Tabs";
 import { Button } from "@/components/ui/Button";
@@ -941,66 +942,10 @@ export function EditorClient({ projectId }: { projectId?: string }) {
                 )}
 
                 {activeTab === "styles" && (
-                  <div className="cd-panel-section">
-                    <div className="cd-control-group">
-                      <label className="cd-control-label">Layout</label>
-                      <select
-                        className="cd-control-select"
-                        value={style.lay}
-                        onChange={(e) =>
-                          dispatchCaption({
-                            type: "setStyle",
-                            style: {
-                              ...captionDocument.globalStyle,
-                              lay: e.target.value as "over" | "bar" | "above",
-                            },
-                          })
-                        }
-                      >
-                        <option value="over">Overlay on video</option>
-                        <option value="bar">Bar below video</option>
-                        <option value="above">Bar above video</option>
-                      </select>
-                    </div>
-
-                    <div className="cd-control-group">
-                      <label className="cd-control-label">
-                        Box Pill Background
-                      </label>
-                      <label className="cd-checkbox-label">
-                        <input
-                          type="checkbox"
-                          checked={style.pill}
-                          onChange={(e) => dispatchCaption({
-                            type: "setStyle",
-                            style: {
-                              ...captionDocument.globalStyle,
-                              pill: e.target.checked,
-                            },
-                          })}
-                        />
-                        <span>Enable dark pill background</span>
-                      </label>
-                    </div>
-
-                    <div className="cd-control-group">
-                      <label className="cd-control-label">Bold Weight</label>
-                      <label className="cd-checkbox-label">
-                        <input
-                          type="checkbox"
-                          checked={style.bold}
-                          onChange={(e) => dispatchCaption({
-                            type: "setStyle",
-                            style: {
-                              ...captionDocument.globalStyle,
-                              bold: e.target.checked,
-                            },
-                          })}
-                        />
-                        <span>Bold typography</span>
-                      </label>
-                    </div>
-                  </div>
+                  <StyleInspector
+                    document={captionDocument}
+                    dispatch={dispatchCaption}
+                  />
                 )}
 
                 {activeTab === "position" && (
