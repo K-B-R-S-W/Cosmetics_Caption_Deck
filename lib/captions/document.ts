@@ -1,6 +1,6 @@
 import type { RenderCaption, RenderStyle } from "@/lib/renderer/canvasRenderer";
 
-export const PROJECT_DOCUMENT_VERSION = 1 as const;
+export const PROJECT_DOCUMENT_VERSION = 2 as const;
 export const MINIMUM_CUE_DURATION_MS = 300;
 
 export type CaptionTransition = unknown;
@@ -21,10 +21,41 @@ export type CaptionCue = {
   words: TimedWord[];
   sourceSentenceId?: string;
   styleOverrideId?: string;
+  styleOverride?: Partial<CaptionGlobalStyle>;
   transitionOverride?: CaptionTransition;
 };
 
-export type CaptionGlobalStyle = Omit<RenderStyle, "yPosition">;
+export const CAPTION_FONT_FAMILIES = ["noto-sans-sinhala", "inter"] as const;
+export type CaptionFontFamily = typeof CAPTION_FONT_FAMILIES[number];
+export const CAPTION_FONT_WEIGHTS = [400, 700] as const;
+export type CaptionFontWeight = typeof CAPTION_FONT_WEIGHTS[number];
+
+export type CaptionBackgroundStyle = Readonly<{
+  mode: "none" | "box" | "pill";
+  color: string;
+  opacity: number;
+  paddingEm: number;
+  radiusEm: number;
+}>;
+
+export type CaptionGlobalStyle = Omit<RenderStyle, "yPosition"> & Readonly<{
+  fontFamily: CaptionFontFamily;
+  fontSize: number;
+  fontWeight: CaptionFontWeight;
+  italic: boolean;
+  letterSpacingEm: number;
+  lineHeight: number;
+  alignment: "left" | "center" | "right";
+  fillColor: string;
+  outlineColor: string;
+  outlineWidthEm: number;
+  shadowColor: string;
+  shadowBlurEm: number;
+  shadowOffsetXEm: number;
+  shadowOffsetYEm: number;
+  background: CaptionBackgroundStyle;
+  maxLineWidth: number;
+}>;
 
 export type CaptionPosition = {
   x: number;
@@ -32,7 +63,7 @@ export type CaptionPosition = {
 };
 
 export type ProjectDocument = {
-  version: 1;
+  version: 2;
   cues: CaptionCue[];
   globalStyle: CaptionGlobalStyle;
   position: CaptionPosition;
@@ -50,7 +81,72 @@ export const DEFAULT_GLOBAL_STYLE: CaptionGlobalStyle = {
   bold: true,
   bar: 0.22,
   pill: false,
+  fontFamily: "noto-sans-sinhala",
+  fontSize: 0.055,
+  fontWeight: 700,
+  italic: false,
+  letterSpacingEm: 0,
+  lineHeight: 1.35,
+  alignment: "center",
+  fillColor: "white",
+  outlineColor: "black",
+  outlineWidthEm: 0.18,
+  shadowColor: "rgba(0,0,0,0.55)",
+  shadowBlurEm: 0.15,
+  shadowOffsetXEm: 0,
+  shadowOffsetYEm: 0,
+  background: {
+    mode: "none",
+    color: "black",
+    opacity: 0.65,
+    paddingEm: 0.45,
+    radiusEm: 0.25,
+  },
+  maxLineWidth: 0.9,
 };
+
+export type LegacyProjectDocumentV1 = Omit<ProjectDocument, "version" | "globalStyle"> & {
+  version: 1;
+  globalStyle: Omit<RenderStyle, "yPosition">;
+};
+
+export function migrateProjectDocument(
+  input: ProjectDocument | LegacyProjectDocumentV1,
+): ProjectDocument {
+  if (input.version === PROJECT_DOCUMENT_VERSION) return input;
+  const legacy = input.globalStyle;
+  return {
+    ...input,
+    version: PROJECT_DOCUMENT_VERSION,
+    globalStyle: {
+      ...DEFAULT_GLOBAL_STYLE,
+      ...legacy,
+      fontSize: legacy.fs,
+      fontWeight: legacy.bold ? 700 : 400,
+      fillColor: legacy.fc,
+      outlineColor: legacy.sc,
+      outlineWidthEm: legacy.sw,
+      background: {
+        ...DEFAULT_GLOBAL_STYLE.background,
+        mode: legacy.pill ? "pill" : "none",
+      },
+    },
+  };
+}
+
+export function resolveCaptionStyle(
+  document: ProjectDocument,
+  cue: CaptionCue,
+): CaptionGlobalStyle {
+  return {
+    ...document.globalStyle,
+    ...cue.styleOverride,
+    background: {
+      ...document.globalStyle.background,
+      ...cue.styleOverride?.background,
+    },
+  };
+}
 
 export function createProjectDocument(
   overrides: Partial<ProjectDocument> = {},

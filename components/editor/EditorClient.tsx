@@ -676,7 +676,10 @@ export function EditorClient({ projectId }: { projectId?: string }) {
             onStyleChange={(nextStyle) => {
               const { yPosition, ...globalStyle } = nextStyle;
               if (!sameGlobalStyle(style, nextStyle)) {
-                dispatchCaption({ type: "setStyle", style: globalStyle });
+                dispatchCaption({
+                  type: "setStyle",
+                  style: { ...captionDocument.globalStyle, ...globalStyle },
+                });
               }
               if (
                 yPosition !== undefined &&

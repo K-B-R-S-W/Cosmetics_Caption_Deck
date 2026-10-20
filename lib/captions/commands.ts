@@ -32,6 +32,12 @@ type TextEditMarker = Readonly<{
   cueId: string;
   at: number;
 }>;
+type StyleEditMarker = Readonly<{
+  scope: "global" | "cue";
+  cueId?: string;
+  property: keyof CaptionGlobalStyle;
+  interactionId: string;
+}>;
 
 export type CaptionEditorState = Readonly<{
   past: readonly ProjectDocument[];
@@ -40,6 +46,7 @@ export type CaptionEditorState = Readonly<{
   videoDurationMs: number | null;
   notice: CaptionCommandNotice | null;
   lastTextEdit: TextEditMarker | null;
+  lastStyleEdit: StyleEditMarker | null;
 }>;
 
 export type CaptionCommand =
@@ -78,6 +85,25 @@ export type CaptionCommand =
   | Readonly<{ type: "removeAllCues" }>
   | Readonly<{ type: "regroupCues"; mode: RegroupMode }>
   | Readonly<{ type: "setStyle"; style: CaptionGlobalStyle }>
+  | Readonly<{
+      type: "setGlobalStyleProperty";
+      property: keyof CaptionGlobalStyle;
+      value: CaptionGlobalStyle[keyof CaptionGlobalStyle];
+      interactionId?: string;
+    }>
+  | Readonly<{
+      type: "setCueStyleProperty";
+      cueId: string;
+      property: keyof CaptionGlobalStyle;
+      value: CaptionGlobalStyle[keyof CaptionGlobalStyle];
+      interactionId?: string;
+    }>
+  | Readonly<{
+      type: "resetCueStyleProperty";
+      cueId: string;
+      property: keyof CaptionGlobalStyle;
+    }>
+  | Readonly<{ type: "resetCueStyle"; cueId: string }>
   | Readonly<{ type: "setPosition"; position: CaptionPosition }>
   | Readonly<{ type: "setSafeZone"; safeZone: boolean }>
   | Readonly<{ type: "selectCue"; cueId: string | null }>
@@ -138,6 +164,7 @@ export function createCaptionEditorState(
     videoDurationMs: null,
     notice: null,
     lastTextEdit: null,
+    lastStyleEdit: null,
   };
 }
 
@@ -201,6 +228,7 @@ function commit(
   document: ProjectDocument,
   options: Readonly<{
     textEdit?: TextEditMarker;
+    styleEdit?: StyleEditMarker;
     coalesce?: boolean;
     validate?: boolean;
   }> = {},
@@ -219,6 +247,7 @@ function commit(
     future: [],
     notice: null,
     lastTextEdit: options.textEdit ?? null,
+    lastStyleEdit: options.styleEdit ?? null,
   };
 }
 
@@ -532,6 +561,90 @@ export function captionEditorReducer(
         { ...state.present, globalStyle: { ...command.style } },
         { validate: false },
       );
+    case "setGlobalStyleProperty": {
+      const styleEdit = command.interactionId
+        ? {
+          scope: "global" as const,
+          property: command.property,
+          interactionId: command.interactionId,
+        }
+        : undefined;
+      const coalesce = Boolean(
+        styleEdit && state.lastStyleEdit &&
+        state.lastStyleEdit.scope === styleEdit.scope &&
+        state.lastStyleEdit.property === styleEdit.property &&
+        state.lastStyleEdit.interactionId === styleEdit.interactionId,
+      );
+      return commit(state, {
+        ...state.present,
+        globalStyle: {
+          ...state.present.globalStyle,
+          [command.property]: command.value,
+        },
+      }, { validate: false, coalesce, styleEdit });
+    }
+    case "setCueStyleProperty": {
+      const cue = state.present.cues.find((item) => item.id === command.cueId);
+      if (!cue) return reject(state, "CUE_NOT_FOUND");
+      const styleEdit = command.interactionId
+        ? {
+          scope: "cue" as const,
+          cueId: cue.id,
+          property: command.property,
+          interactionId: command.interactionId,
+        }
+        : undefined;
+      const coalesce = Boolean(
+        styleEdit && state.lastStyleEdit &&
+        state.lastStyleEdit.scope === styleEdit.scope &&
+        state.lastStyleEdit.cueId === styleEdit.cueId &&
+        state.lastStyleEdit.property === styleEdit.property &&
+        state.lastStyleEdit.interactionId === styleEdit.interactionId,
+      );
+      return commit(state, {
+        ...state.present,
+        cues: state.present.cues.map((item) => item.id === cue.id
+          ? {
+            ...item,
+            styleOverride: {
+              ...item.styleOverride,
+              [command.property]: command.value,
+            },
+          }
+          : item),
+      }, { coalesce, styleEdit });
+    }
+    case "resetCueStyleProperty": {
+      const cue = state.present.cues.find((item) => item.id === command.cueId);
+      if (!cue) return reject(state, "CUE_NOT_FOUND");
+      if (!cue.styleOverride || !(command.property in cue.styleOverride)) {
+        return { ...state, notice: null };
+      }
+      const styleOverride = { ...cue.styleOverride };
+      delete styleOverride[command.property];
+      return commit(state, {
+        ...state.present,
+        cues: state.present.cues.map((item) => item.id === cue.id
+          ? {
+            ...item,
+            styleOverride: Object.keys(styleOverride).length > 0
+              ? styleOverride
+              : undefined,
+          }
+          : item),
+      });
+    }
+    case "resetCueStyle": {
+      const cue = state.present.cues.find((item) => item.id === command.cueId);
+      if (!cue) return reject(state, "CUE_NOT_FOUND");
+      if (!cue.styleOverride) return { ...state, notice: null };
+      return commit(state, {
+        ...state.present,
+        cues: state.present.cues.map((item) => item.id === cue.id
+          ? { ...item, styleOverride: undefined }
+          : item),
+      });
+    }
     case "setPosition":
       return commit(
         state,
@@ -556,6 +669,7 @@ export function captionEditorReducer(
         present: { ...state.present, selectedCueId: command.cueId },
         notice: null,
         lastTextEdit: null,
+        lastStyleEdit: null,
       };
     case "setTimelineZoom":
       if (!Number.isFinite(command.timelineZoom) || command.timelineZoom <= 0) {
@@ -566,6 +680,7 @@ export function captionEditorReducer(
         present: { ...state.present, timelineZoom: command.timelineZoom },
         notice: null,
         lastTextEdit: null,
+        lastStyleEdit: null,
       };
     case "setVideoDuration":
       return {
@@ -586,6 +701,7 @@ export function captionEditorReducer(
         future: [state.present, ...state.future].slice(0, CAPTION_HISTORY_LIMIT),
         notice: null,
         lastTextEdit: null,
+        lastStyleEdit: null,
       };
     }
     case "redo": {
@@ -598,6 +714,7 @@ export function captionEditorReducer(
         future: remaining,
         notice: null,
         lastTextEdit: null,
+        lastStyleEdit: null,
       };
     }
   }

@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  DEFAULT_GLOBAL_STYLE,
   createProjectDocument,
   fromTranscriptionResult,
   hasApproximateTiming,
+  migrateProjectDocument,
   recalculateApproximateWords,
+  resolveCaptionStyle,
   toRenderCaptions,
   validateDocument,
   type CaptionCue,
@@ -222,5 +225,52 @@ describe("caption project document", () => {
 
     expect(validateDocument(document, 3_000)).toEqual({ valid: true, errors: [] });
     expect(document.cues[0]).toEqual(cue());
+  });
+
+  it("migrates version 1 styles without changing caption content", () => {
+    const current = createProjectDocument({ cues: [cue()] });
+    const legacy = {
+      ...current,
+      version: 1 as const,
+      globalStyle: {
+        lay: "over" as const,
+        fs: 0.07,
+        fc: "#eeeeee",
+        sc: "#111111",
+        sw: 0.2,
+        bold: false,
+        bar: 0.22,
+        pill: true,
+      },
+    };
+    const migrated = migrateProjectDocument(legacy);
+    expect(migrated.version).toBe(2);
+    expect(migrated.cues).toEqual(legacy.cues);
+    expect(migrated.globalStyle).toMatchObject({
+      fontSize: 0.07,
+      fontWeight: 400,
+      fillColor: "#eeeeee",
+      outlineColor: "#111111",
+      outlineWidthEm: 0.2,
+      background: { mode: "pill" },
+    });
+  });
+
+  it("resolves partial cue overrides over the global style", () => {
+    const styledCue = cue({
+      styleOverride: {
+        fillColor: "#123456",
+        fontWeight: 400,
+        background: { ...DEFAULT_GLOBAL_STYLE.background, mode: "box" },
+      },
+    });
+    const document = createProjectDocument({ cues: [styledCue] });
+    expect(resolveCaptionStyle(document, styledCue)).toEqual({
+      ...DEFAULT_GLOBAL_STYLE,
+      fillColor: "#123456",
+      fontWeight: 400,
+      background: { ...DEFAULT_GLOBAL_STYLE.background, mode: "box" },
+    });
+    expect(validateDocument(document, 3_000).valid).toBe(true);
   });
 });

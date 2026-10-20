@@ -511,4 +511,62 @@ describe("caption command history", () => {
     expect(brokenResult.present).toBe(brokenState.present);
     expect(brokenResult.notice?.code).toBe("WORD_TEXT_MISMATCH");
   });
+
+  it("applies global and selected-cue style properties as undoable commands", () => {
+    const initial = state();
+    const global = captionEditorReducer(initial, {
+      type: "setGlobalStyleProperty",
+      property: "fontWeight",
+      value: 400,
+    });
+    const selected = captionEditorReducer(global, {
+      type: "setCueStyleProperty",
+      cueId: "cue-1",
+      property: "fillColor",
+      value: "#abcdef",
+    });
+    expect(global.present.globalStyle.fontWeight).toBe(400);
+    expect(selected.present.cues[0].styleOverride?.fillColor).toBe("#abcdef");
+    expect(selected.past).toHaveLength(2);
+    expect(captionEditorReducer(selected, { type: "undo" }).present).toEqual(global.present);
+  });
+
+  it("resets one override or the whole cue to global style", () => {
+    const styled = reduce(
+      state(),
+      { type: "setCueStyleProperty", cueId: "cue-1", property: "fillColor", value: "#abcdef" },
+      { type: "setCueStyleProperty", cueId: "cue-1", property: "fontWeight", value: 400 },
+    );
+    const oneReset = captionEditorReducer(styled, {
+      type: "resetCueStyleProperty",
+      cueId: "cue-1",
+      property: "fillColor",
+    });
+    expect(oneReset.present.cues[0].styleOverride).toEqual({ fontWeight: 400 });
+    const allReset = captionEditorReducer(oneReset, { type: "resetCueStyle", cueId: "cue-1" });
+    expect(allReset.present.cues[0].styleOverride).toBeUndefined();
+    expect(captionEditorReducer(allReset, { type: "undo" }).present).toEqual(oneReset.present);
+  });
+
+  it("coalesces one slider interaction into one undo step", () => {
+    const changed = reduce(
+      state(),
+      {
+        type: "setGlobalStyleProperty",
+        property: "fontSize",
+        value: 0.06,
+        interactionId: "drag-1",
+      },
+      {
+        type: "setGlobalStyleProperty",
+        property: "fontSize",
+        value: 0.07,
+        interactionId: "drag-1",
+      },
+    );
+    expect(changed.past).toHaveLength(1);
+    expect(changed.present.globalStyle.fontSize).toBe(0.07);
+    expect(captionEditorReducer(changed, { type: "undo" }).present.globalStyle.fontSize)
+      .toBe(state().present.globalStyle.fontSize);
+  });
 });
