@@ -79,6 +79,7 @@ type Reservation = Readonly<{
 }>;
 
 type JobStatus = Readonly<{
+  id?: unknown;
   status: string;
   result_document?: unknown;
   retryAvailable?: unknown;
@@ -268,6 +269,12 @@ function parseJobStatus(value: unknown): JobStatus | null {
     return null;
   }
   return value.job as JobStatus;
+}
+
+function parseLatestJobStatus(value: unknown): JobStatus | null | undefined {
+  if (!isRecord(value) || !("job" in value)) return undefined;
+  if (value.job === null) return null;
+  return parseJobStatus(value);
 }
 
 function sleep(milliseconds: number): Promise<void> {
@@ -599,6 +606,48 @@ async function finalizeAndPoll(
     controller.abort();
     void finalize;
   }
+}
+
+export async function resumeLatestTranscription(
+  projectId: string,
+  dependencies: TranscriptionClientDependencies = {},
+): Promise<TranscriptionResult | null> {
+  const request = dependencies.fetch ?? fetch;
+  const response = await request(
+    `/api/transcription/projects/${encodeURIComponent(projectId)}/latest-job`,
+    { method: "GET", cache: "no-store" },
+  ).catch(() => null);
+  if (!response?.ok) {
+    logFailure(dependencies, "poll", response ? `HTTP_${response.status}` : "REQUEST_FAILED");
+    throw new TranscriptionClientError("STATUS_FAILED");
+  }
+  const job = parseLatestJobStatus(await readJson(response));
+  if (job === undefined) {
+    logFailure(dependencies, "poll", "INVALID_RESPONSE");
+    throw new TranscriptionClientError("STATUS_FAILED");
+  }
+  if (job === null) return null;
+  if (typeof job.id !== "string" || !UUID_PATTERN.test(job.id)) {
+    logFailure(dependencies, "poll", "INVALID_RESPONSE");
+    throw new TranscriptionClientError("STATUS_FAILED");
+  }
+  if (job.status === "completed") {
+    const captions = parseCaptions(job.result_document);
+    if (!captions) throw new TranscriptionClientError("RESULT_INVALID");
+    return { status: "completed", jobId: job.id, captions };
+  }
+  if (job.status === "failed" || job.status === "timed_out") {
+    return {
+      status: job.status,
+      jobId: job.id,
+      retryAvailable: job.retryAvailable === true,
+    };
+  }
+  if (["reserved", "uploading", "queued", "processing"].includes(job.status)) {
+    return pollJob(job.id, "initial", dependencies);
+  }
+  logFailure(dependencies, "poll", "INVALID_RESPONSE");
+  throw new TranscriptionClientError("STATUS_FAILED");
 }
 
 export async function transcribeVideo(

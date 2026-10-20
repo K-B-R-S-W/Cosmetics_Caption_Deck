@@ -5,6 +5,7 @@ import {
   getTranscriptionPollDelay,
   getTranscriptionErrorMessage,
   retryTranscription,
+  resumeLatestTranscription,
   transcribeVideo,
   TranscriptionClientError,
   type TranscriptionClientDependencies,
@@ -166,6 +167,40 @@ describe("transcription polling cadence", () => {
     await vi.advanceTimersByTimeAsync(1);
     await expect(resultPromise).resolves.toMatchObject({ status: "completed" });
     vi.useRealTimers();
+  });
+});
+
+describe("resumeLatestTranscription", () => {
+  it("resumes an active project job and loads its persisted result", async () => {
+    let statusPolls = 0;
+    const fetchMock = vi.fn(async (input: string | URL | Request) => {
+      const url = String(input);
+      if (url === `/api/transcription/projects/${PROJECT_ID}/latest-job`) {
+        return json({ job: { id: JOB_ID, status: "processing" } });
+      }
+      if (url === `/api/transcription/jobs/${JOB_ID}`) {
+        statusPolls += 1;
+        return statusPolls === 1
+          ? json({ job: { id: JOB_ID, status: "processing" } })
+          : json(completedJob());
+      }
+      throw new Error("Unexpected request");
+    });
+
+    await expect(resumeLatestTranscription(
+      PROJECT_ID,
+      dependencies(fetchMock),
+    )).resolves.toMatchObject({ status: "completed", jobId: JOB_ID });
+    expect(statusPolls).toBe(2);
+  });
+
+  it("returns a persisted completed result without another status poll", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(json(completedJob()));
+    await expect(resumeLatestTranscription(
+      PROJECT_ID,
+      dependencies(fetchMock),
+    )).resolves.toMatchObject({ status: "completed", jobId: JOB_ID });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });
 

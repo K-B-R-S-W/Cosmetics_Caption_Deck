@@ -7,40 +7,27 @@ import {
   readJobId,
   type JobRouteContext,
 } from "@/lib/transcription/jobApi";
+import {
+  SAFE_JOB_STATUS_COLUMNS,
+  toSafeJobStatus,
+  type SafeJobStatusRow,
+} from "@/lib/transcription/jobStatus";
 
 type VerifyUser = () => Promise<User>;
-type JobStatusRow = Record<string, unknown>;
 type LoadStatus = (
   userId: string,
   jobId: string,
-) => Promise<{ data: JobStatusRow | null; error: unknown | null }>;
-
-function retryIsAvailable(job: JobStatusRow, serverNow: number): boolean {
-  const retryAt = typeof job.retry_available_until === "string"
-    ? Date.parse(job.retry_available_until)
-    : Number.NaN;
-  return (job.status === "failed" || job.status === "timed_out")
-    && job.attempt_count === 1
-    && job.cleanup_pending === true
-    && Number.isFinite(retryAt)
-    && retryAt > serverNow;
-}
-
-const SAFE_JOB_COLUMNS = [
-  "id", "project_id", "status", "model", "attempt_count", "error_code",
-  "requested_at", "uploaded_at", "started_at", "completed_at", "expires_at",
-  "retry_available_until", "result_document", "result_metadata", "cleanup_pending",
-].join(",");
+) => Promise<{ data: SafeJobStatusRow | null; error: unknown | null }>;
 
 async function loadStatusFromSupabase(userId: string, jobId: string) {
   const admin = createAdminClient();
   const { data, error } = await admin
     .from("transcription_jobs")
-    .select(SAFE_JOB_COLUMNS)
+    .select(SAFE_JOB_STATUS_COLUMNS)
     .eq("id", jobId)
     .eq("owner_id", userId)
     .maybeSingle();
-  return { data: data as JobStatusRow | null, error };
+  return { data: data as SafeJobStatusRow | null, error };
 }
 
 export function createJobStatusGet(options?: {
@@ -81,7 +68,7 @@ export function createJobStatusGet(options?: {
       );
     }
     return Response.json(
-      { job: { ...data, retryAvailable: retryIsAvailable(data, now()) } },
+      { job: toSafeJobStatus(data, now()) },
       { status: 200, headers: NO_STORE_HEADERS },
     );
   }, options?.verify);

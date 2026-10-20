@@ -23,6 +23,7 @@ import { ensureFontsLoaded } from "@/lib/fonts/fontLoader";
 import {
   GENERIC_TRANSCRIPTION_ERROR_MESSAGE,
   getTranscriptionErrorMessage,
+  resumeLatestTranscription,
   retryTranscription,
   transcribeVideo,
   type TranscriptionResult,
@@ -129,7 +130,7 @@ export function EditorClient({ projectId }: { projectId?: string }) {
   );
   const [captionState, dispatchCaption] = useReducer(
     captionEditorReducer,
-    INITIAL_CAPTION_DOCUMENT,
+    projectId ? createProjectDocument() : INITIAL_CAPTION_DOCUMENT,
     createCaptionEditorState,
   );
   const captionDocument = captionState.present;
@@ -184,6 +185,12 @@ export function EditorClient({ projectId }: { projectId?: string }) {
   const videoUrlRef = useRef<string | null>(null);
   const sourceSelectionRef = useRef(0);
   const recoveryAttemptedForProjectRef = useRef<string | null>(null);
+  const transcriptionResumeProjectRef = useRef<string | null>(null);
+  const captionCountRef = useRef(captionDocument.cues.length);
+
+  useEffect(() => {
+    captionCountRef.current = captionDocument.cues.length;
+  }, [captionDocument.cues.length]);
 
   const silenceRegions = useMemo(
     () => waveformPeaks ? detectSilenceRegions(waveformPeaks) : [],
@@ -512,6 +519,27 @@ export function EditorClient({ projectId }: { projectId?: string }) {
     setTranscriptionErrorMessage(GENERIC_TRANSCRIPTION_ERROR_MESSAGE);
     setRetryJob(result.retryAvailable ? result.jobId : null);
   }, []);
+
+  useEffect(() => {
+    if (!projectId || transcriptionResumeProjectRef.current === projectId) return;
+    transcriptionResumeProjectRef.current = projectId;
+    setTranscriptionState("transcribing");
+    void resumeLatestTranscription(projectId).then((result) => {
+      if (!result) {
+        setTranscriptionState("idle");
+        return;
+      }
+      if (result.status === "completed" && captionCountRef.current > 0) {
+        setTranscriptionState("done");
+        return;
+      }
+      applyTranscriptionResult(result);
+    }).catch(() => {
+      setTranscriptionState("failed");
+      setTranscriptionErrorMessage(GENERIC_TRANSCRIPTION_ERROR_MESSAGE);
+      setRetryJob(null);
+    });
+  }, [applyTranscriptionResult, projectId]);
 
   const handleTranscribe = async () => {
     if (!videoFile || !sourceFingerprint || !projectId) {
