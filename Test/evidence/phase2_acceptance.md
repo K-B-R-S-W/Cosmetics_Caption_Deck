@@ -7,7 +7,7 @@ owner actions and later-phase work. No live test was run during Step 15.
 
 - `npm run typecheck`: PASS.
 - `npm run lint`: PASS.
-- `npm test`: PASS, 444 passed and 50 opt-in/live tests skipped.
+- `npm test`: PASS, 470 passed and 50 opt-in/live tests skipped.
 - `npx playwright test --workers=1`: PASS, 49 passed and 2 opt-in live tests
   skipped. The serial run avoids local CPU contention between browser export
   and the shared development auth stub.
@@ -27,7 +27,7 @@ clip baselines were also refreshed to remove the Next.js development badge.
 | 2 | **DONE** | 240-second/300-cue timeline and waveform performance tests plus browser timeline interaction coverage. |
 | 3 | **DONE** | Exact text/timing undo-redo, stable-ID and history-cap tests in `commands.test.ts`. |
 | 4 | **DONE** | Document invariants and rejected-command tests prevent negative, short, out-of-range and overlapping edits. |
-| 5 | **PARTIAL** | Provider, SRT, Add and Split enforce 300 ms, but regrouping and its 600 ms target are not implemented. |
+| 5 | **DONE** | Provider, SRT, Add, Split and regrouping enforce the 300 ms hard minimum. `regroup.test.ts` proves Auto/2/3/4/5 modes, the 600 ms extension-or-neighbor-merge target, hard silent-gap boundaries, invariant validation, Unicode token preservation and 300-cue performance; `commands.test.ts` proves one-step undo and exact cue/ID restoration. |
 | 6 | **DONE** | `timingParity.test.ts` proves the shared preview/export renderer changes at the cue boundary within one measured fixture frame; `export-proof.spec.ts` compares output pixels. |
 | 7 | **DONE** | Real-fixture transcription extraction, safe-zone pixels, Unicode SRT and MP4 regressions passed. |
 | 8 | **PARTIAL** | Signed-out denial passes offline; post-fix Step 6 live rate/quota evidence is still an owner action. |
@@ -58,11 +58,12 @@ clip baselines were also refreshed to remove the Next.js development badge.
 - Verify generated cue alignment by ear on real Sinhala/English material.
   Accuracy, timestamp scoring and cost against ground truth remain Phase 4.
 
-## Open Phase 2 implementation item
+## Phase 2 implementation status
 
-- Auto/2/3/4/5-word regrouping is not implemented. Until it exists and its
-  600 ms target/neighbor-merge behavior is tested, criterion 5 and Step 15
-  remain PARTIAL.
+- Auto/2/3/4/5-word regrouping and its 600 ms target/neighbor-merge behavior
+  are implemented and covered by offline tests. No implementation gap remains
+  in the scoped Phase 2 acceptance matrix; Step 15 remains PARTIAL only for
+  the owner actions listed above.
 
 ## Intentionally deferred beyond Phase 2
 
