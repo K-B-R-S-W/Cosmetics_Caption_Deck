@@ -15,6 +15,7 @@ import { Timeline } from "@/components/editor/Timeline";
 import { SrtImportControl } from "@/components/editor/SrtImportControl";
 import { WordGroupingControl } from "@/components/editor/WordGroupingControl";
 import { StyleInspector } from "@/components/editor/StyleInspector";
+import { PositionInspector } from "@/components/editor/PositionInspector";
 import { InspectorPanel } from "@/components/ui/InspectorPanel";
 import { Tabs } from "@/components/ui/Tabs";
 import { Button } from "@/components/ui/Button";
@@ -85,17 +86,6 @@ const INITIAL_CAPTION_DOCUMENT = (() => {
   });
 })();
 
-function sameGlobalStyle(left: RenderStyle, right: RenderStyle): boolean {
-  return left.lay === right.lay &&
-    left.fs === right.fs &&
-    left.fc === right.fc &&
-    left.sc === right.sc &&
-    left.sw === right.sw &&
-    left.bold === right.bold &&
-    left.bar === right.bar &&
-    left.pill === right.pill;
-}
-
 export function EditorClient({ projectId }: { projectId?: string }) {
   const [projectTitle, setProjectTitle] = useState("Untitled Caption Project");
   const [videoFile, setVideoFile] = useState<File | null>(null);
@@ -145,7 +135,8 @@ export function EditorClient({ projectId }: { projectId?: string }) {
   const style = useMemo<RenderStyle>(() => ({
     ...captionDocument.globalStyle,
     yPosition: captionDocument.position.y,
-  }), [captionDocument.globalStyle, captionDocument.position.y]);
+    placement: captionDocument.position,
+  }), [captionDocument.globalStyle, captionDocument.position]);
   const showSafeZone = captionDocument.safeZone;
 
   useEffect(() => {
@@ -674,24 +665,11 @@ export function EditorClient({ projectId }: { projectId?: string }) {
             videoRef={videoRef}
             captions={captions}
             captionStyle={style}
-            onStyleChange={(nextStyle) => {
-              const { yPosition, ...globalStyle } = nextStyle;
-              if (!sameGlobalStyle(style, nextStyle)) {
-                dispatchCaption({
-                  type: "setStyle",
-                  style: { ...captionDocument.globalStyle, ...globalStyle },
-                });
-              }
-              if (
-                yPosition !== undefined &&
-                yPosition !== captionDocument.position.y
-              ) {
-                dispatchCaption({
-                  type: "setPosition",
-                  position: { ...captionDocument.position, y: yPosition },
-                });
-              }
-            }}
+            captionPosition={captionDocument.position}
+            onPositionCommit={(position) => dispatchCaption({
+              type: "setPosition",
+              position,
+            })}
             showSafeZone={showSafeZone}
             onFileSelect={handleFileSelect}
             onChooseFile={handleChooseFile}
@@ -949,32 +927,10 @@ export function EditorClient({ projectId }: { projectId?: string }) {
                 )}
 
                 {activeTab === "position" && (
-                  <div className="cd-panel-section">
-                    <p className="cd-panel-desc">
-                      Drag the caption vertically on the video preview, or use
-                      safe zone boundaries.
-                    </p>
-                    <div className="cd-control-group">
-                      <label className="cd-control-label">
-                        Vertical Position:{" "}
-                        {Math.round((style.yPosition ?? 0.72) * 100)}%
-                      </label>
-                      <input
-                        type="range"
-                        min={8}
-                        max={95}
-                        value={Math.round((style.yPosition ?? 0.72) * 100)}
-                        onChange={(e) => dispatchCaption({
-                          type: "setPosition",
-                          position: {
-                            ...captionDocument.position,
-                            y: parseInt(e.target.value, 10) / 100,
-                          },
-                        })}
-                        className="cd-panel-range"
-                      />
-                    </div>
-                  </div>
+                  <PositionInspector
+                    position={captionDocument.position}
+                    dispatch={dispatchCaption}
+                  />
                 )}
 
                 {(activeTab === "display" || activeTab === "transitions") && (

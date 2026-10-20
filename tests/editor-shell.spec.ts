@@ -127,7 +127,40 @@ for (const theme of ["light", "dark"] as const) {
       { animations: "disabled", caret: "hide", maxDiffPixelRatio: 0.002 },
     );
   });
+
+  test(`position inspector visual ${theme}`, async ({ page }) => {
+    await page.addInitScript((selectedTheme) => {
+      localStorage.setItem("captiondeck-theme", selectedTheme);
+    }, theme);
+    await page.goto(EDITOR_URL);
+    await page.waitForSelector('.cd-editor-root[data-font-status="loaded"]');
+    await page.getByRole("tab", { name: "Position" }).click();
+    await expect(page.locator(".cd-inspector-panel")).toHaveScreenshot(
+      `caption-position-inspector-${theme}.png`,
+      { animations: "disabled", caret: "hide", maxDiffPixelRatio: 0.002 },
+    );
+  });
 }
+
+test("position presets and sliders expose live values and keyboard control", async ({
+  page,
+}) => {
+  await page.goto(EDITOR_URL);
+  await page.waitForSelector('.cd-editor-root[data-font-status="loaded"]');
+  await page.getByRole("tab", { name: "Position" }).click();
+  const x = page.getByRole("slider", { name: /X position/ });
+  const y = page.getByRole("slider", { name: /Y position/ });
+  await expect(x).toHaveValue("50");
+  await expect(y).toHaveValue("72");
+  await page.getByRole("button", { name: "Top" }).click();
+  await expect(y).toHaveValue("20");
+  await x.focus();
+  await x.press("ArrowRight");
+  await expect(x).toHaveValue("51");
+  await expect(page.getByText("51%")).toBeVisible();
+  await expect(page.getByLabel("Keep the complete caption inside the frame"))
+    .toBeChecked();
+});
 
 test("caption cards and status preserve their Unicode symbols", async ({
   page,

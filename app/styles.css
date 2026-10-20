@@ -797,6 +797,94 @@
   width: 100%;
   cursor: pointer;
 }
+.cd-position-preview {
+  position: relative;
+  width: min(100%, 120px);
+  aspect-ratio: 9 / 16;
+  align-self: center;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--stage-black);
+  box-shadow: var(--shadow-sm);
+}
+.cd-position-safe-preview {
+  position: absolute;
+  inset: 8% 14% 22% 4%;
+  border: 1px dashed var(--accent);
+  opacity: 0.72;
+}
+.cd-position-preview-caption {
+  --position-x: 50%;
+  --position-y: 72%;
+  position: absolute;
+  left: var(--position-x);
+  top: var(--position-y);
+  max-width: 84%;
+  padding: var(--sp-1) var(--sp-2);
+  border-radius: var(--r-sm);
+  color: var(--on-accent);
+  background: var(--accent);
+  font-size: var(--fs-caption);
+  font-weight: 700;
+  line-height: 1;
+  transform: translate(-50%, -50%);
+}
+.cd-position-presets {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--sp-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.cd-position-presets legend {
+  grid-column: 1 / -1;
+  margin-bottom: var(--sp-1);
+  color: var(--text-secondary);
+  font-size: var(--fs-caption);
+  font-weight: 500;
+}
+.cd-position-preset {
+  min-height: 36px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  color: var(--text-primary);
+  background: var(--surface-2);
+  cursor: pointer;
+}
+.cd-position-preset:hover,
+.cd-position-preset:focus-visible {
+  border-color: var(--accent);
+  background: var(--accent-wash);
+}
+.cd-position-inspector .cd-control-label {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--sp-3);
+}
+.cd-position-inspector output {
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+.cd-position-toggle {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  color: var(--text-primary);
+  font-size: var(--fs-caption);
+  line-height: 1.4;
+  cursor: pointer;
+}
+.cd-position-review-note {
+  margin: 0;
+  padding: var(--sp-2) var(--sp-3);
+  border-left: 3px solid var(--accent);
+  color: var(--text-tertiary);
+  background: var(--accent-wash);
+  font-size: var(--fs-caption);
+  line-height: 1.4;
+}
 .cd-style-preview {
   display: block;
   width: 100%;

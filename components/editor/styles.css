@@ -258,7 +258,33 @@
   box-shadow: var(--shadow-stage);
 }
 .cd-video-canvas[data-caption-drag="enabled"] {
-  cursor: ns-resize;
+  cursor: move;
+}
+.cd-video-canvas:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.cd-position-live,
+.cd-safe-zone-warning {
+  position: absolute;
+  left: 50%;
+  z-index: 2;
+  max-width: calc(100% - var(--sp-4));
+  padding: var(--sp-1) var(--sp-2);
+  border-radius: var(--r-sm);
+  color: var(--stage-text-primary);
+  background: var(--stage-empty-overlay);
+  font-size: var(--fs-caption);
+  text-align: center;
+  pointer-events: none;
+  transform: translateX(-50%);
+}
+.cd-position-live {
+  top: var(--sp-2);
+}
+.cd-safe-zone-warning {
+  bottom: var(--sp-2);
+  border: 1px solid var(--danger);
 }
 .cd-stage-empty {
   position: absolute;

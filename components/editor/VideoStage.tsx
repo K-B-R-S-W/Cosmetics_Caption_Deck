@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState, useCallback } from "react";
+import type { CaptionPosition } from "@/lib/captions/document";
 import {
   paintFrame,
   paintSafeZone,
@@ -17,7 +18,8 @@ export interface VideoStageProps {
   videoRef: React.RefObject<HTMLVideoElement | null>;
   captions: RenderCaption[];
   captionStyle: RenderStyle;
-  onStyleChange?: (style: RenderStyle) => void;
+  captionPosition: CaptionPosition;
+  onPositionCommit?: (position: CaptionPosition) => void;
   showSafeZone?: boolean;
   onFileSelect?: (file: File) => void;
   onChooseFile?: () => Promise<boolean>;
@@ -30,7 +32,8 @@ export function VideoStage({
   videoRef,
   captions,
   captionStyle,
-  onStyleChange,
+  captionPosition,
+  onPositionCommit,
   showSafeZone = false,
   onFileSelect,
   onChooseFile,
@@ -38,7 +41,10 @@ export function VideoStage({
   stageDetail,
 }: VideoStageProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [isDraggingY, setIsDraggingY] = useState(false);
+  const [dragPosition, setDragPosition] = useState<CaptionPosition | null>(null);
+  const dragPositionRef = useRef<CaptionPosition | null>(null);
+  const [safeZoneWarning, setSafeZoneWarning] = useState<string | null>(null);
+  const safeZoneWarningRef = useRef<string | null>(null);
   const [isDragOver, setIsDragOver] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -54,17 +60,27 @@ export function VideoStage({
       canvas.width = videoElement.videoWidth;
       canvas.height = videoElement.videoHeight;
 
-      paintFrame(
+      const result = paintFrame(
         ctx,
         videoElement,
         canvas.width,
         canvas.height,
         videoElement.currentTime,
         captions,
-        captionStyle,
+        {
+          ...captionStyle,
+          placement: dragPosition ?? captionPosition,
+        },
         videoElement.videoWidth,
         videoElement.videoHeight,
       );
+      const warning = result.captionPlacement?.outsideSafeZone
+        ? `Caption extends outside the ${result.captionPlacement.safeZone.label}.`
+        : null;
+      if (warning !== safeZoneWarningRef.current) {
+        safeZoneWarningRef.current = warning;
+        setSafeZoneWarning(warning);
+      }
 
       if (showSafeZone) {
         paintSafeZone(ctx, canvas.width, canvas.height);
@@ -73,7 +89,7 @@ export function VideoStage({
       ctx.fillStyle = "black";
       ctx.fillRect(0, 0, canvas.width, canvas.height);
     }
-  }, [videoRef, captions, captionStyle, showSafeZone]);
+  }, [videoRef, captions, captionStyle, captionPosition, dragPosition, showSafeZone]);
 
   useEffect(() => {
     let animId: number;
@@ -85,38 +101,47 @@ export function VideoStage({
     return () => cancelAnimationFrame(animId);
   }, [draw]);
 
-  // Pointer drag for vertical caption positioning (Y normalized 0.08 to 0.95)
+  // Pointer movement is preview-only; pointer-up commits one history entry.
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (captionStyle.lay !== "over") return;
     const canvas = canvasRef.current;
     if (!canvas) return;
+    canvas.focus();
     canvas.setPointerCapture(e.pointerId);
-    setIsDraggingY(true);
-    updateYPosition(e.clientY);
+    updatePosition(e.clientX, e.clientY);
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (isDraggingY && captionStyle.lay === "over") {
-      updateYPosition(e.clientY);
+    if (dragPositionRef.current && captionStyle.lay === "over") {
+      updatePosition(e.clientX, e.clientY);
     }
   };
 
-  const handlePointerUp = () => {
-    setIsDraggingY(false);
+  const handlePointerUp = (event: React.PointerEvent<HTMLCanvasElement>) => {
+    const finalPosition = dragPositionRef.current;
+    if (!finalPosition) return;
+    event.currentTarget.releasePointerCapture?.(event.pointerId);
+    dragPositionRef.current = null;
+    setDragPosition(null);
+    onPositionCommit?.(finalPosition);
   };
 
-  const updateYPosition = (clientY: number) => {
+  const cancelPositionDrag = () => {
+    dragPositionRef.current = null;
+    setDragPosition(null);
+  };
+
+  const updatePosition = (clientX: number, clientY: number) => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const rect = canvas.getBoundingClientRect();
-    const normalizedY = Math.min(
-      0.95,
-      Math.max(0.08, (clientY - rect.top) / rect.height),
-    );
-    onStyleChange?.({
-      ...captionStyle,
-      yPosition: normalizedY,
-    });
+    const next = {
+      ...captionPosition,
+      x: Math.min(1, Math.max(0, (clientX - rect.left) / rect.width)),
+      y: Math.min(1, Math.max(0, (clientY - rect.top) / rect.height)),
+    };
+    dragPositionRef.current = next;
+    setDragPosition(next);
   };
 
   const handleDrop = (e: React.DragEvent) => {
@@ -146,18 +171,37 @@ export function VideoStage({
           width={540}
           height={960}
           className="cd-video-canvas"
+          tabIndex={captionStyle.lay === "over" ? 0 : -1}
+          aria-label="Caption preview. Drag to position the caption."
           data-caption-drag={
             captionStyle.lay === "over" ? "enabled" : "disabled"
           }
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
+          onPointerCancel={cancelPositionDrag}
+          onKeyDown={(event) => {
+            if (event.key === "Escape" && dragPositionRef.current) {
+              event.preventDefault();
+              cancelPositionDrag();
+            }
+          }}
           title={
             captionStyle.lay === "over"
-              ? "Drag vertically to move captions"
+              ? "Drag to move captions"
               : undefined
           }
         />
+        {dragPosition && (
+          <output className="cd-position-live" aria-live="polite">
+            X {Math.round(dragPosition.x * 100)}% · Y {Math.round(dragPosition.y * 100)}%
+          </output>
+        )}
+        {safeZoneWarning && (
+          <p className="cd-safe-zone-warning" role="status">
+            {safeZoneWarning}
+          </p>
+        )}
 
         {stageState !== "ready" && (
           <div className="cd-stage-empty">

@@ -276,7 +276,13 @@ export function toRenderCaptions(
     s: cue.startMs / 1_000,
     e: cue.endMs / 1_000,
     t: cue.text,
-    ...(document ? { style: resolveCaptionStyle(document, cue) } : {}),
+    ...(document ? {
+      style: {
+        ...resolveCaptionStyle(document, cue),
+        yPosition: document.position.y,
+        placement: document.position,
+      },
+    } : {}),
   }));
 }
 

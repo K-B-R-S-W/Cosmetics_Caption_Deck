@@ -93,7 +93,14 @@ describe("caption project document", () => {
 
     expect(toRenderCaptions(cues)).toEqual(source);
     expect(toRenderCaptions(createProjectDocument({ cues }))).toEqual(
-      source.map((caption) => ({ ...caption, style: DEFAULT_GLOBAL_STYLE })),
+      source.map((caption) => ({
+        ...caption,
+        style: {
+          ...DEFAULT_GLOBAL_STYLE,
+          yPosition: DEFAULT_CAPTION_POSITION.y,
+          placement: DEFAULT_CAPTION_POSITION,
+        },
+      })),
     );
   });
 
