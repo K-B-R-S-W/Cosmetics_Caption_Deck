@@ -14,6 +14,7 @@ export interface SegmentedControlProps<T extends string> {
   size?: "sm" | "md";
   className?: string;
   ariaLabel?: string;
+  disabled?: boolean;
 }
 
 export function SegmentedControl<T extends string>({
@@ -24,12 +25,14 @@ export function SegmentedControl<T extends string>({
   size = "md",
   className = "",
   ariaLabel,
+  disabled = false,
 }: SegmentedControlProps<T>) {
   return (
     <div
       className={`cd-seg-ctrl cd-seg-ctrl-${size} ${className}`}
       role="radiogroup"
       aria-label={ariaLabel}
+      aria-disabled={disabled || undefined}
     >
       {options.map((opt) => {
         const isSelected = opt.value === value;
@@ -46,6 +49,7 @@ export function SegmentedControl<T extends string>({
               name={name}
               value={opt.value}
               checked={isSelected}
+              disabled={disabled}
               onChange={() => onChange(opt.value)}
               className="cd-seg-input"
             />

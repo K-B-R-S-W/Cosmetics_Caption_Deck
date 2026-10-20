@@ -20,7 +20,9 @@ export interface VideoStageProps {
   onStyleChange?: (style: RenderStyle) => void;
   showSafeZone?: boolean;
   onFileSelect?: (file: File) => void;
+  onChooseFile?: () => Promise<boolean>;
   stageState?: EditorShellState | "ready";
+  stageDetail?: string;
 }
 
 export function VideoStage({
@@ -31,11 +33,14 @@ export function VideoStage({
   onStyleChange,
   showSafeZone = false,
   onFileSelect,
+  onChooseFile,
   stageState = videoFile ? "ready" : "empty",
+  stageDetail,
 }: VideoStageProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [isDraggingY, setIsDraggingY] = useState(false);
   const [isDragOver, setIsDragOver] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Render loop
   const draw = useCallback(() => {
@@ -156,25 +161,34 @@ export function VideoStage({
 
         {stageState !== "ready" && (
           <div className="cd-stage-empty">
-            <EditorStateMessage state={stageState}>
+            <EditorStateMessage state={stageState} detail={stageDetail}>
               {(stageState === "empty" ||
                 stageState === "video-unsupported" ||
                 stageState === "video-error") && (
-                <label className="cd-select-file-btn">
+                <button
+                  type="button"
+                  className="cd-select-file-btn"
+                  onClick={async () => {
+                    const handled = await onChooseFile?.() ?? false;
+                    if (!handled) fileInputRef.current?.click();
+                  }}
+                >
                   {stageState === "empty" ? "Choose Video" : "Choose Another Video"}
-                  <input
-                    type="file"
-                    accept="video/mp4,video/quicktime,video/webm,.mp4,.mov,.webm"
-                    className="cd-hidden-file-input"
-                    onChange={(e) => {
-                      if (e.target.files?.[0]) onFileSelect?.(e.target.files[0]);
-                    }}
-                  />
-                </label>
+                </button>
               )}
             </EditorStateMessage>
           </div>
         )}
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="video/mp4,video/quicktime,.mp4,.m4v,.mov"
+          className="cd-hidden-file-input"
+          onChange={(event) => {
+            if (event.target.files?.[0]) onFileSelect?.(event.target.files[0]);
+            event.target.value = "";
+          }}
+        />
       </div>
     </div>
   );

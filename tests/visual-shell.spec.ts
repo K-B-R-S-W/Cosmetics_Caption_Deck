@@ -45,6 +45,16 @@ for (const viewport of viewports) {
           );
           await page.evaluate(() => document.fonts.ready);
 
+          if (shell.name === "home") {
+            await expect(page.getByRole("link", { name: "Sign In" })).toHaveAttribute(
+              "href",
+              "/login",
+            );
+            await expect(
+              page.getByRole("link", { name: "Open Editor Workspace" }),
+            ).toHaveCount(0);
+          }
+
           if (shell.editorState) {
             await page.waitForSelector(
               '.cd-editor-root[data-font-status="loaded"]',
@@ -98,7 +108,9 @@ test.describe("scrubber alignment", () => {
       await expect(
         page.getByRole("button", { name: "Previous caption" }),
       ).toBeDisabled();
-      await expect(page.getByRole("button", { name: "Play" })).toBeDisabled();
+      await expect(
+        page.getByRole("button", { name: "Play", exact: true }),
+      ).toBeDisabled();
       await expect(
         page.getByRole("button", { name: "Next caption" }),
       ).toBeDisabled();
@@ -116,7 +128,9 @@ test.describe("scrubber alignment", () => {
       await expect(
         page.getByRole("button", { name: "Previous caption" }),
       ).toBeEnabled();
-      await expect(page.getByRole("button", { name: "Play" })).toBeEnabled();
+      await expect(
+        page.getByRole("button", { name: "Play", exact: true }),
+      ).toBeEnabled();
       await expect(
         page.getByRole("button", { name: "Next caption" }),
       ).toBeEnabled();

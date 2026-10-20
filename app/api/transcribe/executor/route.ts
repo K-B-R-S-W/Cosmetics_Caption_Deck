@@ -76,7 +76,7 @@ export async function POST(req: NextRequest) {
     })
     .eq("id", jobId)
     .in("status", ["reserved", "uploading", "queued"])
-    .select("*")
+    .select("audio_path, project_id, created_at, owner_id, expected_audio_bytes")
     .single();
 
   if (claimErr || !claimedJob) {

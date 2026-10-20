@@ -13,7 +13,7 @@ export const EDITOR_SHELL_STATE_COPY = {
   },
   empty: {
     title: "Select a video to edit",
-    detail: "MP4, MOV, or WebM (max 4 minutes). Original stays on your device.",
+    detail: "H.264/AAC MP4 (max 4 minutes). Original stays on your device.",
     tone: "empty",
   },
   "video-loading": {
@@ -50,10 +50,12 @@ export function EditorStateMessage({
   state,
   children,
   compact = false,
+  detail,
 }: {
   state: EditorShellState;
   children?: React.ReactNode;
   compact?: boolean;
+  detail?: string;
 }) {
   const copy = EDITOR_SHELL_STATE_COPY[state];
   const isError = copy.tone === "error";
@@ -70,7 +72,7 @@ export function EditorStateMessage({
       </span>
       <div className="cd-editor-state-copy">
         <p className="cd-editor-state-title">{copy.title}</p>
-        <p className="cd-editor-state-detail">{copy.detail}</p>
+        <p className="cd-editor-state-detail">{detail ?? copy.detail}</p>
         {children && <div className="cd-editor-state-actions">{children}</div>}
       </div>
     </div>

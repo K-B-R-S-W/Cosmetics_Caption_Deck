@@ -10,7 +10,8 @@ test-results/
 playwright-report/
 
 # scratch & test media
-scratch/
+scratch/*
+scratch/out/
 *.mp4
 *.webm
 *.mov

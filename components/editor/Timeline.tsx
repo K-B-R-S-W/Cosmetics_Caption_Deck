@@ -1,0 +1,604 @@
+"use client";
+
+import React, {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
+
+import { Button } from "@/components/ui/Button";
+import { ModalDialog } from "@/components/ui/ModalDialog";
+import type { CaptionCue } from "@/lib/captions";
+import type { SilenceRegion, WaveformPeaks } from "@/lib/media/waveform";
+import { silenceEdges } from "@/lib/media/waveform";
+import { WaveformCanvas } from "./WaveformCanvas";
+import {
+  previewTimelineDrag,
+  type TimelineDragMode,
+} from "./timelineInteraction";
+
+export const TIMELINE_BASE_PIXELS_PER_SECOND = 48;
+export const TIMELINE_AUTO_SCROLL_IDLE_MS = 1_500;
+export const TIMELINE_MIN_ZOOM = 0.5;
+export const TIMELINE_MAX_ZOOM = 8;
+
+export type TimelineCueLayout = Readonly<{
+  id: string;
+  leftPx: number;
+  widthPx: number;
+}>;
+
+export function timelinePixelsPerSecond(zoom: number): number {
+  return TIMELINE_BASE_PIXELS_PER_SECOND * zoom;
+}
+
+export function layoutTimelineCues(
+  cues: readonly CaptionCue[],
+  zoom: number,
+): TimelineCueLayout[] {
+  const pixelsPerMs = timelinePixelsPerSecond(zoom) / 1_000;
+  return cues.map((cue) => ({
+    id: cue.id,
+    leftPx: cue.startMs * pixelsPerMs,
+    widthPx: (cue.endMs - cue.startMs) * pixelsPerMs,
+  }));
+}
+
+export function timelineTickIntervalSeconds(zoom: number): number {
+  const pixelsPerSecond = timelinePixelsPerSecond(zoom);
+  for (const interval of [1, 2, 5, 10, 15, 30, 60]) {
+    if (interval * pixelsPerSecond >= 72) return interval;
+  }
+  return 60;
+}
+
+export function timelineTicks(durationMs: number, zoom: number): number[] {
+  const intervalMs = timelineTickIntervalSeconds(zoom) * 1_000;
+  const ticks: number[] = [];
+  for (let time = 0; time <= durationMs; time += intervalMs) ticks.push(time);
+  if (ticks.at(-1) !== durationMs) ticks.push(durationMs);
+  return ticks;
+}
+
+export function formatTimelineTime(milliseconds: number): string {
+  const totalSeconds = Math.max(0, Math.round(milliseconds / 1_000));
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  return `${minutes}:${String(seconds).padStart(2, "0")}`;
+}
+
+export function isAutoScrollAllowed(
+  now: number,
+  lastManualScrollAt: number,
+  idleMs = TIMELINE_AUTO_SCROLL_IDLE_MS,
+): boolean {
+  return now - lastManualScrollAt >= idleMs;
+}
+
+type TimelineProps = Readonly<{
+  cues: readonly CaptionCue[];
+  durationMs: number;
+  currentTimeMs: number;
+  zoom: number;
+  selectedCueId: string | null;
+  canUndo: boolean;
+  canRedo: boolean;
+  onSeek: (timeMs: number) => void;
+  onSelectCue: (cueId: string) => void;
+  onZoomChange: (zoom: number) => void;
+  onUndo: () => void;
+  onRedo: () => void;
+  onAdd: () => void;
+  onDelete: () => void;
+  onMoveCue: (cueId: string, deltaMs: number) => void;
+  onResizeCue: (cueId: string, edge: "start" | "end", timeMs: number) => void;
+  onNudgeCue: (cueId: string, deltaMs: number) => void;
+  onSplitCue: (cueId: string) => void;
+  onMergeCue: (cueId: string) => void;
+  onDuplicateCue: (cueId: string) => void;
+  waveformStatus?: "idle" | "loading" | "ready" | "error";
+  waveformProgress?: number;
+  waveformPeaks?: WaveformPeaks | null;
+  silenceRegions?: readonly SilenceRegion[];
+}>;
+
+function CueBlock({
+  cue,
+  index,
+  layout,
+  selected,
+  tabIndex,
+  blocked,
+  snapped,
+  onActivate,
+  onNavigate,
+  onNudge,
+  onSplit,
+  onMerge,
+  onDuplicate,
+  onDelete,
+  onDragStart,
+}: Readonly<{
+  cue: CaptionCue;
+  index: number;
+  layout: TimelineCueLayout;
+  selected: boolean;
+  tabIndex: number;
+  blocked: boolean;
+  snapped: boolean;
+  onActivate: () => void;
+  onNavigate: (direction: -1 | 1) => void;
+  onNudge: (deltaMs: number) => void;
+  onSplit: () => void;
+  onMerge: () => void;
+  onDuplicate: () => void;
+  onDelete: () => void;
+  onDragStart: (mode: TimelineDragMode, event: ReactPointerEvent) => void;
+}>) {
+  const ref = useRef<HTMLDivElement>(null);
+  const approximate = cue.words.some(
+    (word) => word.timingSource === "approximate",
+  );
+  useEffect(() => {
+    ref.current?.style.setProperty("--cd-cue-left", `${layout.leftPx}px`);
+    ref.current?.style.setProperty("--cd-cue-width", `${layout.widthPx}px`);
+  }, [layout.leftPx, layout.widthPx]);
+
+  function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+      event.preventDefault();
+      if (event.altKey) {
+        onNavigate(event.key === "ArrowLeft" ? -1 : 1);
+      } else {
+        onNudge((event.key === "ArrowLeft" ? -30 : 30) * (event.shiftKey ? 10 : 1));
+      }
+    } else if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      onActivate();
+    } else if (event.key.toLowerCase() === "s") {
+      event.preventDefault();
+      onSplit();
+    } else if (event.key.toLowerCase() === "m") {
+      event.preventDefault();
+      onMerge();
+    } else if (event.key.toLowerCase() === "d") {
+      event.preventDefault();
+      onDuplicate();
+    } else if (event.key === "Delete") {
+      event.preventDefault();
+      onDelete();
+    }
+  }
+
+  return (
+    <div
+      ref={ref}
+      role="button"
+      className={`cd-timeline-cue${selected ? " cd-timeline-cue-selected" : ""}${blocked ? " cd-timeline-cue-blocked" : ""}${snapped ? " cd-timeline-cue-snapped" : ""}`}
+      aria-label={`Caption ${index + 1}: ${cue.text}${approximate ? ", approximate timing" : ""}${blocked ? ", at timing boundary" : ""}`}
+      aria-pressed={selected}
+      data-cue-id={cue.id}
+      data-start-ms={cue.startMs}
+      data-end-ms={cue.endMs}
+      tabIndex={tabIndex}
+      onClick={onActivate}
+      onKeyDown={handleKeyDown}
+      onPointerDown={(event) => onDragStart("move", event)}
+    >
+      <span
+        className="cd-timeline-resize-handle cd-timeline-resize-start"
+        role="separator"
+        aria-label={`Resize start of caption ${index + 1}`}
+        onPointerDown={(event) => {
+          event.stopPropagation();
+          onDragStart("resize-start", event);
+        }}
+      />
+      <span className="cd-timeline-cue-number">#{index + 1}</span>
+      <span className="cd-timeline-cue-text" aria-hidden="true">
+        {cue.text}
+      </span>
+      {approximate && (
+        <span className="cd-timeline-approx" aria-hidden="true">≈</span>
+      )}
+      <span
+        className="cd-timeline-resize-handle cd-timeline-resize-end"
+        role="separator"
+        aria-label={`Resize end of caption ${index + 1}`}
+        onPointerDown={(event) => {
+          event.stopPropagation();
+          onDragStart("resize-end", event);
+        }}
+      />
+    </div>
+  );
+}
+
+export function Timeline({
+  cues,
+  durationMs,
+  currentTimeMs,
+  zoom,
+  selectedCueId,
+  canUndo,
+  canRedo,
+  onSeek,
+  onSelectCue,
+  onZoomChange,
+  onUndo,
+  onRedo,
+  onAdd,
+  onDelete,
+  onMoveCue,
+  onResizeCue,
+  onNudgeCue,
+  onSplitCue,
+  onMergeCue,
+  onDuplicateCue,
+  waveformStatus = "idle",
+  waveformProgress = 0,
+  waveformPeaks = null,
+  silenceRegions = [],
+}: TimelineProps) {
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const playheadRef = useRef<HTMLButtonElement>(null);
+  const lastManualScrollAt = useRef(Number.NEGATIVE_INFINITY);
+  const [focusedCueId, setFocusedCueId] = useState<string | null>(null);
+  const [viewportState, setViewportState] = useState({ scrollLeft: 0, width: 0 });
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [drag, setDrag] = useState<Readonly<{
+    cueId: string;
+    mode: TimelineDragMode;
+    originClientX: number;
+    original: CaptionCue;
+    preview: CaptionCue;
+    blocked: boolean;
+    snapped: boolean;
+  }> | null>(null);
+  const effectiveDurationMs = Math.max(
+    durationMs,
+    ...cues.map((cue) => cue.endMs),
+    1_000,
+  );
+  const displayCues = useMemo(
+    () => drag
+      ? cues.map((cue) => cue.id === drag.cueId ? drag.preview : cue)
+      : cues,
+    [cues, drag],
+  );
+  const layouts = useMemo(
+    () => layoutTimelineCues(displayCues, zoom),
+    [displayCues, zoom],
+  );
+  const ticks = useMemo(
+    () => timelineTicks(effectiveDurationMs, zoom),
+    [effectiveDurationMs, zoom],
+  );
+  const pixelsPerMs = timelinePixelsPerSecond(zoom) / 1_000;
+  const waveformSilenceEdges = useMemo(
+    () => silenceEdges(silenceRegions),
+    [silenceRegions],
+  );
+
+  useEffect(() => {
+    const viewport = viewportRef.current;
+    if (!viewport) return;
+    const update = () => setViewportState({
+      scrollLeft: viewport.scrollLeft,
+      width: viewport.clientWidth,
+    });
+    update();
+    const observer = typeof ResizeObserver === "undefined"
+      ? null
+      : new ResizeObserver(update);
+    observer?.observe(viewport);
+    if (!observer) window.addEventListener("resize", update);
+    viewport.addEventListener("scroll", update, { passive: true });
+    return () => {
+      observer?.disconnect();
+      if (!observer) window.removeEventListener("resize", update);
+      viewport.removeEventListener("scroll", update);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!drag) return;
+    const handlePointerMove = (event: PointerEvent) => {
+      const preview = previewTimelineDrag({
+        cues,
+        cueId: drag.cueId,
+        mode: drag.mode,
+        deltaMs: (event.clientX - drag.originClientX) / pixelsPerMs,
+        durationMs,
+        zoom,
+        playheadMs: currentTimeMs,
+        silenceEdgesMs: waveformSilenceEdges,
+      });
+      if (preview) {
+        setDrag((current) => current && ({
+          ...current,
+          preview: preview.cue,
+          blocked: preview.blocked,
+          snapped: preview.snapped,
+        }));
+      }
+    };
+    const handlePointerUp = () => {
+      if (drag.mode === "move") {
+        onMoveCue(drag.cueId, drag.preview.startMs - drag.original.startMs);
+      } else {
+        onResizeCue(
+          drag.cueId,
+          drag.mode === "resize-start" ? "start" : "end",
+          drag.mode === "resize-start" ? drag.preview.startMs : drag.preview.endMs,
+        );
+      }
+      setDrag(null);
+    };
+    const handleKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setDrag(null);
+      }
+    };
+    window.addEventListener("pointermove", handlePointerMove);
+    window.addEventListener("pointerup", handlePointerUp, { once: true });
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("pointermove", handlePointerMove);
+      window.removeEventListener("pointerup", handlePointerUp);
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [cues, currentTimeMs, drag, durationMs, onMoveCue, onResizeCue, pixelsPerMs, waveformSilenceEdges, zoom]);
+
+  useEffect(() => {
+    contentRef.current?.style.setProperty(
+      "--cd-timeline-width",
+      `${effectiveDurationMs * pixelsPerMs}px`,
+    );
+  }, [effectiveDurationMs, pixelsPerMs]);
+
+  useEffect(() => {
+    playheadRef.current?.style.setProperty(
+      "--cd-playhead-left",
+      `${Math.max(0, Math.min(effectiveDurationMs, currentTimeMs)) * pixelsPerMs}px`,
+    );
+    const viewport = viewportRef.current;
+    if (!viewport || !isAutoScrollAllowed(Date.now(), lastManualScrollAt.current)) {
+      return;
+    }
+    const playheadX = currentTimeMs * pixelsPerMs;
+    const margin = Math.min(120, viewport.clientWidth * 0.2);
+    if (
+      playheadX < viewport.scrollLeft + margin ||
+      playheadX > viewport.scrollLeft + viewport.clientWidth - margin
+    ) {
+      viewport.scrollTo({
+        left: Math.max(0, playheadX - viewport.clientWidth / 2),
+        behavior: "auto",
+      });
+    }
+  }, [currentTimeMs, effectiveDurationMs, pixelsPerMs]);
+
+  const activeRovingId = selectedCueId ?? focusedCueId ?? cues[0]?.id ?? null;
+
+  function activate(cue: CaptionCue) {
+    setFocusedCueId(cue.id);
+    onSelectCue(cue.id);
+    onSeek(cue.startMs);
+  }
+
+  function navigate(index: number, direction: -1 | 1) {
+    const target = cues[index + direction];
+    if (!target) return;
+    activate(target);
+    requestAnimationFrame(() => {
+      viewportRef.current
+        ?.querySelector<HTMLElement>(`[data-cue-id="${CSS.escape(target.id)}"]`)
+        ?.focus();
+    });
+  }
+
+  function startDrag(cue: CaptionCue, mode: TimelineDragMode, event: ReactPointerEvent) {
+    if (durationMs <= 0) return;
+    event.preventDefault();
+    activate(cue);
+    setDrag({
+      cueId: cue.id,
+      mode,
+      originClientX: event.clientX,
+      original: cue,
+      preview: cue,
+      blocked: false,
+      snapped: false,
+    });
+  }
+
+  function seekFromPointer(clientX: number) {
+    const viewport = viewportRef.current;
+    if (!viewport || durationMs <= 0) return;
+    const bounds = viewport.getBoundingClientRect();
+    const timeMs = (clientX - bounds.left + viewport.scrollLeft) / pixelsPerMs;
+    onSeek(Math.max(0, Math.min(durationMs, timeMs)));
+  }
+
+  return (
+    <section className="cd-timeline-shell" aria-label="Caption timeline">
+      <div className="cd-timeline-toolbar">
+        <span className="cd-timeline-meta">
+          {cues.length} captions · {(durationMs / 1_000).toFixed(1)}s
+        </span>
+        <div className="cd-timeline-toolbar-actions">
+          <Button size="sm" variant="secondary" onClick={onUndo} disabled={!canUndo}>
+            Undo
+          </Button>
+          <Button size="sm" variant="secondary" onClick={onRedo} disabled={!canRedo}>
+            Redo
+          </Button>
+          <Button
+            size="sm"
+            variant="secondary"
+            aria-label="Zoom out timeline"
+            disabled={zoom <= TIMELINE_MIN_ZOOM}
+            onClick={() => onZoomChange(Math.max(TIMELINE_MIN_ZOOM, zoom / 1.25))}
+          >
+            −
+          </Button>
+          <output className="cd-timeline-zoom" aria-label="Timeline zoom">
+            {Math.round(zoom * 100)}%
+          </output>
+          <Button
+            size="sm"
+            variant="secondary"
+            aria-label="Zoom in timeline"
+            disabled={zoom >= TIMELINE_MAX_ZOOM}
+            onClick={() => onZoomChange(Math.min(TIMELINE_MAX_ZOOM, zoom * 1.25))}
+          >
+            +
+          </Button>
+          <Button size="sm" variant="secondary" onClick={onAdd} disabled={durationMs <= 0}>
+            Add
+          </Button>
+          {selectedCueId && (
+            <div className="cd-timeline-selection-actions" aria-label="Selected caption actions">
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => onNudgeCue(selectedCueId, -30)}
+              >
+                −30 ms
+              </Button>
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => onNudgeCue(selectedCueId, 30)}
+              >
+                +30 ms
+              </Button>
+              <Button size="sm" variant="secondary" onClick={() => onSplitCue(selectedCueId)}>
+                Split
+              </Button>
+              <Button size="sm" variant="secondary" onClick={() => onMergeCue(selectedCueId)}>
+                Merge next
+              </Button>
+              <Button size="sm" variant="secondary" onClick={() => onDuplicateCue(selectedCueId)}>
+                Duplicate
+              </Button>
+              <Button size="sm" variant="danger" onClick={onDelete}>
+                Delete
+              </Button>
+            </div>
+          )}
+          <Button size="sm" variant="secondary" onClick={() => setHelpOpen(true)}>
+            Shortcuts
+          </Button>
+        </div>
+      </div>
+      <div
+        ref={viewportRef}
+        className="cd-timeline-viewport"
+        tabIndex={0}
+        onWheel={() => { lastManualScrollAt.current = Date.now(); }}
+        onPointerDown={() => { lastManualScrollAt.current = Date.now(); }}
+        onKeyDown={() => { lastManualScrollAt.current = Date.now(); }}
+        data-manual-scroll-idle-ms={TIMELINE_AUTO_SCROLL_IDLE_MS}
+        data-waveform-status={waveformStatus}
+      >
+        <div ref={contentRef} className="cd-timeline-content">
+          <div className="cd-timeline-ruler" aria-hidden="true">
+            {ticks.map((tick) => (
+              <span
+                key={tick}
+                className="cd-timeline-tick"
+                ref={(element) => {
+                  element?.style.setProperty("--cd-tick-left", `${tick * pixelsPerMs}px`);
+                }}
+              >
+                {formatTimelineTime(tick)}
+              </span>
+            ))}
+          </div>
+          {waveformStatus === "loading" && (
+            <div className="cd-waveform-status" role="status">
+              Loading waveform… {Math.round(waveformProgress * 100)}%
+            </div>
+          )}
+          {waveformStatus === "error" && (
+            <div className="cd-waveform-status" role="status">
+              Waveform unavailable. Caption editing still works.
+            </div>
+          )}
+          {waveformStatus === "ready" && waveformPeaks && (
+            <WaveformCanvas
+              peaks={waveformPeaks}
+              silenceRegions={silenceRegions}
+              scrollLeftPx={viewportState.scrollLeft}
+              viewportWidthPx={viewportState.width}
+              pixelsPerMs={pixelsPerMs}
+            />
+          )}
+          <div className="cd-timeline-cue-lane">
+            {displayCues.map((cue, index) => (
+              <CueBlock
+                key={cue.id}
+                cue={cue}
+                index={index}
+                layout={layouts[index]}
+                selected={selectedCueId === cue.id}
+                tabIndex={activeRovingId === cue.id ? 0 : -1}
+                blocked={Boolean(drag?.cueId === cue.id && drag.blocked)}
+                snapped={Boolean(drag?.cueId === cue.id && drag.snapped)}
+                onActivate={() => activate(cue)}
+                onNavigate={(direction) => navigate(index, direction)}
+                onNudge={(deltaMs) => onNudgeCue(cue.id, deltaMs)}
+                onSplit={() => onSplitCue(cue.id)}
+                onMerge={() => onMergeCue(cue.id)}
+                onDuplicate={() => onDuplicateCue(cue.id)}
+                onDelete={onDelete}
+                onDragStart={(mode, event) => startDrag(cue, mode, event)}
+              />
+            ))}
+          </div>
+          <button
+            ref={playheadRef}
+            type="button"
+            className="cd-timeline-playhead"
+            aria-label={`Playhead at ${formatTimelineTime(currentTimeMs)}`}
+            disabled={durationMs <= 0}
+            onPointerDown={(event) => {
+              event.currentTarget.setPointerCapture(event.pointerId);
+              seekFromPointer(event.clientX);
+            }}
+            onPointerMove={(event) => {
+              if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+                seekFromPointer(event.clientX);
+              }
+            }}
+          >
+            <span className="cd-timeline-playhead-handle" aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+      <ModalDialog
+        isOpen={helpOpen}
+        onClose={() => setHelpOpen(false)}
+        title="Timeline keyboard shortcuts"
+      >
+        <dl className="cd-shortcuts-list">
+          <div><dt>Left / Right</dt><dd>Nudge 30 ms</dd></div>
+          <div><dt>Shift + Left / Right</dt><dd>Nudge 300 ms</dd></div>
+          <div><dt>Alt + Left / Right</dt><dd>Select adjacent caption</dd></div>
+          <div><dt>S</dt><dd>Split at playhead</dd></div>
+          <div><dt>M</dt><dd>Merge with next</dd></div>
+          <div><dt>D</dt><dd>Duplicate</dd></div>
+          <div><dt>Delete</dt><dd>Delete selected caption</dd></div>
+          <div><dt>Escape</dt><dd>Cancel drag</dd></div>
+        </dl>
+      </ModalDialog>
+    </section>
+  );
+}

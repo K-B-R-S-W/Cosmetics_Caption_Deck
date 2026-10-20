@@ -124,6 +124,9 @@ test("successful sign-in uses a safe return path and sign-out removes access", a
   await page.getByRole("button", { name: "Sign In" }).click();
   await expect(page).toHaveURL(/\/editor\?project=abc$/);
 
+  await page.goto("/login");
+  await expect(page).toHaveURL(/\/editor$/);
+
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/login$/);
   await page.goto("/editor");

@@ -67,6 +67,10 @@ supabase functions deploy cleanup-expired-media --no-verify-jwt
 
 ## 4. Vercel Preview Environment (`SPIKE_SECRET`)
 
+The Supabase project is hosted in `ap-south-1`. CaptionDeck functions are
+pinned to Vercel's matching Mumbai region, `bom1`, through `vercel.json` to
+avoid an unnecessary cross-region database and Storage hop.
+
 The Platform Spike executor route (`/api/transcribe/executor`) is strictly disabled in Production (`process.env.VERCEL_ENV === "production"`).
 
 In your Vercel Project Settings:
@@ -247,3 +251,215 @@ test user, checks sign-in, `/editor`, sign-out, loss of access, and rejection of
 public sign-up. Run it only against the intended development project after
 reviewing its configured environment variable names; plain `npm test` never
 runs it.
+
+---
+
+## 9. Step 6 reservation limits and rollout
+
+Before applying the Step 6 migration, run
+[`verification/step6_readonly.sql`](verification/step6_readonly.sql) in the
+Supabase SQL Editor. Its legacy-object rows must be reviewed first: it reports
+only counts and known byte totals and intentionally omits object paths. The
+migration initializes its capacity counter conservatively and does not delete
+Storage objects.
+
+The configured defaults in `public.transcription_reservation_config` are:
+
+- Project Storage allocation: `1000000000` bytes (1 GB Free-plan allocation,
+  assumed to be dedicated to CaptionDeck).
+- CaptionDeck application budget: `800000000` bytes (80% of the allocation).
+- Per-job audio ceiling and bucket file-size limit: `16777216` bytes (16 MiB).
+- Reservation request rate: 5 new keys per 60 seconds per user. A valid
+  same-key replay neither consumes nor is blocked by this limit.
+- Active upload slot: 8100 seconds (the two-hour signed-token lifetime plus a
+  15-minute margin).
+- Orphan temporary-audio retention: 82800 seconds (23 hours; hourly cleanup
+  means the nominal deletion window is at most about 24 hours).
+- Daily job and audio-byte limits: `NULL`, meaning unlimited. Daily reserved
+  and completed counters are still recorded.
+
+Only stale `reserved` or `uploading` work may be superseded by a new
+reservation for the same user. Supersession releases that job's daily quota
+once, retains its object path and application-capacity reservation, and queues
+it for Storage cleanup. Application capacity is released only after Storage
+deletion succeeds.
+
+Recommended rollout order:
+
+1. Run the read-only legacy-object query above and investigate every `REVIEW`.
+2. Apply `20261015064700_phase2_step6_atomic_reservation.sql`.
+3. Run the opt-in live suites against the development project.
+4. Deploy the application revision containing the protected reservation route.
+
+Applying the migration before deploying the route is backward compatible: the
+existing application does not call the new RPC, while the existing cleanup
+Edge Function uses unchanged RPC result shapes. Deploying the route first is
+also fail-closed (reservation requests receive a safe server error until the
+RPC exists), but migration-first avoids that temporary outage.
+
+### Changing limits later
+
+Use an administrative SQL session and update the singleton row. Omit fields
+that are not changing:
+
+```sql
+update public.transcription_reservation_config
+set storage_allocation_bytes = 1000000000,
+    storage_budget_bytes = 800000000,
+    rate_limit_count = 5,
+    rate_limit_window_seconds = 60,
+    daily_job_limit = null,
+    daily_audio_byte_limit = null,
+    active_upload_slot_seconds = 8100,
+    orphan_retention_seconds = 82800,
+    updated_at = clock_timestamp()
+where singleton;
+```
+
+Keep the reservation ceiling and bucket limit equal when changing either, and
+keep the value below 50 MB:
+
+```sql
+begin;
+
+update public.transcription_reservation_config
+set audio_byte_ceiling = 16777216,
+    updated_at = clock_timestamp()
+where singleton;
+
+update storage.buckets
+set file_size_limit = 16777216,
+    allowed_mime_types = array['audio/wav']
+where id = 'transcription-audio';
+
+commit;
+```
+
+To enable finite daily limits later, replace either `NULL` with a positive
+integer. Changing limits does not retroactively rewrite existing jobs or usage
+rows. Never reduce the application budget below
+`public.transcription_storage_capacity.reserved_bytes`; inspect that value
+first in an administrative session.
+
+The Step 6 database/Storage suite is destructive only to users, projects,
+jobs, and objects that it creates itself. It snapshots and restores the config
+and capacity rows. Run it only against the intended development project:
+
+```powershell
+$env:RUN_LIVE_DB_TESTS='1'
+npm test -- tests/reservation-live.test.ts tests/tenant-isolation.test.ts
+```
+
+---
+
+## 10. Step 7 executor quota ledger and result lifetime
+
+Step 7 adds a 7200-second retry window. The singleton setting is
+`public.transcription_reservation_config.retry_window_seconds`; change it only
+through reviewed administrative SQL. A first failed or timed-out attempt keeps
+its audio cleanup-pending but not due until the earlier of this window or the
+job's existing `expires_at`. A second attempt cannot be retried.
+
+Three timestamps make accounting release-once:
+
+- `usage_reservation_released_at` guards the one decrement of daily reserved
+  jobs and bytes.
+- `usage_completion_recorded_at` guards the one increment of daily completed
+  jobs and bytes.
+- `storage_budget_released_at` guards the one decrement of application Storage
+  capacity, and is set only after the Storage API confirms deletion.
+
+| Transition | `reserved_count` | `reserved_audio_bytes` | `completed_count` | `completed_audio_bytes` | Storage capacity |
+|---|---:|---:|---:|---:|---:|
+| Initial claim | unchanged | unchanged | unchanged | unchanged | unchanged |
+| Initial completion | -1 once | -expected bytes once | +1 once | +expected bytes once | unchanged |
+| Initial failure | -1 once | -expected bytes once | unchanged | unchanged | unchanged |
+| Initial lease timeout | -1 once | -expected bytes once | unchanged | unchanged | unchanged |
+| Retry claim | unchanged | unchanged | unchanged | unchanged | unchanged |
+| Retry completion | unchanged | unchanged | +1 once | +expected bytes once | unchanged |
+| Retry failure or timeout | unchanged | unchanged | unchanged | unchanged | unchanged |
+| Retry-window expiry | unchanged | unchanged | unchanged | unchanged | unchanged |
+| New reservation supersedes older failed/timed-out retry | unchanged for the older job; the new job reserves normally | unchanged for the older job; the new job reserves normally | unchanged | unchanged | older audio remains reserved until deletion |
+| Storage deletion confirmed | unchanged | unchanged | unchanged | unchanged | -job reservation once |
+
+Counters use `greatest(0, value - delta)` as defense in depth, but the release
+markers—not clamping—provide idempotency. Claim, retry, failure replay, lease
+recovery and cleanup callbacks cannot release the same reservation twice.
+
+Worked examples:
+
+- **fail -> retry -> complete:** reservation adds one reserved job and its
+  expected bytes; failure releases both once; retry changes no counter;
+  completion adds one completed job and its expected bytes; confirmed deletion
+  releases Storage capacity once.
+- **fail -> retry -> fail:** reservation adds reserved usage; first failure
+  releases it once; retry and second failure change no usage counters; confirmed
+  deletion releases Storage capacity once.
+- **timeout -> retry:** timeout releases reserved usage once and opens the retry
+  window; retry reserves nothing. A successful retry records completion once;
+  a failed retry leaves completed usage unchanged.
+
+A new reservation for the same user permanently ends retry eligibility on
+older first-attempt `failed`/`timed_out` jobs and makes their cleanup due
+immediately. Profile-row locking serializes this decision against a concurrent
+retry claim, and the retry RPC maps the losing case to `RETRY_NOT_AVAILABLE`
+rather than exposing a unique-index error.
+
+The validated provider result remains on `transcription_jobs.result_document`
+with its model/timing metadata after temporary audio is deleted. Step 9 will
+move the accepted result into the versioned project caption document; only
+after that successful, concurrency-checked move may the transient job result
+be cleared. Step 7 does not delete a validated result.
+
+Step 7 rollout remains migration-first. Run the read-only verification, review
+migration parity and dry-run output, apply the migration, then deploy the
+matching application. The pre-Step-7 cleanup Edge Function remains compatible
+because existing cleanup RPC signatures and result shapes are unchanged.
+
+### Producing the Step 7 owner evidence
+
+Use [`../Test/evidence/phase2_step7.md`](../Test/evidence/phase2_step7.md) as
+the owner-fillable record. Do not enter secrets, cookies, signed upload tokens,
+private object paths, response bodies, or Vault values.
+
+Run the pre-apply verification, migration comparison, dry run and migration
+push in this order. The first read-only result is a baseline; rerun it after
+the push and record the post-apply result in the evidence file:
+
+```powershell
+npx supabase db query --linked --file supabase/verification/step7_readonly.sql
+npx supabase migration list --linked
+npx supabase db push --linked --dry-run --skip-vault
+npx supabase db push --linked --skip-vault
+npx supabase db query --linked --file supabase/verification/step7_readonly.sql
+```
+
+Then run the database lifecycle suite with its one exact opt-in:
+
+```powershell
+$env:RUN_LIVE_DB_TESTS='1'
+npm run test:executor:live
+Remove-Item Env:RUN_LIVE_DB_TESTS
+```
+
+Deploy the final reviewed commit to Vercel Preview, confirm its SHA in Vercel,
+and set the local variable names required by the authenticated gate:
+`PREVIEW_URL`, `VERCEL_AUTOMATION_BYPASS_SECRET`,
+`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, and
+`SUPABASE_SERVICE_ROLE_KEY`. Never target a Production deployment. The gate
+requires both opt-ins to equal exactly `1`:
+
+```powershell
+$env:RUN_LIVE_DB_TESTS='1'
+$env:RUN_EXECUTOR_GATE='1'
+npm run test:executor:gate
+Remove-Item Env:RUN_EXECUTOR_GATE
+Remove-Item Env:RUN_LIVE_DB_TESTS
+```
+
+The gate creates and removes its own admin-created user and project, runs the
+five ignored local WAV fixtures sequentially through the authenticated
+reservation/upload/finalize flow, and prints its full report before asserting.
+Copy only the requested timings, model, regions, deployed SHA, and cleanup and
+capacity summaries into the evidence template. A plain `npm test` runs neither
+the live lifecycle suite nor this deployed executor gate.

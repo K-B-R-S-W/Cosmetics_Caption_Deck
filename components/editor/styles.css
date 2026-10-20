@@ -366,7 +366,8 @@
 .cd-select-file-btn:hover {
   background-color: var(--accent-hover);
 }
-.cd-hidden-file-input {
+.cd-hidden-file-input,
+.cd-srt-file-input {
   position: absolute;
   opacity: 0;
   width: 0;

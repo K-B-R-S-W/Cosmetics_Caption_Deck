@@ -35,6 +35,19 @@ export interface ExportResult {
   speedMultiplier: number;
 }
 
+export function assertSourceAudioPreserved(input: Readonly<{
+  audioTrackFound: boolean;
+  audioPacketsCopied: number;
+  audioWarning?: string;
+}>): void {
+  if (
+    input.audioTrackFound &&
+    (input.audioPacketsCopied === 0 || Boolean(input.audioWarning))
+  ) {
+    throw new Error("Source audio could not be preserved in the MP4 export.");
+  }
+}
+
 export interface ExportOptions {
   videoFile: File;
   captions: RenderCaption[];
@@ -153,6 +166,11 @@ export async function exportCaptionedMp4({
     if (audioTrackFound && audioPacketsCopied === 0 && !audioWarning) {
       audioWarning = "No audio packets could be copied from the source video track";
     }
+    assertSourceAudioPreserved({
+      audioTrackFound,
+      audioPacketsCopied,
+      audioWarning,
+    });
 
     const videoSink = new VideoSampleSink(videoTrack);
 
