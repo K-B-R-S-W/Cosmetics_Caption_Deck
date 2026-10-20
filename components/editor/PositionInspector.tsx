@@ -119,9 +119,6 @@ export function PositionInspector({ position, dispatch }: PositionInspectorProps
         />
         Snap near safe-zone boundaries
       </label>
-      <p className="cd-position-review-note">
-        1:1 and 16:9 safe zones are proposed and pending owner approval.
-      </p>
     </div>
   );
 }

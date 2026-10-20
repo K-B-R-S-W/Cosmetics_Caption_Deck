@@ -10,7 +10,7 @@ export type NormalizedRect = Readonly<{
 export type SafeZoneDefinition = Readonly<{
   ratio: OutputRatio;
   rect: NormalizedRect;
-  approval: "existing" | "proposed";
+  approval: "existing" | "approved";
   label: string;
 }>;
 
@@ -22,28 +22,28 @@ export const SAFE_ZONE_9_16: SafeZoneDefinition = {
   label: "TikTok / Shorts / Reels Safe Area",
 };
 
-// Proposed for owner review: symmetric title-safe inset for square output.
-export const PROPOSED_SAFE_ZONE_1_1: SafeZoneDefinition = {
+// Owner-approved 2026-10-20: symmetric title-safe inset for square output.
+export const SAFE_ZONE_1_1: SafeZoneDefinition = {
   ratio: "1:1",
   rect: { left: 0.08, top: 0.1, right: 0.92, bottom: 0.9 },
-  approval: "proposed",
-  label: "Proposed 1:1 Safe Area",
+  approval: "approved",
+  label: "1:1 Safe Area",
 };
 
-// Proposed for owner review: conventional title-safe inset for landscape output.
-export const PROPOSED_SAFE_ZONE_16_9: SafeZoneDefinition = {
+// Owner-approved 2026-10-20: title-safe inset for landscape output.
+export const SAFE_ZONE_16_9: SafeZoneDefinition = {
   ratio: "16:9",
   rect: { left: 0.05, top: 0.08, right: 0.95, bottom: 0.92 },
-  approval: "proposed",
-  label: "Proposed 16:9 Safe Area",
+  approval: "approved",
+  label: "16:9 Safe Area",
 };
 
 export const SAFE_ZONE_SNAP_THRESHOLD_NORMALIZED = 0.025;
 
 const SAFE_ZONES: Record<OutputRatio, SafeZoneDefinition> = {
   "9:16": SAFE_ZONE_9_16,
-  "1:1": PROPOSED_SAFE_ZONE_1_1,
-  "16:9": PROPOSED_SAFE_ZONE_16_9,
+  "1:1": SAFE_ZONE_1_1,
+  "16:9": SAFE_ZONE_16_9,
 };
 
 export function classifyOutputRatio(width: number, height: number): OutputRatio {

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  PROPOSED_SAFE_ZONE_1_1,
-  PROPOSED_SAFE_ZONE_16_9,
+  SAFE_ZONE_1_1,
+  SAFE_ZONE_16_9,
   SAFE_ZONE_9_16,
   classifyOutputRatio,
   getSafeZone,
@@ -29,13 +29,13 @@ describe("caption placement", () => {
     expect(classifyOutputRatio(width, height)).toBe(ratio);
   });
 
-  it("keeps the existing 9:16 safe zone and labels new ratios proposed", () => {
+  it("keeps the existing 9:16 safe zone and records the approved ratios", () => {
     expect(getSafeZone(1_080, 1_920)).toBe(SAFE_ZONE_9_16);
     expect(SAFE_ZONE_9_16.rect).toEqual({
       left: 0.04, top: 0.08, right: 0.86, bottom: 0.78,
     });
-    expect(PROPOSED_SAFE_ZONE_1_1.approval).toBe("proposed");
-    expect(PROPOSED_SAFE_ZONE_16_9.approval).toBe("proposed");
+    expect(SAFE_ZONE_1_1.approval).toBe("approved");
+    expect(SAFE_ZONE_16_9.approval).toBe("approved");
   });
 
   it.each([

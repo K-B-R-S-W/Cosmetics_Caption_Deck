@@ -48,9 +48,9 @@ describe("paintSafeZone", () => {
   });
 
   it.each([
-    [1_000, 1_000, [80, 100, 840, 800], "Proposed 1:1 Safe Area"],
-    [1_600, 900, [80, 72, 1_440, 756], "Proposed 16:9 Safe Area"],
-  ] as const)("draws the named %sx%s proposed safe zone", (
+    [1_000, 1_000, [80, 100, 840, 800], "1:1 Safe Area"],
+    [1_600, 900, [80, 72, 1_440, 756], "16:9 Safe Area"],
+  ] as const)("draws the named %sx%s approved safe zone", (
     width,
     height,
     rectangle,

@@ -82,8 +82,8 @@ Styles/Fonts and Global/Selected-cue scopes, and preview/export share cached,
 grapheme-safe mixed Sinhala/Latin canvas layout and painting.
 
 Automated model, reducer, font loading/failure, renderer, cache, inspector,
-keyboard and light/dark snapshot tests pass. The new style inspector snapshots
-remain PENDING (owner action) for visual approval.
+keyboard and light/dark snapshot tests pass. Owner approved the light and dark
+Styles inspector snapshots on 2026-10-20.
 
 Phase 3 piece 3.2 is implemented through commit `1cc882a`. Caption document v3
 migrates vertical-only v1/v2 placement into normalized X/Y with explicit clamp
@@ -92,9 +92,11 @@ including outline, shadow and background extents. The non-modal Position
 inspector provides presets, sliders, live percentages and toggles; the video
 preview supports two-axis drag, one commit per drag, and Escape cancellation.
 Automated tests cover all three output ratios, warnings, snapping, clamp policy,
-keyboard paths and Sinhala/English preview/export placement parity. Owner visual
-approval of the light/dark Position inspector snapshots and approval of the
-proposed 1:1 and 16:9 safe-zone rectangles are PENDING (owner action).
+keyboard paths and Sinhala/English preview/export placement parity. Owner
+approved the light and dark Position inspector snapshots on 2026-10-20. On the
+same date, the owner approved the 1:1 safe zone (`left 0.08`, `top 0.10`,
+`right 0.92`, `bottom 0.90`) and 16:9 safe zone (`left 0.05`, `top 0.08`,
+`right 0.95`, `bottom 0.92`) as proposed.
 
 FM/4u legacy fonts, highlights, transitions, templates, presets and migrations
 remain outside pieces 3.1 and 3.2.
