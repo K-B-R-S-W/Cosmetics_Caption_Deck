@@ -8,17 +8,20 @@ import {
   type DocumentValidationErrorCode,
   type ProjectDocument,
 } from "./document";
+import { regroupCues, type RegroupErrorCode, type RegroupMode } from "./regroup";
 
 export const CAPTION_HISTORY_LIMIT = 200;
 export const DEFAULT_NEW_CUE_DURATION_MS = 2_000;
 
 export type CaptionCommandNoticeCode =
   | DocumentValidationErrorCode
+  | RegroupErrorCode
   | "CUE_NOT_FOUND"
   | "NO_AVAILABLE_GAP"
   | "SPLIT_NOT_AVAILABLE"
   | "VIDEO_DURATION_REQUIRED"
-  | "INVALID_ZOOM";
+  | "INVALID_ZOOM"
+  | "REGROUP_UNCHANGED";
 
 export type CaptionCommandNotice = Readonly<{
   code: CaptionCommandNoticeCode;
@@ -73,6 +76,7 @@ export type CaptionCommand =
       newWordIdPrefix: string;
     }>
   | Readonly<{ type: "removeAllCues" }>
+  | Readonly<{ type: "regroupCues"; mode: RegroupMode }>
   | Readonly<{ type: "setStyle"; style: CaptionGlobalStyle }>
   | Readonly<{ type: "setPosition"; position: CaptionPosition }>
   | Readonly<{ type: "setSafeZone"; safeZone: boolean }>
@@ -150,6 +154,14 @@ function notice(
         ? "That caption is no longer available."
         : code === "INVALID_ZOOM"
           ? "The timeline zoom value is invalid."
+          : code === "NO_CAPTIONS"
+            ? "Add or transcribe captions before changing word grouping."
+            : code === "WORD_TEXT_MISMATCH"
+              ? "Word grouping could not be applied because the caption text is out of sync."
+              : code === "REGROUPING_IMPOSSIBLE"
+                ? "Word grouping could not create valid caption timing."
+                : code === "REGROUP_UNCHANGED"
+                  ? "The captions already use this word grouping."
           : "That edit was not applied because it would create invalid caption timing.";
   return { code, message };
 }
@@ -506,6 +518,14 @@ export function captionEditorReducer(
       return state.present.cues.length === 0
         ? { ...state, notice: null }
         : commit(state, { ...state.present, cues: [], selectedCueId: null });
+    case "regroupCues": {
+      const result = regroupCues(state.present, command.mode, {
+        videoDurationMs: state.videoDurationMs ?? undefined,
+      });
+      if (!result.ok) return reject(state, result.error);
+      if (!result.changed) return reject(state, "REGROUP_UNCHANGED");
+      return commit(state, result.document);
+    }
     case "setStyle":
       return commit(
         state,

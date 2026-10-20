@@ -445,4 +445,70 @@ describe("caption command history", () => {
     expect(rejected.present).toBe(initial.present);
     expect(rejected.notice?.code).toBe("NO_AVAILABLE_GAP");
   });
+
+  it("regroups captions as one validated undo step and restores exact IDs", () => {
+    const source = cue("sentence", 0, 1_800, "one two three four five six");
+    const initial = reduce(state([source]), {
+      type: "setVideoDuration",
+      durationMs: 2_000,
+    });
+    const regrouped = captionEditorReducer(initial, {
+      type: "regroupCues",
+      mode: 2,
+    });
+
+    expect(regrouped.present.cues.map((item) => item.text)).toEqual([
+      "one two",
+      "three four",
+      "five six",
+    ]);
+    expect(regrouped.past).toHaveLength(1);
+    const undone = captionEditorReducer(regrouped, { type: "undo" });
+    expect(undone.present.cues).toEqual(initial.present.cues);
+    expect(undone.present.cues[0].id).toBe("sentence");
+  });
+
+  it("keeps selection on the regrouped cue containing the prior first word", () => {
+    const first = cue("first", 0, 900, "one two three");
+    const second = cue("second", 900, 1_800, "four five six");
+    const initial = reduce(
+      state([first, second]),
+      { type: "setVideoDuration", durationMs: 2_000 },
+      { type: "selectCue", cueId: "second" },
+    );
+    const regrouped = captionEditorReducer(initial, {
+      type: "regroupCues",
+      mode: 2,
+    });
+    const selected = regrouped.present.cues.find(
+      (item) => item.id === regrouped.present.selectedCueId,
+    );
+    expect(selected?.words.some((word) => word.id === second.words[0].id)).toBe(true);
+  });
+
+  it("notices an unchanged regroup without adding history", () => {
+    const initial = reduce(state([cue("source", 0, 1_200, "one two three four")]), {
+      type: "setVideoDuration",
+      durationMs: 1_200,
+    });
+    const first = captionEditorReducer(initial, { type: "regroupCues", mode: 2 });
+    const repeated = captionEditorReducer(first, { type: "regroupCues", mode: 2 });
+    expect(repeated.present).toBe(first.present);
+    expect(repeated.past).toEqual(first.past);
+    expect(repeated.notice?.code).toBe("REGROUP_UNCHANGED");
+  });
+
+  it("rejects regrouping empty or inconsistent captions without changing the document", () => {
+    const empty = state([]);
+    const emptyResult = captionEditorReducer(empty, { type: "regroupCues", mode: "auto" });
+    expect(emptyResult.present).toBe(empty.present);
+    expect(emptyResult.notice?.code).toBe("NO_CAPTIONS");
+
+    const inconsistent = cue("broken", 0, 1_000, "one two");
+    inconsistent.words[1] = { ...inconsistent.words[1], text: "different" };
+    const brokenState = state([inconsistent]);
+    const brokenResult = captionEditorReducer(brokenState, { type: "regroupCues", mode: 2 });
+    expect(brokenResult.present).toBe(brokenState.present);
+    expect(brokenResult.notice?.code).toBe("WORD_TEXT_MISMATCH");
+  });
 });

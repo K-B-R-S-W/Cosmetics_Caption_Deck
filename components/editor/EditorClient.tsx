@@ -13,6 +13,7 @@ import { VideoStage } from "@/components/editor/VideoStage";
 import { Transport } from "@/components/editor/Transport";
 import { Timeline } from "@/components/editor/Timeline";
 import { SrtImportControl } from "@/components/editor/SrtImportControl";
+import { WordGroupingControl } from "@/components/editor/WordGroupingControl";
 import { InspectorPanel } from "@/components/ui/InspectorPanel";
 import { Tabs } from "@/components/ui/Tabs";
 import { Button } from "@/components/ui/Button";
@@ -61,6 +62,7 @@ import {
   getHistoryShortcut,
   toRenderCaptions,
   type CaptionCommand,
+  type RegroupMode,
 } from "@/lib/captions";
 
 type TranscriptionUiState = "idle" | "uploading" | "transcribing" | "done" | "failed";
@@ -124,6 +126,7 @@ export function EditorClient({ projectId }: { projectId?: string }) {
   const [retryJob, setRetryJob] = useState<string | null>(null);
   const [transcriptionErrorMessage, setTranscriptionErrorMessage] =
     useState(GENERIC_TRANSCRIPTION_ERROR_MESSAGE);
+  const [wordGrouping, setWordGrouping] = useState<RegroupMode | null>(null);
 
   const [fontStatus, setFontStatus] = useState<"loading" | "loaded" | "error">(
     "loading",
@@ -387,6 +390,13 @@ export function EditorClient({ projectId }: { projectId?: string }) {
       : null;
     if (selected) handleSeek(selected.startMs / 1_000);
   }, [captionState, handleSeek]);
+
+  const handleRegroup = useCallback((mode: RegroupMode) => {
+    const command = { type: "regroupCues", mode } as const;
+    const nextState = captionEditorReducer(captionState, command);
+    dispatchCaption(command);
+    if (nextState.present !== captionState.present) setWordGrouping(mode);
+  }, [captionState]);
 
   const seekAdjacentCue = useCallback((direction: -1 | 1) => {
     if (captionDocument.cues.length === 0) return;
@@ -876,6 +886,11 @@ export function EditorClient({ projectId }: { projectId?: string }) {
                         {captionState.notice.message}
                       </div>
                     )}
+                    <WordGroupingControl
+                      value={wordGrouping}
+                      disabled={captionDocument.cues.length === 0}
+                      onChange={handleRegroup}
+                    />
                     <div className="cd-caption-rows">
                       {captionDocument.cues.map((cue, i) => (
                         <div
