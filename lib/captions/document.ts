@@ -334,6 +334,12 @@ export function toRenderCaptions(
         yPosition: document.position.y,
         placement: document.position,
       },
+      words: cue.words.map((word) => ({
+        text: word.text,
+        start: word.startMs / 1_000,
+        end: word.endMs / 1_000,
+      })),
+      highlight: document.highlight,
     } : {}),
   }));
 }

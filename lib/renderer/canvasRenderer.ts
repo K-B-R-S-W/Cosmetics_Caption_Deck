@@ -3,6 +3,27 @@ export interface RenderCaption {
   e: number;
   t: string;
   style?: RenderStyle;
+  words?: RenderWord[];
+  highlight?: RenderHighlightSettings;
+}
+
+export interface RenderWord {
+  text: string;
+  start: number;
+  end: number;
+}
+
+export interface RenderHighlightSettings {
+  enabled: boolean;
+  activeWordTextColor: string;
+  activeWordBox: {
+    enabled: boolean;
+    fillColor: string;
+    textColor: string;
+    opacity: number;
+    paddingEm: number;
+    radiusEm: number;
+  };
 }
 
 export interface RenderStyle {
@@ -49,10 +70,25 @@ type PreparedRun = Readonly<{
   text: string;
   family: "Inter" | "Noto Sans Sinhala";
   width: number;
+  clusters: readonly Readonly<{ text: string; width: number }>[];
+}>;
+
+type PreparedWord = Readonly<{
+  text: string;
+  tokenIndex: number;
+  runs: readonly PreparedRun[];
+  width: number;
+  leadingSpaceWidth: number;
+}>;
+
+type PreparedLine = Readonly<{
+  runs: readonly PreparedRun[];
+  words: readonly PreparedWord[];
+  width: number;
 }>;
 
 export type PreparedCaptionLayout = Readonly<{
-  lines: readonly Readonly<{ runs: readonly PreparedRun[]; width: number }>[];
+  lines: readonly PreparedLine[];
   fontSizePx: number;
   lineHeightPx: number;
   maxWidthPx: number;
@@ -124,6 +160,27 @@ function measureRun(
     Math.max(0, pieces.length - 1) * fontSizePx * style.letterSpacingEm;
 }
 
+function prepareRun(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  family: PreparedRun["family"],
+  fontSizePx: number,
+  style: ReturnType<typeof resolved>,
+): PreparedRun {
+  ctx.font = fontString(style, family, fontSizePx);
+  const clusters = graphemes(text).map((cluster) => ({
+    text: cluster,
+    width: ctx.measureText(cluster).width,
+  }));
+  return {
+    text,
+    family,
+    clusters,
+    width: clusters.reduce((sum, cluster) => sum + cluster.width, 0) +
+      Math.max(0, clusters.length - 1) * fontSizePx * style.letterSpacingEm,
+  };
+}
+
 function prepareRuns(
   ctx: CanvasRenderingContext2D,
   text: string,
@@ -141,10 +198,13 @@ function prepareRuns(
     if (last?.family === family) last.text += cluster;
     else runs.push({ text: cluster, family });
   }
-  return runs.map((run) => ({
-    ...run,
-    width: measureRun(ctx, run.text, run.family, fontSizePx, style),
-  }));
+  return runs.map((run) => prepareRun(
+    ctx,
+    run.text,
+    run.family,
+    fontSizePx,
+    style,
+  ));
 }
 
 export function prepareCaptionLayout(
@@ -172,9 +232,32 @@ export function prepareCaptionLayout(
     } else current = candidate;
   }
   if (current) lineTexts.push(current);
+  let tokenIndex = 0;
   const lines = lineTexts.map((line) => {
     const runs = prepareRuns(ctx, line, fontSizePx, style);
-    return { runs, width: runs.reduce((sum, run) => sum + run.width, 0) };
+    const words = line.split(/\s+/u).filter(Boolean).map((word, index) => {
+      const wordRuns = prepareRuns(ctx, word, fontSizePx, style);
+      const previousFamily = index > 0
+        ? prepareRuns(ctx, line.split(/\s+/u)[index - 1], fontSizePx, style).at(-1)?.family
+        : undefined;
+      const spaceFamily = previousFamily ??
+        (style.fontFamily === "noto-sans-sinhala" ? "Noto Sans Sinhala" : "Inter");
+      const prepared = {
+        text: word,
+        tokenIndex: tokenIndex++,
+        runs: wordRuns,
+        width: wordRuns.reduce((sum, run) => sum + run.width, 0),
+        leadingSpaceWidth: index === 0
+          ? 0
+          : measureRun(ctx, " ", spaceFamily, fontSizePx, style),
+      };
+      return prepared;
+    });
+    return {
+      runs,
+      words,
+      width: runs.reduce((sum, run) => sum + run.width, 0),
+    };
   });
   const prepared = {
     lines,
@@ -184,6 +267,17 @@ export function prepareCaptionLayout(
   };
   layoutCache.set(key, prepared);
   return prepared;
+}
+
+export function selectActiveWordIndex(
+  words: readonly RenderWord[] | undefined,
+  currentTimeSec: number,
+): number | null {
+  if (!words) return null;
+  const index = words.findIndex((word) =>
+    currentTimeSec >= word.start && currentTimeSec < word.end
+  );
+  return index < 0 ? null : index;
 }
 
 export function wrapText(ctx: CanvasRenderingContext2D, text: string, maxW: number): string[] {
@@ -206,11 +300,10 @@ function drawRun(
 ) {
   ctx.font = fontString(style, run.family, fontSizePx);
   let cursor = x;
-  for (const cluster of graphemes(run.text)) {
-    const width = ctx.measureText(cluster).width;
-    if (style.outlineWidthEm > 0) ctx.strokeText(cluster, cursor, y);
-    ctx.fillText(cluster, cursor, y);
-    cursor += width + fontSizePx * style.letterSpacingEm;
+  for (const cluster of run.clusters) {
+    if (style.outlineWidthEm > 0) ctx.strokeText(cluster.text, cursor, y);
+    ctx.fillText(cluster.text, cursor, y);
+    cursor += cluster.width + fontSizePx * style.letterSpacingEm;
   }
 }
 
@@ -245,16 +338,25 @@ export function paintFrame(
 
   const style = resolved(styleInput);
   const layout = prepareCaptionLayout(ctx, activeCaption.t, canvasW, styleInput);
+  const activeWordIndex = activeCaption.highlight?.enabled
+    ? selectActiveWordIndex(activeCaption.words, currentTimeSec)
+    : null;
+  const highlightBox = activeCaption.highlight?.activeWordBox;
   const requestedY = styleInput.lay === "bar"
     ? canvasH - barHeight / 2
     : styleInput.lay === "above"
       ? barHeight / 2
       : (styleInput.placement?.y ?? styleInput.yPosition ?? 0.72) * canvasH;
   const widest = Math.max(0, ...layout.lines.map((line) => line.width));
-  const padX = style.background.mode !== "none"
+  const backgroundPadX = style.background.mode !== "none"
     ? layout.fontSizePx * style.background.paddingEm
     : 0;
-  const padY = style.background.mode !== "none" ? padX * 0.55 : 0;
+  const backgroundPadY = style.background.mode !== "none" ? backgroundPadX * 0.55 : 0;
+  const highlightPad = activeWordIndex !== null && highlightBox?.enabled
+    ? layout.fontSizePx * highlightBox.paddingEm
+    : 0;
+  const padX = Math.max(backgroundPadX, highlightPad);
+  const padY = Math.max(backgroundPadY, highlightPad);
   const placement = placeCaptionBox(canvasW, canvasH, {
     contentWidth: widest,
     contentHeight: layout.lines.length * layout.lineHeightPx,
@@ -291,14 +393,14 @@ export function paintFrame(
       : 0;
     if (radius > 0 && typeof ctx.roundRect === "function") {
       ctx.roundRect(
-        left - padX,
-        y0 - padY,
-        widest + padX * 2,
-        layout.lines.length * layout.lineHeightPx + padY * 2,
+        left - backgroundPadX,
+        y0 - backgroundPadY,
+        widest + backgroundPadX * 2,
+        layout.lines.length * layout.lineHeightPx + backgroundPadY * 2,
         radius,
       );
     } else {
-      ctx.rect(left - padX, y0 - padY, widest + padX * 2, layout.lines.length * layout.lineHeightPx + padY * 2);
+      ctx.rect(left - backgroundPadX, y0 - backgroundPadY, widest + backgroundPadX * 2, layout.lines.length * layout.lineHeightPx + backgroundPadY * 2);
     }
     ctx.fill();
     ctx.restore();
@@ -321,9 +423,38 @@ export function paintFrame(
         ? left + widest - line.width
         : left;
     const y = y0 + layout.lineHeightPx * index + layout.lineHeightPx / 2;
-    for (const run of line.runs) {
-      drawRun(ctx, run, x, y, layout.fontSizePx, style);
-      x += run.width;
+    for (const word of line.words) {
+      x += word.leadingSpaceWidth;
+      const active = word.tokenIndex === activeWordIndex;
+      if (active && highlightBox?.enabled) {
+        ctx.save();
+        ctx.shadowColor = "transparent";
+        ctx.shadowBlur = 0;
+        ctx.globalAlpha = highlightBox.opacity;
+        ctx.fillStyle = highlightBox.fillColor;
+        ctx.beginPath();
+        const boxX = x - highlightPad;
+        const boxY = y - layout.lineHeightPx / 2 - highlightPad;
+        const boxWidth = word.width + highlightPad * 2;
+        const boxHeight = layout.lineHeightPx + highlightPad * 2;
+        const radius = layout.fontSizePx * highlightBox.radiusEm;
+        if (radius > 0 && typeof ctx.roundRect === "function") {
+          ctx.roundRect(boxX, boxY, boxWidth, boxHeight, radius);
+        } else {
+          ctx.rect(boxX, boxY, boxWidth, boxHeight);
+        }
+        ctx.fill();
+        ctx.restore();
+      }
+      ctx.fillStyle = active
+        ? highlightBox?.enabled
+          ? highlightBox.textColor
+          : activeCaption.highlight?.activeWordTextColor ?? style.fillColor
+        : style.fillColor;
+      for (const run of word.runs) {
+        drawRun(ctx, run, x, y, layout.fontSizePx, style);
+        x += run.width;
+      }
     }
   });
   ctx.shadowBlur = 0;

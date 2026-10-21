@@ -93,16 +93,18 @@ describe("caption project document", () => {
     const cues = fromTranscriptionResult(source, sequentialIds());
 
     expect(toRenderCaptions(cues)).toEqual(source);
-    expect(toRenderCaptions(createProjectDocument({ cues }))).toEqual(
-      source.map((caption) => ({
-        ...caption,
-        style: {
-          ...DEFAULT_GLOBAL_STYLE,
-          yPosition: DEFAULT_CAPTION_POSITION.y,
-          placement: DEFAULT_CAPTION_POSITION,
-        },
-      })),
-    );
+    const rendered = toRenderCaptions(createProjectDocument({ cues }));
+    expect(rendered.map(({ s, e, t }) => ({ s, e, t }))).toEqual(source);
+    expect(rendered[0].style).toEqual({
+      ...DEFAULT_GLOBAL_STYLE,
+      yPosition: DEFAULT_CAPTION_POSITION.y,
+      placement: DEFAULT_CAPTION_POSITION,
+    });
+    expect(rendered[0].words).toEqual([
+      { text: "One", start: 0.3, end: 0.95 },
+      { text: "sentence", start: 0.95, end: 1.6 },
+    ]);
+    expect(rendered[0].highlight).toEqual(DEFAULT_HIGHLIGHT_SETTINGS);
   });
 
   it("assigns unique stable cue and word IDs", () => {
