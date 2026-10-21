@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   ensureFontsLoaded,
+  ensureRenderingFontsLoaded,
   loadCaptionFont,
   resetFontLoadCacheForTests,
 } from "./fontLoader";
@@ -13,11 +14,14 @@ let shouldFail = false;
 
 class FakeFontFace {
   status: FontFaceLoadStatus = "unloaded";
-  weight = "100 900";
+  weight: string;
   constructor(
     public family: string,
     public source: string,
-  ) {}
+    descriptors?: FontFaceDescriptors,
+  ) {
+    this.weight = descriptors?.weight ?? "normal";
+  }
   async load() {
     if (shouldFail) throw new Error("fixture failure");
     this.status = "loaded";
@@ -52,6 +56,18 @@ describe("bundled FontFace loading", () => {
   it("waits for both verified fonts", async () => {
     await expect(ensureFontsLoaded()).resolves.toHaveLength(2);
     expect(add).toHaveBeenCalledTimes(2);
+  });
+
+  it("loads FMAbhaya only when legacy rendering is selected", async () => {
+    await expect(ensureRenderingFontsLoaded("unicode")).resolves.toHaveLength(2);
+    expect(add).toHaveBeenCalledTimes(2);
+    const faces = await ensureRenderingFontsLoaded("fm-abhaya");
+    expect(faces).toHaveLength(3);
+    expect(add).toHaveBeenCalledTimes(3);
+    const legacyFace = add.mock.calls.map(([face]) => face as FakeFontFace)
+      .find((face) => face.family === "FMAbhaya");
+    expect(legacyFace?.source).toBe('url("/fonts/FM-Abhaya.ttf")');
+    expect(legacyFace?.weight).toBe("400");
   });
 
   it("surfaces a load failure and permits a later retry", async () => {

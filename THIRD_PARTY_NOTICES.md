@@ -14,3 +14,11 @@ License 1.1. Source: <https://github.com/notofonts/sinhala>.
 
 The complete license text for both fonts is distributed at
 `public/fonts/OFL.txt`.
+
+## FM Abhaya
+
+The canonical FMAbhaya binary at `public/fonts/FM-Abhaya.ttf` is bundled under
+the owner-stated team permission confirmed on 2026-10-03. The complete
+permission record and scope are retained at
+`Test/evidence/font-licensing/2026-10-03-team-permission.md`. A changed binary
+requires a new permission and coverage record.

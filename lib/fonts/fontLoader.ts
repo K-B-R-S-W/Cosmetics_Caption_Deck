@@ -29,7 +29,7 @@ export function loadCaptionFont(id: CaptionFontId): Promise<VerifiedFontFace> {
     }
     const face = new FontFace(entry.family, `url("${entry.assetPath}")`, {
       style: "normal",
-      weight: "100 900",
+      weight: entry.weights.length > 1 ? "100 900" : String(entry.weights[0]),
       display: "swap",
     });
     const loaded = await face.load();
@@ -50,7 +50,21 @@ export function loadCaptionFont(id: CaptionFontId): Promise<VerifiedFontFace> {
 
 export async function ensureFontsLoaded(): Promise<VerifiedFontFace[]> {
   if (typeof document === "undefined") return [];
-  const faces = await Promise.all(FONT_INVENTORY.map((font) => loadCaptionFont(font.id)));
+  const faces = await Promise.all(FONT_INVENTORY
+    .filter((font) => font.loadPolicy === "core")
+    .map((font) => loadCaptionFont(font.id)));
+  await document.fonts.ready;
+  return faces;
+}
+
+export async function ensureRenderingFontsLoaded(
+  sinhalaRendering: "unicode" | "fm-abhaya",
+): Promise<VerifiedFontFace[]> {
+  if (typeof document === "undefined") return [];
+  const ids: CaptionFontId[] = sinhalaRendering === "fm-abhaya"
+    ? ["inter", "noto-sans-sinhala", "fm-abhaya"]
+    : ["inter", "noto-sans-sinhala"];
+  const faces = await Promise.all(ids.map(loadCaptionFont));
   await document.fonts.ready;
   return faces;
 }
