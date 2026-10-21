@@ -80,7 +80,7 @@ checks as (
     case when p.oid is not null
       and pg_catalog.pg_get_userbyid(p.proowner) = 'postgres'
       and p.prosecdef
-      and pg_catalog.coalesce(p.proconfig, array[]::text[]) &&
+      and coalesce(p.proconfig, array[]::text[]) &&
         array['search_path=""', 'search_path=']
       and not pg_catalog.has_function_privilege('anon', p.oid, 'EXECUTE')
       and not pg_catalog.has_function_privilege('authenticated', p.oid, 'EXECUTE')
@@ -96,7 +96,7 @@ checks as (
     pg_catalog.jsonb_build_object(
       'owner', pg_catalog.pg_get_userbyid(p.proowner),
       'security_definer', p.prosecdef,
-      'settings', pg_catalog.coalesce(
+      'settings', coalesce(
         pg_catalog.array_to_string(p.proconfig, ','),
         'MISSING'
       )
@@ -108,10 +108,10 @@ checks as (
 
   select
     'current_owner_counts',
-    case when pg_catalog.coalesce(pg_catalog.max(owner_count), 0) <= 50
+    case when coalesce(pg_catalog.max(owner_count), 0) <= 50
       then 'PASS' else 'FAIL' end,
     pg_catalog.jsonb_build_object(
-      'maximum_per_owner', pg_catalog.coalesce(pg_catalog.max(owner_count), 0),
+      'maximum_per_owner', coalesce(pg_catalog.max(owner_count), 0),
       'owners_over_limit', pg_catalog.count(*) filter (where owner_count > 50)
     )::text
   from (
