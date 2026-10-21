@@ -1,17 +1,42 @@
 // @vitest-environment jsdom
 
 import "@testing-library/jest-dom/vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { createProjectDocument, fromTranscriptionResult } from "@/lib/captions";
+import {
+  createProjectDocument,
+  createProjectStylePreset,
+  fromTranscriptionResult,
+} from "@/lib/captions";
+import type { CaptionPresetDto } from "@/lib/captions/presetApi";
 import { StyleInspector } from "./StyleInspector";
 
+const presetClient = vi.hoisted(() => ({
+  listCaptionPresets: vi.fn(),
+  createCaptionPreset: vi.fn(),
+  duplicateCaptionPreset: vi.fn(),
+  renameCaptionPreset: vi.fn(),
+  deleteCaptionPreset: vi.fn(),
+}));
+
 vi.mock("@/lib/renderer/canvasRenderer", () => ({ paintFrame: vi.fn() }));
+vi.mock("@/lib/captions/presetClient", async () => {
+  const actual = await vi.importActual("@/lib/captions/presetClient");
+  return { ...actual, ...presetClient };
+});
 
 afterEach(() => document.body.replaceChildren());
 beforeEach(() => {
+  vi.clearAllMocks();
+  HTMLDialogElement.prototype.showModal = function showModal() {
+    this.setAttribute("open", "");
+  };
+  HTMLDialogElement.prototype.close = function close() {
+    this.removeAttribute("open");
+  };
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+  presetClient.listCaptionPresets.mockResolvedValue([]);
 });
 
 function documentWithSelection() {
@@ -19,20 +44,64 @@ function documentWithSelection() {
   return createProjectDocument({ cues, selectedCueId: cues[0].id });
 }
 
+function savedPreset(name = "Saved look"): CaptionPresetDto {
+  const result = createProjectStylePreset(name, createProjectDocument());
+  if (!result.ok) throw new Error(result.error.message);
+  return {
+    id: "11111111-1111-4111-8111-111111111111",
+    preset: result.preset,
+    notices: [],
+    createdAt: "2026-10-21T00:00:00Z",
+    updatedAt: "2026-10-21T00:00:00Z",
+  };
+}
+
 describe("StyleInspector", () => {
-  it("provides keyboard-operable Styles/Fonts and Global/Selected scope groups", () => {
+  it("offers Templates, Styles, Fonts, and Presets as one keyboard-operable group", () => {
     render(<StyleInspector document={documentWithSelection()} dispatch={vi.fn()} />);
-    expect(screen.getByRole("radiogroup", { name: "Caption style section" })).toBeVisible();
+    const group = screen.getByRole("radiogroup", { name: "Caption style section" });
+    expect(group).toBeVisible();
+    expect(screen.getAllByRole("radio").map((radio) => (radio as HTMLInputElement).value))
+      .toEqual(["templates", "styles", "fonts", "presets"]);
+  });
+
+  it("shows all immutable CaptionDeck templates with proposed colors and the live sample", () => {
+    render(<StyleInspector document={documentWithSelection()} dispatch={vi.fn()} />);
+    expect(screen.getAllByText("Proposed colors")).toHaveLength(6);
+    expect(screen.getByRole("button", { name: /Apply CaptionDeck Clean template/u }))
+      .toBeVisible();
+    expect(screen.getAllByLabelText(/preview:/u)[0].getAttribute("aria-label"))
+      .toContain("සිංහල Caption");
+    expect(screen.queryByText(/cursive|FM|4u/iu)).not.toBeInTheDocument();
+  });
+
+  it("applies a template as one command and clears overrides only when requested", () => {
+    const dispatch = vi.fn();
+    render(<StyleInspector document={documentWithSelection()} dispatch={dispatch} />);
+    fireEvent.click(screen.getByLabelText("Also clear per-cue overrides"));
+    fireEvent.click(screen.getByRole("button", { name: /Apply CaptionDeck Gold Block template/u }));
+    expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({
+      type: "applyStyleConfiguration",
+      clearPerCueOverrides: true,
+      configuration: expect.objectContaining({ grouping: 4 }),
+    }));
+  });
+
+  it("provides Global/Selected controls in Styles and Fonts", () => {
+    render(<StyleInspector document={documentWithSelection()} dispatch={vi.fn()} />);
+    fireEvent.click(screen.getByRole("radio", { name: "Styles" }));
     expect(screen.getByRole("radiogroup", { name: "Caption style scope" })).toBeVisible();
+    expect(screen.getByLabelText(/Maximum line width/u)).toBeVisible();
     fireEvent.click(screen.getByRole("radio", { name: "Fonts" }));
     expect(screen.getByLabelText("Font family")).toBeVisible();
-    expect(screen.getByText(/Italic unavailable/)).toBeVisible();
+    expect(screen.getByText(/Italic unavailable/u)).toBeVisible();
   });
 
   it("dispatches a selected-cue override and whole-cue reset", () => {
     const dispatch = vi.fn();
     const document = documentWithSelection();
     render(<StyleInspector document={document} dispatch={dispatch} />);
+    fireEvent.click(screen.getByRole("radio", { name: "Styles" }));
     fireEvent.click(screen.getByRole("radio", { name: "Selected cue" }));
     fireEvent.change(screen.getByLabelText(/Fill/u), { target: { value: "#123456" } });
     expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({
@@ -48,11 +117,87 @@ describe("StyleInspector", () => {
     });
   });
 
-  it.each(["light", "dark"])("renders the full control surface in %s theme", (theme) => {
+  it("shows loading, empty, error, and retry states for saved presets", async () => {
+    let rejectLoad: (reason?: unknown) => void = () => {};
+    presetClient.listCaptionPresets.mockReturnValue(new Promise((_resolve, reject) => {
+      rejectLoad = reject;
+    }));
+    render(<StyleInspector document={documentWithSelection()} dispatch={vi.fn()} />);
+    fireEvent.click(screen.getByRole("radio", { name: "Presets" }));
+    expect(screen.getByRole("status")).toHaveTextContent("Loading presets");
+    rejectLoad(new Error("private database message"));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Presets could not be loaded");
+
+    presetClient.listCaptionPresets.mockResolvedValue([]);
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("No saved presets yet.")).toBeVisible();
+  });
+
+  it("saves, applies, duplicates, renames, and confirms deletion", async () => {
+    const dispatch = vi.fn();
+    const existing = savedPreset();
+    const copy = { ...savedPreset("Saved look copy"), id: "22222222-2222-4222-8222-222222222222" };
+    const renamed = {
+      ...savedPreset("Renamed look"),
+      id: copy.id,
+    };
+    presetClient.listCaptionPresets.mockResolvedValue([existing]);
+    presetClient.createCaptionPreset.mockResolvedValue({
+      ...savedPreset("New look"),
+      id: "33333333-3333-4333-8333-333333333333",
+    });
+    presetClient.duplicateCaptionPreset.mockResolvedValue(copy);
+    presetClient.renameCaptionPreset.mockResolvedValue(renamed);
+    presetClient.deleteCaptionPreset.mockResolvedValue(undefined);
+    render(<StyleInspector document={documentWithSelection()} dispatch={dispatch} />);
+    fireEvent.click(screen.getByRole("radio", { name: "Presets" }));
+    expect(await screen.findByText("Saved look")).toBeVisible();
+
+    fireEvent.change(screen.getByLabelText("Preset name"), { target: { value: "New look" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save current" }));
+    await waitFor(() => expect(presetClient.createCaptionPreset).toHaveBeenCalled());
+
+    fireEvent.click(screen.getAllByRole("button", { name: "Apply" })[0]);
+    expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({
+      type: "applyStyleConfiguration",
+    }));
+    fireEvent.click(screen.getAllByRole("button", { name: "Duplicate" })[0]);
+    await screen.findByText("Saved look copy");
+
+    fireEvent.click(screen.getAllByRole("button", { name: "Rename" })[0]);
+    fireEvent.change(screen.getByLabelText("New name"), { target: { value: "Renamed look" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save name" }));
+    expect(await screen.findByText("Renamed look")).toBeVisible();
+
+    fireEvent.click(screen.getAllByRole("button", { name: "Delete" })[0]);
+    const dialog = screen.getByRole("dialog", { name: "Delete preset?" });
+    expect(dialog).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Delete preset" }));
+    await waitFor(() => expect(presetClient.deleteCaptionPreset).toHaveBeenCalled());
+  });
+
+  it("shows a visible fallback notice when applying an unavailable saved setting", async () => {
+    const fallback = {
+      ...savedPreset(),
+      notices: [{
+        code: "FONT_FALLBACK_APPLIED" as const,
+        message: "An unavailable font was replaced with bundled Inter; Sinhala runs use bundled Noto Sans Sinhala.",
+      }],
+    };
+    presetClient.listCaptionPresets.mockResolvedValue([fallback]);
+    render(<StyleInspector document={documentWithSelection()} dispatch={vi.fn()} />);
+    fireEvent.click(screen.getByRole("radio", { name: "Presets" }));
+    await screen.findByText("Fallback required when applied");
+    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
+    expect(screen.getByRole("status")).toHaveTextContent("bundled Inter");
+  });
+
+  it.each(["light", "dark"])("renders template and preset surfaces in %s theme", async (theme) => {
     document.documentElement.dataset.theme = theme;
+    presetClient.listCaptionPresets.mockResolvedValue([savedPreset()]);
     const { container } = render(<StyleInspector document={documentWithSelection()} dispatch={vi.fn()} />);
-    expect(container.querySelector(".cd-style-preview")).toBeInTheDocument();
-    expect(screen.getByLabelText(/Maximum line width/u)).toBeInTheDocument();
-    expect(screen.getByLabelText(/Background opacity/u)).toBeInTheDocument();
+    expect(container.querySelectorAll(".cd-template-card")).toHaveLength(6);
+    fireEvent.click(screen.getByRole("radio", { name: "Presets" }));
+    expect(await screen.findByText("Saved look")).toBeVisible();
   });
 });

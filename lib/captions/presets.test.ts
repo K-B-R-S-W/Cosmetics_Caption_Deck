@@ -121,10 +121,15 @@ describe("ProjectStylePreset", () => {
   });
 
   it("applies a template or preset as one exact undo step", () => {
+    const cues = fromTranscriptionResult(
+      [{ s: 0, e: 2, t: "one two three four" }],
+      () => "stable-template-cue",
+    );
     const original = createProjectDocument({
+      cues,
       globalStyle: { ...DEFAULT_GLOBAL_STYLE, fillColor: "#123456" },
     });
-    const configuration = configurationFromPreset(validPreset());
+    const configuration = { ...configurationFromPreset(validPreset()), grouping: 2 as const };
     const applied = captionEditorReducer(createCaptionEditorState(original), {
       type: "applyStyleConfiguration",
       configuration,
@@ -132,6 +137,7 @@ describe("ProjectStylePreset", () => {
     expect(applied.past).toHaveLength(1);
     expect(applied.present.globalStyle).toEqual(configuration.style);
     expect(applied.present.wordGrouping).toBe(configuration.grouping);
+    expect(applied.present.cues.map((cue) => cue.text)).toEqual(["one two", "three four"]);
 
     const undone = captionEditorReducer(applied, { type: "undo" });
     expect(undone.present).toEqual(original);

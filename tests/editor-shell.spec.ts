@@ -314,18 +314,29 @@ test("tabs use focus-follows-selection keyboard navigation", async ({
 });
 
 for (const theme of ["light", "dark"] as const) {
-  test(`caption style inspector visual ${theme}`, async ({ page }) => {
+  test(`caption style inspector sub-tabs visual ${theme}`, async ({ page }) => {
     await page.addInitScript((selectedTheme) => {
       localStorage.setItem("captiondeck-theme", selectedTheme);
     }, theme);
+    await page.route("**/api/caption-presets", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ presets: [] }),
+      });
+    });
     await page.goto(EDITOR_URL);
     await page.waitForSelector('.cd-editor-root[data-font-status="loaded"]');
     await page.getByRole("tab", { name: "Styles" }).click();
-    await page.getByText("Fonts", { exact: true }).click();
-    await expect(page.locator(".cd-inspector-panel")).toHaveScreenshot(
-      `caption-style-inspector-${theme}.png`,
-      { animations: "disabled", caret: "hide", maxDiffPixelRatio: 0.002 },
-    );
+    const sectionControl = page.getByRole("radiogroup", { name: "Caption style section" });
+    for (const section of ["Templates", "Styles", "Fonts", "Presets"] as const) {
+      if (section !== "Templates") await sectionControl.getByText(section, { exact: true }).click();
+      if (section === "Presets") await expect(page.getByText("No saved presets yet.")).toBeVisible();
+      await expect(page.locator(".cd-inspector-panel")).toHaveScreenshot(
+        `caption-${section.toLowerCase()}-inspector-${theme}.png`,
+        { animations: "disabled", caret: "hide", maxDiffPixelRatio: 0.002 },
+      );
+    }
   });
 }
 

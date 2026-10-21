@@ -778,19 +778,29 @@ export function captionEditorReducer(
           : item),
       });
     }
-    case "applyStyleConfiguration":
+    case "applyStyleConfiguration": {
       if (!isProjectStyleConfiguration(command.configuration)) {
         return reject(state, "STYLE_CONFIGURATION_INVALID");
       }
+      const configuredDocument = applyStyleConfiguration(
+        state.present,
+        command.configuration,
+        command.clearPerCueOverrides,
+      );
+      const groupedDocument = configuredDocument.cues.length > 0
+        ? regroupCues(configuredDocument, command.configuration.grouping, {
+          videoDurationMs: state.videoDurationMs ?? undefined,
+        })
+        : null;
+      if (groupedDocument && !groupedDocument.ok) {
+        return reject(state, groupedDocument.error);
+      }
       return commit(
         state,
-        applyStyleConfiguration(
-          state.present,
-          command.configuration,
-          command.clearPerCueOverrides,
-        ),
+        groupedDocument?.ok ? groupedDocument.document : configuredDocument,
         { validate: false },
       );
+    }
     case "setPosition":
       return commit(
         state,

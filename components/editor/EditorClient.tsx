@@ -122,7 +122,6 @@ export function EditorClient({ projectId }: { projectId?: string }) {
   const [retryJob, setRetryJob] = useState<string | null>(null);
   const [transcriptionErrorMessage, setTranscriptionErrorMessage] =
     useState(GENERIC_TRANSCRIPTION_ERROR_MESSAGE);
-  const [wordGrouping, setWordGrouping] = useState<RegroupMode | null>(null);
 
   const [fontStatus, setFontStatus] = useState<"loading" | "loaded" | "error">(
     "loading",
@@ -397,7 +396,6 @@ export function EditorClient({ projectId }: { projectId?: string }) {
     const command = { type: "regroupCues", mode } as const;
     const nextState = captionEditorReducer(captionState, command);
     dispatchCaption(command);
-    if (nextState.present !== captionState.present) setWordGrouping(mode);
   }, [captionState]);
 
   const seekAdjacentCue = useCallback((direction: -1 | 1) => {
@@ -949,7 +947,7 @@ export function EditorClient({ projectId }: { projectId?: string }) {
                   <DisplayInspector
                     document={captionDocument}
                     dispatch={dispatchCaption}
-                    wordGrouping={wordGrouping}
+                    wordGrouping={captionDocument.wordGrouping}
                     onWordGroupingChange={handleRegroup}
                   />
                 )}
