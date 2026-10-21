@@ -37,9 +37,11 @@ const DESIGN_ALIASES = new Map([
   ["bindu x", "Bindumathi"],
   ["bindumathi", "Bindumathi"],
   ["derana x", "Derana"],
+  ["deranax", "Derana"],
   ["gangani", "Ganganee"],
   ["gemun", "Gemunu"],
   ["malithi x", "Malithi"],
+  ["malith", "Malithi"],
   ["saman", "Samantha"],
 ]);
 

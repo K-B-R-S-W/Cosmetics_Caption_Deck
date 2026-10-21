@@ -7,6 +7,7 @@ import {
   computeCoverage,
   groupDuplicateHashes,
   parseCoverageRequirements,
+  proposeDesignFamily,
   readCmapCodePoints,
   readFontNames,
   serializeInventory,
@@ -135,6 +136,11 @@ describe("font inventory tooling", () => {
         { path: "two.ttf", sha256: "bbb" },
       ]),
     ).toEqual([{ sha256: "aaa", paths: ["alias.ttf", "one.ttf"] }]);
+  });
+
+  it("uses the proposed family grouping for known filename aliases", () => {
+    expect(proposeDesignFamily("FM-DeranaX.TTF")).toBe("Derana");
+    expect(proposeDesignFamily("4u-Malith.ttf")).toBe("Malithi");
   });
 
   it("computes every matrix category from the mapping source at FM key level", () => {
