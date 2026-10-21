@@ -190,7 +190,27 @@ QA-only, the plan exclusions are recorded with their observed hashes/coverage,
 and every other binary remains hidden pending QA. Cmap presence is explicitly
 not visual approval. No legacy font was copied to `public/`, exposed in the UI,
 or connected to conversion/rendering. Phase 3A overall remains **PARTIAL**:
-visual approval, the converter, renderer, typing/import flows and release gates
-belong to later pieces. The plan records team permission dated 2026-10-03, but
-the separate written confirmation artifact is not present at the documented
-retention path and remains release evidence to supply.
+visual approval, renderer integration, typing/import flows and release gates
+belong to later pieces. The complete owner-stated permission record dated
+2026-10-03 is retained at
+`Test/evidence/font-licensing/2026-10-03-team-permission.md` and covers both the
+FM fonts and the 4u fonts pack.
+
+Phase 3A piece 3A.2 (pure conversion core and offline glyph analysis) is
+**DONE** for its approved scope through commits `dc364e6` and `bed4ae4`.
+`lib/legacyFonts/mappingData.ts` is the single versioned mapping data source;
+`lib/legacyFonts/converter.ts` provides deterministic DOM-free `uni2fm` and
+`fm2uni` conversion with grapheme-indexed prepared runs and typed unmapped,
+missing-cmap-key and unsupported-sequence warnings. NFC normalization is
+conversion-only and never mutates caption input. `ඊ` and `ඕ` remain explicitly
+unresolved, and the approved pre-joined table remains empty. Characterization
+tests cover all 15 prototype samples, mapped-set round trips, mixed-script run
+boundaries, missing/unmapped keys, joiner behavior and canonical-equivalent
+graphemes.
+
+The offline `scripts/font-inventory/glyph-sheet.mjs` tool generated the
+hash-qualified canonical FMAbhaya sheet at
+`Test/evidence/glyph-sheets/FM-Abhaya-84ef1150b4bd.html`, covering 191 printable
+ASCII/Latin-1 cmap keys. It is analysis evidence only: no UI, renderer,
+document, typing, paste, import or export path imports the converter or glyph
+sheet, and no legacy font was added to `public/`.

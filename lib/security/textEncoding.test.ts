@@ -35,6 +35,16 @@ const MOJIBAKE_PREFIXES = [
   ["Unicode replacement character", "\ufffd"],
 ] as const;
 
+const ALLOWED_SEQUENCES_BY_FILE = new Map<string, ReadonlySet<string>>([
+  // These analysis artifacts intentionally enumerate every printable Latin-1
+  // cmap key, including the literal U+00C3 glyph that is otherwise suspicious.
+  [
+    "Test/evidence/glyph-sheets/FM-Abhaya-84ef1150b4bd.html",
+    new Set(["\u00c3"]),
+  ],
+  ["data/fonts/legacy-font-inventory.json", new Set(["\u00c3"])],
+]);
+
 function trackedTextFiles(): string[] {
   return execFileSync("git", ["ls-files", "-z"], { encoding: "utf8" })
     .split("\0")
@@ -54,7 +64,12 @@ describe("tracked text encoding", () => {
 
       const contents = bytes.toString("utf8");
       for (const [label, sequence] of MOJIBAKE_PREFIXES) {
-        if (contents.includes(sequence)) failures.push(`${file}: ${label}`);
+        if (
+          contents.includes(sequence) &&
+          !ALLOWED_SEQUENCES_BY_FILE.get(file)?.has(sequence)
+        ) {
+          failures.push(`${file}: ${label}`);
+        }
       }
     }
 

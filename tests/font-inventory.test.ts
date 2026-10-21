@@ -6,6 +6,8 @@ import {
   buildInventory,
   computeCoverage,
   groupDuplicateHashes,
+  LICENSE_CONFIRMATION_PATH,
+  LICENSE_RECORD,
   parseCoverageRequirements,
   proposeDesignFamily,
   readCmapCodePoints,
@@ -127,6 +129,11 @@ describe("font inventory tooling", () => {
     ]);
     expect(first.fonts[1].coverage.consonants).toMatchObject({ present: 2, required: 2 });
     expect(first.fonts[1].cmapPrintableKeys).toContain("ï");
+    expect(first.licensing).toEqual({
+      record: LICENSE_RECORD,
+      writtenConfirmationPath: LICENSE_CONFIRMATION_PATH,
+      writtenConfirmationPresent: false,
+    });
   });
 
   it("groups exact duplicate hashes without conflating aliases", () => {
