@@ -349,6 +349,12 @@ export async function buildInventory({ rootDirectory, fontsDirectory, mappingSou
       embeddedNames: readFontNames(buffer),
       proposedDesignFamily: proposeDesignFamily(filePath),
       encoding: guessEncoding(filePath),
+      cmapPrintableKeys: [...codePoints]
+        .filter((codePoint) =>
+          codePoint >= 0x20 && codePoint <= 0xff && !(codePoint >= 0x7f && codePoint <= 0x9f),
+        )
+        .sort((a, b) => a - b)
+        .map((codePoint) => String.fromCodePoint(codePoint)),
       coverage: computeCoverage(codePoints, requirements),
     });
   }

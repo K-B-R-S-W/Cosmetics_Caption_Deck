@@ -126,6 +126,7 @@ describe("font inventory tooling", () => {
       { family: "Tiny Alpha", style: "Regular" },
     ]);
     expect(first.fonts[1].coverage.consonants).toMatchObject({ present: 2, required: 2 });
+    expect(first.fonts[1].cmapPrintableKeys).toContain("ï");
   });
 
   it("groups exact duplicate hashes without conflating aliases", () => {
