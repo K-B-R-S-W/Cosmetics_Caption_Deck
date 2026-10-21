@@ -159,6 +159,12 @@ export type CaptionCommand =
       requestId?: string;
       source?: StyleConfigurationSource;
     }>
+  | Readonly<{
+      type: "applyCueStyleConfiguration";
+      cueId: string;
+      configuration: ProjectStyleConfiguration;
+      requestId?: string;
+    }>
   | Readonly<{ type: "setPosition"; position: CaptionPosition }>
   | Readonly<{ type: "setSafeZone"; safeZone: boolean }>
   | Readonly<{ type: "selectCue"; cueId: string | null }>
@@ -854,6 +860,39 @@ export function captionEditorReducer(
         groupedDocument?.ok ? groupedDocument.document : configuredDocument,
         { validate: false },
       ), true);
+    }
+    case "applyCueStyleConfiguration": {
+      const requestId = command.requestId;
+      const withOutcome = (
+        nextState: CaptionEditorState,
+        committed: boolean,
+      ): CaptionEditorState => requestId
+        ? {
+          ...nextState,
+          styleConfigurationOutcome: {
+            requestId,
+            committed,
+            notice: nextState.notice,
+          },
+        }
+        : nextState;
+      if (!isProjectStyleConfiguration(command.configuration)) {
+        return withOutcome(reject(state, "STYLE_CONFIGURATION_INVALID"), false);
+      }
+      if (!state.present.cues.some((cue) => cue.id === command.cueId)) {
+        return withOutcome(reject(state, "CUE_NOT_FOUND"), false);
+      }
+      const committedState = commit(state, {
+        ...state.present,
+        cues: state.present.cues.map((cue) => cue.id === command.cueId
+          ? {
+            ...cue,
+            styleOverride: structuredClone(command.configuration.style),
+            transitionOverride: structuredClone(command.configuration.transition),
+          }
+          : cue),
+      });
+      return withOutcome(committedState, committedState.present !== state.present);
     }
     case "setPosition":
       return commit(

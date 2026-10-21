@@ -236,6 +236,41 @@ describe("ProjectStylePreset", () => {
       },
     });
   });
+
+  it("applies only template style and transition to one selected cue as one undo step", () => {
+    let idSequence = 0;
+    const cues = fromTranscriptionResult(
+      [{ s: 0, e: 1, t: "one two" }, { s: 1, e: 2, t: "three four" }],
+      () => `selected-template-${idSequence += 1}`,
+    );
+    const original = createProjectDocument({
+      cues: [
+        { ...cues[0], styleOverride: { fillColor: "#123456" } },
+        { ...cues[1], transitionOverride: { effect: "fade", entranceDurationMs: 300, speed: 1 } },
+      ],
+      selectedCueId: cues[0].id,
+    });
+    const configuration = configurationFromTemplate(getBuiltinCaptionTemplate("gold-block"));
+    const applied = captionEditorReducer(createCaptionEditorState(original), {
+      type: "applyCueStyleConfiguration",
+      cueId: cues[0].id,
+      configuration,
+      requestId: "selected-template",
+    });
+
+    expect(applied.past).toEqual([original]);
+    expect(applied.present.globalStyle).toEqual(original.globalStyle);
+    expect(applied.present.highlight).toEqual(original.highlight);
+    expect(applied.present.position).toEqual(original.position);
+    expect(applied.present.wordGrouping).toEqual(original.wordGrouping);
+    expect(applied.present.transition).toEqual(original.transition);
+    expect(applied.present.cues[0]).toMatchObject({
+      styleOverride: configuration.style,
+      transitionOverride: configuration.transition,
+    });
+    expect(applied.present.cues[1]).toEqual(original.cues[1]);
+    expect(captionEditorReducer(applied, { type: "undo" }).present).toEqual(original);
+  });
 });
 
 describe("built-in CaptionDeck templates", () => {

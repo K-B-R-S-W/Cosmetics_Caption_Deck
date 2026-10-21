@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import "@testing-library/jest-dom/vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useReducer } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -30,6 +30,12 @@ function ReducerHarness({ document = documentWithSelection() }: { document?: Ret
     })}>Customize style</button>
     <button type="button" onClick={() => dispatch({ type: "undo" })}>Test undo</button>
     <button type="button" onClick={() => dispatch({ type: "redo" })}>Test redo</button>
+    <button type="button" onClick={() => state.present.selectedCueId && dispatch({
+      type: "setCueStyleProperty",
+      cueId: state.present.selectedCueId,
+      property: "fillColor",
+      value: "#abcdef",
+    })}>Customize selected style</button>
   </>;
 }
 
@@ -61,7 +67,11 @@ beforeEach(() => {
 });
 
 function documentWithSelection() {
-  const cues = fromTranscriptionResult([{ s: 0, e: 1, t: "සිංහල Caption" }], () => "stable");
+  let idSequence = 0;
+  const cues = fromTranscriptionResult(
+    [{ s: 0, e: 1, t: "සිංහල Caption" }],
+    () => `stable-${idSequence += 1}`,
+  );
   return createProjectDocument({ cues, selectedCueId: cues[0].id });
 }
 
@@ -82,7 +92,7 @@ describe("StyleInspector", () => {
     render(<StyleInspector document={documentWithSelection()} dispatch={vi.fn()} />);
     const group = screen.getByRole("radiogroup", { name: "Caption style section" });
     expect(group).toBeVisible();
-    expect(screen.getAllByRole("radio").map((radio) => (radio as HTMLInputElement).value))
+    expect(within(group).getAllByRole("radio").map((radio) => (radio as HTMLInputElement).value))
       .toEqual(["templates", "styles", "fonts", "presets"]);
   });
 
@@ -142,6 +152,53 @@ describe("StyleInspector", () => {
       "Template applied. Word grouping was not applied because the caption text is out of sync.",
     );
     expect(template).toHaveAttribute("aria-pressed", "true");
+    expect(template).toHaveTextContent("Applied, customized");
+  });
+
+  it("enables selected-caption apply only with a selection and dispatches one scoped command", () => {
+    const withoutSelection = createProjectDocument({
+      ...documentWithSelection(),
+      selectedCueId: null,
+    });
+    const { unmount } = render(<StyleInspector document={withoutSelection} dispatch={vi.fn()} />);
+    expect(screen.getByRole("radio", { name: "Selected caption" })).toBeDisabled();
+    unmount();
+
+    const dispatch = vi.fn();
+    const document = documentWithSelection();
+    render(<StyleInspector document={document} dispatch={dispatch} />);
+    const selectedScope = screen.getByRole("radio", { name: "Selected caption" });
+    expect(selectedScope).toBeEnabled();
+    selectedScope.focus();
+    expect(selectedScope).toHaveFocus();
+    fireEvent.click(selectedScope);
+    expect(selectedScope).toBeChecked();
+    expect(screen.getByText(/changes only this caption's style and transition/u)).toBeVisible();
+    expect(screen.queryByLabelText("Also clear per-cue overrides")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /Apply CaptionDeck Clean template/u }));
+    expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({
+      type: "applyCueStyleConfiguration",
+      cueId: document.cues[0].id,
+    }));
+  });
+
+  it("recomputes selected-caption Applied state across edits, undo, and redo", async () => {
+    render(<ReducerHarness />);
+    fireEvent.click(screen.getByRole("radio", { name: "Selected caption" }));
+    const template = screen.getByRole("button", { name: /Apply CaptionDeck Clean template/u });
+    fireEvent.click(template);
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Template applied as one undoable edit.",
+    );
+    expect(template).toHaveTextContent("Applied");
+    expect(template).not.toHaveTextContent("Applied, customized");
+
+    fireEvent.click(screen.getByRole("button", { name: "Customize selected style" }));
+    expect(template).toHaveTextContent("Applied, customized");
+    fireEvent.click(screen.getByRole("button", { name: "Test undo" }));
+    expect(template).toHaveTextContent("Applied");
+    fireEvent.click(screen.getByRole("button", { name: "Test redo" }));
     expect(template).toHaveTextContent("Applied, customized");
   });
 

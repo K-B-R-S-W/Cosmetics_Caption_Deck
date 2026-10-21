@@ -4,6 +4,7 @@ export interface SegmentOption<T extends string> {
   value: T;
   label: string;
   icon?: React.ReactNode;
+  disabled?: boolean;
 }
 
 export interface SegmentedControlProps<T extends string> {
@@ -49,7 +50,7 @@ export function SegmentedControl<T extends string>({
               name={name}
               value={opt.value}
               checked={isSelected}
-              disabled={disabled}
+              disabled={disabled || opt.disabled}
               onChange={() => onChange(opt.value)}
               className="cd-seg-input"
             />

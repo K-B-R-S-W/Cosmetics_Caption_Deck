@@ -37,6 +37,12 @@ import { paintFrame } from "@/lib/renderer/canvasRenderer";
 
 type Scope = "global" | "selected";
 type Section = "templates" | "styles" | "fonts" | "presets";
+type TemplateApplyScope = "all" | "selected";
+type AppliedTemplate = Readonly<{
+  id: string;
+  scope: TemplateApplyScope;
+  cueId?: string;
+}>;
 export type TemplatePreviewFrame = "bright" | "dark" | "skin-tone" | "product-shelf";
 
 function token(name: string, fallback: string): string {
@@ -146,6 +152,7 @@ export function StyleInspector({
 }>) {
   const [scope, setScope] = useState<Scope>("global");
   const [section, setSection] = useState<Section>("templates");
+  const [templateApplyScope, setTemplateApplyScope] = useState<TemplateApplyScope>("all");
   const [clearOverrides, setClearOverrides] = useState(false);
   const [presets, setPresets] = useState<readonly CaptionPresetDto[] | null>(null);
   const [presetState, setPresetState] = useState<"idle" | "loading" | "ready" | "error">("idle");
@@ -154,15 +161,20 @@ export function StyleInspector({
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState("");
   const [deleteTarget, setDeleteTarget] = useState<CaptionPresetDto | null>(null);
-  const [lastAppliedTemplateId, setLastAppliedTemplateId] = useState<string | null>(null);
+  const [lastAppliedTemplate, setLastAppliedTemplate] = useState<AppliedTemplate | null>(null);
   const interactionId = useRef<string | undefined>(undefined);
   const applicationSequence = useRef(0);
   const pendingApplications = useRef(new Map<string, {
     source: "template" | "preset";
     templateId?: string;
+    templateScope?: TemplateApplyScope;
+    cueId?: string;
     notices: readonly { message: string }[];
   }>());
   const selectedCue = document.cues.find((cue) => cue.id === document.selectedCueId);
+  const effectiveTemplateApplyScope = templateApplyScope === "selected" && !selectedCue
+    ? "all"
+    : templateApplyScope;
   const previewSample = document.cues.find(
     (cue) => /[\u0D80-\u0DFF]/u.test(cue.text) && /[A-Za-z]/u.test(cue.text),
   )?.text ?? selectedCue?.text ?? document.cues[0]?.text ?? CAPTION_TEMPLATE_SAMPLE;
@@ -187,7 +199,13 @@ export function StyleInspector({
     if (!pending) return;
     pendingApplications.current.delete(styleConfigurationOutcome.requestId);
     if (styleConfigurationOutcome.committed) {
-      setLastAppliedTemplateId(pending.source === "template" ? pending.templateId ?? null : null);
+      setLastAppliedTemplate(pending.source === "template" && pending.templateId
+        ? {
+          id: pending.templateId,
+          scope: pending.templateScope ?? "all",
+          cueId: pending.cueId,
+        }
+        : null);
     }
     const outcomeMessage = styleConfigurationOutcome.notice?.message ?? (
       styleConfigurationOutcome.committed
@@ -239,17 +257,32 @@ export function StyleInspector({
     source: "template" | "preset",
     notices: readonly { message: string }[] = [],
     templateId?: string,
+    templateScope: TemplateApplyScope = "all",
   ) => {
     applicationSequence.current += 1;
     const requestId = `style-application-${applicationSequence.current}`;
-    pendingApplications.current.set(requestId, { source, templateId, notices });
-    dispatch({
-      type: "applyStyleConfiguration",
-      configuration,
-      clearPerCueOverrides: clearOverrides,
-      requestId,
+    const cueId = templateScope === "selected" ? selectedCue?.id : undefined;
+    pendingApplications.current.set(requestId, {
       source,
+      templateId,
+      templateScope,
+      cueId,
+      notices,
     });
+    dispatch(templateScope === "selected" && cueId
+      ? {
+        type: "applyCueStyleConfiguration",
+        cueId,
+        configuration,
+        requestId,
+      }
+      : {
+        type: "applyStyleConfiguration",
+        configuration,
+        clearPerCueOverrides: clearOverrides,
+        requestId,
+        source,
+      });
   };
 
   const savePreset = async () => {
@@ -324,15 +357,19 @@ export function StyleInspector({
       {section === "templates" && (
         <TemplatesPane
           current={currentConfiguration}
+          selectedCue={selectedCue}
           sampleText={previewSample}
           clearOverrides={clearOverrides}
-          lastAppliedTemplateId={lastAppliedTemplateId}
+          applyScope={effectiveTemplateApplyScope}
+          lastAppliedTemplate={lastAppliedTemplate}
+          onApplyScopeChange={setTemplateApplyScope}
           onClearOverridesChange={setClearOverrides}
           onApply={(template) => applyConfiguration(
             configurationFromTemplate(template),
             "template",
             [],
             template.id,
+            effectiveTemplateApplyScope,
           )}
         />
       )}
@@ -425,16 +462,22 @@ function ClearOverrides({ checked, onChange }: Readonly<{
 
 function TemplatesPane({
   current,
+  selectedCue,
   sampleText,
   clearOverrides,
-  lastAppliedTemplateId,
+  applyScope,
+  lastAppliedTemplate,
+  onApplyScopeChange,
   onClearOverridesChange,
   onApply,
 }: Readonly<{
   current: ProjectStyleConfiguration;
+  selectedCue?: ProjectDocument["cues"][number];
   sampleText: string;
   clearOverrides: boolean;
-  lastAppliedTemplateId: string | null;
+  applyScope: TemplateApplyScope;
+  lastAppliedTemplate: AppliedTemplate | null;
+  onApplyScopeChange: (scope: TemplateApplyScope) => void;
   onClearOverridesChange: (checked: boolean) => void;
   onApply: (template: BuiltinCaptionTemplate) => void;
 }>) {
@@ -443,17 +486,40 @@ function TemplatesPane({
       <h3 id="caption-templates-heading" className="cd-panel-heading">CaptionDeck templates</h3>
       <p className="cd-panel-desc">Proposed footage colors. Applying a template is one undoable edit.</p>
     </div>
-    <ClearOverrides checked={clearOverrides} onChange={onClearOverridesChange} />
+    <SegmentedControl
+      options={[
+        { value: "all", label: "All captions" },
+        { value: "selected", label: "Selected caption", disabled: !selectedCue },
+      ]}
+      value={applyScope}
+      onChange={onApplyScopeChange}
+      name="template-apply-scope"
+      size="sm"
+      ariaLabel="Apply template to"
+    />
+    {applyScope === "selected"
+      ? <p className="cd-panel-desc">Selected-caption apply changes only this caption&apos;s style and transition.</p>
+      : <ClearOverrides checked={clearOverrides} onChange={onClearOverridesChange} />}
     <div className="cd-template-grid">
       {BUILTIN_CAPTION_TEMPLATES.map((template) => {
-        const matches = canonicalStructuralEqual(current, {
-          style: template.style,
-          highlight: template.highlight,
-          position: template.position,
-          grouping: template.grouping,
-          transition: template.transition,
-        });
-        const selected = lastAppliedTemplateId === template.id;
+        const matches = lastAppliedTemplate?.scope === "selected"
+          ? Boolean(selectedCue) && canonicalStructuralEqual(
+            {
+              style: selectedCue?.styleOverride,
+              transition: selectedCue?.transitionOverride,
+            },
+            { style: template.style, transition: template.transition },
+          )
+          : canonicalStructuralEqual(current, {
+            style: template.style,
+            highlight: template.highlight,
+            position: template.position,
+            grouping: template.grouping,
+            transition: template.transition,
+          });
+        const selected = lastAppliedTemplate?.id === template.id
+          && (lastAppliedTemplate.scope === "all"
+            || lastAppliedTemplate.cueId === selectedCue?.id);
         const appliedState = selected
           ? matches ? "Applied" : "Applied, customized"
           : null;
