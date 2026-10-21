@@ -225,3 +225,23 @@ decoding, the documented lossy invalid spelling `ඔ + ි`, unchanged standalon
 `T`/`s` behavior, and all previous characterization samples. Golden-frame
 comparison against Word references for the full set of ten sentences remains
 **PENDING (3A.4b)**.
+
+Phase 3A piece 3A.3 (FMAbhaya shared rendering) is **DONE for automated scope;
+owner visual review remains PENDING**. The exact canonical binary is bundled at
+`public/fonts/FM-Abhaya.ttf` and verified by
+`lib/fonts/fontInventory.test.ts`. `lib/fonts/fontLoader.ts` loads it from a
+local hash-keyed inventory entry only when selected. Document version 7 and
+preset version 2 add global/per-cue `sinhalaRendering`, with older versions
+migrating to Unicode and reducer edits covered by undo tests.
+
+`lib/legacyFonts/rendering.ts` converts Unicode to ephemeral prepared draw runs;
+FM key strings do not enter documents or history. The shared
+`lib/renderer/canvasRenderer.ts` measures FMAbhaya, Inter and Noto runs, keeps
+overlay sequences atomic, preserves Unicode word/grapheme wrapping and drives
+both preview and export. Missing mappings/keys use visible per-character Noto
+fallback, the Fonts tab reports load/warning state, and export confirmation
+names affected characters. Tests cover all 15 prototype samples, mixed text,
+cache invalidation, highlights/parity at three times, fallback, migration,
+undo, and a 300-cue render path. Refreshed light/dark Fonts inspector snapshots
+are **PENDING owner approval**. Phase 3A remains **PARTIAL** because the full
+Word-reference comparison (3A.4b) and later typing/import flows remain open.

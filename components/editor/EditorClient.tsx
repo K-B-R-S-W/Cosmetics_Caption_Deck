@@ -20,13 +20,18 @@ import {
   visibleCueHasApproximateTiming,
 } from "@/components/editor/DisplayInspector";
 import { TransitionInspector } from "@/components/editor/TransitionInspector";
+import { LegacyExportConfirmation } from "@/components/editor/LegacyExportConfirmation";
 import { InspectorPanel } from "@/components/ui/InspectorPanel";
 import { Tabs } from "@/components/ui/Tabs";
 import { Button } from "@/components/ui/Button";
 import { ModalDialog } from "@/components/ui/ModalDialog";
 import type { RenderStyle } from "@/lib/renderer/canvasRenderer";
 import { exportCaptionedMp4 } from "@/lib/export/mediabunnyExporter";
-import { ensureFontsLoaded } from "@/lib/fonts/fontLoader";
+import { ensureFontsLoaded, ensureRenderingFontsLoaded } from "@/lib/fonts/fontLoader";
+import {
+  prepareLegacyRenderRuns,
+  warningCharacters,
+} from "@/lib/legacyFonts/rendering";
 import {
   GENERIC_TRANSCRIPTION_ERROR_MESSAGE,
   getTranscriptionErrorMessage,
@@ -66,6 +71,7 @@ import {
   createSplitCueCommand,
   fromTranscriptionResult,
   getHistoryShortcut,
+  resolveCaptionStyle,
   toRenderCaptions,
   type CaptionCommand,
   type RegroupMode,
@@ -113,6 +119,7 @@ export function EditorClient({ projectId }: { projectId?: string }) {
   const [reducedMotionPreview, setReducedMotionPreview] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const [removeAllOpen, setRemoveAllOpen] = useState(false);
+  const [legacyExportConfirmOpen, setLegacyExportConfirmOpen] = useState(false);
   const [exportNotice, setExportNotice] = useState<{
     type: "success" | "warning" | "error";
     message: string;
@@ -126,21 +133,38 @@ export function EditorClient({ projectId }: { projectId?: string }) {
   const [fontStatus, setFontStatus] = useState<"loading" | "loaded" | "error">(
     "loading",
   );
+  const [legacyFontStatus, setLegacyFontStatus] = useState<
+    "idle" | "loading" | "loaded" | "error"
+  >("idle");
   const [captionState, dispatchCaption] = useReducer(
     captionEditorReducer,
     projectId ? createProjectDocument() : INITIAL_CAPTION_DOCUMENT,
     createCaptionEditorState,
   );
   const captionDocument = captionState.present;
+  const usesLegacyRendering = captionDocument.globalStyle.sinhalaRendering === "fm-abhaya" ||
+    captionDocument.cues.some((cue) =>
+      resolveCaptionStyle(captionDocument, cue).sinhalaRendering === "fm-abhaya"
+    );
+  const legacyWarningCharacters = useMemo(() => {
+    if (!usesLegacyRendering) return [];
+    return [...new Set(captionDocument.cues.flatMap((cue) => {
+      if (resolveCaptionStyle(captionDocument, cue).sinhalaRendering !== "fm-abhaya") return [];
+      const prepared = prepareLegacyRenderRuns(cue.text);
+      return warningCharacters(cue.text, prepared.warnings);
+    }))];
+  }, [captionDocument, usesLegacyRendering]);
+  const forceUnicodeRendering = legacyFontStatus === "error";
   const captions = useMemo(
-    () => toRenderCaptions(captionDocument),
-    [captionDocument],
+    () => toRenderCaptions(captionDocument, { forceUnicodeRendering }),
+    [captionDocument, forceUnicodeRendering],
   );
   const style = useMemo<RenderStyle>(() => ({
     ...captionDocument.globalStyle,
+    ...(forceUnicodeRendering ? { sinhalaRendering: "unicode" as const } : {}),
     yPosition: captionDocument.position.y,
     placement: captionDocument.position,
-  }), [captionDocument.globalStyle, captionDocument.position]);
+  }), [captionDocument.globalStyle, captionDocument.position, forceUnicodeRendering]);
   const showSafeZone = captionDocument.safeZone;
   const showApproximateTiming = mediaState === "ready" &&
     visibleCueHasApproximateTiming(
@@ -184,6 +208,24 @@ export function EditorClient({ projectId }: { projectId?: string }) {
         }
       });
   }, []);
+
+  useEffect(() => {
+    if (!usesLegacyRendering) return;
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (active) setLegacyFontStatus("loading");
+    });
+    void ensureRenderingFontsLoaded("fm-abhaya")
+      .then(() => {
+        if (active) setLegacyFontStatus("loaded");
+      })
+      .catch(() => {
+        if (active) setLegacyFontStatus("error");
+      });
+    return () => {
+      active = false;
+    };
+  }, [usesLegacyRendering]);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const videoUrlRef = useRef<string | null>(null);
@@ -454,7 +496,7 @@ export function EditorClient({ projectId }: { projectId?: string }) {
   const exportAbortRef = useRef<AbortController | null>(null);
   const [exportProgressText, setExportProgressText] = useState("");
 
-  const handleExport = async () => {
+  const performExport = async () => {
     if (!videoFile) return;
     const controller = new AbortController();
     exportAbortRef.current = controller;
@@ -509,6 +551,14 @@ export function EditorClient({ projectId }: { projectId?: string }) {
       setExportProgressText("");
       exportAbortRef.current = null;
     }
+  };
+
+  const handleExport = () => {
+    if (legacyWarningCharacters.length > 0) {
+      setLegacyExportConfirmOpen(true);
+      return;
+    }
+    void performExport();
   };
 
   const handleCancelExport = () => {
@@ -588,7 +638,7 @@ export function EditorClient({ projectId }: { projectId?: string }) {
   };
 
   const stageState =
-    fontStatus === "loading"
+    fontStatus === "loading" || legacyFontStatus === "loading"
       ? "fonts-loading"
       : fontStatus === "error"
         ? "fonts-error"
@@ -610,6 +660,7 @@ export function EditorClient({ projectId }: { projectId?: string }) {
           Boolean(videoFile) &&
           mediaState === "ready" &&
           fontStatus === "loaded"
+          && legacyFontStatus !== "loading"
         }
         exportProgressText={exportProgressText}
       />
@@ -629,6 +680,14 @@ export function EditorClient({ projectId }: { projectId?: string }) {
           >
             ✕
           </button>
+        </div>
+      )}
+
+      {legacyWarningCharacters.length > 0 && (
+        <div className="cd-export-notice cd-export-warning" role="status" aria-live="polite">
+          <span className="cd-notice-text">
+            FM Abhaya fallback: {legacyWarningCharacters.join(" ")} will use Unicode Noto Sans Sinhala.
+          </span>
         </div>
       )}
 
@@ -934,6 +993,8 @@ export function EditorClient({ projectId }: { projectId?: string }) {
                     document={captionDocument}
                     dispatch={dispatchCaption}
                     styleConfigurationOutcome={captionState.styleConfigurationOutcome}
+                    legacyFontStatus={legacyFontStatus}
+                    legacyWarningCharacters={legacyWarningCharacters}
                   />
                 )}
 
@@ -987,6 +1048,15 @@ export function EditorClient({ projectId }: { projectId?: string }) {
           </Button>
         </div>
       </ModalDialog>
+      <LegacyExportConfirmation
+        isOpen={legacyExportConfirmOpen}
+        characters={legacyWarningCharacters}
+        onCancel={() => setLegacyExportConfirmOpen(false)}
+        onConfirm={() => {
+          setLegacyExportConfirmOpen(false);
+          void performExport();
+        }}
+      />
     </div>
   );
 }

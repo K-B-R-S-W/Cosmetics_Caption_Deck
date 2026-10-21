@@ -96,6 +96,33 @@ describe("StyleInspector", () => {
       .toEqual(["templates", "styles", "fonts", "presets"]);
   });
 
+  it("selects FM Abhaya rendering and surfaces load and character fallback status", () => {
+    const dispatch = vi.fn();
+    const document = documentWithSelection();
+    document.globalStyle = { ...document.globalStyle, sinhalaRendering: "fm-abhaya" };
+    render(
+      <StyleInspector
+        document={document}
+        dispatch={dispatch}
+        legacyFontStatus="error"
+        legacyWarningCharacters={["ඖ"]}
+      />,
+    );
+    fireEvent.click(screen.getByRole("radio", { name: "Fonts" }));
+
+    expect(screen.getByLabelText("Sinhala rendering")).toHaveValue("fm-abhaya");
+    expect(screen.getByText(/could not load/u)).toBeVisible();
+    expect(screen.getByRole("alert")).toHaveTextContent("1 characters cannot be drawn");
+    fireEvent.change(screen.getByLabelText("Sinhala rendering"), {
+      target: { value: "unicode" },
+    });
+    expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({
+      type: "setGlobalStyleProperty",
+      property: "sinhalaRendering",
+      value: "unicode",
+    }));
+  });
+
   it("shows all immutable CaptionDeck templates with proposed colors and the live sample", () => {
     render(<StyleInspector document={documentWithSelection()} dispatch={vi.fn()} />);
     expect(screen.getAllByText("Proposed colors")).toHaveLength(6);

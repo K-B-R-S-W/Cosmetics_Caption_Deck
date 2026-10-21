@@ -109,6 +109,18 @@ describe("caption project document", () => {
     expect(rendered[0].transition).toEqual(DEFAULT_CAPTION_TRANSITION);
   });
 
+  it("can force a render-only Unicode fallback without changing the document", () => {
+    const document = createProjectDocument({
+      globalStyle: { ...DEFAULT_GLOBAL_STYLE, sinhalaRendering: "fm-abhaya" },
+      cues: [cue()],
+    });
+    const rendered = toRenderCaptions(document, { forceUnicodeRendering: true });
+
+    expect(rendered[0].style?.sinhalaRendering).toBe("unicode");
+    expect(document.globalStyle.sinhalaRendering).toBe("fm-abhaya");
+    expect(document.cues[0].text).toBe("hello world");
+  });
+
   it("assigns unique stable cue and word IDs", () => {
     const cues = fromTranscriptionResult(
       [{ s: 0, e: 1, t: "one two three" }],

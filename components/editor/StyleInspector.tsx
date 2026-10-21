@@ -145,10 +145,14 @@ export function StyleInspector({
   document,
   dispatch,
   styleConfigurationOutcome,
+  legacyFontStatus = "idle",
+  legacyWarningCharacters = [],
 }: Readonly<{
   document: ProjectDocument;
   dispatch: (command: CaptionCommand) => void;
   styleConfigurationOutcome?: StyleConfigurationOutcome | null;
+  legacyFontStatus?: "idle" | "loading" | "loaded" | "error";
+  legacyWarningCharacters?: readonly string[];
 }>) {
   const [scope, setScope] = useState<Scope>("global");
   const [section, setSection] = useState<Section>("templates");
@@ -387,10 +391,27 @@ export function StyleInspector({
           {!selectedCue && scope === "selected" && (
             <p className="cd-panel-desc" role="status">Select a caption to edit its override.</p>
           )}
-          <TemplatePreviewCanvas configuration={{ ...currentConfiguration, style }} label="Caption style preview" />
+          {style.sinhalaRendering === "fm-abhaya" && legacyFontStatus === "loading"
+            ? <p className="cd-panel-desc" role="status">Caption preview waits for FM Abhaya to load.</p>
+            : (
+              <TemplatePreviewCanvas
+                configuration={{
+                  ...currentConfiguration,
+                  style: legacyFontStatus === "error"
+                    ? { ...style, sinhalaRendering: "unicode" }
+                    : style,
+                }}
+                label="Caption style preview"
+              />
+            )}
 
           {section === "fonts" ? (
-            <FontsPane captionStyle={style} setProperty={setProperty} />
+            <FontsPane
+              captionStyle={style}
+              setProperty={setProperty}
+              legacyFontStatus={legacyFontStatus}
+              legacyWarningCharacters={legacyWarningCharacters}
+            />
           ) : (
             <StylesPane
               captionStyle={style}
@@ -601,15 +622,36 @@ function PresetsPane(props: Readonly<{
   </section>;
 }
 
-function FontsPane({ captionStyle, setProperty }: Readonly<{
+function FontsPane({
+  captionStyle,
+  setProperty,
+  legacyFontStatus,
+  legacyWarningCharacters,
+}: Readonly<{
   captionStyle: CaptionGlobalStyle;
   setProperty: <K extends keyof CaptionGlobalStyle>(property: K, value: CaptionGlobalStyle[K]) => void;
+  legacyFontStatus: "idle" | "loading" | "loaded" | "error";
+  legacyWarningCharacters: readonly string[];
 }>) {
   return <>
-    <label className="cd-control-group"><span className="cd-control-label">Font family</span><select className="cd-control-select" value={captionStyle.fontFamily} onChange={(event) => setProperty("fontFamily", event.target.value as CaptionGlobalStyle["fontFamily"])}>{FONT_INVENTORY.map((font) => <option key={font.id} value={font.id}>{font.name} · {font.encoding}</option>)}</select></label>
+    <label className="cd-control-group"><span className="cd-control-label">Sinhala rendering</span><select className="cd-control-select" value={captionStyle.sinhalaRendering} onChange={(event) => setProperty("sinhalaRendering", event.target.value as CaptionGlobalStyle["sinhalaRendering"])}><option value="unicode">Unicode Noto Sans Sinhala</option><option value="fm-abhaya">FM Abhaya</option></select></label>
+    <p className="cd-panel-desc">FM Abhaya is for matching legacy-font layouts. Caption text remains Unicode.</p>
+    {captionStyle.sinhalaRendering === "fm-abhaya" && (
+      <p className="cd-panel-desc" role="status" aria-live="polite">
+        {legacyFontStatus === "loading" && "Loading FM Abhaya…"}
+        {legacyFontStatus === "loaded" && "FM Abhaya loaded from the bundled verified file."}
+        {legacyFontStatus === "error" && "FM Abhaya could not load. This project is using Unicode Noto Sans Sinhala instead."}
+      </p>
+    )}
+    {legacyWarningCharacters.length > 0 && (
+      <p className="cd-preset-notice" role="alert">
+        {legacyWarningCharacters.length} characters cannot be drawn in FM Abhaya: {legacyWarningCharacters.join(" ")}. They use Unicode Noto Sans Sinhala.
+      </p>
+    )}
+    <label className="cd-control-group"><span className="cd-control-label">Font family</span><select className="cd-control-select" value={captionStyle.fontFamily} onChange={(event) => setProperty("fontFamily", event.target.value as CaptionGlobalStyle["fontFamily"])}>{FONT_INVENTORY.filter((font) => font.id !== "fm-abhaya").map((font) => <option key={font.id} value={font.id}>{font.name} · {font.encoding}</option>)}</select></label>
     <label className="cd-control-group"><span className="cd-control-label">Verified weight</span><select className="cd-control-select" value={captionStyle.fontWeight} onChange={(event) => setProperty("fontWeight", Number(event.target.value) as 400 | 700)}><option value="400">Regular 400</option><option value="700">Bold 700</option></select></label>
     <label className="cd-checkbox-label"><input type="checkbox" checked={false} disabled /><span>Italic unavailable in the bundled files</span></label>
-    <p className="cd-panel-desc">Bundled Unicode/Latin fonts only. Remote fonts are not supported.</p>
+    <p className="cd-panel-desc">All fonts are bundled locally. Remote fonts are not supported.</p>
   </>;
 }
 

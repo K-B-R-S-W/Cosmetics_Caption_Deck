@@ -365,6 +365,7 @@ export function fromTranscriptionResult(
 
 export function toRenderCaptions(
   documentOrCues: Pick<ProjectDocument, "cues"> | readonly CaptionCue[],
+  options: Readonly<{ forceUnicodeRendering?: boolean }> = {},
 ): RenderCaption[] {
   const cues = "cues" in documentOrCues
     ? documentOrCues.cues
@@ -377,6 +378,7 @@ export function toRenderCaptions(
     ...(document ? {
       style: {
         ...resolveCaptionStyle(document, cue),
+        ...(options.forceUnicodeRendering ? { sinhalaRendering: "unicode" as const } : {}),
         yPosition: document.position.y,
         placement: document.position,
       },

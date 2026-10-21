@@ -107,6 +107,8 @@ function pushRun(
     previous &&
     previous.script === run.script &&
     previous.encoding === run.encoding &&
+    previous.warnings.length === 0 &&
+    run.warnings.length === 0 &&
     previous.unicodeSpan.end === run.start
   ) {
     previous.drawingText += run.drawingText;
