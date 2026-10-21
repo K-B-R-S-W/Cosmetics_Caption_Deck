@@ -289,7 +289,7 @@ suite("Supabase Database Schema & Tenant Isolation", () => {
       .insert({
         owner_id: userAId,
         name: "A's Style Preset",
-        preset_document: { fontSize: 24 },
+        preset_document: { version: 1 },
       })
       .select()
       .single();
