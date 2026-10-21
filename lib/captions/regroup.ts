@@ -3,10 +3,11 @@ import {
   recalculateApproximateWords,
   type CaptionCue,
   type ProjectDocument,
+  type RegroupMode,
   type TimedWord,
 } from "./document";
 
-export type RegroupMode = "auto" | 2 | 3 | 4 | 5;
+export type { RegroupMode } from "./document";
 
 /** Timing and grouping thresholds from the Phase 2 caption-document contract. */
 export const REGROUPING_RULES = Object.freeze({
@@ -232,7 +233,7 @@ export function regroupCues(
   const selectedCueId = selectedFirstWordId
     ? cues.find((cue) => cue.words.some((word) => word.id === selectedFirstWordId))?.id ?? null
     : null;
-  const nextDocument = { ...document, cues, selectedCueId };
+  const nextDocument = { ...document, cues, selectedCueId, wordGrouping: mode };
   return {
     ok: true,
     document: nextDocument,

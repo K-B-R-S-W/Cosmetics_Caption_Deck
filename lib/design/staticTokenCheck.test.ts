@@ -85,6 +85,16 @@ describe("Static Token Check", () => {
         continue;
       }
 
+      if (relPath.endsWith(path.join("lib", "captions", "templates.ts"))) {
+        exemptionsApplied.push({
+          file: relPath,
+          reason:
+            "Proposed footage-caption template payloads: serialized export colors, not UI chrome",
+          count: 1,
+        });
+        continue;
+      }
+
       // Exempt canvasRenderer (bitmap drawing engine)
       if (file.includes("canvasRenderer.ts")) {
         exemptionsApplied.push({

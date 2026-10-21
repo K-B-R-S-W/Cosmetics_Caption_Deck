@@ -5,7 +5,7 @@ import {
   type CaptionTransition,
 } from "./transitions";
 
-export const PROJECT_DOCUMENT_VERSION = 5 as const;
+export const PROJECT_DOCUMENT_VERSION = 6 as const;
 export const MINIMUM_CUE_DURATION_MS = 300;
 
 export type { CaptionTransition } from "./transitions";
@@ -69,6 +69,8 @@ export type CaptionPosition = {
   snapToSafeZone: boolean;
 };
 
+export type RegroupMode = "auto" | 2 | 3 | 4 | 5;
+
 export type ActiveWordBoxStyle = Readonly<{
   enabled: boolean;
   fillColor: string;
@@ -115,12 +117,13 @@ export const DEFAULT_CAPTION_POSITION: CaptionPosition = {
 };
 
 export type ProjectDocument = {
-  version: 5;
+  version: 6;
   cues: CaptionCue[];
   globalStyle: CaptionGlobalStyle;
   position: CaptionPosition;
   highlight: CaptionHighlightSettings;
   transition: CaptionTransition;
+  wordGrouping: RegroupMode | null;
   safeZone: boolean;
   selectedCueId: string | null;
   timelineZoom: number;
@@ -159,7 +162,11 @@ export const DEFAULT_GLOBAL_STYLE: CaptionGlobalStyle = {
   maxLineWidth: 0.9,
 };
 
-export type LegacyProjectDocumentV4 = Omit<ProjectDocument, "version" | "transition"> & {
+export type LegacyProjectDocumentV5 = Omit<ProjectDocument, "version" | "wordGrouping"> & {
+  version: 5;
+};
+
+export type LegacyProjectDocumentV4 = Omit<LegacyProjectDocumentV5, "version" | "transition"> & {
   version: 4;
 };
 
@@ -179,26 +186,31 @@ export type LegacyProjectDocumentV1 = Omit<LegacyProjectDocumentV2, "version" | 
 
 export function migrateProjectDocument(
   input: ProjectDocument | LegacyProjectDocumentV3 | LegacyProjectDocumentV2 |
-    LegacyProjectDocumentV1 | LegacyProjectDocumentV4,
+    LegacyProjectDocumentV1 | LegacyProjectDocumentV4 | LegacyProjectDocumentV5,
 ): ProjectDocument {
   if (input.version === PROJECT_DOCUMENT_VERSION) return input;
   const globalStyle = input.version === 1
     ? migrateLegacyStyle(input.globalStyle)
     : input.globalStyle;
+  const highlight = "highlight" in input
+    ? input.highlight
+    : DEFAULT_HIGHLIGHT_SETTINGS;
+  const transition = "transition" in input
+    ? input.transition
+    : DEFAULT_CAPTION_TRANSITION;
   return {
     ...input,
     version: PROJECT_DOCUMENT_VERSION,
     globalStyle,
     position: { ...DEFAULT_CAPTION_POSITION, ...input.position },
     highlight: {
-      ...(input.version === 4 ? input.highlight : DEFAULT_HIGHLIGHT_SETTINGS),
+      ...highlight,
       activeWordBox: {
-        ...(input.version === 4
-          ? input.highlight.activeWordBox
-          : DEFAULT_HIGHLIGHT_SETTINGS.activeWordBox),
+        ...highlight.activeWordBox,
       },
     },
-    transition: { ...DEFAULT_CAPTION_TRANSITION },
+    transition: { ...transition },
+    wordGrouping: null,
   };
 }
 
@@ -254,6 +266,7 @@ export function createProjectDocument(
       activeWordBox: { ...DEFAULT_HIGHLIGHT_SETTINGS.activeWordBox },
     },
     transition: { ...DEFAULT_CAPTION_TRANSITION },
+    wordGrouping: null,
     safeZone: false,
     selectedCueId: null,
     timelineZoom: 1,

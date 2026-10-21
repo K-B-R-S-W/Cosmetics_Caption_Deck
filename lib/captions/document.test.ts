@@ -259,7 +259,7 @@ describe("caption project document", () => {
       },
     };
     const migrated = migrateProjectDocument(legacy);
-    expect(migrated.version).toBe(5);
+    expect(migrated.version).toBe(6);
     expect(migrated.cues).toEqual(legacy.cues);
     expect(migrated.globalStyle).toMatchObject({
       fontSize: 0.07,
@@ -295,7 +295,7 @@ describe("caption project document", () => {
     const versionThree = { ...withoutHighlight, version: 3 as const };
 
     const migrated = migrateProjectDocument(versionThree);
-    expect(migrated.version).toBe(5);
+    expect(migrated.version).toBe(6);
     expect(migrated.highlight).toEqual(DEFAULT_HIGHLIGHT_SETTINGS);
     expect(validateDocument(migrated, 3_000).valid).toBe(true);
   });
@@ -306,8 +306,19 @@ describe("caption project document", () => {
     const versionFour = { ...withoutTransition, version: 4 as const };
 
     const migrated = migrateProjectDocument(versionFour);
-    expect(migrated.version).toBe(5);
+    expect(migrated.version).toBe(6);
     expect(migrated.transition).toEqual(DEFAULT_CAPTION_TRANSITION);
+    expect(validateDocument(migrated, 3_000).valid).toBe(true);
+  });
+
+  it("migrates version 5 documents with no selected word grouping", () => {
+    const current = createProjectDocument({ cues: [cue()] });
+    const { wordGrouping: _wordGrouping, ...withoutGrouping } = current;
+    const versionFive = { ...withoutGrouping, version: 5 as const };
+
+    const migrated = migrateProjectDocument(versionFive);
+    expect(migrated.version).toBe(6);
+    expect(migrated.wordGrouping).toBeNull();
     expect(validateDocument(migrated, 3_000).valid).toBe(true);
   });
 

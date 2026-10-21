@@ -9,12 +9,18 @@ import {
   type CaptionPosition,
   type DocumentValidationErrorCode,
   type ProjectDocument,
+  type RegroupMode,
 } from "./document";
-import { regroupCues, type RegroupErrorCode, type RegroupMode } from "./regroup";
+import { regroupCues, type RegroupErrorCode } from "./regroup";
 import {
   DEFAULT_CAPTION_TRANSITION,
   type CaptionTransition,
 } from "./transitions";
+import {
+  applyStyleConfiguration,
+  isProjectStyleConfiguration,
+  type ProjectStyleConfiguration,
+} from "./presets";
 
 export const CAPTION_HISTORY_LIMIT = 200;
 export const DEFAULT_NEW_CUE_DURATION_MS = 2_000;
@@ -27,7 +33,8 @@ export type CaptionCommandNoticeCode =
   | "SPLIT_NOT_AVAILABLE"
   | "VIDEO_DURATION_REQUIRED"
   | "INVALID_ZOOM"
-  | "REGROUP_UNCHANGED";
+  | "REGROUP_UNCHANGED"
+  | "STYLE_CONFIGURATION_INVALID";
 
 export type CaptionCommandNotice = Readonly<{
   code: CaptionCommandNoticeCode;
@@ -137,6 +144,11 @@ export type CaptionCommand =
     }>
   | Readonly<{ type: "resetGlobalTransition" }>
   | Readonly<{ type: "resetCueTransition"; cueId: string }>
+  | Readonly<{
+      type: "applyStyleConfiguration";
+      configuration: ProjectStyleConfiguration;
+      clearPerCueOverrides?: boolean;
+    }>
   | Readonly<{ type: "setPosition"; position: CaptionPosition }>
   | Readonly<{ type: "setSafeZone"; safeZone: boolean }>
   | Readonly<{ type: "selectCue"; cueId: string | null }>
@@ -224,6 +236,8 @@ function notice(
                 ? "Word grouping could not create valid caption timing."
                 : code === "REGROUP_UNCHANGED"
                   ? "The captions already use this word grouping."
+                : code === "STYLE_CONFIGURATION_INVALID"
+                  ? "That template or preset contains invalid settings and was not applied."
           : "That edit was not applied because it would create invalid caption timing.";
   return { code, message };
 }
@@ -764,6 +778,19 @@ export function captionEditorReducer(
           : item),
       });
     }
+    case "applyStyleConfiguration":
+      if (!isProjectStyleConfiguration(command.configuration)) {
+        return reject(state, "STYLE_CONFIGURATION_INVALID");
+      }
+      return commit(
+        state,
+        applyStyleConfiguration(
+          state.present,
+          command.configuration,
+          command.clearPerCueOverrides,
+        ),
+        { validate: false },
+      );
     case "setPosition":
       return commit(
         state,

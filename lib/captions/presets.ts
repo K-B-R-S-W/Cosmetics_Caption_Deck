@@ -1,0 +1,385 @@
+import {
+  CAPTION_FONT_FAMILIES,
+  CAPTION_FONT_WEIGHTS,
+  DEFAULT_CAPTION_POSITION,
+  DEFAULT_GLOBAL_STYLE,
+  type CaptionGlobalStyle,
+  type CaptionHighlightSettings,
+  type CaptionPosition,
+  type ProjectDocument,
+  type RegroupMode,
+} from "./document";
+import {
+  CAPTION_TRANSITION_EFFECTS,
+  DEFAULT_CAPTION_TRANSITION,
+  isCaptionTransition,
+  type CaptionTransition,
+} from "./transitions";
+
+export const PROJECT_STYLE_PRESET_VERSION = 1 as const;
+export const PROJECT_STYLE_PRESET_NAME_MAX_LENGTH = 60;
+
+export type ProjectStyleConfiguration = Readonly<{
+  style: CaptionGlobalStyle;
+  highlight: CaptionHighlightSettings;
+  position: CaptionPosition;
+  grouping: RegroupMode;
+  transition: CaptionTransition;
+}>;
+
+export type ProjectStylePreset = ProjectStyleConfiguration & Readonly<{
+  version: 1;
+  name: string;
+}>;
+
+type LegacyProjectStylePresetV0 = Omit<ProjectStylePreset, "version" | "position"> &
+  Readonly<{
+    version: 0;
+    position: Pick<CaptionPosition, "x" | "y">;
+  }>;
+
+export type PresetValidationErrorCode =
+  | "PRESET_NOT_OBJECT"
+  | "PRESET_VERSION_REQUIRED"
+  | "PRESET_VERSION_UNSUPPORTED"
+  | "PRESET_NAME_INVALID"
+  | "PRESET_DOCUMENT_INVALID";
+
+export type PresetFallbackNoticeCode =
+  | "FONT_FALLBACK_APPLIED"
+  | "SETTING_FALLBACK_APPLIED";
+
+export type PresetFallbackNotice = Readonly<{
+  code: PresetFallbackNoticeCode;
+  message: string;
+}>;
+
+export type ParseProjectStylePresetResult =
+  | Readonly<{
+      ok: true;
+      preset: ProjectStylePreset;
+      notices: readonly PresetFallbackNotice[];
+    }>
+  | Readonly<{
+      ok: false;
+      error: Readonly<{
+        code: PresetValidationErrorCode;
+        message: string;
+      }>;
+    }>;
+
+const TOP_LEVEL_KEYS = [
+  "version",
+  "name",
+  "style",
+  "highlight",
+  "position",
+  "grouping",
+  "transition",
+] as const;
+const STYLE_KEYS = Object.keys(DEFAULT_GLOBAL_STYLE).sort();
+const BACKGROUND_KEYS = ["mode", "color", "opacity", "paddingEm", "radiusEm"];
+const HIGHLIGHT_KEYS = ["enabled", "activeWordTextColor", "activeWordBox"];
+const ACTIVE_WORD_BOX_KEYS = [
+  "enabled",
+  "fillColor",
+  "textColor",
+  "opacity",
+  "paddingEm",
+  "radiusEm",
+];
+const POSITION_KEYS_V1 = ["x", "y", "clampToFrame", "snapToSafeZone"];
+const POSITION_KEYS_V0 = ["x", "y"];
+const TRANSITION_KEYS = ["effect", "entranceDurationMs", "speed"];
+const COLOR_PATTERN = /^(?:#[0-9a-f]{6}|rgba?\(\s*\d+(?:\.\d+)?\s*,\s*\d+(?:\.\d+)?\s*,\s*\d+(?:\.\d+)?(?:\s*,\s*(?:0(?:\.\d+)?|1(?:\.0+)?))?\s*\))$/iu;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function hasExactKeys(value: Record<string, unknown>, expected: readonly string[]): boolean {
+  const actual = Object.keys(value).sort();
+  const sortedExpected = [...expected].sort();
+  return actual.length === sortedExpected.length &&
+    actual.every((key, index) => key === sortedExpected[index]);
+}
+
+function finiteBetween(value: unknown, minimum: number, maximum: number): value is number {
+  return typeof value === "number" && Number.isFinite(value) &&
+    value >= minimum && value <= maximum;
+}
+
+function isColor(value: unknown): value is string {
+  return typeof value === "string" && value.length <= 80 && COLOR_PATTERN.test(value);
+}
+
+function isGrouping(value: unknown): value is RegroupMode {
+  return value === "auto" || value === 2 || value === 3 || value === 4 || value === 5;
+}
+
+function invalid(
+  code: PresetValidationErrorCode,
+  message: string,
+): ParseProjectStylePresetResult {
+  return { ok: false, error: { code, message } };
+}
+
+function normalizeStyle(
+  input: unknown,
+  notices: PresetFallbackNotice[],
+): CaptionGlobalStyle | null {
+  if (!isRecord(input) || !hasExactKeys(input, STYLE_KEYS)) return null;
+  if (!isRecord(input.background) || !hasExactKeys(input.background, BACKGROUND_KEYS)) {
+    return null;
+  }
+
+  const style = structuredClone(input) as Record<string, unknown>;
+  const background = style.background as Record<string, unknown>;
+  if (
+    typeof style.fontFamily !== "string" ||
+    !CAPTION_FONT_FAMILIES.includes(style.fontFamily as never)
+  ) {
+    style.fontFamily = "inter";
+    notices.push({
+      code: "FONT_FALLBACK_APPLIED",
+      message: "An unavailable font was replaced with bundled Inter; Sinhala runs use bundled Noto Sans Sinhala.",
+    });
+  }
+  if (!CAPTION_FONT_WEIGHTS.includes(style.fontWeight as never)) {
+    style.fontWeight = 400;
+    style.bold = false;
+    notices.push({
+      code: "SETTING_FALLBACK_APPLIED",
+      message: "An unavailable font weight was replaced with verified Regular 400.",
+    });
+  }
+  if (style.italic !== false) {
+    style.italic = false;
+    notices.push({
+      code: "SETTING_FALLBACK_APPLIED",
+      message: "Italic was disabled because the bundled caption files do not include an italic face.",
+    });
+  }
+  if (!["none", "box", "pill"].includes(String(background.mode))) {
+    background.mode = "none";
+    notices.push({
+      code: "SETTING_FALLBACK_APPLIED",
+      message: "An unavailable caption background mode was replaced with no background.",
+    });
+  }
+  if (!["left", "center", "right"].includes(String(style.alignment))) {
+    style.alignment = "center";
+    notices.push({
+      code: "SETTING_FALLBACK_APPLIED",
+      message: "An unavailable alignment was replaced with centered text.",
+    });
+  }
+
+  if (
+    style.lay !== "over" ||
+    typeof style.bold !== "boolean" ||
+    typeof style.pill !== "boolean" ||
+    !finiteBetween(style.fs, 0.005, 1) ||
+    !finiteBetween(style.sw, 0, 2) ||
+    !finiteBetween(style.bar, 0, 1) ||
+    !finiteBetween(style.fontSize, 0.005, 1) ||
+    !finiteBetween(style.letterSpacingEm, -1, 1) ||
+    !finiteBetween(style.lineHeight, 0.5, 4) ||
+    !finiteBetween(style.outlineWidthEm, 0, 2) ||
+    !finiteBetween(style.shadowBlurEm, 0, 5) ||
+    !finiteBetween(style.shadowOffsetXEm, -5, 5) ||
+    !finiteBetween(style.shadowOffsetYEm, -5, 5) ||
+    !finiteBetween(style.maxLineWidth, 0.05, 1) ||
+    !finiteBetween(background.opacity, 0, 1) ||
+    !finiteBetween(background.paddingEm, 0, 5) ||
+    !finiteBetween(background.radiusEm, 0, 5) ||
+    !isColor(style.fc) ||
+    !isColor(style.sc) ||
+    !isColor(style.fillColor) ||
+    !isColor(style.outlineColor) ||
+    !isColor(style.shadowColor) ||
+    !isColor(background.color)
+  ) {
+    return null;
+  }
+  return style as unknown as CaptionGlobalStyle;
+}
+
+function normalizeHighlight(input: unknown): CaptionHighlightSettings | null {
+  if (!isRecord(input) || !hasExactKeys(input, HIGHLIGHT_KEYS) ||
+    !isRecord(input.activeWordBox) ||
+    !hasExactKeys(input.activeWordBox, ACTIVE_WORD_BOX_KEYS)) return null;
+  const box = input.activeWordBox;
+  if (
+    typeof input.enabled !== "boolean" ||
+    !isColor(input.activeWordTextColor) ||
+    typeof box.enabled !== "boolean" ||
+    !isColor(box.fillColor) ||
+    !isColor(box.textColor) ||
+    !finiteBetween(box.opacity, 0, 1) ||
+    !finiteBetween(box.paddingEm, 0, 5) ||
+    !finiteBetween(box.radiusEm, 0, 5)
+  ) return null;
+  return structuredClone(input) as CaptionHighlightSettings;
+}
+
+function normalizePosition(input: unknown, version: 0 | 1): CaptionPosition | null {
+  if (!isRecord(input) || !hasExactKeys(
+    input,
+    version === 0 ? POSITION_KEYS_V0 : POSITION_KEYS_V1,
+  )) return null;
+  if (!finiteBetween(input.x, 0, 1) || !finiteBetween(input.y, 0, 1)) return null;
+  if (version === 1 && (
+    typeof input.clampToFrame !== "boolean" ||
+    typeof input.snapToSafeZone !== "boolean"
+  )) return null;
+  return version === 0
+    ? { ...DEFAULT_CAPTION_POSITION, x: input.x, y: input.y }
+    : structuredClone(input) as CaptionPosition;
+}
+
+function normalizeTransition(
+  input: unknown,
+  notices: PresetFallbackNotice[],
+): CaptionTransition | null {
+  if (!isRecord(input) || !hasExactKeys(input, TRANSITION_KEYS)) return null;
+  const transition = structuredClone(input) as Record<string, unknown>;
+  if (!CAPTION_TRANSITION_EFFECTS.includes(transition.effect as never)) {
+    transition.effect = DEFAULT_CAPTION_TRANSITION.effect;
+    notices.push({
+      code: "SETTING_FALLBACK_APPLIED",
+      message: "An unavailable transition was replaced with None.",
+    });
+  }
+  const candidate: CaptionTransition = {
+    effect: transition.effect as CaptionTransition["effect"],
+    entranceDurationMs: transition.entranceDurationMs as number,
+    speed: transition.speed as number,
+  };
+  return isCaptionTransition(candidate) ? candidate : null;
+}
+
+export function parseProjectStylePreset(input: unknown): ParseProjectStylePresetResult {
+  if (!isRecord(input)) {
+    return invalid("PRESET_NOT_OBJECT", "The preset document must be a JSON object.");
+  }
+  if (typeof input.version !== "number" || !Number.isInteger(input.version)) {
+    return invalid("PRESET_VERSION_REQUIRED", "The preset document needs a numeric version.");
+  }
+  if (input.version !== 0 && input.version !== PROJECT_STYLE_PRESET_VERSION) {
+    return invalid(
+      "PRESET_VERSION_UNSUPPORTED",
+      input.version > PROJECT_STYLE_PRESET_VERSION
+        ? "This preset was created by a newer CaptionDeck version."
+        : "This preset version is not supported by CaptionDeck.",
+    );
+  }
+  if (!hasExactKeys(input, TOP_LEVEL_KEYS)) {
+    return invalid("PRESET_DOCUMENT_INVALID", "The preset document contains missing or unknown settings.");
+  }
+  if (typeof input.name !== "string") {
+    return invalid("PRESET_NAME_INVALID", "Enter a preset name between 1 and 60 characters.");
+  }
+  const name = input.name.trim();
+  if (name.length < 1 || name.length > PROJECT_STYLE_PRESET_NAME_MAX_LENGTH) {
+    return invalid("PRESET_NAME_INVALID", "Enter a preset name between 1 and 60 characters.");
+  }
+
+  const notices: PresetFallbackNotice[] = [];
+  const style = normalizeStyle(input.style, notices);
+  const highlight = normalizeHighlight(input.highlight);
+  const position = normalizePosition(input.position, input.version);
+  const transition = normalizeTransition(input.transition, notices);
+  let grouping = input.grouping;
+  if (!isGrouping(grouping)) {
+    grouping = "auto";
+    notices.push({
+      code: "SETTING_FALLBACK_APPLIED",
+      message: "An unavailable word grouping was replaced with Auto.",
+    });
+  }
+  if (!style || !highlight || !position || !transition) {
+    return invalid("PRESET_DOCUMENT_INVALID", "The preset document contains invalid settings.");
+  }
+
+  return {
+    ok: true,
+    preset: {
+      version: PROJECT_STYLE_PRESET_VERSION,
+      name,
+      style,
+      highlight,
+      position,
+      grouping: grouping as RegroupMode,
+      transition,
+    },
+    notices,
+  };
+}
+
+export function createProjectStylePreset(
+  name: string,
+  document: ProjectDocument,
+): ParseProjectStylePresetResult {
+  return parseProjectStylePreset({
+    version: PROJECT_STYLE_PRESET_VERSION,
+    name,
+    style: structuredClone(document.globalStyle),
+    highlight: structuredClone(document.highlight),
+    position: structuredClone(document.position),
+    grouping: document.wordGrouping ?? "auto",
+    transition: structuredClone(document.transition),
+  });
+}
+
+export function isProjectStyleConfiguration(
+  input: unknown,
+): input is ProjectStyleConfiguration {
+  if (!isRecord(input)) return false;
+  const parsed = parseProjectStylePreset({
+    version: PROJECT_STYLE_PRESET_VERSION,
+    name: "Validation",
+    ...input,
+  });
+  return parsed.ok && parsed.notices.length === 0;
+}
+
+export function applyStyleConfiguration(
+  document: ProjectDocument,
+  configuration: ProjectStyleConfiguration,
+  clearPerCueOverrides = false,
+): ProjectDocument {
+  return {
+    ...document,
+    globalStyle: structuredClone(configuration.style),
+    highlight: structuredClone(configuration.highlight),
+    position: structuredClone(configuration.position),
+    wordGrouping: configuration.grouping,
+    transition: structuredClone(configuration.transition),
+    cues: clearPerCueOverrides
+      ? document.cues.map((cue) => {
+          const {
+            styleOverrideId: _styleOverrideId,
+            styleOverride: _styleOverride,
+            transitionOverride: _transitionOverride,
+            ...withoutOverrides
+          } = cue;
+          return withoutOverrides;
+        })
+      : document.cues,
+  };
+}
+
+export function configurationFromPreset(
+  preset: ProjectStylePreset,
+): ProjectStyleConfiguration {
+  return {
+    style: structuredClone(preset.style),
+    highlight: structuredClone(preset.highlight),
+    position: structuredClone(preset.position),
+    grouping: preset.grouping,
+    transition: structuredClone(preset.transition),
+  };
+}
+
+export type { LegacyProjectStylePresetV0 };
