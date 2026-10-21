@@ -11,6 +11,10 @@ import {
   type ProjectDocument,
 } from "./document";
 import { regroupCues, type RegroupErrorCode, type RegroupMode } from "./regroup";
+import {
+  DEFAULT_CAPTION_TRANSITION,
+  type CaptionTransition,
+} from "./transitions";
 
 export const CAPTION_HISTORY_LIMIT = 200;
 export const DEFAULT_NEW_CUE_DURATION_MS = 2_000;
@@ -41,6 +45,11 @@ type StyleEditMarker = Readonly<{
   interactionId: string;
 }>;
 type HighlightEditMarker = Readonly<{ interactionId: string }>;
+type TransitionEditMarker = Readonly<{
+  scope: "global" | "cue";
+  cueId?: string;
+  interactionId: string;
+}>;
 
 export type CaptionEditorState = Readonly<{
   past: readonly ProjectDocument[];
@@ -51,6 +60,7 @@ export type CaptionEditorState = Readonly<{
   lastTextEdit: TextEditMarker | null;
   lastStyleEdit: StyleEditMarker | null;
   lastHighlightEdit: HighlightEditMarker | null;
+  lastTransitionEdit: TransitionEditMarker | null;
 }>;
 
 export type CaptionCommand =
@@ -114,6 +124,19 @@ export type CaptionCommand =
       interactionId?: string;
     }>
   | Readonly<{ type: "resetHighlight" }>
+  | Readonly<{
+      type: "setGlobalTransition";
+      transition: CaptionTransition;
+      interactionId?: string;
+    }>
+  | Readonly<{
+      type: "setCueTransition";
+      cueId: string;
+      transition: CaptionTransition;
+      interactionId?: string;
+    }>
+  | Readonly<{ type: "resetGlobalTransition" }>
+  | Readonly<{ type: "resetCueTransition"; cueId: string }>
   | Readonly<{ type: "setPosition"; position: CaptionPosition }>
   | Readonly<{ type: "setSafeZone"; safeZone: boolean }>
   | Readonly<{ type: "selectCue"; cueId: string | null }>
@@ -176,6 +199,7 @@ export function createCaptionEditorState(
     lastTextEdit: null,
     lastStyleEdit: null,
     lastHighlightEdit: null,
+    lastTransitionEdit: null,
   };
 }
 
@@ -241,6 +265,7 @@ function commit(
     textEdit?: TextEditMarker;
     styleEdit?: StyleEditMarker;
     highlightEdit?: HighlightEditMarker;
+    transitionEdit?: TransitionEditMarker;
     coalesce?: boolean;
     validate?: boolean;
   }> = {},
@@ -261,6 +286,7 @@ function commit(
     lastTextEdit: options.textEdit ?? null,
     lastStyleEdit: options.styleEdit ?? null,
     lastHighlightEdit: options.highlightEdit ?? null,
+    lastTransitionEdit: options.transitionEdit ?? null,
   };
 }
 
@@ -682,6 +708,62 @@ export function captionEditorReducer(
           activeWordBox: { ...DEFAULT_HIGHLIGHT_SETTINGS.activeWordBox },
         },
       });
+    case "setGlobalTransition": {
+      const transitionEdit = command.interactionId
+        ? {
+          scope: "global" as const,
+          interactionId: command.interactionId,
+        }
+        : undefined;
+      const coalesce = Boolean(
+        transitionEdit && state.lastTransitionEdit &&
+        state.lastTransitionEdit.scope === "global" &&
+        state.lastTransitionEdit.interactionId === transitionEdit.interactionId,
+      );
+      return commit(state, {
+        ...state.present,
+        transition: { ...command.transition },
+      }, { coalesce, transitionEdit });
+    }
+    case "setCueTransition": {
+      const cue = state.present.cues.find((item) => item.id === command.cueId);
+      if (!cue) return reject(state, "CUE_NOT_FOUND");
+      const transitionEdit = command.interactionId
+        ? {
+          scope: "cue" as const,
+          cueId: cue.id,
+          interactionId: command.interactionId,
+        }
+        : undefined;
+      const coalesce = Boolean(
+        transitionEdit && state.lastTransitionEdit &&
+        state.lastTransitionEdit.scope === "cue" &&
+        state.lastTransitionEdit.cueId === cue.id &&
+        state.lastTransitionEdit.interactionId === transitionEdit.interactionId,
+      );
+      return commit(state, {
+        ...state.present,
+        cues: state.present.cues.map((item) => item.id === cue.id
+          ? { ...item, transitionOverride: { ...command.transition } }
+          : item),
+      }, { coalesce, transitionEdit });
+    }
+    case "resetGlobalTransition":
+      return commit(state, {
+        ...state.present,
+        transition: { ...DEFAULT_CAPTION_TRANSITION },
+      });
+    case "resetCueTransition": {
+      const cue = state.present.cues.find((item) => item.id === command.cueId);
+      if (!cue) return reject(state, "CUE_NOT_FOUND");
+      if (!cue.transitionOverride) return { ...state, notice: null };
+      return commit(state, {
+        ...state.present,
+        cues: state.present.cues.map((item) => item.id === cue.id
+          ? { ...item, transitionOverride: undefined }
+          : item),
+      });
+    }
     case "setPosition":
       return commit(
         state,

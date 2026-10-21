@@ -1,9 +1,14 @@
 import type { RenderCaption, RenderStyle } from "@/lib/renderer/canvasRenderer";
+import {
+  DEFAULT_CAPTION_TRANSITION,
+  isCaptionTransition,
+  type CaptionTransition,
+} from "./transitions";
 
-export const PROJECT_DOCUMENT_VERSION = 4 as const;
+export const PROJECT_DOCUMENT_VERSION = 5 as const;
 export const MINIMUM_CUE_DURATION_MS = 300;
 
-export type CaptionTransition = unknown;
+export type { CaptionTransition } from "./transitions";
 
 export type TimedWord = {
   id: string;
@@ -110,11 +115,12 @@ export const DEFAULT_CAPTION_POSITION: CaptionPosition = {
 };
 
 export type ProjectDocument = {
-  version: 4;
+  version: 5;
   cues: CaptionCue[];
   globalStyle: CaptionGlobalStyle;
   position: CaptionPosition;
   highlight: CaptionHighlightSettings;
+  transition: CaptionTransition;
   safeZone: boolean;
   selectedCueId: string | null;
   timelineZoom: number;
@@ -153,7 +159,11 @@ export const DEFAULT_GLOBAL_STYLE: CaptionGlobalStyle = {
   maxLineWidth: 0.9,
 };
 
-export type LegacyProjectDocumentV3 = Omit<ProjectDocument, "version" | "highlight"> & {
+export type LegacyProjectDocumentV4 = Omit<ProjectDocument, "version" | "transition"> & {
+  version: 4;
+};
+
+export type LegacyProjectDocumentV3 = Omit<LegacyProjectDocumentV4, "version" | "highlight"> & {
   version: 3;
 };
 
@@ -169,7 +179,7 @@ export type LegacyProjectDocumentV1 = Omit<LegacyProjectDocumentV2, "version" | 
 
 export function migrateProjectDocument(
   input: ProjectDocument | LegacyProjectDocumentV3 | LegacyProjectDocumentV2 |
-    LegacyProjectDocumentV1,
+    LegacyProjectDocumentV1 | LegacyProjectDocumentV4,
 ): ProjectDocument {
   if (input.version === PROJECT_DOCUMENT_VERSION) return input;
   const globalStyle = input.version === 1
@@ -181,9 +191,14 @@ export function migrateProjectDocument(
     globalStyle,
     position: { ...DEFAULT_CAPTION_POSITION, ...input.position },
     highlight: {
-      ...DEFAULT_HIGHLIGHT_SETTINGS,
-      activeWordBox: { ...DEFAULT_HIGHLIGHT_SETTINGS.activeWordBox },
+      ...(input.version === 4 ? input.highlight : DEFAULT_HIGHLIGHT_SETTINGS),
+      activeWordBox: {
+        ...(input.version === 4
+          ? input.highlight.activeWordBox
+          : DEFAULT_HIGHLIGHT_SETTINGS.activeWordBox),
+      },
     },
+    transition: { ...DEFAULT_CAPTION_TRANSITION },
   };
 }
 
@@ -231,6 +246,7 @@ export function createProjectDocument(
       ...DEFAULT_HIGHLIGHT_SETTINGS,
       activeWordBox: { ...DEFAULT_HIGHLIGHT_SETTINGS.activeWordBox },
     },
+    transition: { ...DEFAULT_CAPTION_TRANSITION },
     safeZone: false,
     selectedCueId: null,
     timelineZoom: 1,
@@ -340,6 +356,7 @@ export function toRenderCaptions(
         end: word.endMs / 1_000,
       })),
       highlight: document.highlight,
+      transition: cue.transitionOverride ?? document.transition,
     } : {}),
   }));
 }
@@ -361,7 +378,8 @@ export type DocumentValidationErrorCode =
   | "DUPLICATE_CUE_ID"
   | "DUPLICATE_WORD_ID"
   | "POSITION_OUT_OF_RANGE"
-  | "HIGHLIGHT_SETTING_INVALID";
+  | "HIGHLIGHT_SETTING_INVALID"
+  | "TRANSITION_SETTING_INVALID";
 
 export type DocumentValidationError = Readonly<{
   code: DocumentValidationErrorCode;
@@ -403,8 +421,14 @@ export function validateDocument(
   ) {
     errors.push({ code: "HIGHLIGHT_SETTING_INVALID" });
   }
+  if (!isCaptionTransition(document.transition)) {
+    errors.push({ code: "TRANSITION_SETTING_INVALID" });
+  }
 
   for (const cue of document.cues) {
+    if (cue.transitionOverride && !isCaptionTransition(cue.transitionOverride)) {
+      errors.push({ code: "TRANSITION_SETTING_INVALID", cueId: cue.id });
+    }
     if (cueIds.has(cue.id)) {
       errors.push({ code: "DUPLICATE_CUE_ID", cueId: cue.id });
     }

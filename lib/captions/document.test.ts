@@ -15,6 +15,7 @@ import {
   type CaptionCue,
   type DocumentValidationErrorCode,
 } from "./document";
+import { DEFAULT_CAPTION_TRANSITION } from "./transitions";
 
 function sequentialIds(): () => string {
   let sequence = 0;
@@ -105,6 +106,7 @@ describe("caption project document", () => {
       { text: "sentence", start: 0.95, end: 1.6 },
     ]);
     expect(rendered[0].highlight).toEqual(DEFAULT_HIGHLIGHT_SETTINGS);
+    expect(rendered[0].transition).toEqual(DEFAULT_CAPTION_TRANSITION);
   });
 
   it("assigns unique stable cue and word IDs", () => {
@@ -257,7 +259,7 @@ describe("caption project document", () => {
       },
     };
     const migrated = migrateProjectDocument(legacy);
-    expect(migrated.version).toBe(4);
+    expect(migrated.version).toBe(5);
     expect(migrated.cues).toEqual(legacy.cues);
     expect(migrated.globalStyle).toMatchObject({
       fontSize: 0.07,
@@ -293,8 +295,19 @@ describe("caption project document", () => {
     const versionThree = { ...withoutHighlight, version: 3 as const };
 
     const migrated = migrateProjectDocument(versionThree);
-    expect(migrated.version).toBe(4);
+    expect(migrated.version).toBe(5);
     expect(migrated.highlight).toEqual(DEFAULT_HIGHLIGHT_SETTINGS);
+    expect(validateDocument(migrated, 3_000).valid).toBe(true);
+  });
+
+  it("migrates version 4 documents with the default transition", () => {
+    const current = createProjectDocument({ cues: [cue()] });
+    const { transition: _transition, ...withoutTransition } = current;
+    const versionFour = { ...withoutTransition, version: 4 as const };
+
+    const migrated = migrateProjectDocument(versionFour);
+    expect(migrated.version).toBe(5);
+    expect(migrated.transition).toEqual(DEFAULT_CAPTION_TRANSITION);
     expect(validateDocument(migrated, 3_000).valid).toBe(true);
   });
 
@@ -324,6 +337,30 @@ describe("caption project document", () => {
     });
     expect(validateDocument(document, 3_000).errors).toContainEqual({
       code: "HIGHLIGHT_SETTING_INVALID",
+    });
+  });
+
+  it("rejects invalid global and per-cue transition settings", () => {
+    const invalidGlobal = createProjectDocument({
+      transition: { effect: "fade", entranceDurationMs: 600, speed: 3 },
+    });
+    expect(validateDocument(invalidGlobal, 3_000).errors).toContainEqual({
+      code: "TRANSITION_SETTING_INVALID",
+    });
+
+    const invalidCue = cue({
+      transitionOverride: {
+        effect: "soft-rise",
+        entranceDurationMs: 50,
+        speed: 1,
+      },
+    });
+    expect(validateDocument(
+      createProjectDocument({ cues: [invalidCue] }),
+      3_000,
+    ).errors).toContainEqual({
+      code: "TRANSITION_SETTING_INVALID",
+      cueId: invalidCue.id,
     });
   });
 

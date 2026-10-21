@@ -14,6 +14,7 @@ import {
   recalculateApproximateWords,
   type CaptionCue,
 } from "./document";
+import { DEFAULT_CAPTION_TRANSITION } from "./transitions";
 
 function cue(
   id: string,
@@ -348,6 +349,68 @@ describe("caption command history", () => {
     });
     expect(result.present).toBe(initial.present);
     expect(result.notice?.code).toBe("HIGHLIGHT_SETTING_INVALID");
+  });
+
+  it("sets and resets global and selected-cue transitions with undo", () => {
+    const cue = state().present.cues[0];
+    const initial = createCaptionEditorState(createProjectDocument({
+      cues: [cue],
+      selectedCueId: cue.id,
+    }));
+    const transition = {
+      effect: "soft-rise" as const,
+      entranceDurationMs: 700,
+      speed: 1.25,
+    };
+    const global = captionEditorReducer(initial, {
+      type: "setGlobalTransition",
+      transition,
+    });
+    const selected = captionEditorReducer(global, {
+      type: "setCueTransition",
+      cueId: cue.id,
+      transition: { ...transition, effect: "pop" },
+    });
+    const resetCue = captionEditorReducer(selected, {
+      type: "resetCueTransition",
+      cueId: cue.id,
+    });
+    const resetGlobal = captionEditorReducer(resetCue, {
+      type: "resetGlobalTransition",
+    });
+    expect(global.present.transition).toEqual(transition);
+    expect(selected.present.cues[0].transitionOverride?.effect).toBe("pop");
+    expect(resetCue.present.cues[0].transitionOverride).toBeUndefined();
+    expect(resetGlobal.present.transition).toEqual(DEFAULT_CAPTION_TRANSITION);
+    expect(captionEditorReducer(global, { type: "undo" }).present.transition)
+      .toEqual(initial.present.transition);
+  });
+
+  it("coalesces one transition slider interaction into one undo step", () => {
+    const initial = state();
+    const first = captionEditorReducer(initial, {
+      type: "setGlobalTransition",
+      transition: { effect: "fade", entranceDurationMs: 500, speed: 1 },
+      interactionId: "speed-drag",
+    });
+    const second = captionEditorReducer(first, {
+      type: "setGlobalTransition",
+      transition: { effect: "fade", entranceDurationMs: 500, speed: 1.5 },
+      interactionId: "speed-drag",
+    });
+    expect(second.past).toHaveLength(1);
+    expect(captionEditorReducer(second, { type: "undo" }).present.transition)
+      .toEqual(initial.present.transition);
+  });
+
+  it("rejects an invalid transition without changing the document", () => {
+    const initial = state();
+    const result = captionEditorReducer(initial, {
+      type: "setGlobalTransition",
+      transition: { effect: "fade", entranceDurationMs: 600, speed: 3 },
+    });
+    expect(result.present).toBe(initial.present);
+    expect(result.notice?.code).toBe("TRANSITION_SETTING_INVALID");
   });
 
   it.each([

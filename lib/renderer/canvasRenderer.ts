@@ -1,3 +1,5 @@
+import type { CaptionTransition } from "@/lib/captions/transitions";
+
 export interface RenderCaption {
   s: number;
   e: number;
@@ -5,6 +7,7 @@ export interface RenderCaption {
   style?: RenderStyle;
   words?: RenderWord[];
   highlight?: RenderHighlightSettings;
+  transition?: CaptionTransition;
 }
 
 export interface RenderWord {
