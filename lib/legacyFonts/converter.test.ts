@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { fm2uni, uni2fm, type PreparedLegacyRun } from "./converter";
-import { approvedPrejoined, pendingKeys } from "./mappingData";
+import {
+  approvedPrejoined,
+  LEGACY_MAPPING_REVIEW,
+  LEGACY_MAPPING_VERSION,
+  pendingKeys,
+} from "./mappingData";
 
 const PROTOTYPE_SAMPLES = [
   ["Line 1", "විශේෂ පුවත්: ශ්‍රී ලංකාවේ නව ආර්ථික සැලැස්ම එළිදක්වයි", "jsfYaI mqj;a⟦: ⟧Y%S ,xldfja kj wd¾:sl ie,eiau t<solajhs"],
@@ -31,8 +36,15 @@ function roundTripPrepared(input: string) {
 }
 
 describe("legacy mapping data", () => {
-  it("keeps unresolved owner-fillable keys separate from approved prejoined exceptions", () => {
-    expect(pendingKeys).toEqual({ ඊ: { status: "unresolved" }, ඕ: { status: "unresolved" } });
+  it("records the owner-confirmed version-two independent-vowel keys", () => {
+    expect(LEGACY_MAPPING_VERSION).toBe(2);
+    expect(LEGACY_MAPPING_REVIEW).toMatchObject({
+      status: "owner-confirmed in Word",
+      date: "2026-10-21",
+      evidencePath: "Test/evidence/phase3a-word-references/FMAbhaya-B-and-Ts.png",
+      changes: { ඊ: "B", ඕ: "Ts" },
+    });
+    expect(pendingKeys).toEqual({});
     expect(approvedPrejoined).toEqual({});
   });
 });
@@ -64,14 +76,27 @@ describe("uni2fm prototype characterization", () => {
     ]);
   });
 
-  it("leaves unmapped independent vowels visible with typed positions", () => {
+  it("maps the confirmed vowels and leaves only the unresolved vowel visible", () => {
     const result = uni2fm("ඊ ඕ ඖ");
-    expect(result.runs.map((run) => run.drawingText).join("")).toBe("ඊ ඕ ඖ");
+    expect(result.runs.map((run) => run.drawingText).join("")).toBe("B Ts ඖ");
     expect(result.warnings).toEqual([
-      { code: "UNMAPPED_UNICODE", character: "ඊ", position: 0 },
-      { code: "UNMAPPED_UNICODE", character: "ඕ", position: 2 },
       { code: "UNMAPPED_UNICODE", character: "ඖ", position: 4 },
     ]);
+  });
+
+  it.each([
+    ["alone", "ඊ ඕ"],
+    ["inside Sinhala words", "කඊම කඕම"],
+    ["mixed text", "ඊ-Test 2026, ඕ!"],
+  ])("round-trips ඊ and ඕ %s", (_label, input) => {
+    expect(roundTripPrepared(input)).toBe(input);
+    expect(uni2fm(input).warnings).toEqual([]);
+  });
+
+  it("finds B, T, and s in the canonical FMAbhaya cmap inventory", () => {
+    expect(uni2fm("ඊඕ").warnings).toEqual([]);
+    expect(fm2uni("BTs").warnings).toEqual([]);
+    expect(uni2fm("ඊඕ", { availableFontKeys: new Set(["B", "T", "s"]) }).warnings).toEqual([]);
   });
 
   it("reports every emitted key absent from the selected font cmap", () => {
@@ -121,9 +146,20 @@ describe("fm2uni", () => {
   });
 
   it("uses longest matches for independent vowels and kombuva sequences", () => {
-    expect(fm2uni("wd we wE ta ft fld flda ffl fl!").unicodeText).toBe(
-      "ආ ඇ ඈ ඒ ඓ කො කෝ කෛ කෞ",
+    expect(fm2uni("wd we wE B ta ft T Ts fld flda ffl fl!").unicodeText).toBe(
+      "ආ ඇ ඈ ඊ ඒ ඓ ඔ ඕ කො කෝ කෛ කෞ",
     );
+  });
+
+  it("decodes Ts greedily while preserving following marks and standalone T or s", () => {
+    expect(fm2uni("Ts Tsd Tsa lTs T s").unicodeText).toBe("ඕ ඕා ඕ් කඕ ඔ ි");
+  });
+
+  it("records the accepted lossy conversion of invalid Unicode ඔ + ි", () => {
+    const invalidSpelling = "ඔි";
+    const prepared = uni2fm(invalidSpelling);
+    expect(prepared.runs.map((run) => run.drawingText).join("")).toBe("Ts");
+    expect(roundTripPrepared(invalidSpelling)).toBe("ඕ");
   });
 
   it("keeps unknown keys visible with a typed warning", () => {

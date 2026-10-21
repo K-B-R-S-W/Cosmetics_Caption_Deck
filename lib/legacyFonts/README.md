@@ -25,3 +25,15 @@ Keys missing from the canonical FMAbhaya cmap inventory produce
 
 Plain overlay marks remain the default. `approvedPrejoined` is intentionally
 empty until each exception passes a Word/Unicode-reference comparison.
+
+## Mapping version 2
+
+The owner confirmed in Microsoft Word with FMAbhaya on 2026-10-21 that `B`
+draws ඊ and `Ts` draws ඕ. The evidence is
+`Test/evidence/phase3a-word-references/FMAbhaya-B-and-Ts.png`.
+
+`fm2uni()` therefore treats the exact adjacent key sequence `Ts` as ඕ before
+decoding standalone `T` or `s`. The invalid Sinhala Unicode sequence ඔ + ි also
+converts to `Ts` and consequently decodes as ඕ. This one lossy, canonically
+invalid spelling is accepted and covered by a characterization test. Standalone
+`T` remains ඔ and standalone `s` remains ි.

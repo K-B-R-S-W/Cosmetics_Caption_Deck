@@ -1,4 +1,14 @@
-export const LEGACY_MAPPING_VERSION = 1 as const;
+export const LEGACY_MAPPING_VERSION = 2 as const;
+
+// Version 2 resolves the two previously pending FMAbhaya independent vowels.
+// Owner-confirmed in Microsoft Word on 2026-10-21 using this reference:
+// Test/evidence/phase3a-word-references/FMAbhaya-B-and-Ts.png
+export const LEGACY_MAPPING_REVIEW = Object.freeze({
+  status: "owner-confirmed in Word",
+  date: "2026-10-21",
+  evidencePath: "Test/evidence/phase3a-word-references/FMAbhaya-B-and-Ts.png",
+  changes: Object.freeze({ "ඊ": "B", "ඕ": "Ts" }),
+});
 
 // Reviewed source: Test/fm_font_test.html. Do not add a key without review.
 export const CONS = Object.freeze({
@@ -10,8 +20,8 @@ export const CONS = Object.freeze({
 } satisfies Record<string, string>);
 
 export const IND = Object.freeze({
-  "අ": "w", "ආ": "wd", "ඇ": "we", "ඈ": "wE", "ඉ": "b", "උ": "W", "එ": "t", "ඒ": "ta",
-  "ඓ": "ft", "ඔ": "T",
+  "අ": "w", "ආ": "wd", "ඇ": "we", "ඈ": "wE", "ඉ": "b", "ඊ": "B", "උ": "W", "එ": "t",
+  "ඒ": "ta", "ඓ": "ft", "ඔ": "T", "ඕ": "Ts",
 } satisfies Record<string, string>);
 
 export const SIGN = Object.freeze({
@@ -28,10 +38,7 @@ export const PRE = Object.freeze({
   "ෞ": ["f", "!"],
 } satisfies Record<string, readonly [string, string]>);
 
-export const pendingKeys = Object.freeze({
-  "ඊ": { status: "unresolved" },
-  "ඕ": { status: "unresolved" },
-} satisfies Record<string, { status: "unresolved" }>);
+export const pendingKeys = Object.freeze({} satisfies Record<string, { status: "unresolved" }>);
 
 // Approved exceptions remain empty until a Word/Unicode-reference comparison.
 // Candidates under review only: ï=ම්, õ=ව්, ú=වි, ñ=මි, Í=රී, Ó=ථි, Ü=ට්.

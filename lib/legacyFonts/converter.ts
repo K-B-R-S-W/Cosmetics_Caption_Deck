@@ -198,7 +198,13 @@ export function uni2fm(input: string, options: LegacyConversionOptions = {}): Un
       const start = token.graphemeIndex;
       let drawingText = independent;
       index += 1;
-      if (tokens[index]?.character === "ං") {
+      // FMAbhaya uses the same Ts key sequence for the confirmed independent
+      // vowel ඕ and the invalid Unicode sequence ඔ + ි. This ambiguity is an
+      // explicitly accepted, documented lossy case.
+      if (character === "ඔ" && tokens[index]?.character === "ි") {
+        drawingText += "s";
+        index += 1;
+      } else if (tokens[index]?.character === "ං") {
         drawingText += "x";
         index += 1;
       } else if (tokens[index]?.character === "ඃ") {
@@ -279,7 +285,7 @@ export function uni2fm(input: string, options: LegacyConversionOptions = {}): Un
 const KEY_TO_CONSONANT = Object.freeze(
   Object.fromEntries(Object.entries(CONS).map(([unicode, key]) => [key, unicode])),
 ) as Readonly<Record<string, string>>;
-const KEY_TO_VOWEL = Object.freeze({ w: "අ", b: "ඉ", W: "උ", t: "එ", T: "ඔ" });
+const KEY_TO_VOWEL = Object.freeze({ w: "අ", b: "ඉ", B: "ඊ", W: "උ", t: "එ", T: "ඔ" });
 const KEY_TO_SIGN = Object.freeze({
   d: "ා", e: "ැ", E: "ෑ", s: "ි", S: "ී", q: "ු", "=": "ු", Q: "ූ", D: "ෘ",
   "!": "ෟ", a: HAL, x: "ං", "#": "ඃ",
@@ -354,7 +360,7 @@ export function fm2uni(input: string, options: LegacyConversionOptions = {}): Fm
     }
 
     const pair = key + (characters[index + 1] ?? "");
-    const independent = ({ wd: "ආ", we: "ඇ", wE: "ඈ", ta: "ඒ" } as Record<string, string>)[pair];
+    const independent = ({ wd: "ආ", we: "ඇ", wE: "ඈ", ta: "ඒ", Ts: "ඕ" } as Record<string, string>)[pair];
     if (independent !== undefined) {
       checkKeys(index, index + 1);
       unicodeText += independent;
