@@ -124,6 +124,26 @@ function invalid(
   return { ok: false, error: { code, message } };
 }
 
+export function validateProjectStylePresetName(name: unknown):
+  | Readonly<{ ok: true; name: string }>
+  | Readonly<{ ok: false; code: "PRESET_NAME_INVALID"; message: string }> {
+  if (typeof name !== "string") {
+    return {
+      ok: false,
+      code: "PRESET_NAME_INVALID",
+      message: "Enter a preset name between 1 and 60 characters.",
+    };
+  }
+  const trimmed = name.trim();
+  return trimmed.length >= 1 && trimmed.length <= PROJECT_STYLE_PRESET_NAME_MAX_LENGTH
+    ? { ok: true, name: trimmed }
+    : {
+        ok: false,
+        code: "PRESET_NAME_INVALID",
+        message: "Enter a preset name between 1 and 60 characters.",
+      };
+}
+
 function normalizeStyle(
   input: unknown,
   notices: PresetFallbackNotice[],
@@ -277,13 +297,9 @@ export function parseProjectStylePreset(input: unknown): ParseProjectStylePreset
   if (!hasExactKeys(input, TOP_LEVEL_KEYS)) {
     return invalid("PRESET_DOCUMENT_INVALID", "The preset document contains missing or unknown settings.");
   }
-  if (typeof input.name !== "string") {
-    return invalid("PRESET_NAME_INVALID", "Enter a preset name between 1 and 60 characters.");
-  }
-  const name = input.name.trim();
-  if (name.length < 1 || name.length > PROJECT_STYLE_PRESET_NAME_MAX_LENGTH) {
-    return invalid("PRESET_NAME_INVALID", "Enter a preset name between 1 and 60 characters.");
-  }
+  const nameResult = validateProjectStylePresetName(input.name);
+  if (!nameResult.ok) return invalid(nameResult.code, nameResult.message);
+  const name = nameResult.name;
 
   const notices: PresetFallbackNotice[] = [];
   const style = normalizeStyle(input.style, notices);
