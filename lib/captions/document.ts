@@ -1,6 +1,6 @@
 import type { RenderCaption, RenderStyle } from "@/lib/renderer/canvasRenderer";
 
-export const PROJECT_DOCUMENT_VERSION = 3 as const;
+export const PROJECT_DOCUMENT_VERSION = 4 as const;
 export const MINIMUM_CUE_DURATION_MS = 300;
 
 export type CaptionTransition = unknown;
@@ -64,6 +64,44 @@ export type CaptionPosition = {
   snapToSafeZone: boolean;
 };
 
+export type ActiveWordBoxStyle = Readonly<{
+  enabled: boolean;
+  fillColor: string;
+  textColor: string;
+  opacity: number;
+  paddingEm: number;
+  radiusEm: number;
+}>;
+
+export type CaptionHighlightSettings = Readonly<{
+  enabled: boolean;
+  activeWordTextColor: string;
+  activeWordBox: ActiveWordBoxStyle;
+}>;
+
+export const CAPTION_HIGHLIGHT_COLORS = {
+  copper: ["#", "BA8152"].join(""),
+  white: ["#", "FFFFFF"].join(""),
+  green: ["#", "2F7A4A"].join(""),
+  orange: ["#", "E3B15C"].join(""),
+  cyan: ["#", "2C6A94"].join(""),
+  gold: ["#", "DCAF86"].join(""),
+  black: ["#", "000000"].join(""),
+} as const;
+
+export const DEFAULT_HIGHLIGHT_SETTINGS: CaptionHighlightSettings = {
+  enabled: true,
+  activeWordTextColor: CAPTION_HIGHLIGHT_COLORS.copper,
+  activeWordBox: {
+    enabled: false,
+    fillColor: CAPTION_HIGHLIGHT_COLORS.copper,
+    textColor: CAPTION_HIGHLIGHT_COLORS.black,
+    opacity: 0.85,
+    paddingEm: 0.25,
+    radiusEm: 0.2,
+  },
+};
+
 export const DEFAULT_CAPTION_POSITION: CaptionPosition = {
   x: 0.5,
   y: 0.72,
@@ -72,10 +110,11 @@ export const DEFAULT_CAPTION_POSITION: CaptionPosition = {
 };
 
 export type ProjectDocument = {
-  version: 3;
+  version: 4;
   cues: CaptionCue[];
   globalStyle: CaptionGlobalStyle;
   position: CaptionPosition;
+  highlight: CaptionHighlightSettings;
   safeZone: boolean;
   selectedCueId: string | null;
   timelineZoom: number;
@@ -114,7 +153,11 @@ export const DEFAULT_GLOBAL_STYLE: CaptionGlobalStyle = {
   maxLineWidth: 0.9,
 };
 
-export type LegacyProjectDocumentV2 = Omit<ProjectDocument, "version" | "position"> & {
+export type LegacyProjectDocumentV3 = Omit<ProjectDocument, "version" | "highlight"> & {
+  version: 3;
+};
+
+export type LegacyProjectDocumentV2 = Omit<LegacyProjectDocumentV3, "version" | "position"> & {
   version: 2;
   position: Pick<CaptionPosition, "x" | "y">;
 };
@@ -125,7 +168,8 @@ export type LegacyProjectDocumentV1 = Omit<LegacyProjectDocumentV2, "version" | 
 };
 
 export function migrateProjectDocument(
-  input: ProjectDocument | LegacyProjectDocumentV2 | LegacyProjectDocumentV1,
+  input: ProjectDocument | LegacyProjectDocumentV3 | LegacyProjectDocumentV2 |
+    LegacyProjectDocumentV1,
 ): ProjectDocument {
   if (input.version === PROJECT_DOCUMENT_VERSION) return input;
   const globalStyle = input.version === 1
@@ -136,6 +180,10 @@ export function migrateProjectDocument(
     version: PROJECT_DOCUMENT_VERSION,
     globalStyle,
     position: { ...DEFAULT_CAPTION_POSITION, ...input.position },
+    highlight: {
+      ...DEFAULT_HIGHLIGHT_SETTINGS,
+      activeWordBox: { ...DEFAULT_HIGHLIGHT_SETTINGS.activeWordBox },
+    },
   };
 }
 
@@ -179,6 +227,10 @@ export function createProjectDocument(
     cues: [],
     globalStyle: { ...DEFAULT_GLOBAL_STYLE },
     position: { ...DEFAULT_CAPTION_POSITION },
+    highlight: {
+      ...DEFAULT_HIGHLIGHT_SETTINGS,
+      activeWordBox: { ...DEFAULT_HIGHLIGHT_SETTINGS.activeWordBox },
+    },
     safeZone: false,
     selectedCueId: null,
     timelineZoom: 1,
@@ -302,7 +354,8 @@ export type DocumentValidationErrorCode =
   | "CUE_OVERLAP"
   | "DUPLICATE_CUE_ID"
   | "DUPLICATE_WORD_ID"
-  | "POSITION_OUT_OF_RANGE";
+  | "POSITION_OUT_OF_RANGE"
+  | "HIGHLIGHT_SETTING_INVALID";
 
 export type DocumentValidationError = Readonly<{
   code: DocumentValidationErrorCode;
@@ -331,6 +384,18 @@ export function validateDocument(
     document.position.y > 1
   ) {
     errors.push({ code: "POSITION_OUT_OF_RANGE" });
+  }
+  const highlight = document.highlight;
+  if (
+    !Number.isFinite(highlight.activeWordBox.opacity) ||
+    highlight.activeWordBox.opacity < 0 ||
+    highlight.activeWordBox.opacity > 1 ||
+    !Number.isFinite(highlight.activeWordBox.paddingEm) ||
+    highlight.activeWordBox.paddingEm < 0 ||
+    !Number.isFinite(highlight.activeWordBox.radiusEm) ||
+    highlight.activeWordBox.radiusEm < 0
+  ) {
+    errors.push({ code: "HIGHLIGHT_SETTING_INVALID" });
   }
 
   for (const cue of document.cues) {

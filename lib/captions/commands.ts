@@ -1,9 +1,11 @@
 import {
+  DEFAULT_HIGHLIGHT_SETTINGS,
   MINIMUM_CUE_DURATION_MS,
   recalculateApproximateWords,
   validateDocument,
   type CaptionCue,
   type CaptionGlobalStyle,
+  type CaptionHighlightSettings,
   type CaptionPosition,
   type DocumentValidationErrorCode,
   type ProjectDocument,
@@ -38,6 +40,7 @@ type StyleEditMarker = Readonly<{
   property: keyof CaptionGlobalStyle;
   interactionId: string;
 }>;
+type HighlightEditMarker = Readonly<{ interactionId: string }>;
 
 export type CaptionEditorState = Readonly<{
   past: readonly ProjectDocument[];
@@ -47,6 +50,7 @@ export type CaptionEditorState = Readonly<{
   notice: CaptionCommandNotice | null;
   lastTextEdit: TextEditMarker | null;
   lastStyleEdit: StyleEditMarker | null;
+  lastHighlightEdit: HighlightEditMarker | null;
 }>;
 
 export type CaptionCommand =
@@ -104,6 +108,12 @@ export type CaptionCommand =
       property: keyof CaptionGlobalStyle;
     }>
   | Readonly<{ type: "resetCueStyle"; cueId: string }>
+  | Readonly<{
+      type: "setHighlight";
+      highlight: CaptionHighlightSettings;
+      interactionId?: string;
+    }>
+  | Readonly<{ type: "resetHighlight" }>
   | Readonly<{ type: "setPosition"; position: CaptionPosition }>
   | Readonly<{ type: "setSafeZone"; safeZone: boolean }>
   | Readonly<{ type: "selectCue"; cueId: string | null }>
@@ -165,6 +175,7 @@ export function createCaptionEditorState(
     notice: null,
     lastTextEdit: null,
     lastStyleEdit: null,
+    lastHighlightEdit: null,
   };
 }
 
@@ -229,6 +240,7 @@ function commit(
   options: Readonly<{
     textEdit?: TextEditMarker;
     styleEdit?: StyleEditMarker;
+    highlightEdit?: HighlightEditMarker;
     coalesce?: boolean;
     validate?: boolean;
   }> = {},
@@ -248,6 +260,7 @@ function commit(
     notice: null,
     lastTextEdit: options.textEdit ?? null,
     lastStyleEdit: options.styleEdit ?? null,
+    lastHighlightEdit: options.highlightEdit ?? null,
   };
 }
 
@@ -645,6 +658,30 @@ export function captionEditorReducer(
           : item),
       });
     }
+    case "setHighlight": {
+      const highlightEdit = command.interactionId
+        ? { interactionId: command.interactionId }
+        : undefined;
+      const coalesce = Boolean(
+        highlightEdit && state.lastHighlightEdit &&
+        state.lastHighlightEdit.interactionId === highlightEdit.interactionId,
+      );
+      return commit(state, {
+        ...state.present,
+        highlight: {
+          ...command.highlight,
+          activeWordBox: { ...command.highlight.activeWordBox },
+        },
+      }, { coalesce, highlightEdit });
+    }
+    case "resetHighlight":
+      return commit(state, {
+        ...state.present,
+        highlight: {
+          ...DEFAULT_HIGHLIGHT_SETTINGS,
+          activeWordBox: { ...DEFAULT_HIGHLIGHT_SETTINGS.activeWordBox },
+        },
+      });
     case "setPosition":
       return commit(
         state,

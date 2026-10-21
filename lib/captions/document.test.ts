@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   DEFAULT_GLOBAL_STYLE,
   DEFAULT_CAPTION_POSITION,
+  DEFAULT_HIGHLIGHT_SETTINGS,
   createProjectDocument,
   fromTranscriptionResult,
   hasApproximateTiming,
@@ -254,7 +255,7 @@ describe("caption project document", () => {
       },
     };
     const migrated = migrateProjectDocument(legacy);
-    expect(migrated.version).toBe(3);
+    expect(migrated.version).toBe(4);
     expect(migrated.cues).toEqual(legacy.cues);
     expect(migrated.globalStyle).toMatchObject({
       fontSize: 0.07,
@@ -265,6 +266,7 @@ describe("caption project document", () => {
       background: { mode: "pill" },
     });
     expect(migrated.position).toEqual(DEFAULT_CAPTION_POSITION);
+    expect(migrated.highlight).toEqual(DEFAULT_HIGHLIGHT_SETTINGS);
   });
 
   it("migrates version 2 normalized coordinates to the placement policy", () => {
@@ -283,6 +285,17 @@ describe("caption project document", () => {
     });
   });
 
+  it("migrates version 3 documents with default highlight settings", () => {
+    const current = createProjectDocument({ cues: [cue()] });
+    const { highlight: _highlight, ...withoutHighlight } = current;
+    const versionThree = { ...withoutHighlight, version: 3 as const };
+
+    const migrated = migrateProjectDocument(versionThree);
+    expect(migrated.version).toBe(4);
+    expect(migrated.highlight).toEqual(DEFAULT_HIGHLIGHT_SETTINGS);
+    expect(validateDocument(migrated, 3_000).valid).toBe(true);
+  });
+
   it("defaults new documents to the lower safe zone", () => {
     expect(createProjectDocument().position).toEqual(DEFAULT_CAPTION_POSITION);
     expect(DEFAULT_CAPTION_POSITION.y).toBeGreaterThan(0.5);
@@ -294,6 +307,21 @@ describe("caption project document", () => {
     });
     expect(validateDocument(document, 3_000).errors).toContainEqual({
       code: "POSITION_OUT_OF_RANGE",
+    });
+  });
+
+  it("rejects invalid highlight numeric settings", () => {
+    const document = createProjectDocument({
+      highlight: {
+        ...DEFAULT_HIGHLIGHT_SETTINGS,
+        activeWordBox: {
+          ...DEFAULT_HIGHLIGHT_SETTINGS.activeWordBox,
+          opacity: 1.01,
+        },
+      },
+    });
+    expect(validateDocument(document, 3_000).errors).toContainEqual({
+      code: "HIGHLIGHT_SETTING_INVALID",
     });
   });
 

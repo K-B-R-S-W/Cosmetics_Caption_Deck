@@ -9,6 +9,7 @@ import {
   type CaptionEditorState,
 } from "./commands";
 import {
+  DEFAULT_HIGHLIGHT_SETTINGS,
   createProjectDocument,
   recalculateApproximateWords,
   type CaptionCue,
@@ -283,6 +284,70 @@ describe("caption command history", () => {
     expect(captionEditorReducer(moved, { type: "undo" }).present.position)
       .toEqual(initial.present.position);
     expect(moved.past).toHaveLength(1);
+  });
+
+  it("updates and resets highlight settings as undoable commands", () => {
+    const initial = state();
+    const changed = captionEditorReducer(initial, {
+      type: "setHighlight",
+      highlight: {
+        ...initial.present.highlight,
+        activeWordTextColor: "#123456",
+      },
+    });
+    const reset = captionEditorReducer(changed, { type: "resetHighlight" });
+
+    expect(changed.present.highlight.activeWordTextColor).toBe("#123456");
+    expect(reset.present.highlight).toEqual(DEFAULT_HIGHLIGHT_SETTINGS);
+    expect(reset.past).toHaveLength(2);
+    expect(captionEditorReducer(changed, { type: "undo" }).present.highlight)
+      .toEqual(initial.present.highlight);
+  });
+
+  it("coalesces a highlight slider drag into one undo step", () => {
+    const initial = state();
+    const first = captionEditorReducer(initial, {
+      type: "setHighlight",
+      interactionId: "box-opacity-drag",
+      highlight: {
+        ...initial.present.highlight,
+        activeWordBox: {
+          ...initial.present.highlight.activeWordBox,
+          opacity: 0.7,
+        },
+      },
+    });
+    const second = captionEditorReducer(first, {
+      type: "setHighlight",
+      interactionId: "box-opacity-drag",
+      highlight: {
+        ...first.present.highlight,
+        activeWordBox: {
+          ...first.present.highlight.activeWordBox,
+          opacity: 0.6,
+        },
+      },
+    });
+
+    expect(second.past).toHaveLength(1);
+    expect(captionEditorReducer(second, { type: "undo" }).present.highlight)
+      .toEqual(initial.present.highlight);
+  });
+
+  it("rejects invalid highlight controls without changing the document", () => {
+    const initial = state();
+    const result = captionEditorReducer(initial, {
+      type: "setHighlight",
+      highlight: {
+        ...initial.present.highlight,
+        activeWordBox: {
+          ...initial.present.highlight.activeWordBox,
+          paddingEm: -0.1,
+        },
+      },
+    });
+    expect(result.present).toBe(initial.present);
+    expect(result.notice?.code).toBe("HIGHLIGHT_SETTING_INVALID");
   });
 
   it.each([
