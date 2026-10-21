@@ -153,6 +153,20 @@ for (const theme of ["light", "dark"] as const) {
       { animations: "disabled", caret: "hide", maxDiffPixelRatio: 0.002 },
     );
   });
+
+  test(`transitions inspector visual ${theme}`, async ({ page }) => {
+    await page.addInitScript((selectedTheme) => {
+      localStorage.setItem("captiondeck-theme", selectedTheme);
+    }, theme);
+    await page.goto(EDITOR_URL);
+    await page.waitForSelector('.cd-editor-root[data-font-status="loaded"]');
+    await page.getByRole("tab", { name: "Transitions" }).click();
+    await page.getByLabel("Reduced-motion preview").check();
+    await expect(page.locator(".cd-inspector-panel")).toHaveScreenshot(
+      `caption-transitions-inspector-${theme}.png`,
+      { animations: "disabled", caret: "hide", maxDiffPixelRatio: 0.002 },
+    );
+  });
 }
 
 test("Display owns the single grouping control and supports keyboard swatch selection", async ({
@@ -181,6 +195,35 @@ test("labels approximate timing for the visible cue", async ({ page }) => {
   );
   await expect(page.getByText("Approximate word timing", { exact: true }))
     .toBeVisible();
+});
+
+test("transition cards, scope, sliders and reduced-motion preview are keyboard operable", async ({
+  page,
+}) => {
+  await page.goto(EDITOR_URL);
+  await page.waitForSelector('.cd-editor-root[data-font-status="loaded"]');
+  await page.getByRole("button", { name: /Caption 1:/ }).click();
+  await page.getByRole("tab", { name: "Transitions" }).click();
+  const fade = page.getByRole("button", { name: "Fade caption entrance" });
+  await fade.focus();
+  await fade.press("Enter");
+  await expect(fade).toHaveAttribute("aria-pressed", "true");
+  const speed = page.getByRole("slider", { name: /Animation speed/ });
+  await speed.focus();
+  await speed.press("ArrowRight");
+  await expect(speed).toHaveValue("1.1");
+  await expect(page.getByText("1.1x", { exact: true })).toBeVisible();
+  await page.locator('label[for="caption-transition-scope-selected"]').click();
+  await page.getByRole("button", { name: "Slide up caption entrance" }).click();
+  await expect(page.getByRole("button", {
+    name: "Slide up caption entrance, selected",
+  })).toBeVisible();
+  await page.getByLabel("Reduced-motion preview").check();
+  await expect(page.getByText(/Exported MP4 files always use/u)).toBeVisible();
+  await page.getByRole("button", { name: "Reset selected cue" }).click();
+  await expect(page.getByRole("button", {
+    name: "Fade caption entrance, selected",
+  })).toBeVisible();
 });
 
 test("position presets and sliders expose live values and keyboard control", async ({

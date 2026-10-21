@@ -234,6 +234,13 @@ export function resolveCaptionStyle(
   };
 }
 
+export function resolveCaptionTransition(
+  document: ProjectDocument,
+  cue: CaptionCue | undefined,
+): CaptionTransition {
+  return cue?.transitionOverride ?? document.transition;
+}
+
 export function createProjectDocument(
   overrides: Partial<ProjectDocument> = {},
 ): ProjectDocument {
@@ -356,7 +363,7 @@ export function toRenderCaptions(
         end: word.endMs / 1_000,
       })),
       highlight: document.highlight,
-      transition: cue.transitionOverride ?? document.transition,
+      transition: resolveCaptionTransition(document, cue),
     } : {}),
   }));
 }

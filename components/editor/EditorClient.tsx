@@ -19,6 +19,7 @@ import {
   DisplayInspector,
   visibleCueHasApproximateTiming,
 } from "@/components/editor/DisplayInspector";
+import { TransitionInspector } from "@/components/editor/TransitionInspector";
 import { InspectorPanel } from "@/components/ui/InspectorPanel";
 import { Tabs } from "@/components/ui/Tabs";
 import { Button } from "@/components/ui/Button";
@@ -109,6 +110,7 @@ export function EditorClient({ projectId }: { projectId?: string }) {
   // Inspector panel state (non-modal, persistent tab bar)
   const [activeTab, setActiveTab] = useState<string>("captions");
   const [isInspectorOpen, setIsInspectorOpen] = useState(true);
+  const [reducedMotionPreview, setReducedMotionPreview] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const [removeAllOpen, setRemoveAllOpen] = useState(false);
   const [exportNotice, setExportNotice] = useState<{
@@ -683,6 +685,7 @@ export function EditorClient({ projectId }: { projectId?: string }) {
             onChooseFile={handleChooseFile}
             stageState={stageState}
             stageDetail={mediaStateDetail}
+            reducedMotionPreview={reducedMotionPreview}
           />
 
           {showApproximateTiming && (
@@ -952,11 +955,12 @@ export function EditorClient({ projectId }: { projectId?: string }) {
                 )}
 
                 {activeTab === "transitions" && (
-                  <div className="cd-panel-section">
-                    <p className="cd-panel-desc">
-                      Configured in Phase 3 styles and animation engine.
-                    </p>
-                  </div>
+                  <TransitionInspector
+                    document={captionDocument}
+                    dispatch={dispatchCaption}
+                    reducedMotionPreview={reducedMotionPreview}
+                    onReducedMotionPreviewChange={setReducedMotionPreview}
+                  />
                 )}
               </InspectorPanel>
             )}

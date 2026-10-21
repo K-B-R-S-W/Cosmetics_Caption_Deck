@@ -25,6 +25,7 @@ export interface VideoStageProps {
   onChooseFile?: () => Promise<boolean>;
   stageState?: EditorShellState | "ready";
   stageDetail?: string;
+  reducedMotionPreview?: boolean;
 }
 
 export function VideoStage({
@@ -39,6 +40,7 @@ export function VideoStage({
   onChooseFile,
   stageState = videoFile ? "ready" : "empty",
   stageDetail,
+  reducedMotionPreview = false,
 }: VideoStageProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [dragPosition, setDragPosition] = useState<CaptionPosition | null>(null);
@@ -73,6 +75,7 @@ export function VideoStage({
         },
         videoElement.videoWidth,
         videoElement.videoHeight,
+        { reducedMotion: reducedMotionPreview },
       );
       const warning = result.captionPlacement?.outsideSafeZone
         ? `Caption extends outside the ${result.captionPlacement.safeZone.label}.`
@@ -89,7 +92,7 @@ export function VideoStage({
       ctx.fillStyle = "black";
       ctx.fillRect(0, 0, canvas.width, canvas.height);
     }
-  }, [videoRef, captions, captionStyle, captionPosition, dragPosition, showSafeZone]);
+  }, [videoRef, captions, captionStyle, captionPosition, dragPosition, showSafeZone, reducedMotionPreview]);
 
   useEffect(() => {
     let animId: number;
