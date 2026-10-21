@@ -152,11 +152,21 @@ duplicate, rename and confirmed delete without exposing foreign presets.
 The existing `caption_presets` table hardening migration is
 `20261021044251_phase3_caption_presets_hardening.sql`; static checks cover the
 trimmed 1-60 name rule, JSON object/numeric version shape, sub-16-KiB document,
-serialized 50-row owner cap and trigger-function denial to browser roles. It
-has not been applied. Migration parity, `phase3_presets_readonly.sql`, and the
-opt-in `caption-presets-live.test.ts` suite are PENDING (owner action).
+serialized 50-row owner cap and trigger-function denial to browser roles. The
+owner applied it to the linked database on 2026-10-21 after a dry run showed it
+as the sole pending migration; the afterward migration list showed it on both
+the local and remote sides. The corrected read-only verification returned 8/8
+PASS: table, five constraints, zero invalid rows, maximum owner count 0,
+`postgres`/empty-search-path/security-definer function security, one limit
+trigger, four owner policies, and RLS enabled. Its first run failed with `42883`
+because of `pg_catalog.coalesce`; commit `d3e6b9d` changed it to plain
+`coalesce`. At about 05:30 UTC (11:00 local), the opt-in
+`caption-presets-live.test.ts` suite passed 3, failed 0, skipped 0, covering
+cross-user denial, name/size/version rejection and the 50-preset cap.
 Automated renderer parity passes for every template with Sinhala, English and
 mixed text at three times. The light/dark Templates, Styles, Fonts and Presets
 snapshots and representative bright/dark/skin-tone/product-shelf readability
-gallery are captured but PENDING owner approval. The colors remain proposed;
-no FM/4u, cursive template, gradient, or manual word-boundary editing was added.
+gallery are captured but PENDING owner approval. Phase 3 remains PARTIAL:
+Phase 3.3 Display/loaded-editor snapshots and Phase 3.4 Transitions snapshots
+also remain PENDING owner action. The colors remain proposed; no FM/4u, cursive
+template, gradient, or manual word-boundary editing was added.

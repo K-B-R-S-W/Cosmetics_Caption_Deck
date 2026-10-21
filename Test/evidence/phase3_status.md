@@ -1,6 +1,6 @@
 # Phase 3 status
 
-Updated 2026-10-21 through commit `9d6384a`. No live tests or migrations were run.
+Updated 2026-10-21 through commit `d3e6b9d` and owner-supplied database evidence. Phase 3 status: **PARTIAL**.
 
 | Piece | Status | Evidence and remaining boundary |
 |---|---|---|
@@ -8,7 +8,7 @@ Updated 2026-10-21 through commit `9d6384a`. No live tests or migrations were ru
 | 3.2 Caption positioning and safe zones | **DONE** | Implementation and automated verification are complete. Caption document v3 migrates v1/v2 data and stores normalized X/Y plus explicit frame-clamp and safe-zone-snap settings; new documents default to the lower safe zone. `placement.ts` is shared by preview and export and includes the complete background/outline/shadow box in clamp, snap and warning calculations. The existing 9:16 safe rectangle is unchanged. Owner approved the 1:1 rectangle (`0.08`, `0.10`, `0.92`, `0.90`) and 16:9 rectangle (`0.05`, `0.08`, `0.95`, `0.92`) as proposed on 2026-10-20. `PositionInspector.tsx` provides a non-modal placement preview, presets, keyboard-operable X/Y sliders, live percentages and toggles. `VideoStage.tsx` previews two-axis dragging, commits once on pointer-up, cancels with Escape and exposes safe-zone warnings. Unit tests, three-ratio Sinhala/English draw-call pixel parity, and both-theme Playwright snapshot captures pass. Owner approved `caption-position-inspector-light-win32.png` and `caption-position-inspector-dark-win32.png` on 2026-10-20. |
 | 3.3 Active-word highlighting and Display inspector | **PARTIAL** | Implementation and automated verification are complete through commits `fd15a30`, `22e5818`, and `f91f306`; owner visual approval remains pending. Caption document v4 migrates v1-v3 data and stores solid active-word text and optional box settings with validated defaults, reset, one-step reducer history, and slider-interaction coalescing. The shared cached renderer selects a word on an inclusive-start/exclusive-end interval, preserves whitespace tokens and grapheme clusters, draws the active box only behind the active token, and uses normal text when no word is active. The non-modal Display inspector owns the single Auto/2/3/4/5 grouping control, provides accessible named swatches with a non-color selected mark, keeps Gradient disabled and labeled `after export parity`, and exposes box controls. The editor displays an accessible `Approximate word timing` label for a visible approximate cue. Unit, renderer parity/performance, component, keyboard, and Playwright tests pass. Owner approval is PENDING for `caption-display-inspector-light-win32.png`, `caption-display-inspector-dark-win32.png`, `editor-loaded-light-desktop-production-csp-win32.png`, and `editor-loaded-dark-desktop-production-csp-win32.png`; the loaded-editor mobile baselines did not change. |
 | 3.4 Caption entrance transitions | **PARTIAL** | Implementation and automated verification are complete through commits `4aae523`, `805b3df`, `1584944`, and `8161811`; owner visual approval remains pending. Caption document v5 migrates v1-v4 data and stores a validated global None/Soft rise/Fade/Pop/Slide up transition with entrance duration and 0.5x-2x speed. Existing `transitionOverride` supplies a full per-cue override with reset-to-global; reducer commands are undoable and coalesce a slider pointer interaction into one history step. `transitions.ts` contains the deterministic easing/progress function and constants. Effective entrance duration is capped at 50% of cue duration, so a 300 ms cue is fully static after at most 150 ms. `canvasRenderer.ts` draws the source video first, then applies opacity/scale/translation only to the complete caption graphics; nested background and active-word box opacity multiply the entrance opacity. Preview and export use the same timestamp-driven code. `TransitionInspector.tsx` provides the non-modal global/selected scope, five keyboard-operable English/Sinhala preview cards, duration and speed controls with numeric values and a labeled 1x tick, Reset, and a preview-only reduced-motion option that is never sent to export. Model, progress, migration, undo/reset, three-time/effect preview-export parity, Sinhala/wrapped-highlight, scrub determinism, reduced-motion boundary, keyboard, and Playwright tests pass. Owner approval is PENDING for `caption-transitions-inspector-light-win32.png` and `caption-transitions-inspector-dark-win32.png`. |
-| 3.5 CaptionDeck templates and user presets | **PARTIAL** | Application implementation and offline verification are complete through commits `09fb174`, `1392227`, `01aeef8`, and `9d6384a`. Six frozen Unicode-only template configurations cover None/default, clean white, green spoken-word, orange/red, cyan box and gold block; their colors remain labeled proposed. Applying a template copies style, highlight, position, grouping and transition into the document as one undoable command, optionally clearing per-cue overrides. Versioned presets validate and migrate strictly, reject unknown/newer versions, and show visible font fallback notices. Authenticated list/create/duplicate/rename/delete routes are non-enumerating and keep service-role access server-only. The Styles inspector now exposes Templates/Styles/Fonts/Presets, including loading/empty/error states and confirmed deletion. Shared-renderer parity passes for all six templates across Sinhala, English, mixed text and three times. Migration `20261021044251_phase3_caption_presets_hardening.sql` and its static tests are complete, but the migration, read-only verification and opt-in live suite are PENDING (owner action). Owner approval is also PENDING for the eight light/dark sub-tab snapshots and the two representative-frame readability gallery snapshots. No FM/4u or cursive template is included, per the approved Unicode-only scope. |
+| 3.5 CaptionDeck templates and user presets | **PARTIAL** | Application implementation and offline verification are complete through commits `09fb174`, `1392227`, `01aeef8`, `9d6384a`, and `d3e6b9d`. Six frozen Unicode-only template configurations cover None/default, clean white, green spoken-word, orange/red, cyan box and gold block; their colors remain labeled proposed. Applying a template copies style, highlight, position, grouping and transition into the document as one undoable command, optionally clearing per-cue overrides. Versioned presets validate and migrate strictly, reject unknown/newer versions, and show visible font fallback notices. Authenticated list/create/duplicate/rename/delete routes are non-enumerating and keep service-role access server-only. The Styles inspector exposes Templates/Styles/Fonts/Presets, including loading/empty/error states and confirmed deletion. Shared-renderer parity passes for all six templates across Sinhala, English, mixed text and three times. Owner evidence records migration `20261021044251_phase3_caption_presets_hardening.sql` applied to the linked database on 2026-10-21, with the dry run listing it as the sole pending migration and the afterward migration list showing local/remote parity. The corrected read-only verification returned 8/8 PASS, and the opt-in live suite passed 3/3. Owner approval remains PENDING for the eight light/dark sub-tab snapshots and the two representative-frame readability gallery snapshots. No FM/4u or cursive template is included, per the approved Unicode-only scope. |
 
 ## Automated evidence
 
@@ -65,6 +65,32 @@ Updated 2026-10-21 through commit `9d6384a`. No live tests or migrations were ru
 - Template/preset CRUD UI, fallback notice, keyboard-accessible sub-tabs and
   both-theme captures: `StyleInspector.test.tsx`, `editor-shell.spec.ts`, and
   `template-readability.spec.ts`.
+
+## Phase 3.5 owner database evidence (2026-10-21)
+
+- **Migration parity: PASS.** The dry run listed
+  `20261021044251_phase3_caption_presets_hardening.sql` as the only pending
+  migration. The owner applied it to the linked database, and the afterward
+  migration list showed it on both the local and remote sides.
+- **Read-only verification: PASS.** The owner ran
+  `supabase/verification/phase3_presets_readonly.sql`; 8 of 8 checks passed:
+  `caption_presets_table`, `constraints` (the four new constraints plus the
+  unique-name constraint), `current_invalid_rows` (0),
+  `current_owner_counts` (maximum 0), `limit_function_security` (`postgres`
+  owner, empty `search_path`, security definer), `limit_trigger` (1),
+  `owner_policies` (4), and `rls_enabled`. The first run failed with PostgreSQL
+  error `42883` because it used `pg_catalog.coalesce`; commit `d3e6b9d` fixed
+  the verification query to use plain `coalesce`.
+- **Opt-in live suite: PASS.** At about 05:30 UTC (11:00 local),
+  `tests/caption-presets-live.test.ts` passed 3, failed 0, skipped 0. It covered
+  cross-user denial, name/size/version rejection, and the 50-preset cap.
+- **Owner snapshot review: PENDING (owner action).** This covers the Templates,
+  Styles, Fonts and Presets inspectors in light and dark, plus both
+  template-readability gallery snapshots.
+
+Phase 3 remains **PARTIAL**. In addition to the Phase 3.5 snapshot review,
+Phase 3.3 Display/loaded-editor snapshot approval and Phase 3.4 Transitions
+snapshot approval remain PENDING (owner action).
 
 ## Phase 3 acceptance status
 
