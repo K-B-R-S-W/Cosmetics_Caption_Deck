@@ -416,7 +416,7 @@ export function paintFrame(
 
   if (style.background.mode !== "none") {
     ctx.save();
-    ctx.globalAlpha = style.background.opacity;
+    ctx.globalAlpha *= style.background.opacity;
     ctx.fillStyle = style.background.color;
     ctx.beginPath();
     const radius = style.background.mode === "pill"
@@ -461,7 +461,7 @@ export function paintFrame(
         ctx.save();
         ctx.shadowColor = "transparent";
         ctx.shadowBlur = 0;
-        ctx.globalAlpha = highlightBox.opacity;
+        ctx.globalAlpha *= highlightBox.opacity;
         ctx.fillStyle = highlightBox.fillColor;
         ctx.beginPath();
         const boxX = x - highlightPad;

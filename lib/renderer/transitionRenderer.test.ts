@@ -121,6 +121,42 @@ describe("shared caption transition rendering", () => {
     expect(target.translate).toHaveBeenCalled();
   });
 
+  it("multiplies transition opacity into the background and highlight layers", () => {
+    const target = context();
+    let alpha = 1;
+    const stack: number[] = [];
+    const writes: number[] = [];
+    Object.defineProperty(target, "globalAlpha", {
+      get: () => alpha,
+      set: (value: number) => {
+        alpha = value;
+        writes.push(value);
+      },
+    });
+    vi.mocked(target.save).mockImplementation(() => {
+      stack.push(alpha);
+    });
+    vi.mocked(target.restore).mockImplementation(() => {
+      alpha = stack.pop() ?? 1;
+    });
+    paintFrame(
+      target,
+      {} as CanvasImageSource,
+      400,
+      700,
+      1.3,
+      [caption("fade")],
+      style,
+      400,
+      700,
+    );
+    const transitionOpacity = writes[0];
+    expect(transitionOpacity).toBeGreaterThan(0);
+    expect(transitionOpacity).toBeLessThan(1);
+    expect(writes).toContain(transitionOpacity * 0.7);
+    expect(writes).toContain(transitionOpacity * 0.8);
+  });
+
   it("makes reduced motion affect preview only when explicitly requested", () => {
     const preview = render("pop", 1, true);
     const exported = render("pop", 1);
