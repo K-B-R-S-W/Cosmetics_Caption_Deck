@@ -202,11 +202,10 @@ Phase 3A piece 3A.2 (pure conversion core and offline glyph analysis) is
 `lib/legacyFonts/converter.ts` provides deterministic DOM-free `uni2fm` and
 `fm2uni` conversion with grapheme-indexed prepared runs and typed unmapped,
 missing-cmap-key and unsupported-sequence warnings. NFC normalization is
-conversion-only and never mutates caption input. `ඊ` and `ඕ` remain explicitly
-unresolved, and the approved pre-joined table remains empty. Characterization
-tests cover all 15 prototype samples, mapped-set round trips, mixed-script run
-boundaries, missing/unmapped keys, joiner behavior and canonical-equivalent
-graphemes.
+conversion-only and never mutates caption input. The approved pre-joined table
+remains empty. Characterization tests cover all 15 prototype samples,
+mapped-set round trips, mixed-script run boundaries, missing/unmapped keys,
+joiner behavior and canonical-equivalent graphemes.
 
 The offline `scripts/font-inventory/glyph-sheet.mjs` tool generated the
 hash-qualified canonical FMAbhaya sheet at
@@ -214,3 +213,15 @@ hash-qualified canonical FMAbhaya sheet at
 ASCII/Latin-1 cmap keys. It is analysis evidence only: no UI, renderer,
 document, typing, paste, import or export path imports the converter or glyph
 sheet, and no legacy font was added to `public/`.
+
+Phase 3A piece 3A.4a (FMAbhaya keys for ඊ and ඕ) is **DONE**. The owner
+confirmed in Microsoft Word on 2026-10-21 that `B` displays ඊ and the exact
+sequence `Ts` displays ඕ. The retained reference is
+`Test/evidence/phase3a-word-references/FMAbhaya-B-and-Ts.png`. Mapping version 2
+adds both independent vowels and removes them from `pendingKeys`; the canonical
+FMAbhaya inventory confirms `B`, `T` and `s` are present. Converter tests cover
+both letters alone, inside Sinhala words and in mixed text, longest-match
+decoding, the documented lossy invalid spelling `ඔ + ි`, unchanged standalone
+`T`/`s` behavior, and all previous characterization samples. Golden-frame
+comparison against Word references for the full set of ten sentences remains
+**PENDING (3A.4b)**.

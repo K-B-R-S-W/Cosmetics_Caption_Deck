@@ -23,7 +23,7 @@ These counts are deliberately not interchangeable: files are paths, distinct has
 
 ## Release classification
 
-- FMAbhaya is the only production candidate, and only the exact canonical binary hash plus its exact duplicate aliases receive that label. It is not production-approved until visual gates and the missing-key decisions pass.
+- FMAbhaya is the only production candidate, and only the exact canonical binary hash plus its exact duplicate aliases receive that label. The previously missing-key decisions for ඊ and ඕ were resolved by the owner in Microsoft Word on 2026-10-21; the remaining visual gates must still pass before production approval.
 - FMMalithi is QA-only.
 - Every other non-excluded file is hidden pending QA.
 - Excluded designs/binaries remain excluded even if their cmap appears complete.
@@ -58,8 +58,8 @@ These counts are deliberately not interchangeable: files are paths, distinct has
 
 | Character/key | Mapping and canonical FMAbhaya cmap result |
 |---|---|
-| ඊ | No key in source mapping table |
-| ඕ | No key in source mapping table |
+| ඊ | `B` (U+0042) — present; owner-confirmed in Microsoft Word on 2026-10-21 |
+| ඕ | `Ts` (`T` U+0054 followed by `s` U+0073) — both present; owner-confirmed in Microsoft Word on 2026-10-21 |
 | ï | `ï` (U+00EF) — present |
 | õ | `õ` (U+00F5) — present |
 | ú | `ú` (U+00FA) — present |
@@ -68,7 +68,12 @@ These counts are deliberately not interchangeable: files are paths, distinct has
 | Ó | `Ó` (U+00D3) — present |
 | Ü | `Ü` (U+00DC) — present |
 
-The seven pre-joined candidates are inventory probes only; their presence is not approval to use them. The two Sinhala characters remain unresolved when the mapping source provides no FM key.
+The owner-confirmed Word reference for ඊ and ඕ is
+`Test/evidence/phase3a-word-references/FMAbhaya-B-and-Ts.png`. Mapping version 2
+records these keys. The seven pre-joined candidates remain inventory probes
+only; their presence is not approval to use them. Golden-frame comparison
+against Word references for the full set of ten sentences remains **PENDING
+(3A.4b)**.
 
 ## Per-file cmap coverage
 
