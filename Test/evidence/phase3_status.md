@@ -1,11 +1,12 @@
 # Phase 3 status
 
-Updated 2026-10-20 through commit `1cc882a`. No live tests were run.
+Updated 2026-10-21 through commit `f91f306`. No live tests were run.
 
 | Piece | Status | Evidence and remaining boundary |
 |---|---|---|
 | 3.1 Unicode caption styles and bundled fonts | **DONE** | Implementation and automated verification are complete. `lib/captions/document.ts` provides the versioned global/per-cue style model, migration, resolution and reset semantics; `commands.ts` records each change as one undo step and coalesces a slider drag. `fontInventory.ts` records Inter 4.001 and Noto Sans Sinhala 2.006 paths, SHA-256 hashes, encodings, verified 400/700 weights, sources and SIL OFL licensing; `fontLoader.ts` loads only bundled URLs and caches by font ID plus binary hash. `StyleInspector.tsx` provides accessible Styles/Fonts and Global/Selected-cue scopes with a live shared-renderer preview. `canvasRenderer.ts` applies the full property set through the preview/export path, splits Sinhala/Latin runs without breaking grapheme clusters, wraps without splitting tokens and caches prepared layout. Unit tests and the two Playwright snapshot captures pass. Owner approved `caption-style-inspector-light-win32.png` and `caption-style-inspector-dark-win32.png` on 2026-10-20. |
 | 3.2 Caption positioning and safe zones | **DONE** | Implementation and automated verification are complete. Caption document v3 migrates v1/v2 data and stores normalized X/Y plus explicit frame-clamp and safe-zone-snap settings; new documents default to the lower safe zone. `placement.ts` is shared by preview and export and includes the complete background/outline/shadow box in clamp, snap and warning calculations. The existing 9:16 safe rectangle is unchanged. Owner approved the 1:1 rectangle (`0.08`, `0.10`, `0.92`, `0.90`) and 16:9 rectangle (`0.05`, `0.08`, `0.95`, `0.92`) as proposed on 2026-10-20. `PositionInspector.tsx` provides a non-modal placement preview, presets, keyboard-operable X/Y sliders, live percentages and toggles. `VideoStage.tsx` previews two-axis dragging, commits once on pointer-up, cancels with Escape and exposes safe-zone warnings. Unit tests, three-ratio Sinhala/English draw-call pixel parity, and both-theme Playwright snapshot captures pass. Owner approved `caption-position-inspector-light-win32.png` and `caption-position-inspector-dark-win32.png` on 2026-10-20. |
+| 3.3 Active-word highlighting and Display inspector | **PARTIAL** | Implementation and automated verification are complete through commits `fd15a30`, `22e5818`, and `f91f306`; owner visual approval remains pending. Caption document v4 migrates v1-v3 data and stores solid active-word text and optional box settings with validated defaults, reset, one-step reducer history, and slider-interaction coalescing. The shared cached renderer selects a word on an inclusive-start/exclusive-end interval, preserves whitespace tokens and grapheme clusters, draws the active box only behind the active token, and uses normal text when no word is active. The non-modal Display inspector owns the single Auto/2/3/4/5 grouping control, provides accessible named swatches with a non-color selected mark, keeps Gradient disabled and labeled `after export parity`, and exposes box controls. The editor displays an accessible `Approximate word timing` label for a visible approximate cue. Unit, renderer parity/performance, component, keyboard, and Playwright tests pass. Owner approval is PENDING for `caption-display-inspector-light-win32.png`, `caption-display-inspector-dark-win32.png`, `editor-loaded-light-desktop-production-csp-win32.png`, and `editor-loaded-dark-desktop-production-csp-win32.png`; the loaded-editor mobile baselines did not change. |
 
 ## Automated evidence
 
@@ -29,11 +30,22 @@ Updated 2026-10-20 through commit `1cc882a`. No live tests were run.
 - Presets, sliders, toggles, one-commit drag, Escape cancellation, keyboard
   paths and both themes: `PositionInspector.test.tsx`, `VideoStage.test.tsx`
   and `tests/editor-shell.spec.ts`.
+- Version-safe highlight migration, validation, defaults, reset, undo and
+  slider-interaction coalescing: `lib/captions/document.test.ts` and
+  `lib/captions/commands.test.ts`.
+- Boundary selection, wrapped Sinhala/mixed token integrity, active-word box
+  bounds, no-active-word fallback, three-time preview/export parity and cached
+  300-frame rendering: `lib/renderer/highlightRenderer.test.ts`.
+- Named swatches, non-color selected state, disabled Gradient boundary, box
+  controls, single grouping control, keyboard operation, approximate-timing
+  label and both themes: `DisplayInspector.test.tsx` and
+  `tests/editor-shell.spec.ts`.
 
-## Explicitly outside piece 3.1
+## Explicitly outside pieces 3.1-3.3
 
 - FM/4u legacy fonts and conversion.
-- Word highlighting and active-word effects.
 - Transitions.
 - Templates and user presets.
+- Gradients.
+- Manual word-boundary editing.
 - Database migrations.

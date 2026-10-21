@@ -98,5 +98,21 @@ same date, the owner approved the 1:1 safe zone (`left 0.08`, `top 0.10`,
 `right 0.92`, `bottom 0.90`) and 16:9 safe zone (`left 0.05`, `top 0.08`,
 `right 0.95`, `bottom 0.92`) as proposed.
 
-FM/4u legacy fonts, highlights, transitions, templates, presets and migrations
-remain outside pieces 3.1 and 3.2.
+Phase 3 piece 3.3 is implemented through commit `f91f306`, with its version-4
+document model and renderer work in commits `fd15a30` and `22e5818`. The model
+stores validated solid active-word text and box settings, migrates older
+documents, resets to defaults, and records reducer changes as undoable steps.
+Preview and export share cached token- and grapheme-safe highlight layout and
+painting. The non-modal Display inspector owns the single Word grouping
+control, exposes accessible named swatches plus box controls, and keeps
+Gradient visibly disabled until export parity is implemented. The editor also
+shows an accessible `Approximate word timing` label for the visible cue.
+Automated boundary, Sinhala/mixed wrapping, token integrity, three-time
+preview/export parity, performance, migration, undo/reset, keyboard and
+snapshot tests pass.
+
+Owner approval is PENDING for the new light/dark Display inspector snapshots
+and the refreshed light/dark loaded-editor desktop snapshots. Loaded-editor
+mobile baselines were unchanged. FM/4u legacy fonts, transitions, templates,
+presets, gradients, manual word-boundary editing and database migrations remain
+outside pieces 3.1-3.3.
