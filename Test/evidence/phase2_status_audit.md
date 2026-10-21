@@ -170,3 +170,27 @@ gallery are captured but PENDING owner approval. Phase 3 remains PARTIAL:
 Phase 3.3 Display/loaded-editor snapshots and Phase 3.4 Transitions snapshots
 also remain PENDING owner action. The colors remain proposed; no FM/4u, cursive
 template, gradient, or manual word-boundary editing was added.
+
+## Phase 3A follow-on status
+
+Phase 3A piece 3A.1 (font inventory and cmap coverage analysis) is **DONE**.
+The on-demand Node tool in `scripts/font-inventory/` inventories every TTF below
+`Test/Fonts/`, identifies binaries by SHA-256, reads embedded name metadata and
+cmap tables, applies explicitly guessed encoding labels, separates exact hash
+duplicates, and computes key-level coverage from the mapping source. Its
+deterministic parser, duplicate grouping and matrix computation are covered by
+`tests/font-inventory.test.ts` using two tiny generated SFNT fixtures.
+
+The generated evidence is `Test/evidence/phase3a_font_inventory.md`; the full
+machine-readable result is `data/fonts/legacy-font-inventory.json`. The current
+snapshot independently confirms 57 files, 49 distinct hashes, 38 proposed
+design-family groups and 29 test-picker entries. FMAbhaya is the sole
+production candidate binary (including its exact-hash aliases), FMMalithi is
+QA-only, the plan exclusions are recorded with their observed hashes/coverage,
+and every other binary remains hidden pending QA. Cmap presence is explicitly
+not visual approval. No legacy font was copied to `public/`, exposed in the UI,
+or connected to conversion/rendering. Phase 3A overall remains **PARTIAL**:
+visual approval, the converter, renderer, typing/import flows and release gates
+belong to later pieces. The plan records team permission dated 2026-10-03, but
+the separate written confirmation artifact is not present at the documented
+retention path and remains release evidence to supply.
