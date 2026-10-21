@@ -139,3 +139,24 @@ Owner approval is PENDING for `caption-transitions-inspector-light-win32.png`
 and `caption-transitions-inspector-dark-win32.png`. FM/4u legacy fonts,
 templates, presets, gradients, manual word-boundary editing and database
 migrations remain outside pieces 3.1-3.4.
+
+Phase 3 piece 3.5 is implemented in application code through commits
+`09fb174`, `1392227`, `01aeef8`, and `9d6384a`. Caption document v6 persists
+word grouping with a version-safe migration. Six immutable Unicode-only
+CaptionDeck templates copy complete style, highlight, position, grouping and
+transition configurations into the editable document as one undoable step.
+The versioned preset model rejects unknown/newer documents and surfaces
+explicit bundled-font fallback notices. Protected routes provide list, create,
+duplicate, rename and confirmed delete without exposing foreign presets.
+
+The existing `caption_presets` table hardening migration is
+`20261021044251_phase3_caption_presets_hardening.sql`; static checks cover the
+trimmed 1-60 name rule, JSON object/numeric version shape, sub-16-KiB document,
+serialized 50-row owner cap and trigger-function denial to browser roles. It
+has not been applied. Migration parity, `phase3_presets_readonly.sql`, and the
+opt-in `caption-presets-live.test.ts` suite are PENDING (owner action).
+Automated renderer parity passes for every template with Sinhala, English and
+mixed text at three times. The light/dark Templates, Styles, Fonts and Presets
+snapshots and representative bright/dark/skin-tone/product-shelf readability
+gallery are captured but PENDING owner approval. The colors remain proposed;
+no FM/4u, cursive template, gradient, or manual word-boundary editing was added.
