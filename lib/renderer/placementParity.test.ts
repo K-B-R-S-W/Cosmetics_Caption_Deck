@@ -15,6 +15,8 @@ function context() {
     fill: vi.fn(),
     save: vi.fn(),
     restore: vi.fn(),
+    translate: vi.fn(),
+    scale: vi.fn(),
   } as unknown as CanvasRenderingContext2D;
 }
 

@@ -24,6 +24,7 @@ function rendererContext() {
     fillRect: vi.fn(), drawImage: vi.fn(), measureText: vi.fn((text: string) => ({ width: text.length * 10 })),
     fillText: vi.fn(), strokeText: vi.fn(), beginPath: vi.fn(), rect: vi.fn(),
     roundRect: vi.fn(), fill: vi.fn(), save: vi.fn(), restore: vi.fn(),
+    translate: vi.fn(), scale: vi.fn(),
   } as unknown as CanvasRenderingContext2D;
 }
 

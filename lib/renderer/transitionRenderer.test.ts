@@ -1,0 +1,139 @@
+import { describe, expect, it, vi } from "vitest";
+
+import type { CaptionTransitionEffect } from "@/lib/captions/transitions";
+import { paintFrame, type RenderCaption, type RenderStyle } from "./canvasRenderer";
+
+const style: RenderStyle = {
+  lay: "over",
+  fs: 0.06,
+  fc: "white",
+  sc: "black",
+  sw: 0.1,
+  bold: true,
+  bar: 0.2,
+  pill: false,
+  fontSize: 0.06,
+  lineHeight: 1.2,
+  maxLineWidth: 0.3,
+  background: {
+    mode: "box",
+    color: "black",
+    opacity: 0.7,
+    paddingEm: 0.2,
+    radiusEm: 0.1,
+  },
+};
+
+function context() {
+  return {
+    fillRect: vi.fn(),
+    drawImage: vi.fn(),
+    measureText: vi.fn((text: string) => ({ width: Array.from(text).length * 10 })),
+    fillText: vi.fn(),
+    strokeText: vi.fn(),
+    beginPath: vi.fn(),
+    rect: vi.fn(),
+    roundRect: vi.fn(),
+    fill: vi.fn(),
+    save: vi.fn(),
+    restore: vi.fn(),
+    translate: vi.fn(),
+    scale: vi.fn(),
+  } as unknown as CanvasRenderingContext2D;
+}
+
+function caption(effect: CaptionTransitionEffect, text = "Hello සිංහල wrapped caption"): RenderCaption {
+  return {
+    s: 1,
+    e: 3,
+    t: text,
+    style,
+    transition: { effect, entranceDurationMs: 600, speed: 1 },
+    highlight: {
+      enabled: true,
+      activeWordTextColor: "orange",
+      activeWordBox: {
+        enabled: true,
+        fillColor: "gold",
+        textColor: "black",
+        opacity: 0.8,
+        paddingEm: 0.2,
+        radiusEm: 0.1,
+      },
+    },
+    words: [
+      { text: "Hello", start: 1, end: 1.5 },
+      { text: "සිංහල", start: 1.5, end: 2 },
+      { text: "wrapped", start: 2, end: 2.5 },
+      { text: "caption", start: 2.5, end: 3 },
+    ],
+  };
+}
+
+function render(effect: CaptionTransitionEffect, time: number, reducedMotion = false) {
+  const target = context();
+  const result = paintFrame(
+    target,
+    {} as CanvasImageSource,
+    400,
+    700,
+    time,
+    [caption(effect)],
+    style,
+    400,
+    700,
+    { reducedMotion },
+  );
+  return { target, result };
+}
+
+describe("shared caption transition rendering", () => {
+  it.each(["none", "soft-rise", "fade", "pop", "slide-up"] as const)(
+    "keeps preview and export draw operations identical for %s at three times",
+    (effect) => {
+      for (const time of [1, 1.3, 1.7]) {
+        const preview = render(effect, time);
+        const exported = render(effect, time);
+        expect(vi.mocked(exported.target.translate).mock.calls)
+          .toEqual(vi.mocked(preview.target.translate).mock.calls);
+        expect(vi.mocked(exported.target.scale).mock.calls)
+          .toEqual(vi.mocked(preview.target.scale).mock.calls);
+        expect(vi.mocked(exported.target.fillText).mock.calls)
+          .toEqual(vi.mocked(preview.target.fillText).mock.calls);
+        expect(vi.mocked(exported.target.roundRect).mock.calls)
+          .toEqual(vi.mocked(preview.target.roundRect).mock.calls);
+        expect(exported.result).toEqual(preview.result);
+      }
+    },
+  );
+
+  it("transforms caption graphics only after drawing the source video", () => {
+    const { target } = render("pop", 1);
+    expect(vi.mocked(target.drawImage).mock.invocationCallOrder[0])
+      .toBeLessThan(vi.mocked(target.translate).mock.invocationCallOrder[0]);
+    expect(target.scale).toHaveBeenCalledWith(0.84, 0.84);
+  });
+
+  it("preserves wrapped Sinhala highlighting inside the transition transform", () => {
+    const { target } = render("slide-up", 1.75);
+    expect(target.fillText).toHaveBeenCalled();
+    expect(target.roundRect).toHaveBeenCalled();
+    expect(target.translate).toHaveBeenCalled();
+  });
+
+  it("makes reduced motion affect preview only when explicitly requested", () => {
+    const preview = render("pop", 1, true);
+    const exported = render("pop", 1);
+    expect(preview.target.scale).toHaveBeenCalledWith(1, 1);
+    expect(exported.target.scale).toHaveBeenCalledWith(0.84, 0.84);
+  });
+
+  it("is scrub-deterministic for the same timestamp", () => {
+    const first = render("soft-rise", 1.234);
+    const second = render("soft-rise", 1.234);
+    expect(vi.mocked(second.target.translate).mock.calls)
+      .toEqual(vi.mocked(first.target.translate).mock.calls);
+    expect(vi.mocked(second.target.scale).mock.calls)
+      .toEqual(vi.mocked(first.target.scale).mock.calls);
+  });
+});

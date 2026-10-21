@@ -1,4 +1,8 @@
-import type { CaptionTransition } from "@/lib/captions/transitions";
+import {
+  DEFAULT_CAPTION_TRANSITION,
+  getCaptionTransitionProgress,
+  type CaptionTransition,
+} from "@/lib/captions/transitions";
 
 export interface RenderCaption {
   s: number;
@@ -99,6 +103,10 @@ export type PreparedCaptionLayout = Readonly<{
 
 export type PaintFrameResult = Readonly<{
   captionPlacement: CaptionPlacementResult | null;
+}>;
+
+export type PaintFrameOptions = Readonly<{
+  reducedMotion?: boolean;
 }>;
 
 const layoutCache = new Map<string, PreparedCaptionLayout>();
@@ -320,6 +328,7 @@ export function paintFrame(
   globalStyle: RenderStyle,
   sourceW: number,
   sourceH: number,
+  options: PaintFrameOptions = {},
 ): PaintFrameResult {
   ctx.fillStyle = "black";
   ctx.fillRect(0, 0, canvasW, canvasH);
@@ -385,6 +394,25 @@ export function paintFrame(
   const centerY = placement.centerY;
   const y0 = centerY - layout.lines.length * layout.lineHeightPx / 2;
   const left = placement.centerX - widest / 2;
+  const transition = getCaptionTransitionProgress({
+    cueStartMs: activeCaption.s * 1_000,
+    currentTimeMs: currentTimeSec * 1_000,
+    cueDurationMs: (activeCaption.e - activeCaption.s) * 1_000,
+    transition: activeCaption.transition ?? DEFAULT_CAPTION_TRANSITION,
+    reducedMotion: options.reducedMotion,
+  });
+
+  // The video frame has already been drawn. This saved transform wraps only
+  // caption graphics: background, outline, shadow, text, and active highlight.
+  ctx.save();
+  ctx.globalAlpha = transition.opacity;
+  ctx.translate(
+    transition.translation.xEm * layout.fontSizePx,
+    transition.translation.yEm * layout.fontSizePx,
+  );
+  ctx.translate(placement.centerX, placement.centerY);
+  ctx.scale(transition.scale, transition.scale);
+  ctx.translate(-placement.centerX, -placement.centerY);
 
   if (style.background.mode !== "none") {
     ctx.save();
@@ -463,6 +491,7 @@ export function paintFrame(
   ctx.shadowBlur = 0;
   ctx.shadowOffsetX = 0;
   ctx.shadowOffsetY = 0;
+  ctx.restore();
   return { captionPlacement: placement };
 }
 
