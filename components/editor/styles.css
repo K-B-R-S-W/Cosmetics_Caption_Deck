@@ -286,6 +286,15 @@
   bottom: var(--sp-2);
   border: 1px solid var(--danger);
 }
+.cd-approximate-timing-label {
+  margin: 0;
+  padding: var(--sp-1) var(--sp-3);
+  color: var(--text-secondary);
+  background: var(--surface-2);
+  border-block: 1px solid var(--border-soft);
+  font-size: var(--fs-caption);
+  text-align: center;
+}
 .cd-stage-empty {
   position: absolute;
   inset: 0;

@@ -140,7 +140,48 @@ for (const theme of ["light", "dark"] as const) {
       { animations: "disabled", caret: "hide", maxDiffPixelRatio: 0.002 },
     );
   });
+
+  test(`display inspector visual ${theme}`, async ({ page }) => {
+    await page.addInitScript((selectedTheme) => {
+      localStorage.setItem("captiondeck-theme", selectedTheme);
+    }, theme);
+    await page.goto(EDITOR_URL);
+    await page.waitForSelector('.cd-editor-root[data-font-status="loaded"]');
+    await page.getByRole("tab", { name: "Display" }).click();
+    await expect(page.locator(".cd-inspector-panel")).toHaveScreenshot(
+      `caption-display-inspector-${theme}.png`,
+      { animations: "disabled", caret: "hide", maxDiffPixelRatio: 0.002 },
+    );
+  });
 }
+
+test("Display owns the single grouping control and supports keyboard swatch selection", async ({
+  page,
+}) => {
+  await page.goto(EDITOR_URL);
+  await page.waitForSelector('.cd-editor-root[data-font-status="loaded"]');
+  await expect(page.getByRole("radiogroup", { name: "Word grouping" }))
+    .toHaveCount(0);
+  await page.getByRole("tab", { name: "Display" }).click();
+  await expect(page.getByRole("radiogroup", { name: "Word grouping" }))
+    .toHaveCount(1);
+  const green = page.getByRole("button", { name: "Green active-word color" });
+  await green.focus();
+  await green.press("Enter");
+  await expect(green).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("radio", { name: "Gradient — after export parity" }))
+    .toBeDisabled();
+});
+
+test("labels approximate timing for the visible cue", async ({ page }) => {
+  await page.goto(EDITOR_URL);
+  await page.waitForSelector('.cd-editor-root[data-font-status="loaded"]');
+  await page.locator("input.cd-hidden-file-input").setInputFiles(
+    "tests/fixtures/sample.mp4",
+  );
+  await expect(page.getByText("Approximate word timing", { exact: true }))
+    .toBeVisible();
+});
 
 test("position presets and sliders expose live values and keyboard control", async ({
   page,

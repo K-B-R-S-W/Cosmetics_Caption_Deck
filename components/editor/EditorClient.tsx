@@ -13,9 +13,12 @@ import { VideoStage } from "@/components/editor/VideoStage";
 import { Transport } from "@/components/editor/Transport";
 import { Timeline } from "@/components/editor/Timeline";
 import { SrtImportControl } from "@/components/editor/SrtImportControl";
-import { WordGroupingControl } from "@/components/editor/WordGroupingControl";
 import { StyleInspector } from "@/components/editor/StyleInspector";
 import { PositionInspector } from "@/components/editor/PositionInspector";
+import {
+  DisplayInspector,
+  visibleCueHasApproximateTiming,
+} from "@/components/editor/DisplayInspector";
 import { InspectorPanel } from "@/components/ui/InspectorPanel";
 import { Tabs } from "@/components/ui/Tabs";
 import { Button } from "@/components/ui/Button";
@@ -138,6 +141,11 @@ export function EditorClient({ projectId }: { projectId?: string }) {
     placement: captionDocument.position,
   }), [captionDocument.globalStyle, captionDocument.position]);
   const showSafeZone = captionDocument.safeZone;
+  const showApproximateTiming = mediaState === "ready" &&
+    visibleCueHasApproximateTiming(
+      captionDocument,
+      Math.round(currentTime * 1_000),
+    );
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -677,6 +685,12 @@ export function EditorClient({ projectId }: { projectId?: string }) {
             stageDetail={mediaStateDetail}
           />
 
+          {showApproximateTiming && (
+            <p className="cd-approximate-timing-label" role="status">
+              Approximate word timing
+            </p>
+          )}
+
           <Transport
             isPlaying={isPlaying}
             onPlayPause={handlePlayPause}
@@ -868,11 +882,6 @@ export function EditorClient({ projectId }: { projectId?: string }) {
                         {captionState.notice.message}
                       </div>
                     )}
-                    <WordGroupingControl
-                      value={wordGrouping}
-                      disabled={captionDocument.cues.length === 0}
-                      onChange={handleRegroup}
-                    />
                     <div className="cd-caption-rows">
                       {captionDocument.cues.map((cue, i) => (
                         <div
@@ -933,7 +942,16 @@ export function EditorClient({ projectId }: { projectId?: string }) {
                   />
                 )}
 
-                {(activeTab === "display" || activeTab === "transitions") && (
+                {activeTab === "display" && (
+                  <DisplayInspector
+                    document={captionDocument}
+                    dispatch={dispatchCaption}
+                    wordGrouping={wordGrouping}
+                    onWordGroupingChange={handleRegroup}
+                  />
+                )}
+
+                {activeTab === "transitions" && (
                   <div className="cd-panel-section">
                     <p className="cd-panel-desc">
                       Configured in Phase 3 styles and animation engine.
