@@ -1,0 +1,91 @@
+import inventory from "../../data/fonts/legacy-font-inventory.json";
+import { uni2fm, type LegacyWarning } from "./converter";
+import { LEGACY_MAPPING_VERSION } from "./mappingData";
+
+export const FM_ABHAYA_FONT_ID = "fm-abhaya" as const;
+export const FM_ABHAYA_FAMILY = "FMAbhaya" as const;
+export const FM_ABHAYA_HASH =
+  "84ef1150b4bd2063a6f3f804be2e45417914d37a4ee02b0b8c73863478c72afb" as const;
+
+export type LegacyRenderRun = Readonly<{
+  unicodeText: string;
+  drawingText: string;
+  family: "FMAbhaya" | "Inter" | "Noto Sans Sinhala";
+  unicodeSpan: Readonly<{ start: number; end: number; unit: "grapheme" }>;
+  warnings: readonly LegacyWarning[];
+}>;
+
+export type LegacyRenderPreparation = Readonly<{
+  runs: readonly LegacyRenderRun[];
+  warnings: readonly LegacyWarning[];
+}>;
+
+const cache = new Map<string, LegacyRenderPreparation>();
+
+function graphemes(text: string): string[] {
+  const segmenter = new Intl.Segmenter("si", { granularity: "grapheme" });
+  return [...segmenter.segment(text.normalize("NFC"))].map((entry) => entry.segment);
+}
+
+function inventoryKeys(): ReadonlySet<string> {
+  const entry = inventory.fonts.find((font) => font.sha256 === FM_ABHAYA_HASH) as
+    | { cmapPrintableKeys?: string[] }
+    | undefined;
+  return new Set(entry?.cmapPrintableKeys ?? []);
+}
+
+export function prepareLegacyRenderRuns(
+  text: string,
+  availableFontKeys: ReadonlySet<string> = inventoryKeys(),
+): LegacyRenderPreparation {
+  const keySignature = [...availableFontKeys].sort().join("");
+  const cacheKey = `${LEGACY_MAPPING_VERSION}:${FM_ABHAYA_HASH}:${keySignature}:${text}`;
+  const cached = cache.get(cacheKey);
+  if (cached) return cached;
+
+  const converted = uni2fm(text, { availableFontKeys });
+  const sourceGraphemes = graphemes(converted.normalizedText);
+  const runs = converted.runs.map((run): LegacyRenderRun => {
+    const unicodeText = sourceGraphemes
+      .slice(run.unicodeSpan.start, run.unicodeSpan.end)
+      .join("");
+    const useFm = run.encoding === "fm" && run.warnings.length === 0;
+    return Object.freeze({
+      unicodeText,
+      drawingText: useFm ? run.drawingText : unicodeText,
+      family: useFm
+        ? FM_ABHAYA_FAMILY
+        : run.script === "sinhala"
+          ? "Noto Sans Sinhala"
+          : "Inter",
+      unicodeSpan: Object.freeze({ ...run.unicodeSpan }),
+      warnings: Object.freeze([...run.warnings]),
+    });
+  });
+  const prepared = Object.freeze({
+    runs: Object.freeze(runs),
+    warnings: Object.freeze([...converted.warnings]),
+  });
+  cache.set(cacheKey, prepared);
+  return prepared;
+}
+
+export function clearLegacyRenderCacheForTests(): void {
+  cache.clear();
+}
+
+export function legacyRenderCacheSizeForTests(): number {
+  return cache.size;
+}
+
+export function warningCharacters(
+  text: string,
+  warnings: readonly LegacyWarning[],
+): string[] {
+  const source = graphemes(text);
+  return [...new Set(warnings.map((warning) =>
+    warning.code === "UNMAPPED_UNICODE"
+      ? warning.character
+      : source[warning.position] ?? "",
+  ).filter(Boolean))];
+}

@@ -14,7 +14,7 @@ import {
   type AudioCodec,
 } from "mediabunny";
 import { paintFrame, RenderCaption, RenderStyle } from "../renderer/canvasRenderer";
-import { ensureFontsLoaded } from "../fonts/fontLoader";
+import { ensureFontsLoaded, ensureRenderingFontsLoaded } from "../fonts/fontLoader";
 
 export interface ExportProgress {
   percent: number;
@@ -67,6 +67,9 @@ export async function exportCaptionedMp4({
 }: ExportOptions): Promise<ExportResult> {
   // Ensure bundled local fonts are fully loaded before rendering frames
   await ensureFontsLoaded();
+  const usesLegacyRendering = style.sinhalaRendering === "fm-abhaya" ||
+    captions.some((caption) => caption.style?.sinhalaRendering === "fm-abhaya");
+  if (usesLegacyRendering) await ensureRenderingFontsLoaded("fm-abhaya");
 
   const input = new Input({
     source: new BlobSource(videoFile),

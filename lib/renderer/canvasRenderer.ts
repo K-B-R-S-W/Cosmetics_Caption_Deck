@@ -3,6 +3,11 @@ import {
   getCaptionTransitionProgress,
   type CaptionTransition,
 } from "@/lib/captions/transitions";
+import {
+  FM_ABHAYA_HASH,
+  prepareLegacyRenderRuns,
+} from "@/lib/legacyFonts/rendering";
+import { LEGACY_MAPPING_VERSION } from "@/lib/legacyFonts/mappingData";
 
 export interface RenderCaption {
   s: number;
@@ -74,9 +79,9 @@ export interface RenderStyle {
   maxLineWidth?: number;
 }
 
-type PreparedRun = Readonly<{
+export type PreparedRun = Readonly<{
   text: string;
-  family: "Inter" | "Noto Sans Sinhala";
+  family: "Inter" | "Noto Sans Sinhala" | "FMAbhaya";
   width: number;
   clusters: readonly Readonly<{ text: string; width: number }>[];
 }>;
@@ -131,6 +136,7 @@ function isSinhala(value: string): boolean {
 function resolved(style: RenderStyle) {
   return {
     fontFamily: style.fontFamily ?? "inter",
+    sinhalaRendering: style.sinhalaRendering ?? "unicode",
     fontSize: style.fontSize ?? style.fs,
     fontWeight: style.fontWeight ?? (style.bold ? 700 : 400),
     italic: style.italic ?? false,
@@ -156,7 +162,8 @@ function resolved(style: RenderStyle) {
 }
 
 function fontString(style: ReturnType<typeof resolved>, family: string, fontSizePx: number) {
-  return `${style.italic ? "italic " : ""}${style.fontWeight} ${fontSizePx}px "${family}"`;
+  const legacy = family === "FMAbhaya";
+  return `${!legacy && style.italic ? "italic " : ""}${legacy ? 400 : style.fontWeight} ${fontSizePx}px "${family}"`;
 }
 
 function measureRun(
@@ -180,7 +187,11 @@ function prepareRun(
   style: ReturnType<typeof resolved>,
 ): PreparedRun {
   ctx.font = fontString(style, family, fontSizePx);
-  const clusters = graphemes(text).map((cluster) => ({
+  // FM key sequences are the drawing representation of one or more original
+  // Unicode graphemes. Keep them atomic so overlay marks are never spaced or
+  // wrapped away from their base.
+  const pieces = family === "FMAbhaya" ? [text] : graphemes(text);
+  const clusters = pieces.map((cluster) => ({
     text: cluster,
     width: ctx.measureText(cluster).width,
   }));
@@ -199,6 +210,15 @@ function prepareRuns(
   fontSizePx: number,
   style: ReturnType<typeof resolved>,
 ): PreparedRun[] {
+  if (style.sinhalaRendering === "fm-abhaya") {
+    return prepareLegacyRenderRuns(text).runs.map((run) => prepareRun(
+      ctx,
+      run.drawingText,
+      run.family,
+      fontSizePx,
+      style,
+    ));
+  }
   const runs: Array<{ text: string; family: PreparedRun["family"] }> = [];
   for (const cluster of graphemes(text)) {
     const last = runs.at(-1);
@@ -228,7 +248,13 @@ export function prepareCaptionLayout(
   const style = resolved(styleInput);
   const fontSizePx = Math.round(canvasW * style.fontSize);
   const maxWidthPx = canvasW * style.maxLineWidth;
-  const key = JSON.stringify([text, canvasW, style]);
+  const key = JSON.stringify([
+    text,
+    canvasW,
+    style,
+    style.sinhalaRendering === "fm-abhaya" ? FM_ABHAYA_HASH : null,
+    LEGACY_MAPPING_VERSION,
+  ]);
   const cached = layoutCache.get(key);
   if (cached) return cached;
   const words = text.trim().split(/\s+/u).filter(Boolean);
