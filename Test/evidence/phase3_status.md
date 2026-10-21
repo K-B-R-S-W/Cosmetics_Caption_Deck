@@ -1,12 +1,13 @@
 # Phase 3 status
 
-Updated 2026-10-21 through commit `f91f306`. No live tests were run.
+Updated 2026-10-21 through commit `8161811`. No live tests were run.
 
 | Piece | Status | Evidence and remaining boundary |
 |---|---|---|
 | 3.1 Unicode caption styles and bundled fonts | **DONE** | Implementation and automated verification are complete. `lib/captions/document.ts` provides the versioned global/per-cue style model, migration, resolution and reset semantics; `commands.ts` records each change as one undo step and coalesces a slider drag. `fontInventory.ts` records Inter 4.001 and Noto Sans Sinhala 2.006 paths, SHA-256 hashes, encodings, verified 400/700 weights, sources and SIL OFL licensing; `fontLoader.ts` loads only bundled URLs and caches by font ID plus binary hash. `StyleInspector.tsx` provides accessible Styles/Fonts and Global/Selected-cue scopes with a live shared-renderer preview. `canvasRenderer.ts` applies the full property set through the preview/export path, splits Sinhala/Latin runs without breaking grapheme clusters, wraps without splitting tokens and caches prepared layout. Unit tests and the two Playwright snapshot captures pass. Owner approved `caption-style-inspector-light-win32.png` and `caption-style-inspector-dark-win32.png` on 2026-10-20. |
 | 3.2 Caption positioning and safe zones | **DONE** | Implementation and automated verification are complete. Caption document v3 migrates v1/v2 data and stores normalized X/Y plus explicit frame-clamp and safe-zone-snap settings; new documents default to the lower safe zone. `placement.ts` is shared by preview and export and includes the complete background/outline/shadow box in clamp, snap and warning calculations. The existing 9:16 safe rectangle is unchanged. Owner approved the 1:1 rectangle (`0.08`, `0.10`, `0.92`, `0.90`) and 16:9 rectangle (`0.05`, `0.08`, `0.95`, `0.92`) as proposed on 2026-10-20. `PositionInspector.tsx` provides a non-modal placement preview, presets, keyboard-operable X/Y sliders, live percentages and toggles. `VideoStage.tsx` previews two-axis dragging, commits once on pointer-up, cancels with Escape and exposes safe-zone warnings. Unit tests, three-ratio Sinhala/English draw-call pixel parity, and both-theme Playwright snapshot captures pass. Owner approved `caption-position-inspector-light-win32.png` and `caption-position-inspector-dark-win32.png` on 2026-10-20. |
 | 3.3 Active-word highlighting and Display inspector | **PARTIAL** | Implementation and automated verification are complete through commits `fd15a30`, `22e5818`, and `f91f306`; owner visual approval remains pending. Caption document v4 migrates v1-v3 data and stores solid active-word text and optional box settings with validated defaults, reset, one-step reducer history, and slider-interaction coalescing. The shared cached renderer selects a word on an inclusive-start/exclusive-end interval, preserves whitespace tokens and grapheme clusters, draws the active box only behind the active token, and uses normal text when no word is active. The non-modal Display inspector owns the single Auto/2/3/4/5 grouping control, provides accessible named swatches with a non-color selected mark, keeps Gradient disabled and labeled `after export parity`, and exposes box controls. The editor displays an accessible `Approximate word timing` label for a visible approximate cue. Unit, renderer parity/performance, component, keyboard, and Playwright tests pass. Owner approval is PENDING for `caption-display-inspector-light-win32.png`, `caption-display-inspector-dark-win32.png`, `editor-loaded-light-desktop-production-csp-win32.png`, and `editor-loaded-dark-desktop-production-csp-win32.png`; the loaded-editor mobile baselines did not change. |
+| 3.4 Caption entrance transitions | **PARTIAL** | Implementation and automated verification are complete through commits `4aae523`, `805b3df`, `1584944`, and `8161811`; owner visual approval remains pending. Caption document v5 migrates v1-v4 data and stores a validated global None/Soft rise/Fade/Pop/Slide up transition with entrance duration and 0.5x-2x speed. Existing `transitionOverride` supplies a full per-cue override with reset-to-global; reducer commands are undoable and coalesce a slider pointer interaction into one history step. `transitions.ts` contains the deterministic easing/progress function and constants. Effective entrance duration is capped at 50% of cue duration, so a 300 ms cue is fully static after at most 150 ms. `canvasRenderer.ts` draws the source video first, then applies opacity/scale/translation only to the complete caption graphics; nested background and active-word box opacity multiply the entrance opacity. Preview and export use the same timestamp-driven code. `TransitionInspector.tsx` provides the non-modal global/selected scope, five keyboard-operable English/Sinhala preview cards, duration and speed controls with numeric values and a labeled 1x tick, Reset, and a preview-only reduced-motion option that is never sent to export. Model, progress, migration, undo/reset, three-time/effect preview-export parity, Sinhala/wrapped-highlight, scrub determinism, reduced-motion boundary, keyboard, and Playwright tests pass. Owner approval is PENDING for `caption-transitions-inspector-light-win32.png` and `caption-transitions-inspector-dark-win32.png`. |
 
 ## Automated evidence
 
@@ -40,11 +41,21 @@ Updated 2026-10-21 through commit `f91f306`. No live tests were run.
   controls, single grouping control, keyboard operation, approximate-timing
   label and both themes: `DisplayInspector.test.tsx` and
   `tests/editor-shell.spec.ts`.
+- Version-safe transition migration, validation, global/per-cue scope, reset,
+  undo and slider coalescing: `document.test.ts`, `commands.test.ts`, and
+  `TransitionInspector.test.tsx`.
+- Fixed-time progress for all effects and speeds, the 300 ms cue cap, easing,
+  and reduced-motion bypass: `lib/captions/transitions.test.ts`.
+- Caption-only transforms, source-video isolation, scrub determinism,
+  Sinhala/wrapped highlight preservation, and preview/export parity at three
+  times for every effect: `lib/renderer/transitionRenderer.test.ts`.
+- Inspector cards, numeric controls, 1x tick, scope/reset, keyboard operation,
+  reduced-motion preview copy, and both themes: `TransitionInspector.test.tsx`
+  and `tests/editor-shell.spec.ts`.
 
-## Explicitly outside pieces 3.1-3.3
+## Explicitly outside pieces 3.1-3.4
 
 - FM/4u legacy fonts and conversion.
-- Transitions.
 - Templates and user presets.
 - Gradients.
 - Manual word-boundary editing.

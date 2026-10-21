@@ -113,6 +113,29 @@ snapshot tests pass.
 
 Owner approval is PENDING for the new light/dark Display inspector snapshots
 and the refreshed light/dark loaded-editor desktop snapshots. Loaded-editor
-mobile baselines were unchanged. FM/4u legacy fonts, transitions, templates,
-presets, gradients, manual word-boundary editing and database migrations remain
-outside pieces 3.1-3.3.
+mobile baselines were unchanged.
+
+Phase 3 piece 3.4 is implemented through commits `4aae523`, `805b3df`,
+`1584944`, and `8161811`. Caption document v5 migrates v1-v4 data and stores validated global
+transition settings plus the existing per-cue `transitionOverride`. Reducer
+commands provide global/selected scope, reset-to-global, undo, and one history
+step per slider pointer interaction. The pure, timestamp-driven progress
+function supports None, Soft rise, Fade, Pop/scale, and Slide up from 0.5x to
+2x without wall-clock or frame-rate dependence. Its effective entrance is
+capped at half of cue duration, leaving a 300 ms cue fully static by 150 ms.
+
+The shared renderer draws the source video before applying a saved transform
+only to complete caption graphics, preserving placement and highlight parity;
+nested background and active-word box opacity multiply the entrance opacity.
+The non-modal Transitions inspector provides five English/Sinhala preview
+cards, global/selected scope, duration and speed controls with a labeled 1x
+tick, Reset, keyboard operation, and preview-only reduced motion. Automated
+tests cover migration, validation, undo/reset, every effect and speed, scrub
+determinism, a 300 ms cue, Sinhala and wrapped highlights, three timestamps per
+effect for preview/export parity, exporter independence from reduced motion,
+keyboard paths, and both-theme snapshots.
+
+Owner approval is PENDING for `caption-transitions-inspector-light-win32.png`
+and `caption-transitions-inspector-dark-win32.png`. FM/4u legacy fonts,
+templates, presets, gradients, manual word-boundary editing and database
+migrations remain outside pieces 3.1-3.4.
