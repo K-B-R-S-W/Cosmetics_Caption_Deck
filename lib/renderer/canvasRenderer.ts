@@ -50,6 +50,7 @@ export interface RenderStyle {
     snapToSafeZone: boolean;
   };
   fontFamily?: "noto-sans-sinhala" | "inter";
+  sinhalaRendering?: "unicode" | "fm-abhaya";
   fontSize?: number;
   fontWeight?: 400 | 700;
   italic?: boolean;

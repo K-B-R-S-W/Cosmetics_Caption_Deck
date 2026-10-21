@@ -704,6 +704,27 @@ describe("caption command history", () => {
     expect(captionEditorReducer(selected, { type: "undo" }).present).toEqual(global.present);
   });
 
+  it("changes global and per-cue Sinhala rendering as undoable style edits", () => {
+    const initial = state();
+    const global = captionEditorReducer(initial, {
+      type: "setGlobalStyleProperty",
+      property: "sinhalaRendering",
+      value: "fm-abhaya",
+    });
+    const selected = captionEditorReducer(global, {
+      type: "setCueStyleProperty",
+      cueId: "cue-1",
+      property: "sinhalaRendering",
+      value: "unicode",
+    });
+
+    expect(selected.present.globalStyle.sinhalaRendering).toBe("fm-abhaya");
+    expect(selected.present.cues[0].styleOverride?.sinhalaRendering).toBe("unicode");
+    expect(captionEditorReducer(selected, { type: "undo" }).present).toEqual(global.present);
+    expect(captionEditorReducer(global, { type: "undo" }).present.globalStyle.sinhalaRendering)
+      .toBe("unicode");
+  });
+
   it("resets one override or the whole cue to global style", () => {
     const styled = reduce(
       state(),

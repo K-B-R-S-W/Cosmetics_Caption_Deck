@@ -16,7 +16,7 @@ import {
   type CaptionTransition,
 } from "./transitions";
 
-export const PROJECT_STYLE_PRESET_VERSION = 1 as const;
+export const PROJECT_STYLE_PRESET_VERSION = 2 as const;
 export const PROJECT_STYLE_PRESET_NAME_MAX_LENGTH = 60;
 
 export type ProjectStyleConfiguration = Readonly<{
@@ -28,7 +28,7 @@ export type ProjectStyleConfiguration = Readonly<{
 }>;
 
 export type ProjectStylePreset = ProjectStyleConfiguration & Readonly<{
-  version: 1;
+  version: 2;
   name: string;
 }>;
 
@@ -36,6 +36,12 @@ type LegacyProjectStylePresetV0 = Omit<ProjectStylePreset, "version" | "position
   Readonly<{
     version: 0;
     position: Pick<CaptionPosition, "x" | "y">;
+  }>;
+
+type LegacyProjectStylePresetV1 = Omit<ProjectStylePreset, "version" | "style"> &
+  Readonly<{
+    version: 1;
+    style: Omit<CaptionGlobalStyle, "sinhalaRendering">;
   }>;
 
 export type PresetValidationErrorCode =
@@ -78,6 +84,7 @@ const TOP_LEVEL_KEYS = [
   "transition",
 ] as const;
 const STYLE_KEYS = Object.keys(DEFAULT_GLOBAL_STYLE).sort();
+const STYLE_KEYS_V1 = STYLE_KEYS.filter((key) => key !== "sinhalaRendering");
 const BACKGROUND_KEYS = ["mode", "color", "opacity", "paddingEm", "radiusEm"];
 const HIGHLIGHT_KEYS = ["enabled", "activeWordTextColor", "activeWordBox"];
 const ACTIVE_WORD_BOX_KEYS = [
@@ -147,13 +154,20 @@ export function validateProjectStylePresetName(name: unknown):
 function normalizeStyle(
   input: unknown,
   notices: PresetFallbackNotice[],
+  version: 0 | 1 | 2,
 ): CaptionGlobalStyle | null {
-  if (!isRecord(input) || !hasExactKeys(input, STYLE_KEYS)) return null;
+  if (!isRecord(input) || !hasExactKeys(
+    input,
+    version < PROJECT_STYLE_PRESET_VERSION ? STYLE_KEYS_V1 : STYLE_KEYS,
+  )) return null;
   if (!isRecord(input.background) || !hasExactKeys(input.background, BACKGROUND_KEYS)) {
     return null;
   }
 
   const style = structuredClone(input) as Record<string, unknown>;
+  if (version < PROJECT_STYLE_PRESET_VERSION) {
+    style.sinhalaRendering = "unicode";
+  }
   const background = style.background as Record<string, unknown>;
   if (
     typeof style.fontFamily !== "string" ||
@@ -196,6 +210,7 @@ function normalizeStyle(
   }
 
   if (
+    !["unicode", "fm-abhaya"].includes(String(style.sinhalaRendering)) ||
     style.lay !== "over" ||
     typeof style.bold !== "boolean" ||
     typeof style.pill !== "boolean" ||
@@ -286,7 +301,7 @@ export function parseProjectStylePreset(input: unknown): ParseProjectStylePreset
   if (typeof input.version !== "number" || !Number.isInteger(input.version)) {
     return invalid("PRESET_VERSION_REQUIRED", "The preset document needs a numeric version.");
   }
-  if (input.version !== 0 && input.version !== PROJECT_STYLE_PRESET_VERSION) {
+  if (![0, 1, PROJECT_STYLE_PRESET_VERSION].includes(input.version)) {
     return invalid(
       "PRESET_VERSION_UNSUPPORTED",
       input.version > PROJECT_STYLE_PRESET_VERSION
@@ -302,9 +317,9 @@ export function parseProjectStylePreset(input: unknown): ParseProjectStylePreset
   const name = nameResult.name;
 
   const notices: PresetFallbackNotice[] = [];
-  const style = normalizeStyle(input.style, notices);
+  const style = normalizeStyle(input.style, notices, input.version as 0 | 1 | 2);
   const highlight = normalizeHighlight(input.highlight);
-  const position = normalizePosition(input.position, input.version);
+  const position = normalizePosition(input.position, input.version === 0 ? 0 : 1);
   const transition = normalizeTransition(input.transition, notices);
   let grouping = input.grouping;
   if (!isGrouping(grouping)) {
@@ -398,4 +413,4 @@ export function configurationFromPreset(
   };
 }
 
-export type { LegacyProjectStylePresetV0 };
+export type { LegacyProjectStylePresetV0, LegacyProjectStylePresetV1 };

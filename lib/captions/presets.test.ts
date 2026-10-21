@@ -77,16 +77,18 @@ describe("ProjectStylePreset", () => {
 
   it("migrates the supported version-zero position shape", () => {
     const preset = validPreset();
+    const { sinhalaRendering: _sinhalaRendering, ...legacyStyle } = preset.style;
     const legacy = {
       ...preset,
       version: 0,
+      style: legacyStyle,
       position: { x: 0.25, y: 0.8 },
     };
     const parsed = parseProjectStylePreset(legacy);
     expect(parsed).toMatchObject({
       ok: true,
       preset: {
-        version: 1,
+        version: 2,
         position: {
           x: 0.25,
           y: 0.8,
@@ -97,8 +99,19 @@ describe("ProjectStylePreset", () => {
     });
   });
 
+  it("migrates version-one presets to Unicode Sinhala rendering", () => {
+    const preset = validPreset();
+    const { sinhalaRendering: _sinhalaRendering, ...legacyStyle } = preset.style;
+    const parsed = parseProjectStylePreset({ ...preset, version: 1, style: legacyStyle });
+
+    expect(parsed).toMatchObject({
+      ok: true,
+      preset: { version: 2, style: { sinhalaRendering: "unicode" } },
+    });
+  });
+
   it.each([
-    [{ ...validPreset(), version: 2 }, "PRESET_VERSION_UNSUPPORTED"],
+    [{ ...validPreset(), version: 3 }, "PRESET_VERSION_UNSUPPORTED"],
     [{ ...validPreset(), version: -1 }, "PRESET_VERSION_UNSUPPORTED"],
     [{ ...validPreset(), name: "   " }, "PRESET_NAME_INVALID"],
     [{ ...validPreset(), name: "x".repeat(61) }, "PRESET_NAME_INVALID"],
@@ -289,7 +302,7 @@ describe("built-in CaptionDeck templates", () => {
       expect(Object.isFrozen(template)).toBe(true);
       expect(Object.isFrozen(template.style.background)).toBe(true);
       expect(parseProjectStylePreset({
-        version: 1,
+        version: 2,
         name: template.name,
         style: template.style,
         highlight: template.highlight,

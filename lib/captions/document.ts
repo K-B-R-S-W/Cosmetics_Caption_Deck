@@ -5,7 +5,7 @@ import {
   type CaptionTransition,
 } from "./transitions";
 
-export const PROJECT_DOCUMENT_VERSION = 6 as const;
+export const PROJECT_DOCUMENT_VERSION = 7 as const;
 export const MINIMUM_CUE_DURATION_MS = 300;
 
 export type { CaptionTransition } from "./transitions";
@@ -34,6 +34,8 @@ export const CAPTION_FONT_FAMILIES = ["noto-sans-sinhala", "inter"] as const;
 export type CaptionFontFamily = typeof CAPTION_FONT_FAMILIES[number];
 export const CAPTION_FONT_WEIGHTS = [400, 700] as const;
 export type CaptionFontWeight = typeof CAPTION_FONT_WEIGHTS[number];
+export const SINHALA_RENDERING_MODES = ["unicode", "fm-abhaya"] as const;
+export type SinhalaRenderingMode = typeof SINHALA_RENDERING_MODES[number];
 
 export type CaptionBackgroundStyle = Readonly<{
   mode: "none" | "box" | "pill";
@@ -45,6 +47,7 @@ export type CaptionBackgroundStyle = Readonly<{
 
 export type CaptionGlobalStyle = Omit<RenderStyle, "yPosition" | "placement"> & Readonly<{
   fontFamily: CaptionFontFamily;
+  sinhalaRendering: SinhalaRenderingMode;
   fontSize: number;
   fontWeight: CaptionFontWeight;
   italic: boolean;
@@ -117,7 +120,7 @@ export const DEFAULT_CAPTION_POSITION: CaptionPosition = {
 };
 
 export type ProjectDocument = {
-  version: 6;
+  version: 7;
   cues: CaptionCue[];
   globalStyle: CaptionGlobalStyle;
   position: CaptionPosition;
@@ -139,6 +142,7 @@ export const DEFAULT_GLOBAL_STYLE: CaptionGlobalStyle = {
   bar: 0.22,
   pill: false,
   fontFamily: "inter",
+  sinhalaRendering: "unicode",
   fontSize: 0.055,
   fontWeight: 700,
   italic: false,
@@ -162,7 +166,12 @@ export const DEFAULT_GLOBAL_STYLE: CaptionGlobalStyle = {
   maxLineWidth: 0.9,
 };
 
-export type LegacyProjectDocumentV5 = Omit<ProjectDocument, "version" | "wordGrouping"> & {
+export type LegacyProjectDocumentV6 = Omit<ProjectDocument, "version" | "globalStyle"> & {
+  version: 6;
+  globalStyle: Omit<CaptionGlobalStyle, "sinhalaRendering">;
+};
+
+export type LegacyProjectDocumentV5 = Omit<LegacyProjectDocumentV6, "version" | "wordGrouping"> & {
   version: 5;
 };
 
@@ -186,12 +195,13 @@ export type LegacyProjectDocumentV1 = Omit<LegacyProjectDocumentV2, "version" | 
 
 export function migrateProjectDocument(
   input: ProjectDocument | LegacyProjectDocumentV3 | LegacyProjectDocumentV2 |
-    LegacyProjectDocumentV1 | LegacyProjectDocumentV4 | LegacyProjectDocumentV5,
+    LegacyProjectDocumentV1 | LegacyProjectDocumentV4 | LegacyProjectDocumentV5 |
+    LegacyProjectDocumentV6,
 ): ProjectDocument {
   if (input.version === PROJECT_DOCUMENT_VERSION) return input;
   const globalStyle = input.version === 1
     ? migrateLegacyStyle(input.globalStyle)
-    : input.globalStyle;
+    : { sinhalaRendering: "unicode" as const, ...input.globalStyle };
   const highlight = "highlight" in input
     ? input.highlight
     : DEFAULT_HIGHLIGHT_SETTINGS;
@@ -399,7 +409,8 @@ export type DocumentValidationErrorCode =
   | "DUPLICATE_WORD_ID"
   | "POSITION_OUT_OF_RANGE"
   | "HIGHLIGHT_SETTING_INVALID"
-  | "TRANSITION_SETTING_INVALID";
+  | "TRANSITION_SETTING_INVALID"
+  | "SINHALA_RENDERING_INVALID";
 
 export type DocumentValidationError = Readonly<{
   code: DocumentValidationErrorCode;
@@ -444,10 +455,19 @@ export function validateDocument(
   if (!isCaptionTransition(document.transition)) {
     errors.push({ code: "TRANSITION_SETTING_INVALID" });
   }
+  if (!SINHALA_RENDERING_MODES.includes(document.globalStyle.sinhalaRendering)) {
+    errors.push({ code: "SINHALA_RENDERING_INVALID" });
+  }
 
   for (const cue of document.cues) {
     if (cue.transitionOverride && !isCaptionTransition(cue.transitionOverride)) {
       errors.push({ code: "TRANSITION_SETTING_INVALID", cueId: cue.id });
+    }
+    if (
+      cue.styleOverride?.sinhalaRendering !== undefined &&
+      !SINHALA_RENDERING_MODES.includes(cue.styleOverride.sinhalaRendering)
+    ) {
+      errors.push({ code: "SINHALA_RENDERING_INVALID", cueId: cue.id });
     }
     if (cueIds.has(cue.id)) {
       errors.push({ code: "DUPLICATE_CUE_ID", cueId: cue.id });

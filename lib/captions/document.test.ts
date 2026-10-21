@@ -259,7 +259,8 @@ describe("caption project document", () => {
       },
     };
     const migrated = migrateProjectDocument(legacy);
-    expect(migrated.version).toBe(6);
+    expect(migrated.version).toBe(7);
+    expect(migrated.globalStyle.sinhalaRendering).toBe("unicode");
     expect(migrated.cues).toEqual(legacy.cues);
     expect(migrated.globalStyle).toMatchObject({
       fontSize: 0.07,
@@ -295,7 +296,7 @@ describe("caption project document", () => {
     const versionThree = { ...withoutHighlight, version: 3 as const };
 
     const migrated = migrateProjectDocument(versionThree);
-    expect(migrated.version).toBe(6);
+    expect(migrated.version).toBe(7);
     expect(migrated.highlight).toEqual(DEFAULT_HIGHLIGHT_SETTINGS);
     expect(validateDocument(migrated, 3_000).valid).toBe(true);
   });
@@ -306,7 +307,7 @@ describe("caption project document", () => {
     const versionFour = { ...withoutTransition, version: 4 as const };
 
     const migrated = migrateProjectDocument(versionFour);
-    expect(migrated.version).toBe(6);
+    expect(migrated.version).toBe(7);
     expect(migrated.transition).toEqual(DEFAULT_CAPTION_TRANSITION);
     expect(validateDocument(migrated, 3_000).valid).toBe(true);
   });
@@ -317,7 +318,7 @@ describe("caption project document", () => {
     const versionFive = { ...withoutGrouping, version: 5 as const };
 
     const migrated = migrateProjectDocument(versionFive);
-    expect(migrated.version).toBe(6);
+    expect(migrated.version).toBe(7);
     expect(migrated.wordGrouping).toBeNull();
     expect(validateDocument(migrated, 3_000).valid).toBe(true);
   });
@@ -325,6 +326,31 @@ describe("caption project document", () => {
   it("defaults new documents to the lower safe zone", () => {
     expect(createProjectDocument().position).toEqual(DEFAULT_CAPTION_POSITION);
     expect(DEFAULT_CAPTION_POSITION.y).toBeGreaterThan(0.5);
+  });
+
+  it("migrates version 6 documents to Unicode rendering", () => {
+    const current = createProjectDocument({ cues: [cue()] });
+    const { sinhalaRendering: _sinhalaRendering, ...legacyStyle } = current.globalStyle;
+    const legacy = { ...current, version: 6 as const, globalStyle: legacyStyle };
+
+    const migrated = migrateProjectDocument(legacy);
+    expect(migrated.version).toBe(7);
+    expect(migrated.globalStyle.sinhalaRendering).toBe("unicode");
+    expect(validateDocument(migrated, 3_000).valid).toBe(true);
+  });
+
+  it("rejects unsupported global and per-cue Sinhala rendering modes", () => {
+    const document = createProjectDocument({
+      globalStyle: { ...DEFAULT_GLOBAL_STYLE, sinhalaRendering: "bad" as "unicode" },
+      cues: [cue({ styleOverride: { sinhalaRendering: "bad" as "unicode" } })],
+    });
+
+    expect(validateDocument(document, 3_000).errors).toEqual(
+      expect.arrayContaining([
+        { code: "SINHALA_RENDERING_INVALID" },
+        { code: "SINHALA_RENDERING_INVALID", cueId: "cue-1" },
+      ]),
+    );
   });
 
   it("rejects non-normalized positions", () => {
