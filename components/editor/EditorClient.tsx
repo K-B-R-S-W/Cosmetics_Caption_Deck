@@ -933,6 +933,7 @@ export function EditorClient({ projectId }: { projectId?: string }) {
                   <StyleInspector
                     document={captionDocument}
                     dispatch={dispatchCaption}
+                    styleConfigurationOutcome={captionState.styleConfigurationOutcome}
                   />
                 )}
 

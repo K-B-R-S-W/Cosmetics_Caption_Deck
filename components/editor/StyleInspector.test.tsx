@@ -2,15 +2,36 @@
 
 import "@testing-library/jest-dom/vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { useReducer } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   createProjectDocument,
   createProjectStylePreset,
+  createCaptionEditorState,
+  captionEditorReducer,
   fromTranscriptionResult,
 } from "@/lib/captions";
 import type { CaptionPresetDto } from "@/lib/captions/presetApi";
 import { StyleInspector } from "./StyleInspector";
+
+function ReducerHarness({ document = documentWithSelection() }: { document?: ReturnType<typeof createProjectDocument> }) {
+  const [state, dispatch] = useReducer(captionEditorReducer, document, createCaptionEditorState);
+  return <>
+    <StyleInspector
+      document={state.present}
+      dispatch={dispatch}
+      styleConfigurationOutcome={state.styleConfigurationOutcome}
+    />
+    <button type="button" onClick={() => dispatch({
+      type: "setGlobalStyleProperty",
+      property: "fillColor",
+      value: "#123456",
+    })}>Customize style</button>
+    <button type="button" onClick={() => dispatch({ type: "undo" })}>Test undo</button>
+    <button type="button" onClick={() => dispatch({ type: "redo" })}>Test redo</button>
+  </>;
+}
 
 const presetClient = vi.hoisted(() => ({
   listCaptionPresets: vi.fn(),
@@ -87,8 +108,45 @@ describe("StyleInspector", () => {
     }));
   });
 
+  it("announces the reducer outcome and tracks applied versus customized template state", async () => {
+    render(<ReducerHarness />);
+    const template = screen.getByRole("button", { name: /Apply CaptionDeck Clean template/u });
+    fireEvent.click(template);
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Template applied as one undoable edit.",
+    );
+    expect(template).toHaveAttribute("aria-pressed", "true");
+    expect(template).toHaveTextContent("Applied");
+    expect(template).not.toHaveTextContent("Applied, customized");
+
+    fireEvent.click(screen.getByRole("button", { name: "Customize style" }));
+    expect(template).toHaveAttribute("aria-pressed", "true");
+    expect(template).toHaveTextContent("Applied, customized");
+
+    fireEvent.click(screen.getByRole("button", { name: "Test undo" }));
+    expect(template).toHaveTextContent("Applied");
+    fireEvent.click(screen.getByRole("button", { name: "Test redo" }));
+    expect(template).toHaveTextContent("Applied, customized");
+  });
+
+  it("shows a partial-apply notice from the reducer in the Templates pane", async () => {
+    const document = documentWithSelection();
+    const edited = createProjectDocument({
+      ...document,
+      cues: document.cues.map((cue) => ({ ...cue, text: `${cue.text} edited` })),
+    });
+    render(<ReducerHarness document={edited} />);
+    const template = screen.getByRole("button", { name: /Apply CaptionDeck Gold Block template/u });
+    fireEvent.click(template);
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Template applied. Word grouping was not applied because the caption text is out of sync.",
+    );
+    expect(template).toHaveAttribute("aria-pressed", "true");
+    expect(template).toHaveTextContent("Applied, customized");
+  });
+
   it("provides Global/Selected controls in Styles and Fonts", () => {
-    render(<StyleInspector document={documentWithSelection()} dispatch={vi.fn()} />);
+    render(<ReducerHarness />);
     fireEvent.click(screen.getByRole("radio", { name: "Styles" }));
     expect(screen.getByRole("radiogroup", { name: "Caption style scope" })).toBeVisible();
     expect(screen.getByLabelText(/Maximum line width/u)).toBeVisible();
@@ -185,7 +243,7 @@ describe("StyleInspector", () => {
       }],
     };
     presetClient.listCaptionPresets.mockResolvedValue([fallback]);
-    render(<StyleInspector document={documentWithSelection()} dispatch={vi.fn()} />);
+    render(<ReducerHarness />);
     fireEvent.click(screen.getByRole("radio", { name: "Presets" }));
     await screen.findByText("Fallback required when applied");
     fireEvent.click(screen.getByRole("button", { name: "Apply" }));

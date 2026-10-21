@@ -17,8 +17,47 @@ import {
 } from "./presets";
 import {
   BUILTIN_CAPTION_TEMPLATES,
+  configurationFromTemplate,
   getBuiltinCaptionTemplate,
 } from "./templates";
+
+function editedDocumentFixture(kind: "edited" | "merged" | "split" | "imported" | "boundary") {
+  let idSequence = 0;
+  const baseCues = fromTranscriptionResult(
+    [{ s: 0, e: 0.3, t: "one two" }, { s: 0.3, e: 1, t: "three four" }],
+    () => `${kind}-${idSequence += 1}`,
+  );
+  const cues = kind === "merged"
+    ? [{
+      ...baseCues[0],
+      endMs: 1_000,
+      text: "one two three four edited",
+      words: [...baseCues[0].words, ...baseCues[1].words],
+      styleOverride: { fillColor: "#123456" },
+    }]
+    : kind === "split"
+      ? [
+        { ...baseCues[0], text: "one edited" },
+        { ...baseCues[1], text: "three four" },
+      ]
+      : kind === "imported"
+        ? baseCues.map((cue, index) => ({
+          ...cue,
+          id: `srt-${index}`,
+          text: index === 0 ? "Imported text changed" : cue.text,
+          words: cue.words.map((word) => ({ ...word, id: `srt-word-${index}-${word.id}` })),
+        }))
+        : kind === "boundary"
+          ? [{
+            ...baseCues[0],
+            startMs: 700,
+            endMs: 1_000,
+            text: "boundary edited",
+            styleOverride: { fillColor: "#123456" },
+          }]
+          : [{ ...baseCues[0], text: "manually edited text" }, baseCues[1]];
+  return createProjectDocument({ cues, selectedCueId: cues[0].id });
+}
 
 function validPreset() {
   const result = createProjectStylePreset("Studio clean", createProjectDocument());
@@ -141,6 +180,61 @@ describe("ProjectStylePreset", () => {
 
     const undone = captionEditorReducer(applied, { type: "undo" });
     expect(undone.present).toEqual(original);
+  });
+
+  it.each(["edited", "merged", "split", "imported", "boundary"] as const)(
+    "partially applies configuration to a realistic %s document when regrouping is unsafe",
+    (kind) => {
+      const original = editedDocumentFixture(kind);
+      const configuration = configurationFromTemplate(getBuiltinCaptionTemplate("gold-block"));
+      const applied = captionEditorReducer(createCaptionEditorState(original), {
+        type: "applyStyleConfiguration",
+        configuration,
+        clearPerCueOverrides: true,
+        requestId: `apply-${kind}`,
+        source: kind === "imported" ? "preset" : "template",
+      });
+
+      expect(applied.past).toHaveLength(1);
+      expect(applied.present.cues).toEqual(original.cues);
+      expect(applied.present.globalStyle).toEqual(configuration.style);
+      expect(applied.present.highlight).toEqual(configuration.highlight);
+      expect(applied.present.position).toEqual(configuration.position);
+      expect(applied.present.transition).toEqual(configuration.transition);
+      expect(applied.present.wordGrouping).toBe(original.wordGrouping);
+      expect(applied.notice?.message).toBe(
+        `${kind === "imported" ? "Preset" : "Template"} applied. Word grouping was not applied because the caption text is out of sync.`,
+      );
+      expect(applied.styleConfigurationOutcome).toEqual({
+        requestId: `apply-${kind}`,
+        committed: true,
+        notice: applied.notice,
+      });
+
+      const undone = captionEditorReducer(applied, { type: "undo" });
+      expect(undone.present).toEqual(original);
+    },
+  );
+
+  it("rejects only an invalid configuration and records the real outcome", () => {
+    const original = editedDocumentFixture("edited");
+    const state = createCaptionEditorState(original);
+    const rejected = captionEditorReducer(state, {
+      type: "applyStyleConfiguration",
+      configuration: { ...getBuiltinCaptionTemplate("default"), grouping: 8 } as never,
+      requestId: "invalid-template",
+      source: "template",
+    });
+    expect(rejected.present).toBe(original);
+    expect(rejected.past).toEqual([]);
+    expect(rejected.styleConfigurationOutcome).toEqual({
+      requestId: "invalid-template",
+      committed: false,
+      notice: {
+        code: "STYLE_CONFIGURATION_INVALID",
+        message: "That template or preset contains invalid settings and was not applied.",
+      },
+    });
   });
 });
 

@@ -41,6 +41,13 @@ export type CaptionCommandNotice = Readonly<{
   message: string;
 }>;
 
+export type StyleConfigurationSource = "template" | "preset";
+export type StyleConfigurationOutcome = Readonly<{
+  requestId: string;
+  committed: boolean;
+  notice: CaptionCommandNotice | null;
+}>;
+
 type TextEditMarker = Readonly<{
   cueId: string;
   at: number;
@@ -68,6 +75,7 @@ export type CaptionEditorState = Readonly<{
   lastStyleEdit: StyleEditMarker | null;
   lastHighlightEdit: HighlightEditMarker | null;
   lastTransitionEdit: TransitionEditMarker | null;
+  styleConfigurationOutcome: StyleConfigurationOutcome | null;
 }>;
 
 export type CaptionCommand =
@@ -148,6 +156,8 @@ export type CaptionCommand =
       type: "applyStyleConfiguration";
       configuration: ProjectStyleConfiguration;
       clearPerCueOverrides?: boolean;
+      requestId?: string;
+      source?: StyleConfigurationSource;
     }>
   | Readonly<{ type: "setPosition"; position: CaptionPosition }>
   | Readonly<{ type: "setSafeZone"; safeZone: boolean }>
@@ -212,6 +222,7 @@ export function createCaptionEditorState(
     lastStyleEdit: null,
     lastHighlightEdit: null,
     lastTransitionEdit: null,
+    styleConfigurationOutcome: null,
   };
 }
 
@@ -240,6 +251,22 @@ function notice(
                   ? "That template or preset contains invalid settings and was not applied."
           : "That edit was not applied because it would create invalid caption timing.";
   return { code, message };
+}
+
+function partialStyleConfigurationNotice(
+  source: StyleConfigurationSource,
+  code: RegroupErrorCode,
+): CaptionCommandNotice {
+  const subject = source === "template" ? "Template" : "Preset";
+  const reason = code === "WORD_TEXT_MISMATCH"
+    ? "the caption text is out of sync"
+    : code === "REGROUPING_IMPOSSIBLE"
+      ? "valid caption timing could not be created"
+      : "there are no captions to regroup";
+  return {
+    code,
+    message: `${subject} applied. Word grouping was not applied because ${reason}.`,
+  };
 }
 
 function reject(
@@ -282,6 +309,7 @@ function commit(
     transitionEdit?: TransitionEditMarker;
     coalesce?: boolean;
     validate?: boolean;
+    notice?: CaptionCommandNotice | null;
   }> = {},
 ): CaptionEditorState {
   if (document === state.present) {
@@ -296,7 +324,7 @@ function commit(
     past: options.coalesce ? state.past : pushPast(state.past, state.present),
     present: document,
     future: [],
-    notice: null,
+    notice: options.notice ?? null,
     lastTextEdit: options.textEdit ?? null,
     lastStyleEdit: options.styleEdit ?? null,
     lastHighlightEdit: options.highlightEdit ?? null,
@@ -779,8 +807,22 @@ export function captionEditorReducer(
       });
     }
     case "applyStyleConfiguration": {
+      const requestId = command.requestId;
+      const withOutcome = (
+        nextState: CaptionEditorState,
+        committed: boolean,
+      ): CaptionEditorState => requestId
+        ? {
+          ...nextState,
+          styleConfigurationOutcome: {
+            requestId,
+            committed,
+            notice: nextState.notice,
+          },
+        }
+        : nextState;
       if (!isProjectStyleConfiguration(command.configuration)) {
-        return reject(state, "STYLE_CONFIGURATION_INVALID");
+        return withOutcome(reject(state, "STYLE_CONFIGURATION_INVALID"), false);
       }
       const configuredDocument = applyStyleConfiguration(
         state.present,
@@ -793,13 +835,25 @@ export function captionEditorReducer(
         })
         : null;
       if (groupedDocument && !groupedDocument.ok) {
-        return reject(state, groupedDocument.error);
+        const partialNotice = partialStyleConfigurationNotice(
+          command.source ?? "template",
+          groupedDocument.error,
+        );
+        return withOutcome(commit(
+          state,
+          {
+            ...configuredDocument,
+            cues: state.present.cues,
+            wordGrouping: state.present.wordGrouping,
+          },
+          { validate: false, notice: partialNotice },
+        ), true);
       }
-      return commit(
+      return withOutcome(commit(
         state,
         groupedDocument?.ok ? groupedDocument.document : configuredDocument,
         { validate: false },
-      );
+      ), true);
     }
     case "setPosition":
       return commit(

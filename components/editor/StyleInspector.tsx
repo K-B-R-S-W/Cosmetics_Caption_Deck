@@ -8,7 +8,9 @@ import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import {
   BUILTIN_CAPTION_TEMPLATES,
   CAPTION_TEMPLATE_SAMPLE,
+  canonicalStructuralEqual,
   configurationFromPreset,
+  configurationFromTemplate,
   createProjectStylePreset,
   resolveCaptionStyle,
   type BuiltinCaptionTemplate,
@@ -16,6 +18,7 @@ import {
   type CaptionGlobalStyle,
   type ProjectDocument,
   type ProjectStyleConfiguration,
+  type StyleConfigurationOutcome,
 } from "@/lib/captions";
 import {
   CAPTION_PRESET_ERROR_MESSAGES,
@@ -118,7 +121,9 @@ export function TemplatePreviewCanvas({
 }
 
 function PresetNotice({ message }: { message: string | null }) {
-  return message ? <p className="cd-preset-notice" role="status">{message}</p> : null;
+  return message
+    ? <p className="cd-preset-notice" role="status" aria-live="polite">{message}</p>
+    : null;
 }
 
 function safeClientMessage(error: unknown): string {
@@ -133,9 +138,11 @@ function safeClientMessage(error: unknown): string {
 export function StyleInspector({
   document,
   dispatch,
+  styleConfigurationOutcome,
 }: Readonly<{
   document: ProjectDocument;
   dispatch: (command: CaptionCommand) => void;
+  styleConfigurationOutcome?: StyleConfigurationOutcome | null;
 }>) {
   const [scope, setScope] = useState<Scope>("global");
   const [section, setSection] = useState<Section>("templates");
@@ -147,7 +154,14 @@ export function StyleInspector({
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState("");
   const [deleteTarget, setDeleteTarget] = useState<CaptionPresetDto | null>(null);
+  const [lastAppliedTemplateId, setLastAppliedTemplateId] = useState<string | null>(null);
   const interactionId = useRef<string | undefined>(undefined);
+  const applicationSequence = useRef(0);
+  const pendingApplications = useRef(new Map<string, {
+    source: "template" | "preset";
+    templateId?: string;
+    notices: readonly { message: string }[];
+  }>());
   const selectedCue = document.cues.find((cue) => cue.id === document.selectedCueId);
   const previewSample = document.cues.find(
     (cue) => /[\u0D80-\u0DFF]/u.test(cue.text) && /[A-Za-z]/u.test(cue.text),
@@ -166,6 +180,26 @@ export function StyleInspector({
     grouping: document.wordGrouping ?? "auto",
     transition: document.transition,
   }), [document]);
+
+  useEffect(() => {
+    if (!styleConfigurationOutcome) return;
+    const pending = pendingApplications.current.get(styleConfigurationOutcome.requestId);
+    if (!pending) return;
+    pendingApplications.current.delete(styleConfigurationOutcome.requestId);
+    if (styleConfigurationOutcome.committed) {
+      setLastAppliedTemplateId(pending.source === "template" ? pending.templateId ?? null : null);
+    }
+    const outcomeMessage = styleConfigurationOutcome.notice?.message ?? (
+      styleConfigurationOutcome.committed
+        ? `${pending.source === "template" ? "Template" : "Preset"} applied as one undoable edit.`
+        : `${pending.source === "template" ? "Template" : "Preset"} was not applied.`
+    );
+    setPresetNotice(
+      styleConfigurationOutcome.committed && pending.notices.length > 0
+        ? `${outcomeMessage} ${pending.notices.map((notice) => notice.message).join(" ")}`
+        : outcomeMessage,
+    );
+  }, [styleConfigurationOutcome]);
 
   const loadPresets = useCallback(async () => {
     setPresetState("loading");
@@ -202,12 +236,20 @@ export function StyleInspector({
 
   const applyConfiguration = (
     configuration: ProjectStyleConfiguration,
+    source: "template" | "preset",
     notices: readonly { message: string }[] = [],
+    templateId?: string,
   ) => {
-    dispatch({ type: "applyStyleConfiguration", configuration, clearPerCueOverrides: clearOverrides });
-    setPresetNotice(notices.length > 0
-      ? notices.map((notice) => notice.message).join(" ")
-      : "Settings applied as one undoable edit.");
+    applicationSequence.current += 1;
+    const requestId = `style-application-${applicationSequence.current}`;
+    pendingApplications.current.set(requestId, { source, templateId, notices });
+    dispatch({
+      type: "applyStyleConfiguration",
+      configuration,
+      clearPerCueOverrides: clearOverrides,
+      requestId,
+      source,
+    });
   };
 
   const savePreset = async () => {
@@ -284,8 +326,14 @@ export function StyleInspector({
           current={currentConfiguration}
           sampleText={previewSample}
           clearOverrides={clearOverrides}
+          lastAppliedTemplateId={lastAppliedTemplateId}
           onClearOverridesChange={setClearOverrides}
-          onApply={(template) => applyConfiguration(template)}
+          onApply={(template) => applyConfiguration(
+            configurationFromTemplate(template),
+            "template",
+            [],
+            template.id,
+          )}
         />
       )}
 
@@ -336,6 +384,7 @@ export function StyleInspector({
           onRetry={() => void loadPresets()}
           onApply={(preset) => applyConfiguration(
             configurationFromPreset(preset.preset),
+            "preset",
             preset.notices,
           )}
           onDuplicate={(preset) => void duplicatePreset(preset)}
@@ -374,10 +423,18 @@ function ClearOverrides({ checked, onChange }: Readonly<{
   return <label className="cd-checkbox-label"><input type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} /><span>Also clear per-cue overrides</span></label>;
 }
 
-function TemplatesPane({ current, sampleText, clearOverrides, onClearOverridesChange, onApply }: Readonly<{
+function TemplatesPane({
+  current,
+  sampleText,
+  clearOverrides,
+  lastAppliedTemplateId,
+  onClearOverridesChange,
+  onApply,
+}: Readonly<{
   current: ProjectStyleConfiguration;
   sampleText: string;
   clearOverrides: boolean;
+  lastAppliedTemplateId: string | null;
   onClearOverridesChange: (checked: boolean) => void;
   onApply: (template: BuiltinCaptionTemplate) => void;
 }>) {
@@ -389,13 +446,17 @@ function TemplatesPane({ current, sampleText, clearOverrides, onClearOverridesCh
     <ClearOverrides checked={clearOverrides} onChange={onClearOverridesChange} />
     <div className="cd-template-grid">
       {BUILTIN_CAPTION_TEMPLATES.map((template) => {
-        const selected = JSON.stringify(current) === JSON.stringify({
+        const matches = canonicalStructuralEqual(current, {
           style: template.style,
           highlight: template.highlight,
           position: template.position,
           grouping: template.grouping,
           transition: template.transition,
         });
+        const selected = lastAppliedTemplateId === template.id;
+        const appliedState = selected
+          ? matches ? "Applied" : "Applied, customized"
+          : null;
         return <button
           key={template.id}
           type="button"
@@ -408,6 +469,7 @@ function TemplatesPane({ current, sampleText, clearOverrides, onClearOverridesCh
           <TemplatePreviewCanvas configuration={template} sampleText={sampleText} label={`${template.name} preview: ${sampleText}`} />
           <span className="cd-template-description">{template.description}</span>
           <span className="cd-template-proposed">Proposed colors</span>
+          {appliedState && <span className="cd-template-proposed">{appliedState}</span>}
         </button>;
       })}
     </div>

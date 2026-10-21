@@ -215,3 +215,15 @@ export function getBuiltinCaptionTemplate(
   if (!template) throw new Error("Unknown CaptionDeck template.");
   return template;
 }
+
+export function configurationFromTemplate(
+  template: BuiltinCaptionTemplate,
+): ProjectStyleConfiguration {
+  return {
+    style: template.style,
+    highlight: template.highlight,
+    position: template.position,
+    grouping: template.grouping,
+    transition: template.transition,
+  };
+}
