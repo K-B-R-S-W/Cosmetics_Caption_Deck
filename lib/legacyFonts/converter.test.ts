@@ -15,12 +15,12 @@ import {
 } from "./mappingData";
 
 const PROTOTYPE_SAMPLES = [
-  ["Line 1", "විශේෂ පුවත්: ශ්‍රී ලංකාවේ නව ආර්ථික සැලැස්ම එළිදක්වයි", "úfYaI mqj;a⟦: ⟧Y%S ,xldfja kj wd¾Ól ie,eiau t<solajhs"],
+  ["Line 1", "විශේෂ පුවත්: ශ්‍රී ලංකාවේ නව ආර්ථික සැලැස්ම එළිදක්වයි", "úfYaI mqj;a⟦: ⟧Y%S ,xldfõ kj wd¾Ól ie,eiau t<solajhs"],
   ["Line 2", "ක්‍රීඩා පුවත්: Sri Lanka ක්‍රිකට් පිල ප්‍රබල ජයක් ලබයි", "l%Svd mqj;a⟦: Sri Lanka ⟧l%slÜ ms, m%n, chla ,nhs"],
-  ["Line 3", "පාර්ලිමේන්තුව හෙට රැස්වෙයි - Budget 2026 සාකච්ඡා", "md¾,sfuaka;qj fyg reiafjhs ⟦- Budget 2026 ⟧idlpaPd"],
+  ["Line 3", "පාර්ලිමේන්තුව හෙට රැස්වෙයි - Budget 2026 සාකච්ඡා", "md¾,sfïka;qj fyg reiafjhs ⟦- Budget 2026 ⟧idlÉPd"],
   ["Line 4", "නව Digital තාක්ෂණය භාවිතයෙන් අධ්‍යාපනය සබල කිරීම", "kj ⟦Digital ⟧;dlaIKh Ndú;fhka wOHdmkh in, lsÍu"],
   ["Line 5", "සෞඛ්‍ය ක්ෂේත්‍රයේ නව උන්නතිය සඳහා COVID-19 පාඩම්", "fi!LH lafIa;%fha kj Wkak;sh i|yd ⟦COVID-19 ⟧mdvï"],
-  ["Line 6", "පරිසර සංරක්ෂණය: Rainforest සුරැකීමේ වැඩසටහන", "mrsir ixrlaIKh⟦: Rainforest ⟧iqrelSfua jevigyk"],
+  ["Line 6", "පරිසර සංරක්ෂණය: Rainforest සුරැකීමේ වැඩසටහන", "mrsir ixrlaIKh⟦: Rainforest ⟧iqrelSfï jevigyk"],
   ["Line 7", "විද්‍යා සහ Math ප්‍රදර්ශනය 2026: සිසුන්ගේ නිර්මාණ", "úoHd iy ⟦Math ⟧m%o¾Ykh ⟦2026: ⟧isiqkaf.a ks¾udK"],
   ["Line 8", "ඓතිහාසික ඥාන පද්ධතිය සහ ශ්‍රී ලාංකීය සංස්කෘතිය", "ft;sydisl {dk moaO;sh iy Y%S ,dxlSh ixialD;sh"],
   ["Line 9", "කොළඹ Stock Exchange හි ඡන්ද විමසීම සහ නව කොටස්", "fld<U ⟦Stock Exchange ⟧ys Pkao úuiSu iy kj fldgia"],
@@ -40,6 +40,11 @@ const PREJOINED_WORD_CASES = [
   ["මි", "මිල", "ñ,"],
   ["රී", "රීති", "Í;s"],
   ["ථි", "ථිර", "Ór"],
+  ["දු", "සුදු", "iqÿ"],
+  ["දූ", "සුදූ", "iq¥"],
+  ["ච්/චි", "පාවිච්චි", "mdúÉÑ"],
+  ["ඳු", "ඳු", "ª"],
+  ["ඳූ", "ඳූ", "÷"],
 ] as const;
 
 function prototypeDisplay(runs: PreparedLegacyRun[]) {
@@ -53,8 +58,8 @@ function roundTripPrepared(input: string) {
 }
 
 describe("legacy mapping data", () => {
-  it("records the owner-confirmed version-five correction set", () => {
-    expect(LEGACY_MAPPING_VERSION).toBe(5);
+  it("records the owner-confirmed version-six correction set", () => {
+    expect(LEGACY_MAPPING_VERSION).toBe(6);
     expect(LEGACY_MAPPING_REVIEW).toMatchObject({
       status: "owner-confirmed in Word",
       date: "2026-10-22",
@@ -81,6 +86,13 @@ describe("legacy mapping data", () => {
       "මි": "ñ",
       "රී": "Í",
       "ථි": "Ó",
+      "දු": "ÿ",
+      "දූ": "¥",
+      "ච්": "É",
+      "චි": "Ñ",
+      "චී": "Ö",
+      "ඳු": "ª",
+      "ඳූ": "÷",
     });
   });
 
@@ -110,7 +122,11 @@ describe("legacy mapping data", () => {
   });
 
   it("agrees with both reference tables for every approved pre-joined key", () => {
-    const exceptions: Readonly<Record<string, string>> = {};
+    const exceptions: Readonly<Record<string, string>> = {
+      "දූ": "The community reference has no row for ¥; owner-confirmed in Word 2026-10-22.",
+      "ඳු": "The community reference assigns ª to ඳූ; owner-confirmed in Word 2026-10-22.",
+      "ඳූ": "The community reference assigns ÷ to ඳු; owner-confirmed in Word 2026-10-22.",
+    };
     const rows = referenceMapping.single_keys_all as Array<{
       key: string;
       pandukabhaya: string;
@@ -119,12 +135,12 @@ describe("legacy mapping data", () => {
 
     for (const [unicode, key] of Object.entries(approvedPrejoined)) {
       const reference = rows.find((entry) => entry.key === key);
-      expect(reference, `missing reference row for ${unicode} / ${key}`).toBeDefined();
       if (exceptions[unicode]) continue;
+      expect(reference, `missing reference row for ${unicode} / ${key}`).toBeDefined();
       expect(reference?.pandukabhaya, `${unicode} Pandukabhaya disagreement`).toBe(unicode);
       expect(reference?.ucsc, `${unicode} UCSC disagreement`).toContain(unicode);
     }
-    expect(exceptions).toEqual({});
+    expect(Object.keys(exceptions)).toEqual(["දූ", "ඳු", "ඳූ"]);
   });
 });
 
@@ -317,7 +333,7 @@ describe("uni2fm prototype characterization", () => {
     ["ස්ත්‍රී", "ia;%S"],
     ["ශ්‍රී", "Y%S"],
     ["ව්‍යායාම", "jHdhdu"],
-    ["මේ", "fua"],
+    ["මේ", "fï"],
     ["ර්ම", "¾u"],
     ["ක්ෂ", "laI"],
     ["ආරක්‍ෂා", "wdrlaId"],
@@ -337,6 +353,37 @@ describe("uni2fm prototype characterization", () => {
   });
 
   it.each([
+    ["මේ", "fï"],
+    ["මෝ", "fïd"],
+    ["වේ", "fõ"],
+    ["ටේ", "fÜ"],
+    ["චේ", "fÉ"],
+    ["සුදු", "iqÿ"],
+    ["සුදූ", "iq¥"],
+    ["පාවිච්චි", "mdúÉÑ"],
+    ["ඳු", "ª"],
+    ["ඳූ", "÷"],
+    ["ඳා", "|d"],
+    ["මේං", "fïx"],
+    ["මෝං", "fïdx"],
+    ["සුදුං", "iqÿx"],
+    ["සුදූං", "iq¥x"],
+    ["පාවිච්චිං", "mdúÉÑx"],
+    ["ඳුං", "ªx"],
+    ["ඳූං", "÷x"],
+    ["ඳාං", "|dx"],
+  ])("uses the version-six form and round-trips %s", (unicode, expectedFm) => {
+    const prepared = uni2fm(unicode);
+    expect(prepared.runs.map((run) => run.drawingText).join("")).toBe(expectedFm);
+    expect(roundTripPrepared(unicode)).toBe(unicode);
+  });
+
+  it("keeps unapproved ඳ forms and ordinary kombuva-halant forms on overlays", () => {
+    expect(uni2fm("ඳ් ඳි ඳී කේ").runs.map((run) => run.drawingText).join(""))
+      .toBe("|a |s |S fla");
+  });
+
+  it.each([
     ["ම්ෂ", "uaI"],
     ["ව්ෂ", "jaI"],
     ["ට්ෂ", "gaI"],
@@ -345,7 +392,7 @@ describe("uni2fm prototype characterization", () => {
       .toBe(expectedFm);
   });
 
-  it("finds all seven approved keys in the canonical FMAbhaya cmap inventory", () => {
+  it("finds all approved keys in the canonical FMAbhaya cmap inventory", () => {
     const result = uni2fm(PREJOINED_WORD_CASES.map(([, word]) => word).join(" "));
     expect(result.warnings.filter((warning) => warning.code === "MISSING_FONT_KEY"))
       .toEqual([]);
@@ -436,6 +483,11 @@ describe("fm2uni", () => {
   it("decodes corrected primary keys and owner-confirmed alternates", () => {
     expect(fm2uni("| * ~ R Õ [ Ø ® CO").unicodeText)
       .toBe("ඳ ෆ ඬ ඍ ඟ ඤ ඤ ඣ ඣ");
+  });
+
+  it("decodes the owner-confirmed backslash alias for ඳා", () => {
+    expect(fm2uni("\\").unicodeText).toBe("ඳා");
+    expect(fm2uni("\\").warnings).toEqual([]);
   });
 
   it("does not decode front-part keys as complete letters", () => {

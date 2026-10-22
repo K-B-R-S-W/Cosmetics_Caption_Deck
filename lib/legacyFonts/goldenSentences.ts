@@ -21,8 +21,9 @@ const inter = (drawingText: string): GoldenSentenceRun => ({
 
 /**
  * Owner-approved Unicode sentences and FMAbhaya drawing runs confirmed in
- * Microsoft Word on 2026-10-21. Mapping version 5 applies the seven approved
- * pre-joined keys; sentences 1, 2, 4, 7 and 8 require a new Word re-check.
+ * Microsoft Word on 2026-10-21. Mapping version 6 applies fourteen approved
+ * pre-joined keys. Sentences 2, 4, 6, 8 and 10 require a new Word re-check
+ * because their drawing text changed under the 2026-10-22 approvals.
  */
 export const LEGACY_GOLDEN_SENTENCES: readonly LegacyGoldenSentence[] = [
   {
@@ -33,7 +34,7 @@ export const LEGACY_GOLDEN_SENTENCES: readonly LegacyGoldenSentence[] = [
   {
     id: 2,
     unicode: "මේක ස්ත්‍රී සම්බන්ධ ප්‍රශ්නයක් නෙමෙයි",
-    expectedRuns: [fm("fual ia;%S iïnkaO m%Yakhla fkfuhs")],
+    expectedRuns: [fm("fïl ia;%S iïnkaO m%Yakhla fkfuhs")],
   },
   {
     id: 3,
@@ -43,7 +44,7 @@ export const LEGACY_GOLDEN_SENTENCES: readonly LegacyGoldenSentence[] = [
   {
     id: 4,
     unicode: "ඕනෑම කෙනෙකුට මේක පාවිච්චි කරන්න පුළුවන්",
-    expectedRuns: [fm("TskEu flfklqg fual mdúpaps lrkak mq<qjka")],
+    expectedRuns: [fm("TskEu flfklqg fïl mdúÉÑ lrkak mq<qjka")],
   },
   {
     id: 5,
@@ -53,7 +54,7 @@ export const LEGACY_GOLDEN_SENTENCES: readonly LegacyGoldenSentence[] = [
   {
     id: 6,
     unicode: "ශ්‍රී ලංකාවේ ධර්ම සුන්දර දේවල් ගැන කියමු",
-    expectedRuns: [fm("Y%S ,xldfja O¾u iqkaor foaj,a .ek lshuq")],
+    expectedRuns: [fm("Y%S ,xldfõ O¾u iqkaor foaj,a .ek lshuq")],
   },
   {
     id: 7,
@@ -64,7 +65,7 @@ export const LEGACY_GOLDEN_SENTENCES: readonly LegacyGoldenSentence[] = [
     id: 8,
     unicode: "මේ සීරම් එක දවසට දෙපාරක් ගාන්න, ඊට පස්සේ සෝදන්න",
     expectedRuns: [
-      fm("fua iSrï tl ojig fomdrla .dkak"),
+      fm("fï iSrï tl ojig fomdrla .dkak"),
       inter(", "),
       fm("Bg miafia fidaokak"),
     ],
@@ -86,7 +87,7 @@ export const LEGACY_GOLDEN_SENTENCES: readonly LegacyGoldenSentence[] = [
     id: 10,
     unicode: "මේ product එක 2026 අවුරුද්දේ ඕන වෙයි, ඔයාට වැදගත්!",
     expectedRuns: [
-      fm("fua "),
+      fm("fï "),
       inter("product "),
       fm("tl "),
       inter("2026 "),

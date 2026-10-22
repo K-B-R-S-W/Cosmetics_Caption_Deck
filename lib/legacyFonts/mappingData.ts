@@ -1,10 +1,12 @@
-export const LEGACY_MAPPING_VERSION = 5 as const;
+export const LEGACY_MAPPING_VERSION = 6 as const;
 
 // Version history:
 // - v2 resolved the two previously pending FMAbhaya independent vowels.
 // - v3 corrected owner-confirmed consonant and independent-vowel keys.
 // - v4 normalizes the ZWJ spelling of ක්‍ෂ to the confirmed plain ක්ෂ drawing.
 // - v5 uses seven owner-confirmed FMAbhaya pre-joined consonant/sign glyphs.
+// - v6 adds seven more owner-confirmed pre-joined glyphs and confirms the
+//   FMAbhaya kombuva-halant and backslash decoding rules.
 // Owner-confirmed in Microsoft Word using these references and decisions:
 // Test/evidence/phase3a-word-references/FMAbhaya-B-and-Ts.png
 export const LEGACY_MAPPING_REVIEW = Object.freeze({
@@ -33,6 +35,14 @@ export const LEGACY_MAPPING_REVIEW = Object.freeze({
     Object.freeze({ date: "2026-10-22", character: "මි", key: "ñ", note: "owner-confirmed in Word 2026-10-22" }),
     Object.freeze({ date: "2026-10-22", character: "රී", key: "Í", note: "owner-confirmed in Word 2026-10-22" }),
     Object.freeze({ date: "2026-10-22", character: "ථි", key: "Ó", note: "owner-confirmed in Word 2026-10-22" }),
+    Object.freeze({ date: "2026-10-22", character: "දු", key: "ÿ", note: "owner-confirmed in Word 2026-10-22", evidencePath: "Test/evidence/phase3a-word-references/FMAbhaya-prejoined-v6-da-cha.png" }),
+    Object.freeze({ date: "2026-10-22", character: "දූ", key: "¥", note: "owner-confirmed in Word 2026-10-22", evidencePath: "Test/evidence/phase3a-word-references/FMAbhaya-prejoined-v6-da-cha.png" }),
+    Object.freeze({ date: "2026-10-22", character: "ච්", key: "É", note: "owner-confirmed in Word 2026-10-22", evidencePath: "Test/evidence/phase3a-word-references/FMAbhaya-prejoined-v6-da-cha.png" }),
+    Object.freeze({ date: "2026-10-22", character: "චි", key: "Ñ", note: "owner-confirmed in Word 2026-10-22", evidencePath: "Test/evidence/phase3a-word-references/FMAbhaya-prejoined-v6-da-cha.png" }),
+    Object.freeze({ date: "2026-10-22", character: "චී", key: "Ö", note: "owner-confirmed in Word 2026-10-22", evidencePath: "Test/evidence/phase3a-word-references/FMAbhaya-prejoined-v6-da-cha.png" }),
+    Object.freeze({ date: "2026-10-22", character: "ඳු", key: "ª", note: "owner-confirmed in Word 2026-10-22", evidencePath: "Test/evidence/phase3a-word-references/FMAbhaya-prejoined-v6-nda-backslash.png" }),
+    Object.freeze({ date: "2026-10-22", character: "ඳූ", key: "÷", note: "owner-confirmed in Word 2026-10-22", evidencePath: "Test/evidence/phase3a-word-references/FMAbhaya-prejoined-v6-nda-backslash.png" }),
+    Object.freeze({ date: "2026-10-22", character: "ඳා", key: "\\", note: "owner-confirmed fm2uni alias in Word 2026-10-22; uni2fm remains |d", evidencePath: "Test/evidence/phase3a-word-references/FMAbhaya-prejoined-v6-nda-backslash.png" }),
   ]),
 });
 
@@ -89,6 +99,14 @@ export const approvedPrejoined = Object.freeze({
   "මි": "ñ",
   "රී": "Í",
   "ථි": "Ó",
+  // Owner-confirmed in Word 2026-10-22 (screenshots of each glyph).
+  "දු": "ÿ",
+  "දූ": "¥",
+  "ච්": "É",
+  "චි": "Ñ",
+  "චී": "Ö",
+  "ඳු": "ª",
+  "ඳූ": "÷",
 } satisfies Record<string, string>);
 
 // Retain the established decoder exports while deriving them from the approved

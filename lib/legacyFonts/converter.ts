@@ -232,7 +232,20 @@ export function uni2fm(input: string, options: LegacyConversionOptions = {}): Un
       } else {
         const pre = asPre(nextCharacter);
         if (pre) {
-          [before, after] = pre;
+          // ේ/ෝ put the halant mark on the consonant. When FMAbhaya has a
+          // pre-joined consonant+halant glyph, that glyph is used instead of
+          // the loose overlay key: මේ -> f + ï (not f + u + a).
+          const joinedBase =
+            (nextCharacter === "ේ" || nextCharacter === "ෝ") && body === consonant
+              ? asRecord(approvedPrejoined, `${character}${HAL}`)
+              : undefined;
+          if (joinedBase !== undefined) {
+            before = "f";
+            body = joinedBase;
+            after = nextCharacter === "ෝ" ? "d" : "";
+          } else {
+            [before, after] = pre;
+          }
           index += 1;
         } else {
           const sign = asRecord(SIGN, nextCharacter);
@@ -423,8 +436,13 @@ export function fm2uni(input: string, options: LegacyConversionOptions = {}): Fm
         cursor += 1;
       }
       let sign = "ෙ";
-      if (hasPrejoinedBase && !conjunct) sign = "ේ";
-      else if (characters[cursor] === "d") {
+      if (hasPrejoinedBase && !conjunct) {
+        sign = "ේ";
+        if (characters[cursor] === "d") {
+          sign = "ෝ";
+          cursor += 1;
+        }
+      } else if (characters[cursor] === "d") {
         sign = "ො";
         cursor += 1;
         if (characters[cursor] === "a") {
@@ -449,6 +467,14 @@ export function fm2uni(input: string, options: LegacyConversionOptions = {}): Fm
       checkKeys(index, index + 1);
       unicodeText += independent;
       index += 1;
+      continue;
+    }
+
+    // Owner-confirmed 2026-10-22: Sinhala typists also use "\\" for ඳා (the
+    // canonical encoder output stays "|d").
+    if (key === "\\") {
+      checkKeys(index, index);
+      unicodeText += "ඳා";
       continue;
     }
 
