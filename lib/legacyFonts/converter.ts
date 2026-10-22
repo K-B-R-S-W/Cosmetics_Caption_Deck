@@ -221,7 +221,7 @@ export function uni2fm(input: string, options: LegacyConversionOptions = {}): Un
       const prejoined = nextCharacter === undefined
         ? undefined
         : asRecord(approvedPrejoined, `${character}${nextCharacter}`);
-      const canUsePrejoined = prejoined !== undefined && !(
+      const canUsePrejoined = prejoined !== undefined && body === consonant && !(
         nextCharacter === HAL && (
           tokens[index + 1]?.character === ZWJ || tokens[index + 1]?.character === "ෂ"
         )

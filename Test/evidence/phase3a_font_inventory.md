@@ -152,6 +152,25 @@ HAL followed by ZWJ, rakaransaya and yansaya consonants, reph, and the ZWJ-ක�
 normalization path. Kombuva forms continue through the established overlay-key
 ordering. Following anusvara or visarga is appended after the approved key.
 
+### Mapping version 5 conjunct guard follow-up
+
+Owner review found that the initial version 5 implementation could replace an
+already-built rakaransaya or yansaya body with a pre-joined key. For example,
+`ම්‍රි`, `ව්‍යි` and `ථ්‍යි` incorrectly became `ñ`, `ú` and `Ó`, silently
+dropping `%` or `H` and breaking `fm2uni(uni2fm(x))` round trips.
+
+The follow-up keeps mapping version 5 and permits a pre-joined substitution
+only while the FM body is still exactly the base consonant key. Once `%` or
+`H` has been appended, conversion stays on the normal base + conjunct + sign
+path. The corrected outputs are `ම්‍රි` → `u%s`, `ම්‍රී` → `u%S`, `ව්‍යි` →
+`jHs` and `ථ්‍යි` → `:Hs`; the same forms with following anusvara append `x`
+and round-trip to their original Unicode.
+
+HAL followed directly by `ෂ` remains on the overlay path: `ම්ෂ` → `uaI`,
+`ව්ෂ` → `jaI` and `ට්ෂ` → `gaI`. This is a conservative exclusion that
+preserves the established plain/ZWJ-ක්ෂ behavior; these three combinations
+have not yet been owner-confirmed in Microsoft Word.
+
 ### ZWJ normalization decision
 
 Owner decision 2026-10-22: a ZWJ typed inside `ක්ෂ` draws exactly like the
