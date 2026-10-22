@@ -1,0 +1,2480 @@
+{
+ "meta": {
+  "generated": "2026-10-22",
+  "sources": [
+   "Pandukabhaya 1.0.1 (PyPI, MIT) mappings/fm_abhaya.json",
+   "sinhala-unicode-coverter 1.0.2 (npm) fmAbayaToUnicode, derived from UCSC LTRL converter (2011)"
+  ],
+  "caveat": "Pandukabhaya states it cleaned and corrected the UCSC table, so the two share a lineage. Agreement means a well-established community table, not independent proof. Owner Word checks are the ground truth. Font glyphs were NOT rendered for this file.",
+  "direction": "Both sources are FM-to-Unicode only. Unicode-to-FM must be inverted and is not provided by either."
+ },
+ "golden_sentence_check": {
+  "result": "8 of 10 owner-approved sentences convert back to the original Unicode in both converters",
+  "differences": "Sentences 4 and 10 only: both converters read Word-typed 'Ts' as ඔ+ි instead of ඕ. Owner confirmed in Word that 'Ts' draws ඕ."
+ },
+ "prefix_forms_not_letters": {
+  "C": "ක්‍ (e.g. CI = ක්‍ෂ, Cj = ක්‍ව, CO = ඣ)",
+  "J": "න්‍ (e.g. JO = න්‍ධ)",
+  "F": "ත්‍ (e.g. F: = ත්‍ථ)",
+  "note": "These keys are conjunct-prefix glyphs, not complete letters. Never map a Unicode letter to C, J or F alone."
+ },
+ "letters": [
+  {
+   "unicode": "අ",
+   "pandukabhaya_keys": [
+    "w"
+   ],
+   "ucsc_keys": [
+    "w"
+   ],
+   "status": "tables_agree",
+   "owner": "not yet tested by owner",
+   "note": ""
+  },
+  {
+   "unicode": "ආ",
+   "pandukabhaya_keys": [
+    "wd"
+   ],
+   "ucsc_keys": [
+    "wd"
+   ],
+   "status": "tables_agree",
+   "owner": "not yet tested by owner",
+   "note": ""
+  },
+  {
+   "unicode": "ඇ",
+   "pandukabhaya_keys": [
+    "we"
+   ],
+   "ucsc_keys": [
+    "we"
+   ],
+   "status": "tables_agree",
+   "owner": "not yet tested by owner",
+   "note": ""
+  },
+  {
+   "unicode": "ඈ",
+   "pandukabhaya_keys": [
+    "wE"
+   ],
+   "ucsc_keys": [
+    "wE"
+   ],
+   "status": "tables_agree",
+   "owner": "not yet tested by owner",
+   "note": ""
+  },
+  {
+   "unicode": "ඉ",
+   "pandukabhaya_keys": [
+    "b"
+   ],
+   "ucsc_keys": [
+    "b"
+   ],
+   "status": "tables_agree",
+   "owner": "not yet tested by owner",
+   "note": ""
+  },
+  {
+   "unicode": "ඊ",
+   "pandukabhaya_keys": [
+    "B"
+   ],
+   "ucsc_keys": [
+    "B"
+   ],
+   "status": "tables_agree",
+   "owner": "owner-confirmed in Word 2026-10-21: key B draws ඊ",
+   "note": ""
+  },
+  {
+   "unicode": "උ",
+   "pandukabhaya_keys": [
+    "W"
+   ],
+   "ucsc_keys": [
+    "W"
+   ],
+   "status": "tables_agree",
+   "owner": "not yet tested by owner",
+   "note": ""
+  },
+  {
+   "unicode": "ඌ",
+   "pandukabhaya_keys": [
+    "W!"
+   ],
+   "ucsc_keys": [
+    "W!"
+   ],
+   "status": "tables_agree",
+   "owner": "not yet tested by owner",
+   "note": ""
+  },
+  {
+   "unicode": "ඍ",
+   "pandukabhaya_keys": [
+    "R"
+   ],
+   "ucsc_keys": [
+    "R"
+   ],
+   "status": "tables_agree",
+   "owner": "awaiting explicit owner OK (key read from owner's Word screenshot): R",
+   "note": ""
+  },
+  {
+   "unicode": "ඎ",
+   "pandukabhaya_keys": [
+    "RD"
+   ],
+   "ucsc_keys": [],
+   "status": "pandukabhaya_only",
+   "owner": "not yet tested by owner",
+   "note": "Only Pandukabhaya lists it: 'RD'."
+  },
+  {
+   "unicode": "ඏ",
+   "pandukabhaya_keys": [
+    "Ì"
+   ],
+   "ucsc_keys": [
+    "Ì"
+   ],
+   "status": "tables_agree",
+   "owner": "not yet tested by owner",
+   "note": ""
+  },
+  {
+   "unicode": "ඐ",
+   "pandukabhaya_keys": [
+    "Ï"
+   ],
+   "ucsc_keys": [
+    "Ï"
+   ],
+   "status": "tables_agree",
+   "owner": "not yet tested by owner",
+   "note": ""
+  },
+  {
+   "unicode": "එ",
+   "pandukabhaya_keys": [
+    "t"
+   ],
+   "ucsc_keys": [
+    "t"
+   ],
+   "status": "tables_agree",
+   "owner": "not yet tested by owner",
+   "note": ""
+  },
+  {
+   "unicode": "ඒ",
+   "pandukabhaya_keys": [
+    "ta"
+   ],
+   "ucsc_keys": [
+    "ta"
+   ],
+   "status": "tables_agree",
+   "owner": "not yet tested by owner",
+   "note": ""
+  },
+  {
+   "unicode": "ඓ",
+   "pandukabhaya_keys": [
+    "ft"
+   ],
+   "ucsc_keys": [
+    "ft"
+   ],
+   "status": "tables_agree",
+   "owner": "not yet tested by owner",
+   "note": ""
+  },
+  {
+   "unicode": "ඔ",
+   "pandukabhaya_keys": [
+    "T"
+   ],
+   "ucsc_keys": [
+    "T"
+   ],
+   "status": "tables_agree",
+   "owner": "not yet tested by owner",
+   "note": ""
+  },
+  {
+   "unicode": "ඕ",
+   "pandukabhaya_keys": [
+    "´"
+   ],
+   "ucsc_keys": [
+    "Ù"
+   ],
+   "status": "tables_conflict_but_owner_confirmed_Ts",
+   "owner": "owner-confirmed in Word 2026-10-21: typing T then s draws ඕ (single key ´ is an unverified alternative)",
+   "note": "Both tables list a single key (PK: ´ U+00B4; UCSC file has a conflicting Ù rule). Both converters read Word-typed 'Ts' as ඔ+ි, so fm2uni needs a 'Ts' special case."
+  },
+  {
+   "unicode": "ඖ",
+   "pandukabhaya_keys": [
+    "T!"
+   ],
+   "ucsc_keys": [
+    "T!"
+   ],
+   "status": "tables_agree",
+   "owner": "not yet tested by owner",
+   "note": ""
+  },
+  {
+   "unicode": "ක",
+   "pandukabhaya_keys": [
+    "l"
+   ],
+   "ucsc_keys": [
+    "l"
+   ],
+   "status": "tables_agree",
+   "owner": "not yet tested by owner",
+   "note": ""
+  },
+  {
+   "unicode": "ඛ",
+   "pandukabhaya_keys": [
+    "L"
+   ],
+   "ucsc_keys": [
+    "L"
+   ],
+   "status": "tables_agree",
+   "owner": "not yet tested by owner",
+   "note": ""
+  },
+  {
+   "unicode": "ග",
+   "pandukabhaya_keys": [
+    "."
+   ],
+   "ucsc_keys": [
+    "."
+   ],
+   "status": "tables_agree",
+   "owner": "not yet tested by owner",
+   "note": ""
+  },
+  {
+   "unicode": "ඝ",
+   "pandukabhaya_keys": [
+    ">"
+   ],
+   "ucsc_keys": [
+    ">"
+   ],
+   "status": "tables_agree",
+   "owner": "not yet tested by owner",
+   "note": ""
+  },
+  {
+   "unicode": "ඞ",
+   "pandukabhaya_keys": [
+    "X"
+   ],
+   "ucsc_keys": [
+    "X"
+   ],
+   "status": "tables_agree",
+   "owner": "not yet tested by owner",
+   "note": ""
+  },
+  {
+   "unicode": "ඟ",
+   "pandukabhaya_keys": [
+    "`.",
+    "Õ"
+   ],
+   "ucsc_keys": [
+    "`y",
+    "Õ"
+   ],
+   "status": "tables_agree_on_primary_key",
+   "owner": "awaiting explicit owner OK (key read from owner's Word screenshot): Õ (U+00D5)",
+   "note": ""
+  },
+  {
+   "unicode": "ච",
+   "pandukabhaya_keys": [
+    "p"
+   ],
+   "ucsc_keys": [
+    "p"
+   ],
+   "status": "tables_agree",
+   "owner": "not yet tested by owner",
+   "note": ""
+  },
+  {
+   "unicode": "ඡ",
+   "pandukabhaya_keys": [
+    "P"
+   ],
+   "ucsc_keys": [],
+   "status": "pandukabhaya_only",
+   "owner": "not yet tested by owner",
+   "note": "UCSC applies P→ඡ (e.g. fPH rules) but the exact rule line has a stray '=' artifact."
+  },
+  {
+   "unicode": "ජ",
+   "pandukabhaya_keys": [
+    "c"
+   ],
+   "ucsc_keys": [
+    "c"
+   ],
+   "status": "tables_agree",
+   "owner": "not yet tested by owner",
+   "note": ""
+  },
+  {
+   "unicode": "ඣ",
+   "pandukabhaya_keys": [
+    "CO",
+    "®"
+   ],
+   "ucsc_keys": [
+    "CO",
+    "®"
+   ],
+   "status": "tables_agree",
+   "owner": "not yet tested by owner",
+   "note": "Two candidates, both in both tables: 'CO' or '®' (U+00AE). C alone is the prefix form ක්‍ (see prefix_forms)."
+  },
+  {
+   "unicode": "ඤ",
+   "pandukabhaya_keys": [
+    "[",
+    "Ø"
+   ],
+   "ucsc_keys": [
+    "[",
+    "Ø"
+   ],
+   "status": "tables_agree",
+   "owner": "awaiting explicit owner OK (key read from owner's Word screenshot): Ø (U+00D8)",
+   "note": "Two single-key candidates, both in both tables: '[' or 'Ø'. J alone is the prefix form න්‍ (see prefix_forms)."
+  },
+  {
+   "unicode": "ඥ",
+   "pandukabhaya_keys": [
+    "{",
+    "×"
+   ],
+   "ucsc_keys": [
+    "{",
+    "×"
+   ],
+   "status": "tables_agree",
+   "owner": "not yet tested by owner",
+   "note": ""
+  },
+  {
+   "unicode": "ඦ",
+   "pandukabhaya_keys": [
+    "`P"
+   ],
+   "ucsc_keys": [],
+   "status": "pandukabhaya_only",
+   "owner": "not yet tested by owner",
+   "note": "Only Pandukabhaya lists it: '`P' (backtick + P). Not in UCSC."
+  },
+  {
+   "unicode": "ට",
+   "pandukabhaya_keys": [
+    "g"
+   ],
+   "ucsc_keys": [
+    "g"
+   ],
+   "status": "tables_agree",
+   "owner": "not yet tested by owner",
+   "note": ""
+  },
+  {
+   "unicode": "ඨ",
+   "pandukabhaya_keys": [
+    "G"
+   ],
+   "ucsc_keys": [
+    "G"
+   ],
+   "status": "tables_agree",
+   "owner": "not yet tested by owner",
+   "note": ""
+  },
+  {
+   "unicode": "ඩ",
+   "pandukabhaya_keys": [
+    "v"
+   ],
+   "ucsc_keys": [
+    "v"
+   ],
+   "status": "tables_agree",
+   "owner": "not yet tested by owner",
+   "note": ""
+  },
+  {
+   "unicode": "ඪ",
+   "pandukabhaya_keys": [
+    "V"
+   ],
+   "ucsc_keys": [
+    "V"
+   ],
+   "status": "tables_agree",
+   "owner": "not yet tested by owner",
+   "note": ""
+  },
+  {
+   "unicode": "ණ",
+   "pandukabhaya_keys": [
+    "K"
+   ],
+   "ucsc_keys": [
+    "K"
+   ],
+   "status": "tables_agree",
+   "owner": "not yet tested by owner",
+   "note": ""
+  },
+  {
+   "unicode": "ඬ",
+   "pandukabhaya_keys": [
+    "`v",
+    "~"
+   ],
+   "ucsc_keys": [
+    "~"
+   ],
+   "status": "tables_agree_on_primary_key",
+   "owner": "awaiting explicit owner OK (key read from owner's Word screenshot): ~",
+   "note": ""
+  },
+  {
+   "unicode": "ත",
+   "pandukabhaya_keys": [
+    ";"
+   ],
+   "ucsc_keys": [
+    ";"
+   ],
+   "status": "tables_agree",
+   "owner": "not yet tested by owner",
+   "note": ""
+  },
+  {
+   "unicode": "ථ",
+   "pandukabhaya_keys": [
+    ":"
+   ],
+   "ucsc_keys": [
+    ":"
+   ],
+   "status": "tables_agree",
+   "owner": "not yet tested by owner",
+   "note": ""
+  },
+  {
+   "unicode": "ද",
+   "pandukabhaya_keys": [
+    "o"
+   ],
+   "ucsc_keys": [
+    "o"
+   ],
+   "status": "tables_agree",
+   "owner": "not yet tested by owner",
+   "note": ""
+  },
+  {
+   "unicode": "ධ",
+   "pandukabhaya_keys": [
+    "O"
+   ],
+   "ucsc_keys": [
+    "O"
+   ],
+   "status": "tables_agree",
+   "owner": "not yet tested by owner",
+   "note": ""
+  },
+  {
+   "unicode": "න",
+   "pandukabhaya_keys": [
+    "k"
+   ],
+   "ucsc_keys": [
+    "k"
+   ],
+   "status": "tables_agree",
+   "owner": "not yet tested by owner",
+   "note": ""
+  },
+  {
+   "unicode": "ඳ",
+   "pandukabhaya_keys": [
+    "`o",
+    "|"
+   ],
+   "ucsc_keys": [
+    "|"
+   ],
+   "status": "tables_agree_on_primary_key",
+   "owner": "owner-confirmed in Word 2026-10-21: key | draws ඳ",
+   "note": ""
+  },
+  {
+   "unicode": "ප",
+   "pandukabhaya_keys": [
+    "m"
+   ],
+   "ucsc_keys": [
+    "m"
+   ],
+   "status": "tables_agree",
+   "owner": "not yet tested by owner",
+   "note": ""
+  },
+  {
+   "unicode": "ඵ",
+   "pandukabhaya_keys": [
+    "M"
+   ],
+   "ucsc_keys": [
+    "M"
+   ],
+   "status": "tables_agree",
+   "owner": "not yet tested by owner",
+   "note": ""
+  },
+  {
+   "unicode": "බ",
+   "pandukabhaya_keys": [
+    "n"
+   ],
+   "ucsc_keys": [
+    "n"
+   ],
+   "status": "tables_agree",
+   "owner": "not yet tested by owner",
+   "note": ""
+  },
+  {
+   "unicode": "භ",
+   "pandukabhaya_keys": [
+    "N"
+   ],
+   "ucsc_keys": [
+    "N"
+   ],
+   "status": "tables_agree",
+   "owner": "not yet tested by owner",
+   "note": ""
+  },
+  {
+   "unicode": "ම",
+   "pandukabhaya_keys": [
+    "u"
+   ],
+   "ucsc_keys": [
+    "u"
+   ],
+   "status": "tables_agree",
+   "owner": "not yet tested by owner",
+   "note": ""
+  },
+  {
+   "unicode": "ඹ",
+   "pandukabhaya_keys": [
+    "U"
+   ],
+   "ucsc_keys": [
+    "U"
+   ],
+   "status": "tables_agree",
+   "owner": "not yet tested by owner",
+   "note": ""
+  },
+  {
+   "unicode": "ය",
+   "pandukabhaya_keys": [
+    "h"
+   ],
+   "ucsc_keys": [
+    "h"
+   ],
+   "status": "tables_agree",
+   "owner": "not yet tested by owner",
+   "note": ""
+  },
+  {
+   "unicode": "ර",
+   "pandukabhaya_keys": [
+    "r"
+   ],
+   "ucsc_keys": [
+    "r"
+   ],
+   "status": "tables_agree",
+   "owner": "not yet tested by owner",
+   "note": ""
+  },
+  {
+   "unicode": "ල",
+   "pandukabhaya_keys": [
+    ","
+   ],
+   "ucsc_keys": [
+    ","
+   ],
+   "status": "tables_agree",
+   "owner": "not yet tested by owner",
+   "note": ""
+  },
+  {
+   "unicode": "ව",
+   "pandukabhaya_keys": [
+    "j"
+   ],
+   "ucsc_keys": [
+    "j"
+   ],
+   "status": "tables_agree",
+   "owner": "not yet tested by owner",
+   "note": ""
+  },
+  {
+   "unicode": "ශ",
+   "pandukabhaya_keys": [
+    "Y"
+   ],
+   "ucsc_keys": [
+    "Y"
+   ],
+   "status": "tables_agree",
+   "owner": "not yet tested by owner",
+   "note": ""
+  },
+  {
+   "unicode": "ෂ",
+   "pandukabhaya_keys": [
+    "I"
+   ],
+   "ucsc_keys": [
+    "I"
+   ],
+   "status": "tables_agree",
+   "owner": "not yet tested by owner",
+   "note": ""
+  },
+  {
+   "unicode": "ස",
+   "pandukabhaya_keys": [
+    "i"
+   ],
+   "ucsc_keys": [
+    "i"
+   ],
+   "status": "tables_agree",
+   "owner": "not yet tested by owner",
+   "note": ""
+  },
+  {
+   "unicode": "හ",
+   "pandukabhaya_keys": [
+    "y"
+   ],
+   "ucsc_keys": [
+    "y"
+   ],
+   "status": "tables_agree",
+   "owner": "not yet tested by owner",
+   "note": ""
+  },
+  {
+   "unicode": "ළ",
+   "pandukabhaya_keys": [
+    "<"
+   ],
+   "ucsc_keys": [
+    "<"
+   ],
+   "status": "tables_agree",
+   "owner": "not yet tested by owner",
+   "note": ""
+  },
+  {
+   "unicode": "ෆ",
+   "pandukabhaya_keys": [
+    "*"
+   ],
+   "ucsc_keys": [
+    "*"
+   ],
+   "status": "tables_agree",
+   "owner": "awaiting explicit owner OK (key read from owner's Word screenshot): *",
+   "note": ""
+  }
+ ],
+ "single_keys_all": [
+  {
+   "key": "w",
+   "codepoint": "U+0077",
+   "pandukabhaya": "අ",
+   "ucsc": [
+    "අ"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "b",
+   "codepoint": "U+0062",
+   "pandukabhaya": "ඉ",
+   "ucsc": [
+    "ඉ"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "B",
+   "codepoint": "U+0042",
+   "pandukabhaya": "ඊ",
+   "ucsc": [
+    "ඊ"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "W",
+   "codepoint": "U+0057",
+   "pandukabhaya": "උ",
+   "ucsc": [
+    "උ"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "R",
+   "codepoint": "U+0052",
+   "pandukabhaya": "ඍ",
+   "ucsc": [
+    "ඍ"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "Ì",
+   "codepoint": "U+00CC",
+   "pandukabhaya": "ඏ",
+   "ucsc": [
+    "ඏ",
+    "ඏ"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "Ï",
+   "codepoint": "U+00CF",
+   "pandukabhaya": "ඐ",
+   "ucsc": [
+    "ඐ",
+    "ඐ"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "t",
+   "codepoint": "U+0074",
+   "pandukabhaya": "එ",
+   "ucsc": [
+    "එ"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "T",
+   "codepoint": "U+0054",
+   "pandukabhaya": "ඔ",
+   "ucsc": [
+    "ඔ"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "´",
+   "codepoint": "U+00B4",
+   "pandukabhaya": "ඕ",
+   "ucsc": [
+    " ඕ"
+   ],
+   "agreement": "cosmetic_artifact_in_ucsc"
+  },
+  {
+   "key": "l",
+   "codepoint": "U+006C",
+   "pandukabhaya": "ක",
+   "ucsc": [
+    "ක"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "L",
+   "codepoint": "U+004C",
+   "pandukabhaya": "ඛ",
+   "ucsc": [
+    "ඛ"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": ".",
+   "codepoint": "U+002E",
+   "pandukabhaya": "ග",
+   "ucsc": [
+    "ග"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": ">",
+   "codepoint": "U+003E",
+   "pandukabhaya": "ඝ",
+   "ucsc": [
+    "ඝ"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "X",
+   "codepoint": "U+0058",
+   "pandukabhaya": "ඞ",
+   "ucsc": [
+    "ඞ"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "Õ",
+   "codepoint": "U+00D5",
+   "pandukabhaya": "ඟ",
+   "ucsc": [
+    "ඟ"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "p",
+   "codepoint": "U+0070",
+   "pandukabhaya": "ච",
+   "ucsc": [
+    "ච"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "P",
+   "codepoint": "U+0050",
+   "pandukabhaya": "ඡ",
+   "ucsc": [
+    "ඡ="
+   ],
+   "agreement": "cosmetic_artifact_in_ucsc"
+  },
+  {
+   "key": "c",
+   "codepoint": "U+0063",
+   "pandukabhaya": "ජ",
+   "ucsc": [
+    "ජ",
+    "ජ"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "®",
+   "codepoint": "U+00AE",
+   "pandukabhaya": "ඣ",
+   "ucsc": [
+    "ඣ"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "[",
+   "codepoint": "U+005B",
+   "pandukabhaya": "ඤ",
+   "ucsc": [
+    "ඤ"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "{",
+   "codepoint": "U+007B",
+   "pandukabhaya": "ඥ",
+   "ucsc": [
+    "ඥ",
+    "ඥ"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "g",
+   "codepoint": "U+0067",
+   "pandukabhaya": "ට",
+   "ucsc": [
+    "ට"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "G",
+   "codepoint": "U+0047",
+   "pandukabhaya": "ඨ",
+   "ucsc": [
+    "ඨ"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "v",
+   "codepoint": "U+0076",
+   "pandukabhaya": "ඩ",
+   "ucsc": [
+    "ඩ"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "V",
+   "codepoint": "U+0056",
+   "pandukabhaya": "ඪ",
+   "ucsc": [
+    "ඪ"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "K",
+   "codepoint": "U+004B",
+   "pandukabhaya": "ණ",
+   "ucsc": [
+    "ණ"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "~",
+   "codepoint": "U+007E",
+   "pandukabhaya": "ඬ",
+   "ucsc": [
+    "ඬ",
+    "ඬ"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": ";",
+   "codepoint": "U+003B",
+   "pandukabhaya": "ත",
+   "ucsc": [
+    "ත"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": ":",
+   "codepoint": "U+003A",
+   "pandukabhaya": "ථ",
+   "ucsc": [
+    "ථ"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "o",
+   "codepoint": "U+006F",
+   "pandukabhaya": "ද",
+   "ucsc": [
+    "ද"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "O",
+   "codepoint": "U+004F",
+   "pandukabhaya": "ධ",
+   "ucsc": [
+    "ධ"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "k",
+   "codepoint": "U+006B",
+   "pandukabhaya": "න",
+   "ucsc": [
+    "න"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "|",
+   "codepoint": "U+007C",
+   "pandukabhaya": "ඳ",
+   "ucsc": [
+    "ඳ",
+    "ඳ"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "m",
+   "codepoint": "U+006D",
+   "pandukabhaya": "ප",
+   "ucsc": [
+    "ප"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "M",
+   "codepoint": "U+004D",
+   "pandukabhaya": "ඵ",
+   "ucsc": [
+    "ඵ",
+    "ඵ"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "n",
+   "codepoint": "U+006E",
+   "pandukabhaya": "බ",
+   "ucsc": [
+    "බ"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "N",
+   "codepoint": "U+004E",
+   "pandukabhaya": "භ",
+   "ucsc": [
+    "භ"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "u",
+   "codepoint": "U+0075",
+   "pandukabhaya": "ම",
+   "ucsc": [
+    "ම"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "U",
+   "codepoint": "U+0055",
+   "pandukabhaya": "ඹ",
+   "ucsc": [
+    "ඹ"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "h",
+   "codepoint": "U+0068",
+   "pandukabhaya": "ය",
+   "ucsc": [
+    "ය"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "r",
+   "codepoint": "U+0072",
+   "pandukabhaya": "ර",
+   "ucsc": [
+    "ර",
+    "ර"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": ",",
+   "codepoint": "U+002C",
+   "pandukabhaya": "ල",
+   "ucsc": [
+    "ල"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "j",
+   "codepoint": "U+006A",
+   "pandukabhaya": "ව",
+   "ucsc": [
+    "ව"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "Y",
+   "codepoint": "U+0059",
+   "pandukabhaya": "ශ",
+   "ucsc": [
+    "ශ"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "I",
+   "codepoint": "U+0049",
+   "pandukabhaya": "ෂ",
+   "ucsc": [
+    "ෂ"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "i",
+   "codepoint": "U+0069",
+   "pandukabhaya": "ස",
+   "ucsc": [
+    "ස"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "y",
+   "codepoint": "U+0079",
+   "pandukabhaya": "හ",
+   "ucsc": [
+    "හ"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "<",
+   "codepoint": "U+003C",
+   "pandukabhaya": "ළ",
+   "ucsc": [
+    "ළ"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "¿",
+   "codepoint": "U+00BF",
+   "pandukabhaya": "ළු",
+   "ucsc": [
+    "ළු"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "*",
+   "codepoint": "U+002A",
+   "pandukabhaya": "ෆ",
+   "ucsc": [
+    "ෆ"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "Ë",
+   "codepoint": "U+00CB",
+   "pandukabhaya": "ක්‍ෂ",
+   "ucsc": [
+    "ක්‍ෂ"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "†",
+   "codepoint": "U+2020",
+   "pandukabhaya": "ත්‍ථ",
+   "ucsc": [
+    "ත්‍ථ"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "…",
+   "codepoint": "U+2026",
+   "pandukabhaya": "ත්‍ව",
+   "ucsc": [
+    "ත්‍ව"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "‡",
+   "codepoint": "U+2021",
+   "pandukabhaya": "න්‍ද",
+   "ucsc": [
+    "න්‍ද"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "„",
+   "codepoint": "U+201E",
+   "pandukabhaya": "ද්‍ව",
+   "ucsc": [],
+   "agreement": "pandukabhaya_only"
+  },
+  {
+   "key": "Š",
+   "codepoint": "U+0160",
+   "pandukabhaya": "ද්‍ධ",
+   "ucsc": [],
+   "agreement": "pandukabhaya_only"
+  },
+  {
+   "key": "H",
+   "codepoint": "U+0048",
+   "pandukabhaya": "්‍ය",
+   "ucsc": [
+    "්‍ය"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "%",
+   "codepoint": "U+0025",
+   "pandukabhaya": "්‍ර",
+   "ucsc": [
+    "‍්‍ර"
+   ],
+   "agreement": "CONFLICT"
+  },
+  {
+   "key": "e",
+   "codepoint": "U+0065",
+   "pandukabhaya": "ැ",
+   "ucsc": [
+    "ැ"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "E",
+   "codepoint": "U+0045",
+   "pandukabhaya": "ෑ",
+   "ucsc": [
+    "ෑ"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "q",
+   "codepoint": "U+0071",
+   "pandukabhaya": "ු",
+   "ucsc": [
+    "ු"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "Q",
+   "codepoint": "U+0051",
+   "pandukabhaya": "ූ",
+   "ucsc": [
+    "ූ"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "s",
+   "codepoint": "U+0073",
+   "pandukabhaya": "ි",
+   "ucsc": [
+    "ි"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "S",
+   "codepoint": "U+0053",
+   "pandukabhaya": "ී",
+   "ucsc": [
+    "ී"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "!",
+   "codepoint": "U+0021",
+   "pandukabhaya": "ෟ",
+   "ucsc": [
+    "ෟ"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "d",
+   "codepoint": "U+0064",
+   "pandukabhaya": "ා",
+   "ucsc": [
+    "ා"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "a",
+   "codepoint": "U+0061",
+   "pandukabhaya": "්",
+   "ucsc": [
+    "්"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "x",
+   "codepoint": "U+0078",
+   "pandukabhaya": "ං",
+   "ucsc": [
+    "ං"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "#",
+   "codepoint": "U+0023",
+   "pandukabhaya": "ඃ",
+   "ucsc": [
+    "ඃ"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "D",
+   "codepoint": "U+0044",
+   "pandukabhaya": "ෘ",
+   "ucsc": [
+    "ෘ"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "f",
+   "codepoint": "U+0066",
+   "pandukabhaya": "ෙ",
+   "ucsc": [
+    "ෙ"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "\"",
+   "codepoint": "U+0022",
+   "pandukabhaya": ",",
+   "ucsc": [
+    "»",
+    "□"
+   ],
+   "agreement": "CONFLICT"
+  },
+  {
+   "key": "$",
+   "codepoint": "U+0024",
+   "pandukabhaya": "/",
+   "ucsc": [
+    "/"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "&",
+   "codepoint": "U+0026",
+   "pandukabhaya": ")",
+   "ucsc": [
+    ")",
+    ")"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "'",
+   "codepoint": "U+0027",
+   "pandukabhaya": ".",
+   "ucsc": [
+    "Ã"
+   ],
+   "agreement": "CONFLICT"
+  },
+  {
+   "key": "(",
+   "codepoint": "U+0028",
+   "pandukabhaya": ":",
+   "ucsc": [
+    ":"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": ")",
+   "codepoint": "U+0029",
+   "pandukabhaya": "*",
+   "ucsc": [
+    "*"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "+",
+   "codepoint": "U+002B",
+   "pandukabhaya": "ූ",
+   "ucsc": [
+    "ූ"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "-",
+   "codepoint": "U+002D",
+   "pandukabhaya": "-",
+   "ucsc": [
+    "-"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "/",
+   "codepoint": "U+002F",
+   "pandukabhaya": "රැ",
+   "ucsc": [
+    "රැ=",
+    "රැ"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "=",
+   "codepoint": "U+003D",
+   "pandukabhaya": "ු",
+   "ucsc": [
+    "ු"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "?",
+   "codepoint": "U+003F",
+   "pandukabhaya": "රෑ",
+   "ucsc": [],
+   "agreement": "pandukabhaya_only"
+  },
+  {
+   "key": "@",
+   "codepoint": "U+0040",
+   "pandukabhaya": "?",
+   "ucsc": [
+    "?"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "A",
+   "codepoint": "U+0041",
+   "pandukabhaya": "්",
+   "ucsc": [
+    "්"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "C",
+   "codepoint": "U+0043",
+   "pandukabhaya": "ක්‍",
+   "ucsc": [
+    "ක්‍"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "F",
+   "codepoint": "U+0046",
+   "pandukabhaya": "ත්‍",
+   "ucsc": [
+    "ත්‍"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "J",
+   "codepoint": "U+004A",
+   "pandukabhaya": "න්‍",
+   "ucsc": [
+    "න්‍"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "Z",
+   "codepoint": "U+005A",
+   "pandukabhaya": "’",
+   "ucsc": [
+    "’",
+    "’"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "]",
+   "codepoint": "U+005D",
+   "pandukabhaya": "%",
+   "ucsc": [
+    "%"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "^",
+   "codepoint": "U+005E",
+   "pandukabhaya": "(",
+   "ucsc": [
+    "("
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "z",
+   "codepoint": "U+007A",
+   "pandukabhaya": "‘",
+   "ucsc": [
+    "‘"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "}",
+   "codepoint": "U+007D",
+   "pandukabhaya": "=",
+   "ucsc": [
+    "="
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "¡",
+   "codepoint": "U+00A1",
+   "pandukabhaya": "•",
+   "ucsc": [
+    "•"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "¢",
+   "codepoint": "U+00A2",
+   "pandukabhaya": "ඳි",
+   "ucsc": [
+    "ඳි"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "£",
+   "codepoint": "U+00A3",
+   "pandukabhaya": "ඳී",
+   "ucsc": [
+    "ඳී"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "¤",
+   "codepoint": "U+00A4",
+   "pandukabhaya": "–",
+   "ucsc": [
+    "–"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "¦",
+   "codepoint": "U+00A6",
+   "pandukabhaya": ";",
+   "ucsc": [
+    ";"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "§",
+   "codepoint": "U+00A7",
+   "pandukabhaya": "දී",
+   "ucsc": [
+    "දී"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "¨",
+   "codepoint": "U+00A8",
+   "pandukabhaya": "ලු",
+   "ucsc": [
+    "ලූ"
+   ],
+   "agreement": "CONFLICT"
+  },
+  {
+   "key": "ª",
+   "codepoint": "U+00AA",
+   "pandukabhaya": "ඳූ",
+   "ucsc": [],
+   "agreement": "pandukabhaya_only"
+  },
+  {
+   "key": "«",
+   "codepoint": "U+00AB",
+   "pandukabhaya": "×",
+   "ucsc": [
+    "×"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "¬",
+   "codepoint": "U+00AC",
+   "pandukabhaya": "+",
+   "ucsc": [
+    "+"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "­",
+   "codepoint": "U+00AD",
+   "pandukabhaya": "÷",
+   "ucsc": [
+    "÷"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "¯",
+   "codepoint": "U+00AF",
+   "pandukabhaya": "ඣි",
+   "ucsc": [
+    "ඣි"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "°",
+   "codepoint": "U+00B0",
+   "pandukabhaya": "ඣී",
+   "ucsc": [
+    "ඣී"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "±",
+   "codepoint": "U+00B1",
+   "pandukabhaya": "දැ",
+   "ucsc": [
+    "දැ"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "²",
+   "codepoint": "U+00B2",
+   "pandukabhaya": "•",
+   "ucsc": [
+    "•"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "³",
+   "codepoint": "U+00B3",
+   "pandukabhaya": "⋆",
+   "ucsc": [
+    "⋆"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "µ",
+   "codepoint": "U+00B5",
+   "pandukabhaya": "i",
+   "ucsc": [
+    "i"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "¶",
+   "codepoint": "U+00B6",
+   "pandukabhaya": "v",
+   "ucsc": [
+    "v"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "¸",
+   "codepoint": "U+00B8",
+   "pandukabhaya": "I",
+   "ucsc": [
+    "I"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "¹",
+   "codepoint": "U+00B9",
+   "pandukabhaya": "V",
+   "ucsc": [
+    "V",
+    "V"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "º",
+   "codepoint": "U+00BA",
+   "pandukabhaya": "X",
+   "ucsc": [
+    "X",
+    "X"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "½",
+   "codepoint": "U+00BD",
+   "pandukabhaya": "ඃ",
+   "ucsc": [
+    "ඃ"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "¾",
+   "codepoint": "U+00BE",
+   "pandukabhaya": "ර්",
+   "ucsc": [
+    "ර්"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "À",
+   "codepoint": "U+00C0",
+   "pandukabhaya": "ඨි",
+   "ucsc": [
+    "ඨි"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "Á",
+   "codepoint": "U+00C1",
+   "pandukabhaya": "ඨී",
+   "ucsc": [
+    "ඨී"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "Â",
+   "codepoint": "U+00C2",
+   "pandukabhaya": "ඡී",
+   "ucsc": [
+    "ඡී"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "Ä",
+   "codepoint": "U+00C4",
+   "pandukabhaya": "ඛ්",
+   "ucsc": [
+    "ඛ්"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "Å",
+   "codepoint": "U+00C5",
+   "pandukabhaya": "ඛි",
+   "ucsc": [
+    "ඛි"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "Æ",
+   "codepoint": "U+00C6",
+   "pandukabhaya": "ලූ",
+   "ucsc": [
+    "ලූ"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "Ç",
+   "codepoint": "U+00C7",
+   "pandukabhaya": "ඛී",
+   "ucsc": [
+    "ඛී"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "È",
+   "codepoint": "U+00C8",
+   "pandukabhaya": "දි",
+   "ucsc": [
+    "දි",
+    "දි"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "É",
+   "codepoint": "U+00C9",
+   "pandukabhaya": "ච්",
+   "ucsc": [
+    "ච්"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "Ê",
+   "codepoint": "U+00CA",
+   "pandukabhaya": "ජ්",
+   "ucsc": [
+    "ජ්"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "Í",
+   "codepoint": "U+00CD",
+   "pandukabhaya": "රී",
+   "ucsc": [
+    "රී"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "Î",
+   "codepoint": "U+00CE",
+   "pandukabhaya": "ඪි",
+   "ucsc": [
+    "ඪි"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "Ð",
+   "codepoint": "U+00D0",
+   "pandukabhaya": "ඪී",
+   "ucsc": [
+    "ඪී"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "Ñ",
+   "codepoint": "U+00D1",
+   "pandukabhaya": "චි",
+   "ucsc": [
+    "චි"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "Ò",
+   "codepoint": "U+00D2",
+   "pandukabhaya": "ථී",
+   "ucsc": [
+    "ථී"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "Ó",
+   "codepoint": "U+00D3",
+   "pandukabhaya": "ථි",
+   "ucsc": [
+    "ථි"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "Ô",
+   "codepoint": "U+00D4",
+   "pandukabhaya": "ජී",
+   "ucsc": [
+    "ජී"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "Ö",
+   "codepoint": "U+00D6",
+   "pandukabhaya": "චී",
+   "ucsc": [
+    "චී"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "×",
+   "codepoint": "U+00D7",
+   "pandukabhaya": "ඥ",
+   "ucsc": [
+    "ඥ"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "Ø",
+   "codepoint": "U+00D8",
+   "pandukabhaya": "ඤ",
+   "ucsc": [
+    "ඤ"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "Ù",
+   "codepoint": "U+00D9",
+   "pandukabhaya": "ඞ්",
+   "ucsc": [
+    "ඕ",
+    "ඩ්"
+   ],
+   "agreement": "CONFLICT"
+  },
+  {
+   "key": "Ú",
+   "codepoint": "U+00DA",
+   "pandukabhaya": "ඵී",
+   "ucsc": [
+    "ඵී",
+    "ඵී"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "Ü",
+   "codepoint": "U+00DC",
+   "pandukabhaya": "ට්",
+   "ucsc": [
+    "ට්",
+    "ට්"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "Ý",
+   "codepoint": "U+00DD",
+   "pandukabhaya": "ඵි",
+   "ucsc": [
+    "ඵී",
+    "ඵි"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "Þ",
+   "codepoint": "U+00DE",
+   "pandukabhaya": "දා",
+   "ucsc": [
+    "දා"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "ß",
+   "codepoint": "U+00DF",
+   "pandukabhaya": "රි",
+   "ucsc": [
+    "රි"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "à",
+   "codepoint": "U+00E0",
+   "pandukabhaya": "ටී",
+   "ucsc": [
+    "ටී"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "á",
+   "codepoint": "U+00E1",
+   "pandukabhaya": "ටි",
+   "ucsc": [
+    "ටි"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "â",
+   "codepoint": "U+00E2",
+   "pandukabhaya": "ඩ්",
+   "ucsc": [
+    "ඞ්"
+   ],
+   "agreement": "CONFLICT"
+  },
+  {
+   "key": "ã",
+   "codepoint": "U+00E3",
+   "pandukabhaya": "ඞී",
+   "ucsc": [
+    "ඞී"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "ä",
+   "codepoint": "U+00E4",
+   "pandukabhaya": "ඩි",
+   "ucsc": [
+    "ඩි"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "å",
+   "codepoint": "U+00E5",
+   "pandukabhaya": "ඬ්",
+   "ucsc": [
+    "ඬ්"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "æ",
+   "codepoint": "U+00E6",
+   "pandukabhaya": "!",
+   "ucsc": [
+    "!"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "ç",
+   "codepoint": "U+00E7",
+   "pandukabhaya": "ඬි",
+   "ucsc": [
+    "ඬි"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "è",
+   "codepoint": "U+00E8",
+   "pandukabhaya": "ධ්",
+   "ucsc": [
+    "ධ්"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "é",
+   "codepoint": "U+00E9",
+   "pandukabhaya": "ඬී",
+   "ucsc": [
+    "ඬී"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "ê",
+   "codepoint": "U+00EA",
+   "pandukabhaya": "ධි",
+   "ucsc": [
+    "ධි"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "ë",
+   "codepoint": "U+00EB",
+   "pandukabhaya": "ධී",
+   "ucsc": [
+    "ධී"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "ì",
+   "codepoint": "U+00EC",
+   "pandukabhaya": "බි",
+   "ucsc": [
+    "බි"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "í",
+   "codepoint": "U+00ED",
+   "pandukabhaya": "බ්",
+   "ucsc": [
+    "බ්"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "î",
+   "codepoint": "U+00EE",
+   "pandukabhaya": "බී",
+   "ucsc": [
+    "බී"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "ï",
+   "codepoint": "U+00EF",
+   "pandukabhaya": "ම්",
+   "ucsc": [
+    "ම්"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "ð",
+   "codepoint": "U+00F0",
+   "pandukabhaya": "ජි",
+   "ucsc": [
+    "ජි"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "ñ",
+   "codepoint": "U+00F1",
+   "pandukabhaya": "මි",
+   "ucsc": [
+    "මි"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "ò",
+   "codepoint": "U+00F2",
+   "pandukabhaya": "ඹ්",
+   "ucsc": [
+    "ඹ්"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "ó",
+   "codepoint": "U+00F3",
+   "pandukabhaya": "මී",
+   "ucsc": [
+    "මී"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "ô",
+   "codepoint": "U+00F4",
+   "pandukabhaya": "ඹි",
+   "ucsc": [
+    "ඹි"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "õ",
+   "codepoint": "U+00F5",
+   "pandukabhaya": "ව්",
+   "ucsc": [
+    "ව්"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "ö",
+   "codepoint": "U+00F6",
+   "pandukabhaya": "ඹී",
+   "ucsc": [
+    "ඹී"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "÷",
+   "codepoint": "U+00F7",
+   "pandukabhaya": "ඳු",
+   "ucsc": [
+    "ඳු"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "ø",
+   "codepoint": "U+00F8",
+   "pandukabhaya": "ද්‍ර",
+   "ucsc": [
+    "ද්‍ර"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "ù",
+   "codepoint": "U+00F9",
+   "pandukabhaya": "වී",
+   "ucsc": [
+    "වී"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "ú",
+   "codepoint": "U+00FA",
+   "pandukabhaya": "වි",
+   "ucsc": [
+    "වි"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "û",
+   "codepoint": "U+00FB",
+   "pandukabhaya": "ඤු",
+   "ucsc": [
+    "ඤු="
+   ],
+   "agreement": "cosmetic_artifact_in_ucsc"
+  },
+  {
+   "key": "ü",
+   "codepoint": "U+00FC",
+   "pandukabhaya": "ඤූ",
+   "ucsc": [
+    "ඤූ="
+   ],
+   "agreement": "cosmetic_artifact_in_ucsc"
+  },
+  {
+   "key": "ý",
+   "codepoint": "U+00FD",
+   "pandukabhaya": "ඡි",
+   "ucsc": [],
+   "agreement": "pandukabhaya_only"
+  },
+  {
+   "key": "þ",
+   "codepoint": "U+00FE",
+   "pandukabhaya": "ඡ්",
+   "ucsc": [
+    "ඡ්"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "ÿ",
+   "codepoint": "U+00FF",
+   "pandukabhaya": "දු",
+   "ucsc": [
+    "දු"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "›",
+   "codepoint": "U+203A",
+   "pandukabhaya": "ශ්‍රී",
+   "ucsc": [
+    "ශ්‍රී"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "ƒ",
+   "codepoint": "U+0192",
+   "pandukabhaya": "ඳැ",
+   "ucsc": [
+    "ඳැ="
+   ],
+   "agreement": "cosmetic_artifact_in_ucsc"
+  },
+  {
+   "key": "Œ",
+   "codepoint": "U+0152",
+   "pandukabhaya": "ණී",
+   "ucsc": [
+    "ණී"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "ˉ",
+   "codepoint": "U+02C9",
+   "pandukabhaya": "ඣි",
+   "ucsc": [
+    "ඣි"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "‚",
+   "codepoint": "U+201A",
+   "pandukabhaya": "ණි",
+   "ucsc": [
+    "ණි"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "“",
+   "codepoint": "U+201C",
+   "pandukabhaya": "ර්‍ණ",
+   "ucsc": [
+    " ර්‍ණ"
+   ],
+   "agreement": "cosmetic_artifact_in_ucsc"
+  },
+  {
+   "key": "ˆ",
+   "codepoint": "U+02C6",
+   "pandukabhaya": "න්‍දා",
+   "ucsc": [
+    "න්‍දා"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "œ",
+   "codepoint": "U+0153",
+   "pandukabhaya": "ර්‍්‍ය",
+   "ucsc": [
+    " ර්‍්‍ය"
+   ],
+   "agreement": "cosmetic_artifact_in_ucsc"
+  },
+  {
+   "key": "˜",
+   "codepoint": "U+02DC",
+   "pandukabhaya": "\"",
+   "ucsc": [
+    "”"
+   ],
+   "agreement": "CONFLICT"
+  },
+  {
+   "key": "—",
+   "codepoint": "U+2014",
+   "pandukabhaya": "\"",
+   "ucsc": [
+    "”"
+   ],
+   "agreement": "CONFLICT"
+  },
+  {
+   "key": "™",
+   "codepoint": "U+2122",
+   "pandukabhaya": "{",
+   "ucsc": [
+    "{"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "∙",
+   "codepoint": "U+2219",
+   "pandukabhaya": "×",
+   "ucsc": [
+    "×"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "š",
+   "codepoint": "U+0161",
+   "pandukabhaya": "}",
+   "ucsc": [
+    "}"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "•",
+   "codepoint": "U+2022",
+   "pandukabhaya": "x",
+   "ucsc": [
+    "x",
+    "x"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "−",
+   "codepoint": "U+2212",
+   "pandukabhaya": "÷",
+   "ucsc": [
+    "÷"
+   ],
+   "agreement": "exact"
+  },
+  {
+   "key": "‹",
+   "codepoint": "U+2039",
+   "pandukabhaya": "ද්‍ධි",
+   "ucsc": [],
+   "agreement": "pandukabhaya_only"
+  },
+  {
+   "key": "‰",
+   "codepoint": "U+2030",
+   "pandukabhaya": "ද්‍වි",
+   "ucsc": [],
+   "agreement": "pandukabhaya_only"
+  }
+ ],
+ "real_letter_conflicts_between_sources": [
+  {
+   "key": "Ù U+00D9",
+   "pandukabhaya": "ඞ්",
+   "ucsc": "ඕ then ඩ් (first rule wins)"
+  },
+  {
+   "key": "â U+00E2",
+   "pandukabhaya": "ඩ්",
+   "ucsc": "ඞ්"
+  },
+  {
+   "key": "¨ U+00A8",
+   "pandukabhaya": "ලු",
+   "ucsc": "ලූ"
+  }
+ ],
+ "conjunct_check_needed": "ක්ෂ can be typed 'la'+'I' (overlay, draws ක් then ෂ) or 'CI' (ZWJ conjunct ක්‍ෂ). Owner must check in Word which one looks right in FMAbhaya: type wdrCId and wdrlaId (ආරක්ෂා)."
+}

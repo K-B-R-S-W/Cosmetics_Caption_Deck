@@ -17,7 +17,8 @@ import {
 export type LegacyWarning =
   | { code: "UNMAPPED_UNICODE"; character: string; position: number }
   | { code: "MISSING_FONT_KEY"; key: string; position: number }
-  | { code: "UNSUPPORTED_SEQUENCE"; sequence: string; position: number };
+  | { code: "UNSUPPORTED_SEQUENCE"; sequence: string; position: number }
+  | { code: "FRONT_PART_OF_LETTER"; key: "C" | "J" | "F"; position: number };
 
 export interface PreparedLegacyRun {
   unicodeSpan: { start: number; end: number; unit: "grapheme" };
@@ -287,7 +288,7 @@ export function uni2fm(input: string, options: LegacyConversionOptions = {}): Un
 const KEY_TO_CONSONANT = Object.freeze(
   Object.fromEntries(Object.entries(CONS).map(([unicode, key]) => [key, unicode])),
 ) as Readonly<Record<string, string>>;
-const KEY_TO_VOWEL = Object.freeze({ w: "අ", b: "ඉ", B: "ඊ", W: "උ", t: "එ", T: "ඔ" });
+const KEY_TO_VOWEL = Object.freeze({ w: "අ", b: "ඉ", B: "ඊ", W: "උ", R: "ඍ", t: "එ", T: "ඔ" });
 const KEY_TO_SIGN = Object.freeze({
   d: "ා", e: "ැ", E: "ෑ", s: "ි", S: "ී", q: "ු", "=": "ු", Q: "ූ", D: "ෘ",
   "!": "ෟ", a: HAL, x: "ං", "#": "ඃ",
@@ -314,6 +315,30 @@ export function fm2uni(input: string, options: LegacyConversionOptions = {}): Fm
 
   for (let index = 0; index < characters.length; index += 1) {
     const key = characters[index];
+    const pair = key + (characters[index + 1] ?? "");
+    if (pair === "CO") {
+      checkKeys(index, index + 1);
+      unicodeText += "ඣ";
+      index += 1;
+      continue;
+    }
+    if (key === "Ø") {
+      checkKeys(index, index);
+      unicodeText += "ඤ";
+      continue;
+    }
+    if (["CI", "Cj", "JO", "F:"].includes(pair)) {
+      checkKeys(index, index + 1);
+      unicodeText += pair;
+      warnings.push({ code: "UNSUPPORTED_SEQUENCE", sequence: pair, position: index });
+      index += 1;
+      continue;
+    }
+    if (key === "C" || key === "J" || key === "F") {
+      checkKeys(index, index);
+      warnings.push({ code: "FRONT_PART_OF_LETTER", key, position: index });
+      continue;
+    }
     if (key === "f" && characters[index + 1] === "t") {
       checkKeys(index, index + 1);
       unicodeText += "ඓ";
@@ -361,7 +386,6 @@ export function fm2uni(input: string, options: LegacyConversionOptions = {}): Fm
       continue;
     }
 
-    const pair = key + (characters[index + 1] ?? "");
     const independent = ({ wd: "ආ", we: "ඇ", wE: "ඈ", ta: "ඒ", Ts: "ඕ" } as Record<string, string>)[pair];
     if (independent !== undefined) {
       checkKeys(index, index + 1);
