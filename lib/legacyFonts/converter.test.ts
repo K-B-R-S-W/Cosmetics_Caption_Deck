@@ -9,6 +9,8 @@ import {
   LEGACY_MAPPING_REVIEW,
   LEGACY_MAPPING_VERSION,
   pendingKeys,
+  RA,
+  YA,
   ZWJ,
 } from "./mappingData";
 
@@ -262,6 +264,44 @@ describe("uni2fm prototype characterization", () => {
       .toBe("l%Sï ia;%S Y%S jHdhdu");
   });
 
+  it.each([
+    ["ම්‍රි", "u%s"],
+    ["ම්‍රී", "u%S"],
+    ["ව්‍යි", "jHs"],
+    ["ථ්‍යි", ":Hs"],
+    ["ම්‍රිං", "u%sx"],
+    ["ම්‍රීං", "u%Sx"],
+    ["ව්‍යිං", "jHsx"],
+    ["ථ්‍යිං", ":Hsx"],
+  ])("preserves the conjunct body and round-trips %s", (unicode, expectedFm) => {
+    const prepared = uni2fm(unicode);
+    expect(prepared.runs.map((run) => run.drawingText).join("")).toBe(expectedFm);
+    expect(roundTripPrepared(unicode)).toBe(unicode);
+  });
+
+  it("never substitutes a pre-joined key after consuming a conjunct", () => {
+    const bases = ["ම", "ව", "ට", "ථ", "ර"] as const;
+    const conjuncts = [
+      { unicode: RA, key: "%" },
+      { unicode: YA, key: "H" },
+    ] as const;
+    const approvedSigns = [HAL, "ි", "ී"] as const;
+    const prejoinedKeys = new Set(Object.values(approvedPrejoined));
+
+    for (const base of bases) {
+      for (const conjunct of conjuncts) {
+        for (const sign of approvedSigns) {
+          const result = uni2fm(`${base}${HAL}${ZWJ}${conjunct.unicode}${sign}`);
+          const drawingText = result.runs.map((run) => run.drawingText).join("");
+          expect(drawingText, `${base} with ${conjunct.unicode} and ${sign}`)
+            .toContain(conjunct.key);
+          expect([...drawingText].filter((key) => prejoinedKeys.has(key)))
+            .toEqual([]);
+        }
+      }
+    }
+  });
+
   it.each(PREJOINED_WORD_CASES)(
     "uses the owner-approved pre-joined %s pair in its Word test word",
     (_pair, word, expectedFm) => {
@@ -294,6 +334,15 @@ describe("uni2fm prototype characterization", () => {
   it("appends anusvara and visarga after approved pre-joined keys", () => {
     expect(uni2fm("විං ම්ඃ").runs.map((run) => run.drawingText).join(""))
       .toBe("úx ï#");
+  });
+
+  it.each([
+    ["ම්ෂ", "uaI"],
+    ["ව්ෂ", "jaI"],
+    ["ට්ෂ", "gaI"],
+  ])("keeps the conservative overlay form for %s", (unicode, expectedFm) => {
+    expect(uni2fm(unicode).runs.map((run) => run.drawingText).join(""))
+      .toBe(expectedFm);
   });
 
   it("finds all seven approved keys in the canonical FMAbhaya cmap inventory", () => {
