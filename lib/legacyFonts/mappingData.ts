@@ -1,9 +1,10 @@
-export const LEGACY_MAPPING_VERSION = 4 as const;
+export const LEGACY_MAPPING_VERSION = 5 as const;
 
 // Version history:
 // - v2 resolved the two previously pending FMAbhaya independent vowels.
 // - v3 corrected owner-confirmed consonant and independent-vowel keys.
 // - v4 normalizes the ZWJ spelling of ක්‍ෂ to the confirmed plain ක්ෂ drawing.
+// - v5 uses seven owner-confirmed FMAbhaya pre-joined consonant/sign glyphs.
 // Owner-confirmed in Microsoft Word using these references and decisions:
 // Test/evidence/phase3a-word-references/FMAbhaya-B-and-Ts.png
 export const LEGACY_MAPPING_REVIEW = Object.freeze({
@@ -25,6 +26,13 @@ export const LEGACY_MAPPING_REVIEW = Object.freeze({
     Object.freeze({ date: "2026-10-22", character: "ඣ", key: "CO", note: "owner-confirmed alternate in Word 2026-10-22" }),
     Object.freeze({ date: "2026-10-22", character: "ක්ෂ", key: "laI", note: "owner-confirmed spelling in Word 2026-10-22" }),
     Object.freeze({ date: "2026-10-22", character: "ක්‍ෂ", key: "laI", note: "owner decision 2026-10-22: normalize ZWJ spelling to the plain ක්ෂ drawing" }),
+    Object.freeze({ date: "2026-10-22", character: "ම්", key: "ï", note: "owner-confirmed in Word 2026-10-22" }),
+    Object.freeze({ date: "2026-10-22", character: "ව්", key: "õ", note: "owner-confirmed in Word 2026-10-22" }),
+    Object.freeze({ date: "2026-10-22", character: "ට්", key: "Ü", note: "owner-confirmed in Word 2026-10-22" }),
+    Object.freeze({ date: "2026-10-22", character: "වි", key: "ú", note: "owner-confirmed in Word 2026-10-22" }),
+    Object.freeze({ date: "2026-10-22", character: "මි", key: "ñ", note: "owner-confirmed in Word 2026-10-22" }),
+    Object.freeze({ date: "2026-10-22", character: "රී", key: "Í", note: "owner-confirmed in Word 2026-10-22" }),
+    Object.freeze({ date: "2026-10-22", character: "ථි", key: "Ó", note: "owner-confirmed in Word 2026-10-22" }),
   ]),
 });
 
@@ -65,22 +73,36 @@ export const pendingKeys = Object.freeze({
   "ඖ": { status: "unresolved" },
 } satisfies Record<string, { status: "unresolved" }>);
 
-// Approved exceptions remain empty until a Word/Unicode-reference comparison.
-// Candidates under review only: ï=ම්, õ=ව්, ú=වි, ñ=මි, Í=රී, Ó=ථි, Ü=ට්.
-export const approvedPrejoined = Object.freeze({} satisfies Record<string, string>);
-
 export const ZWJ = "\u200d";
 export const ZWNJ = "\u200c";
 export const HAL = "\u0dca";
 export const RA = "\u0dbb";
 export const YA = "\u0dba";
 
-// Prototype decode aliases are retained only for fm2uni characterization. They
-// are not approved renderer exceptions and uni2fm never emits them.
-export const PROTOTYPE_DECODE_ALIASES = Object.freeze({
-  ï: "ම්", õ: "ව්", Ü: "ට්", ú: "වි", ñ: "මි", Í: "රී", Ó: "ථි",
+// Owner-approved in Microsoft Word with FMAbhaya on 2026-10-22. This is the
+// single source for both uni2fm emission and fm2uni decoding of these glyphs.
+export const approvedPrejoined = Object.freeze({
+  "ම්": "ï",
+  "ව්": "õ",
+  "ට්": "Ü",
+  "වි": "ú",
+  "මි": "ñ",
+  "රී": "Í",
+  "ථි": "Ó",
 } satisfies Record<string, string>);
 
-export const PROTOTYPE_DECODE_BASES = Object.freeze({
-  ï: "ම", õ: "ව", Ü: "ට",
-} satisfies Record<string, string>);
+// Retain the established decoder exports while deriving them from the approved
+// table so the key-to-Unicode mapping cannot drift between two data sources.
+export const PROTOTYPE_DECODE_ALIASES = Object.freeze(
+  Object.fromEntries(
+    Object.entries(approvedPrejoined).map(([unicode, key]) => [key, unicode]),
+  ),
+) as Readonly<Record<string, string>>;
+
+export const PROTOTYPE_DECODE_BASES = Object.freeze(
+  Object.fromEntries(
+    Object.entries(approvedPrejoined)
+      .filter(([unicode]) => unicode.endsWith(HAL))
+      .map(([unicode, key]) => [key, unicode.slice(0, -HAL.length)]),
+  ),
+) as Readonly<Record<string, string>>;

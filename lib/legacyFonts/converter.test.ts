@@ -13,21 +13,31 @@ import {
 } from "./mappingData";
 
 const PROTOTYPE_SAMPLES = [
-  ["Line 1", "විශේෂ පුවත්: ශ්‍රී ලංකාවේ නව ආර්ථික සැලැස්ම එළිදක්වයි", "jsfYaI mqj;a⟦: ⟧Y%S ,xldfja kj wd¾:sl ie,eiau t<solajhs"],
-  ["Line 2", "ක්‍රීඩා පුවත්: Sri Lanka ක්‍රිකට් පිල ප්‍රබල ජයක් ලබයි", "l%Svd mqj;a⟦: Sri Lanka ⟧l%slga ms, m%n, chla ,nhs"],
+  ["Line 1", "විශේෂ පුවත්: ශ්‍රී ලංකාවේ නව ආර්ථික සැලැස්ම එළිදක්වයි", "úfYaI mqj;a⟦: ⟧Y%S ,xldfja kj wd¾Ól ie,eiau t<solajhs"],
+  ["Line 2", "ක්‍රීඩා පුවත්: Sri Lanka ක්‍රිකට් පිල ප්‍රබල ජයක් ලබයි", "l%Svd mqj;a⟦: Sri Lanka ⟧l%slÜ ms, m%n, chla ,nhs"],
   ["Line 3", "පාර්ලිමේන්තුව හෙට රැස්වෙයි - Budget 2026 සාකච්ඡා", "md¾,sfuaka;qj fyg reiafjhs ⟦- Budget 2026 ⟧idlpaPd"],
-  ["Line 4", "නව Digital තාක්ෂණය භාවිතයෙන් අධ්‍යාපනය සබල කිරීම", "kj ⟦Digital ⟧;dlaIKh Ndjs;fhka wOHdmkh in, lsrSu"],
-  ["Line 5", "සෞඛ්‍ය ක්ෂේත්‍රයේ නව උන්නතිය සඳහා COVID-19 පාඩම්", "fi!LH lafIa;%fha kj Wkak;sh i|yd ⟦COVID-19 ⟧mdvua"],
+  ["Line 4", "නව Digital තාක්ෂණය භාවිතයෙන් අධ්‍යාපනය සබල කිරීම", "kj ⟦Digital ⟧;dlaIKh Ndú;fhka wOHdmkh in, lsÍu"],
+  ["Line 5", "සෞඛ්‍ය ක්ෂේත්‍රයේ නව උන්නතිය සඳහා COVID-19 පාඩම්", "fi!LH lafIa;%fha kj Wkak;sh i|yd ⟦COVID-19 ⟧mdvï"],
   ["Line 6", "පරිසර සංරක්ෂණය: Rainforest සුරැකීමේ වැඩසටහන", "mrsir ixrlaIKh⟦: Rainforest ⟧iqrelSfua jevigyk"],
-  ["Line 7", "විද්‍යා සහ Math ප්‍රදර්ශනය 2026: සිසුන්ගේ නිර්මාණ", "jsoHd iy ⟦Math ⟧m%o¾Ykh ⟦2026: ⟧isiqkaf.a ks¾udK"],
+  ["Line 7", "විද්‍යා සහ Math ප්‍රදර්ශනය 2026: සිසුන්ගේ නිර්මාණ", "úoHd iy ⟦Math ⟧m%o¾Ykh ⟦2026: ⟧isiqkaf.a ks¾udK"],
   ["Line 8", "ඓතිහාසික ඥාන පද්ධතිය සහ ශ්‍රී ලාංකීය සංස්කෘතිය", "ft;sydisl {dk moaO;sh iy Y%S ,dxlSh ixialD;sh"],
-  ["Line 9", "කොළඹ Stock Exchange හි ඡන්ද විමසීම සහ නව කොටස්", "fld<U ⟦Stock Exchange ⟧ys Pkao jsuiSu iy kj fldgia"],
-  ["Line 10", "කෘෂිකාර්මික AI තාක්ෂණයෙන් ග්‍රාමීය ජනතාවට සහන", "lDIsld¾usl ⟦AI ⟧;dlaIKfhka .%duSh ck;djg iyk"],
+  ["Line 9", "කොළඹ Stock Exchange හි ඡන්ද විමසීම සහ නව කොටස්", "fld<U ⟦Stock Exchange ⟧ys Pkao úuiSu iy kj fldgia"],
+  ["Line 10", "කෘෂිකාර්මික AI තාක්ෂණයෙන් ග්‍රාමීය ජනතාවට සහන", "lDIsld¾ñl ⟦AI ⟧;dlaIKfhka .%duSh ck;djg iyk"],
   ["ALL consonants", "ක ඛ ග ඝ ච ඡ ජ ඣ ට ඨ ඩ ඪ ණ ත ථ ද ධ න ඳ ප ඵ බ භ ම ඹ ය ර ල ව ශ ෂ ස හ ළ ෆ ඥ ඤ ඬ ඟ", "l L . > p P c ® g G v V K ; : o O k | m M n N u U h r , j Y I i y < * { [ ~ Õ"],
   ["ALL vowels", "අ ආ ඇ ඈ ඉ උ එ ඒ ඓ ඔ ඍ", "w wd we wE b W t ta ft T R"],
   ["ALL vowel signs", "කා කැ කෑ කි කී කු කූ කෘ කෙ කේ කො කෝ කෛ කෞ ක් කං කඃ", "ld le lE ls lS lq lQ lD fl fla fld flda ffl fl! la lx l#"],
-  ["Conjuncts", "ක්‍ර ක්‍ය ශ්‍රී ප්‍ර ත්‍ර ද්‍ය ර්ම ර්ථ ක්ෂ ඥා ත්ත ද්ධ ම්භ", "l% lH Y%S m% ;% oH ¾u ¾: laI {d ;a; oaO uaN"],
+  ["Conjuncts", "ක්‍ර ක්‍ය ශ්‍රී ප්‍ර ත්‍ර ද්‍ය ර්ම ර්ථ ක්ෂ ඥා ත්ත ද්ධ ම්භ", "l% lH Y%S m% ;% oH ¾u ¾: laI {d ;a; oaO ïN"],
   ["Hard cases", "රු රූ තු තූ ගු ඩි ඩී ඨි ණි ළු ඹු", "rq rQ ;q ;Q .q vs vS Gs Ks <q Uq"],
+] as const;
+
+const PREJOINED_WORD_CASES = [
+  ["ම්", "කම්", "lï"],
+  ["ව්", "ඔව්", "Tõ"],
+  ["ට්", "කට්ටිය", "lÜgsh"],
+  ["වි", "විශේෂ", "úfYaI"],
+  ["මි", "මිල", "ñ,"],
+  ["රී", "රීති", "Í;s"],
+  ["ථි", "ථිර", "Ór"],
 ] as const;
 
 function prototypeDisplay(runs: PreparedLegacyRun[]) {
@@ -41,8 +51,8 @@ function roundTripPrepared(input: string) {
 }
 
 describe("legacy mapping data", () => {
-  it("records the owner-confirmed version-four correction set", () => {
-    expect(LEGACY_MAPPING_VERSION).toBe(4);
+  it("records the owner-confirmed version-five correction set", () => {
+    expect(LEGACY_MAPPING_VERSION).toBe(5);
     expect(LEGACY_MAPPING_REVIEW).toMatchObject({
       status: "owner-confirmed in Word",
       date: "2026-10-22",
@@ -61,7 +71,15 @@ describe("legacy mapping data", () => {
       ඐ: { status: "unresolved" },
       ඖ: { status: "unresolved" },
     });
-    expect(approvedPrejoined).toEqual({});
+    expect(approvedPrejoined).toEqual({
+      "ම්": "ï",
+      "ව්": "õ",
+      "ට්": "Ü",
+      "වි": "ú",
+      "මි": "ñ",
+      "රී": "Í",
+      "ථි": "Ó",
+    });
   });
 
   it("agrees with the community reference tables except reviewed discrepancies", () => {
@@ -87,6 +105,24 @@ describe("legacy mapping data", () => {
       expect(reference?.ucsc_keys, `${unicode} UCSC disagreement`).toContain(primaryKey);
     }
     expect(Object.keys(exceptions)).toEqual(["ඕ", "ඡ"]);
+  });
+
+  it("agrees with both reference tables for every approved pre-joined key", () => {
+    const exceptions: Readonly<Record<string, string>> = {};
+    const rows = referenceMapping.single_keys_all as Array<{
+      key: string;
+      pandukabhaya: string;
+      ucsc: string[];
+    }>;
+
+    for (const [unicode, key] of Object.entries(approvedPrejoined)) {
+      const reference = rows.find((entry) => entry.key === key);
+      expect(reference, `missing reference row for ${unicode} / ${key}`).toBeDefined();
+      if (exceptions[unicode]) continue;
+      expect(reference?.pandukabhaya, `${unicode} Pandukabhaya disagreement`).toBe(unicode);
+      expect(reference?.ucsc, `${unicode} UCSC disagreement`).toContain(unicode);
+    }
+    expect(exceptions).toEqual({});
   });
 });
 
@@ -144,7 +180,7 @@ describe("uni2fm prototype characterization", () => {
 
   it.each([
     ["ආරක්‍ෂා", "ආරක්ෂා", "wdrlaId"],
-    ["පරීක්‍ෂා", "පරීක්ෂා", "mrSlaId"],
+    ["පරීක්‍ෂා", "පරීක්ෂා", "mÍlaId"],
   ])("normalizes the owner-approved ZWJ spelling in %s", (withZwj, plain, expectedFm) => {
     const normalized = uni2fm(withZwj);
     const plainResult = uni2fm(plain);
@@ -223,7 +259,47 @@ describe("uni2fm prototype characterization", () => {
   it("keeps established conjunct, rakaransaya, and yansaya output unchanged", () => {
     expect(uni2fm("ක්‍රීම් ස්ත්‍රී ශ්‍රී ව්‍යායාම").runs
       .map((run) => run.drawingText).join(""))
-      .toBe("l%Sua ia;%S Y%S jHdhdu");
+      .toBe("l%Sï ia;%S Y%S jHdhdu");
+  });
+
+  it.each(PREJOINED_WORD_CASES)(
+    "uses the owner-approved pre-joined %s pair in its Word test word",
+    (_pair, word, expectedFm) => {
+      const result = uni2fm(word);
+      expect(result.runs.map((run) => run.drawingText).join("")).toBe(expectedFm);
+      expect(result.warnings).toEqual([]);
+      expect(roundTripPrepared(word)).toBe(word);
+    },
+  );
+
+  it.each([
+    ["ක්‍රීම්", "l%Sï"],
+    ["ස්ත්‍රී", "ia;%S"],
+    ["ශ්‍රී", "Y%S"],
+    ["ව්‍යායාම", "jHdhdu"],
+    ["මේ", "fua"],
+    ["ර්ම", "¾u"],
+    ["ක්ෂ", "laI"],
+    ["ආරක්‍ෂා", "wdrlaId"],
+  ])("keeps excluded conjunct or kombuva behavior for %s", (unicode, expectedFm) => {
+    expect(uni2fm(unicode).runs.map((run) => run.drawingText).join(""))
+      .toBe(expectedFm);
+  });
+
+  it("keeps mixed Latin, digits and punctuation outside FM runs", () => {
+    expect(prototypeDisplay(uni2fm("වි Vitamin 20% මි!").runs))
+      .toBe("ú ⟦Vitamin 20% ⟧ñ⟦!⟧");
+  });
+
+  it("appends anusvara and visarga after approved pre-joined keys", () => {
+    expect(uni2fm("විං ම්ඃ").runs.map((run) => run.drawingText).join(""))
+      .toBe("úx ï#");
+  });
+
+  it("finds all seven approved keys in the canonical FMAbhaya cmap inventory", () => {
+    const result = uni2fm(PREJOINED_WORD_CASES.map(([, word]) => word).join(" "));
+    expect(result.warnings.filter((warning) => warning.code === "MISSING_FONT_KEY"))
+      .toEqual([]);
   });
 
   it("keeps an unsupported HAL plus ZWJ plus other consonant visible", () => {

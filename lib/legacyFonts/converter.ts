@@ -1,5 +1,6 @@
 import inventory from "../../data/fonts/legacy-font-inventory.json";
 import {
+  approvedPrejoined,
   CONS,
   HAL,
   IND,
@@ -216,15 +217,29 @@ export function uni2fm(input: string, options: LegacyConversionOptions = {}): Un
       }
       let before = "";
       let after = "";
-      const pre = asPre(tokens[index]?.character);
-      if (pre) {
-        [before, after] = pre;
+      const nextCharacter = tokens[index]?.character;
+      const prejoined = nextCharacter === undefined
+        ? undefined
+        : asRecord(approvedPrejoined, `${character}${nextCharacter}`);
+      const canUsePrejoined = prejoined !== undefined && !(
+        nextCharacter === HAL && (
+          tokens[index + 1]?.character === ZWJ || tokens[index + 1]?.character === "ෂ"
+        )
+      );
+      if (canUsePrejoined) {
+        body = prejoined;
         index += 1;
       } else {
-        const sign = asRecord(SIGN, tokens[index]?.character);
-        if (sign !== undefined) {
-          after = sign;
+        const pre = asPre(nextCharacter);
+        if (pre) {
+          [before, after] = pre;
           index += 1;
+        } else {
+          const sign = asRecord(SIGN, nextCharacter);
+          if (sign !== undefined) {
+            after = sign;
+            index += 1;
+          }
         }
       }
       if (tokens[index]?.character === "ං") {
