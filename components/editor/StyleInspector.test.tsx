@@ -111,6 +111,13 @@ describe("StyleInspector", () => {
     fireEvent.click(screen.getByRole("radio", { name: "Fonts" }));
 
     expect(screen.getByLabelText("Sinhala rendering")).toHaveValue("fm-abhaya");
+    expect(screen.getByRole("group", { name: "Effective font families" })).toHaveTextContent(
+      "Sinhala: FM Abhaya (legacy keys), Latin and digits: Inter, fallback: Noto Sans Sinhala for characters FM Abhaya cannot draw",
+    );
+    expect(screen.queryByLabelText("Font family")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Latin and fallback weight")).toHaveValue("700");
+    expect(screen.getByText(/FM Abhaya is available only at Regular 400/u)).toBeVisible();
+    expect(screen.getByLabelText(/Italic unavailable for FM Abhaya/u)).toBeDisabled();
     expect(screen.getByText(/could not load/u)).toBeVisible();
     expect(screen.getByRole("alert")).toHaveTextContent("1 characters cannot be drawn");
     fireEvent.change(screen.getByLabelText("Sinhala rendering"), {
@@ -121,6 +128,42 @@ describe("StyleInspector", () => {
       property: "sinhalaRendering",
       value: "unicode",
     }));
+  });
+
+  it("keeps the existing Unicode font controls and accessible labels", () => {
+    render(<StyleInspector document={documentWithSelection()} dispatch={vi.fn()} />);
+    fireEvent.click(screen.getByRole("radio", { name: "Fonts" }));
+
+    expect(screen.getByLabelText("Sinhala rendering")).toHaveValue("unicode");
+    expect(screen.getByLabelText("Font family")).toHaveValue("inter");
+    expect(screen.getByLabelText("Verified weight")).toHaveValue("700");
+    expect(screen.getByLabelText("Italic unavailable in the bundled files")).toBeDisabled();
+    expect(screen.queryByRole("group", { name: "Effective font families" }))
+      .not.toBeInTheDocument();
+  });
+
+  it("shows effective FM fonts and weight for a selected-cue override scope", () => {
+    const document = documentWithSelection();
+    document.cues = document.cues.map((cue) => ({
+      ...cue,
+      styleOverride: {
+        ...cue.styleOverride,
+        sinhalaRendering: "fm-abhaya" as const,
+        fontWeight: 400 as const,
+      },
+    }));
+    render(<StyleInspector document={document} dispatch={vi.fn()} legacyFontStatus="loaded" />);
+    fireEvent.click(screen.getByRole("radio", { name: "Fonts" }));
+
+    expect(screen.getByLabelText("Font family")).toBeVisible();
+    const scope = screen.getByRole("radiogroup", { name: "Caption style scope" });
+    fireEvent.click(within(scope).getByRole("radio", { name: "Selected cue" }));
+
+    expect(screen.getByRole("group", { name: "Effective font families" })).toBeVisible();
+    expect(screen.queryByLabelText("Font family")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Latin and fallback weight")).toHaveValue("400");
+    expect(screen.getByText("FM Abhaya loaded from the bundled verified file."))
+      .toBeVisible();
   });
 
   it("shows all immutable CaptionDeck templates with proposed colors and the live sample", () => {

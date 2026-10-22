@@ -4,10 +4,12 @@ import referenceMapping from "../../Test/evidence/reference/fm_abhaya_reference_
 import {
   approvedPrejoined,
   CONS,
+  HAL,
   IND,
   LEGACY_MAPPING_REVIEW,
   LEGACY_MAPPING_VERSION,
   pendingKeys,
+  ZWJ,
 } from "./mappingData";
 
 const PROTOTYPE_SAMPLES = [
@@ -39,8 +41,8 @@ function roundTripPrepared(input: string) {
 }
 
 describe("legacy mapping data", () => {
-  it("records the owner-confirmed version-three correction set", () => {
-    expect(LEGACY_MAPPING_VERSION).toBe(3);
+  it("records the owner-confirmed version-four correction set", () => {
+    expect(LEGACY_MAPPING_VERSION).toBe(4);
     expect(LEGACY_MAPPING_REVIEW).toMatchObject({
       status: "owner-confirmed in Word",
       date: "2026-10-22",
@@ -49,6 +51,7 @@ describe("legacy mapping data", () => {
       expect.objectContaining({ date: "2026-10-21", character: "ඳ", key: "|" }),
       expect.objectContaining({ date: "2026-10-22", character: "ෆ", key: "*" }),
       expect.objectContaining({ date: "2026-10-22", character: "ක්ෂ", key: "laI" }),
+      expect.objectContaining({ date: "2026-10-22", character: "ක්‍ෂ", key: "laI" }),
     ]));
     expect(pendingKeys).toEqual({
       ඞ: { status: "unresolved" },
@@ -137,6 +140,101 @@ describe("uni2fm prototype characterization", () => {
     expect(drawingText).toBe("wdrlaId");
     expect(drawingText).not.toContain("CI");
     expect(drawingText).not.toContain("Ë");
+  });
+
+  it.each([
+    ["ආරක්‍ෂා", "ආරක්ෂා", "wdrlaId"],
+    ["පරීක්‍ෂා", "පරීක්ෂා", "mrSlaId"],
+  ])("normalizes the owner-approved ZWJ spelling in %s", (withZwj, plain, expectedFm) => {
+    const normalized = uni2fm(withZwj);
+    const plainResult = uni2fm(plain);
+
+    expect(normalized.runs.map((run) => run.drawingText).join("")).toBe(expectedFm);
+    expect(normalized.runs.map((run) => run.drawingText).join(""))
+      .toBe(plainResult.runs.map((run) => run.drawingText).join(""));
+    expect(normalized.runs).toHaveLength(1);
+    expect(normalized.runs[0]).toMatchObject({
+      unicodeSpan: { start: 0, end: 4, unit: "grapheme" },
+      encoding: "fm",
+      warnings: [{ code: "ZWJ_NORMALIZED", position: 2 }],
+    });
+    expect(normalized.runs[0].drawingText).not.toContain(ZWJ);
+    expect(normalized.warnings).toEqual(normalized.runs[0].warnings);
+    expect(roundTripPrepared(withZwj)).toBe(plain);
+  });
+
+  const zwjKshaSigns = [
+    "ා", "ැ", "ෑ", "ි", "ී", "ු", "ූ", "ෘ", "ෙ", "ේ", "ො", "ෝ", "ෛ", "ෞ", "ං", "ඃ", HAL,
+  ] as const;
+  const zwjKshaParityCases = ["ක", "ල", "ග", "ම"].flatMap((base) => [
+    ...zwjKshaSigns.map((sign) => ({ base, suffix: sign })),
+    { base, suffix: `${HAL}${ZWJ}ර` },
+  ]);
+
+  it.each(zwjKshaParityCases)(
+    "matches the plain ksha path for $base plus suffix $suffix",
+    ({ base, suffix }) => {
+      const withZwj = `${base}${HAL}${ZWJ}ෂ${suffix}`;
+      const plain = `${base}${HAL}ෂ${suffix}`;
+      const normalized = uni2fm(withZwj);
+      const plainResult = uni2fm(plain);
+      const drawingText = normalized.runs.map((run) => run.drawingText).join("");
+      const plainDrawingText = plainResult.runs.map((run) => run.drawingText).join("");
+
+      expect(drawingText).toBe(plainDrawingText);
+      expect(normalized.runs).toHaveLength(1);
+      expect(normalized.runs[0].encoding).toBe("fm");
+      expect(drawingText).not.toContain(ZWJ);
+      expect(normalized.runs[0].unicodeSpan.start).toBeLessThanOrEqual(
+        normalized.warnings[0].position,
+      );
+      expect(normalized.runs[0].unicodeSpan.end).toBeGreaterThan(
+        normalized.warnings[0].position,
+      );
+      const sourceGraphemes = [...new Intl.Segmenter("si", { granularity: "grapheme" })
+        .segment(withZwj)].map((entry) => entry.segment);
+      expect(sourceGraphemes
+        .slice(normalized.runs[0].unicodeSpan.start, normalized.runs[0].unicodeSpan.end)
+        .join(""))
+        .toContain(ZWJ);
+      expect(normalized.warnings).toContainEqual(expect.objectContaining({
+        code: "ZWJ_NORMALIZED",
+        sequence: `${base}${HAL}${ZWJ}ෂ`,
+      }));
+    },
+  );
+
+  it.each([
+    ["ක්‍ෂේත්‍රය", "lafIa;%h"],
+    ["ක්‍ෂෙ", "lafI"],
+    ["ක්‍ෂො", "lafId"],
+  ])("places ksha kombuva keys correctly for %s", (input, expected) => {
+    expect(uni2fm(input).runs.map((run) => run.drawingText).join("")).toBe(expected);
+  });
+
+  it("keeps the normalized reph-plus-sha case identical to its plain form", () => {
+    const normalized = uni2fm("ර්‍ෂ");
+    const plain = uni2fm("ර්ෂ");
+    expect(normalized.runs.map((run) => run.drawingText).join("")).toBe("¾I");
+    expect(normalized.runs.map((run) => run.drawingText).join(""))
+      .toBe(plain.runs.map((run) => run.drawingText).join(""));
+  });
+
+  it("keeps established conjunct, rakaransaya, and yansaya output unchanged", () => {
+    expect(uni2fm("ක්‍රීම් ස්ත්‍රී ශ්‍රී ව්‍යායාම").runs
+      .map((run) => run.drawingText).join(""))
+      .toBe("l%Sua ia;%S Y%S jHdhdu");
+  });
+
+  it("keeps an unsupported HAL plus ZWJ plus other consonant visible", () => {
+    const result = uni2fm("ක්‍ත");
+    expect(result.warnings).toContainEqual({
+      code: "UNSUPPORTED_SEQUENCE",
+      sequence: ZWJ,
+      position: 0,
+    });
+    expect(result.warnings.some((warning) => warning.code === "ZWJ_NORMALIZED")).toBe(false);
+    expect(result.runs.map((run) => run.drawingText).join("")).toContain(ZWJ);
   });
 
   it.each([

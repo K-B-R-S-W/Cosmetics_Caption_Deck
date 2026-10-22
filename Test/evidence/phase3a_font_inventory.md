@@ -48,7 +48,44 @@ atomic overlay sequences, active-word parity, cache behavior, a 300-cue frame,
 font failure, migrations and undo. The refreshed Fonts inspector snapshots
 `caption-fonts-inspector-light-win32.png` and
 `caption-fonts-inspector-dark-win32.png` are **PENDING owner review**. Full
-Word-reference golden comparison remains **PENDING (3A.4b)**.
+Word-reference approval remains **PENDING**; the deterministic 3A.4b contact
+sheet now exists for that comparison.
+
+## Phase 3A.4b golden sentences and visual comparison
+
+Before the expectations were committed, the mapping-version-three converter
+was run over all ten sentences. Every drawing string, FM/Inter run boundary and
+attached space matched the owner-provided expectation exactly; there were no
+differences to resolve.
+
+1. `අද අපි ඔබට අලුත් ක්‍රීම් එකක් පෙන්වන්නම්` — FMAbhaya `wo wms Tng w,q;a l%Sua tlla fmkajkakua`
+2. `මේක ස්ත්‍රී සම්බන්ධ ප්‍රශ්නයක් නෙමෙයි` — FMAbhaya `fual ia;%S iuankaO m%Yakhla fkfuhs`
+3. `ඊයේ රාත්‍රියේ මම කතා කළා` — FMAbhaya `Bfha rd;%sfha uu l;d l<d`
+4. `ඕනෑම කෙනෙකුට මේක පාවිච්චි කරන්න පුළුවන්` — FMAbhaya `TskEu flfklqg fual mdjspaps lrkak mq<qjka`
+5. `ව්‍යායාම කරලා කෘතිම සුවඳක් නැති ක්‍රමයක් බලන්න` — FMAbhaya `jHdhdu lr,d lD;su iqj|la ke;s l%uhla n,kak`
+6. `ශ්‍රී ලංකාවේ ධර්ම සුන්දර දේවල් ගැන කියමු` — FMAbhaya `Y%S ,xldfja O¾u iqkaor foaj,a .ek lshuq`
+7. `දෛනික ජීවිතේදී ඝන සහ ඛණ්ඩ ඥාන ලැබෙනවා` — FMAbhaya `ffoksl cSjsf;aoS >k iy LKav {dk ,efnkjd`
+8. `මේ සීරම් එක දවසට දෙපාරක් ගාන්න, ඊට පස්සේ සෝදන්න` — FMAbhaya `fua iSrua tl ojig fomdrla .dkak`, Inter `, `, FMAbhaya `Bg miafia fidaokak`
+9. `Vitamin C 20% ක් තියෙනවා, ඒ නිසා skin එකට හොඳයි!` — Inter `Vitamin C 20% `, FMAbhaya `la ;sfhkjd`, Inter `, `, FMAbhaya `ta ksid `, Inter `skin `, FMAbhaya `tlg fyd|hs`, Inter `!`
+10. `මේ product එක 2026 අවුරුද්දේ ඕන වෙයි, ඔයාට වැදගත්!` — FMAbhaya `fua `, Inter `product `, FMAbhaya `tl `, Inter `2026 `, FMAbhaya `wjqrqoafoa Tsk fjhs`, Inter `, `, FMAbhaya `Thdg jeo.;a`, Inter `!`
+
+The source data and exact-run tests are in
+`lib/legacyFonts/goldenSentences.ts` and
+`lib/legacyFonts/goldenSentences.test.ts`. The deterministic Playwright sheet
+is
+`Test/evidence/phase3a-golden-frames/fmabhaya-golden-and-prejoined-contact-sheet.png`.
+Its Unicode and FM columns both use the shared CaptionDeck renderer on the same
+plain dark frame. The same sheet compares the current overlay-mark output with
+the raw unapproved pre-joined candidates `ï`, `õ`, `ú`, `ñ`, `Í`, `Ó` and `Ü`.
+`approvedPrejoined` remains empty.
+
+Owner-reported on 2026-10-21: all ten Sinhala sentences in the Microsoft Word
+reference match their Unicode source lines. Punctuation, English text and
+digits are drawn with Inter in CaptionDeck by design. Sentences 5 and 9 were
+subsequently re-keyed to `|` for `ඳ` under mapping version 3, so those two
+sentences require another owner comparison in Word. The generated CaptionDeck
+contact sheet and all seven pre-joined pairs are **PENDING owner review** and
+are not recorded as approved.
 
 ## Exact duplicate hashes
 
@@ -108,20 +145,37 @@ published tables with shared lineage; it is regression data, not ground truth,
 and owner Word results take precedence. The seven pre-joined candidates remain
 inventory probes only; their presence is not approval to use them.
 
-### Open ZWJ decision
+### ZWJ normalization decision
 
-`uni2fm("ආරක්‍ෂා")`, where a ZWJ follows the hal sign, currently produces FM
-`wdrla`, then a Unicode ZWJ run, then FM `Id`, with an
-`UNSUPPORTED_SEQUENCE` warning. This is recorded behavior only; the owner must
-decide whether the ZWJ spelling should normalize to the confirmed `wdrlaId` or
-remain an explicit fallback case. No behavior was changed in mapping version 3.
+Owner decision 2026-10-22: a ZWJ typed inside `ක්ෂ` draws exactly like the
+plain spelling. Mapping version 4 therefore converts both `ආරක්‍ෂා` and
+`ආරක්ෂා` to FM `wdrlaId`, matching the owner-confirmed Word spelling.
+The prepared run's source range still includes the ZWJ and carries the
+informational `ZWJ_NORMALIZED` warning, but the joiner is not emitted as a
+Unicode fallback run and is not reported as a character that cannot be drawn.
+Converting the FM text back to Unicode yields the plain `ක්ෂ` spelling; the ZWJ
+is intentionally not restored.
+
+Owner review found and the version 4 follow-up corrected kombuva ordering after
+the normalized cluster. The ZWJ forms now match their plain equivalents:
+`ක්‍ෂේත්‍රය` produces `lafIa;%h`, `ක්‍ෂෙ` produces `lafI`, and
+`ක්‍ෂො` produces `lafId`. Automated parity coverage confirms the same
+ordering for base consonants `ක`, `ල`, `ග`, and `ම` with every supported
+following vowel sign, anusvara, visarga, hal, and ZWJ rakaransaya. The normalized
+reph form `ර්‍ෂ` remains `¾I`. This correction does not change the mapping
+version.
+
+Existing ZWJ behavior before `ර` and `ය` is unchanged. ZWJ use after a hal sign
+before consonants other than `ෂ`, `ර`, or `ය` remains unsupported and unverified;
+it continues to produce `UNSUPPORTED_SEQUENCE` rather than being dropped.
 
 ### Pending owner steps
 
-- Decide the ZWJ behavior described above.
+- Verify any required ZWJ sequences before consonants other than `ෂ`, `ර`, or `ය`; they remain unsupported.
 - Resolve or explicitly reject keys for `ඞ ඦ ඎ ඏ ඐ ඖ`.
 - Confirm or reject the unverified community keys `Ù`, `â`, `¨` and `´` before any decoder mapping is added.
-- Complete the 3A.4b golden-frame comparison against Word references for the full set of ten sentences using mapping version 3.
+- Compare the generated 3A.4b contact sheet against the Word references and approve or reject each sentence; re-check sentences 5 and 9 in Word with the mapping-version-three `|` key for `ඳ`.
+- Approve or reject each of the seven overlay-versus-pre-joined comparisons; do not populate `approvedPrejoined` before that decision.
 - Review the refreshed FMAbhaya light/dark Fonts inspector snapshots recorded under Phase 3A.3.
 
 ## Per-file cmap coverage

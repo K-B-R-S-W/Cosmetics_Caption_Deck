@@ -18,7 +18,8 @@ export type LegacyWarning =
   | { code: "UNMAPPED_UNICODE"; character: string; position: number }
   | { code: "MISSING_FONT_KEY"; key: string; position: number }
   | { code: "UNSUPPORTED_SEQUENCE"; sequence: string; position: number }
-  | { code: "FRONT_PART_OF_LETTER"; key: "C" | "J" | "F"; position: number };
+  | { code: "FRONT_PART_OF_LETTER"; key: "C" | "J" | "F"; position: number }
+  | { code: "ZWJ_NORMALIZED"; sequence: string; position: number };
 
 export interface PreparedLegacyRun {
   unicodeSpan: { start: number; end: number; unit: "grapheme" };
@@ -104,12 +105,18 @@ function pushRun(
 ) {
   if (!run.drawingText) return;
   const previous = runs.at(-1);
+  const previousWarningsAreInformational = previous?.warnings.every(
+    (warning) => warning.code === "ZWJ_NORMALIZED",
+  );
+  const runWarningsAreInformational = run.warnings.every(
+    (warning) => warning.code === "ZWJ_NORMALIZED",
+  );
   if (
     previous &&
     previous.script === run.script &&
     previous.encoding === run.encoding &&
-    previous.warnings.length === 0 &&
-    run.warnings.length === 0 &&
+    previousWarningsAreInformational &&
+    runWarningsAreInformational &&
     previous.unicodeSpan.end === run.start
   ) {
     previous.drawingText += run.drawingText;
@@ -133,8 +140,16 @@ export function uni2fm(input: string, options: LegacyConversionOptions = {}): Un
   const warnings: LegacyWarning[] = [];
   let index = 0;
 
-  const emitFm = (drawingText: string, start: number, end: number) => {
-    const runWarnings = missingKeyWarnings(drawingText, start, availableKeys);
+  const emitFm = (
+    drawingText: string,
+    start: number,
+    end: number,
+    informationalWarnings: LegacyWarning[] = [],
+  ) => {
+    const runWarnings = [
+      ...informationalWarnings,
+      ...missingKeyWarnings(drawingText, start, availableKeys),
+    ];
     warnings.push(...runWarnings);
     pushRun(runs, {
       start,
@@ -152,17 +167,45 @@ export function uni2fm(input: string, options: LegacyConversionOptions = {}): Un
     const consonant = asRecord(CONS, character);
     if (consonant !== undefined) {
       const start = token.graphemeIndex;
+      const hasNormalizedZwjKsha =
+        tokens[index + 1]?.character === HAL &&
+        tokens[index + 2]?.character === ZWJ &&
+        tokens[index + 3]?.character === "ෂ";
+      const normalizedWarning: LegacyWarning | undefined = hasNormalizedZwjKsha
+        ? {
+            code: "ZWJ_NORMALIZED",
+            sequence: `${character}${HAL}${ZWJ}ෂ`,
+            position: tokens[index + 2].graphemeIndex,
+          }
+        : undefined;
       if (
         character === RA &&
         tokens[index + 1]?.character === HAL &&
-        asRecord(CONS, tokens[index + 2]?.character) !== undefined
+        (asRecord(CONS, tokens[index + 2]?.character) !== undefined || hasNormalizedZwjKsha)
       ) {
-        emitFm("¾", start, tokens[index + 1].graphemeIndex + 1);
-        index += 2;
+        const consumedThrough = hasNormalizedZwjKsha ? index + 2 : index + 1;
+        emitFm(
+          "¾",
+          start,
+          tokens[consumedThrough].graphemeIndex + 1,
+          normalizedWarning ? [normalizedWarning] : [],
+        );
+        index += hasNormalizedZwjKsha ? 3 : 2;
         continue;
       }
       let body = consonant;
       index += 1;
+      const halKey = asRecord(SIGN, HAL);
+      if (hasNormalizedZwjKsha && halKey !== undefined && normalizedWarning) {
+        emitFm(
+          body + halKey,
+          start,
+          tokens[index + 1].graphemeIndex + 1,
+          [normalizedWarning],
+        );
+        index += 2;
+        continue;
+      }
       while (
         tokens[index]?.character === HAL &&
         tokens[index + 1]?.character === ZWJ &&

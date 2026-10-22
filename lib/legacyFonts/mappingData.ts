@@ -1,7 +1,10 @@
-export const LEGACY_MAPPING_VERSION = 3 as const;
+export const LEGACY_MAPPING_VERSION = 4 as const;
 
-// Version 2 resolves the two previously pending FMAbhaya independent vowels.
-// Owner-confirmed in Microsoft Word on 2026-10-21 using this reference:
+// Version history:
+// - v2 resolved the two previously pending FMAbhaya independent vowels.
+// - v3 corrected owner-confirmed consonant and independent-vowel keys.
+// - v4 normalizes the ZWJ spelling of ක්‍ෂ to the confirmed plain ක්ෂ drawing.
+// Owner-confirmed in Microsoft Word using these references and decisions:
 // Test/evidence/phase3a-word-references/FMAbhaya-B-and-Ts.png
 export const LEGACY_MAPPING_REVIEW = Object.freeze({
   status: "owner-confirmed in Word",
@@ -21,6 +24,7 @@ export const LEGACY_MAPPING_REVIEW = Object.freeze({
     Object.freeze({ date: "2026-10-22", character: "ඣ", key: "®", note: "owner-confirmed in Word 2026-10-22" }),
     Object.freeze({ date: "2026-10-22", character: "ඣ", key: "CO", note: "owner-confirmed alternate in Word 2026-10-22" }),
     Object.freeze({ date: "2026-10-22", character: "ක්ෂ", key: "laI", note: "owner-confirmed spelling in Word 2026-10-22" }),
+    Object.freeze({ date: "2026-10-22", character: "ක්‍ෂ", key: "laI", note: "owner decision 2026-10-22: normalize ZWJ spelling to the plain ක්ෂ drawing" }),
   ]),
 });
 
