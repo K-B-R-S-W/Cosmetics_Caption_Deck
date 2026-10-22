@@ -23,7 +23,7 @@ These counts are deliberately not interchangeable: files are paths, distinct has
 
 ## Release classification
 
-- FMAbhaya is the only production candidate, and only the exact canonical binary hash plus its exact duplicate aliases receive that label. The previously missing-key decisions for ඊ and ඕ were resolved by the owner in Microsoft Word on 2026-10-21; the remaining visual gates must still pass before production approval.
+- FMAbhaya is the only production candidate, and only the exact canonical binary hash plus its exact duplicate aliases receive that label. Mapping version 3 records the owner-confirmed Word corrections from 2026-10-21 and 2026-10-22; unresolved letters and visual gates remain before production approval.
 - FMMalithi is QA-only.
 - Every other non-excluded file is hidden pending QA.
 - Excluded designs/binaries remain excluded even if their cmap appears complete.
@@ -82,6 +82,16 @@ Word-reference golden comparison remains **PENDING (3A.4b)**.
 |---|---|
 | ඊ | `B` (U+0042) — present; owner-confirmed in Microsoft Word on 2026-10-21 |
 | ඕ | `Ts` (`T` U+0054 followed by `s` U+0073) — both present; owner-confirmed in Microsoft Word on 2026-10-21 |
+| ඳ | `\|` (U+007C) — present; owner-confirmed in Microsoft Word on 2026-10-21; `J` is only a front-part glyph |
+| ෆ | `*` (U+002A) — present; owner-confirmed in Microsoft Word on 2026-10-22; `F` is not a complete letter |
+| ඬ | `~` (U+007E) — present; owner-confirmed in Microsoft Word on 2026-10-22 |
+| ඍ | `R` (U+0052) — present; owner-confirmed in Microsoft Word on 2026-10-22 |
+| ඟ | `Õ` (U+00D5) — present; owner-confirmed in Microsoft Word on 2026-10-22 |
+| ඤ | `[` (U+005B), alternate `Ø` (U+00D8) — both present and owner-confirmed in Microsoft Word on 2026-10-22; `J` is only a front-part glyph |
+| ඣ | `®` (U+00AE), alternate `CO` — all keys present and owner-confirmed in Microsoft Word on 2026-10-22; `C` is only a front-part glyph |
+| ක්ෂ | `laI`; `ආරක්ෂා` converts to `wdrlaId` — owner-confirmed in Microsoft Word on 2026-10-22; the old `CI` conjunct form is not used |
+| ඞ ඦ ඎ ඏ ඐ ඖ | **UNRESOLVED** — remain `UNMAPPED_UNICODE`; no community-table key was promoted without owner confirmation |
+| `Ù` `â` `¨` `´` | **UNVERIFIED** — deliberately not decoded |
 | ï | `ï` (U+00EF) — present |
 | õ | `õ` (U+00F5) — present |
 | ú | `ú` (U+00FA) — present |
@@ -91,11 +101,28 @@ Word-reference golden comparison remains **PENDING (3A.4b)**.
 | Ü | `Ü` (U+00DC) — present |
 
 The owner-confirmed Word reference for ඊ and ඕ is
-`Test/evidence/phase3a-word-references/FMAbhaya-B-and-Ts.png`. Mapping version 2
-records these keys. The seven pre-joined candidates remain inventory probes
-only; their presence is not approval to use them. Golden-frame comparison
-against Word references for the full set of ten sentences remains **PENDING
-(3A.4b)**.
+`Test/evidence/phase3a-word-references/FMAbhaya-B-and-Ts.png`. Mapping version 3
+retains those keys and adds the corrections above. The community reference at
+`Test/evidence/reference/fm_abhaya_reference_mapping.json` combines two
+published tables with shared lineage; it is regression data, not ground truth,
+and owner Word results take precedence. The seven pre-joined candidates remain
+inventory probes only; their presence is not approval to use them.
+
+### Open ZWJ decision
+
+`uni2fm("ආරක්‍ෂා")`, where a ZWJ follows the hal sign, currently produces FM
+`wdrla`, then a Unicode ZWJ run, then FM `Id`, with an
+`UNSUPPORTED_SEQUENCE` warning. This is recorded behavior only; the owner must
+decide whether the ZWJ spelling should normalize to the confirmed `wdrlaId` or
+remain an explicit fallback case. No behavior was changed in mapping version 3.
+
+### Pending owner steps
+
+- Decide the ZWJ behavior described above.
+- Resolve or explicitly reject keys for `ඞ ඦ ඎ ඏ ඐ ඖ`.
+- Confirm or reject the unverified community keys `Ù`, `â`, `¨` and `´` before any decoder mapping is added.
+- Complete the 3A.4b golden-frame comparison against Word references for the full set of ten sentences using mapping version 3.
+- Review the refreshed FMAbhaya light/dark Fonts inspector snapshots recorded under Phase 3A.3.
 
 ## Per-file cmap coverage
 
