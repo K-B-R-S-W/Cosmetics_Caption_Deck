@@ -145,17 +145,24 @@ published tables with shared lineage; it is regression data, not ground truth,
 and owner Word results take precedence. The seven pre-joined candidates remain
 inventory probes only; their presence is not approval to use them.
 
-### Open ZWJ decision
+### ZWJ normalization decision
 
-`uni2fm("ආරක්‍ෂා")`, where a ZWJ follows the hal sign, currently produces FM
-`wdrla`, then a Unicode ZWJ run, then FM `Id`, with an
-`UNSUPPORTED_SEQUENCE` warning. This is recorded behavior only; the owner must
-decide whether the ZWJ spelling should normalize to the confirmed `wdrlaId` or
-remain an explicit fallback case. No behavior was changed in mapping version 3.
+Owner decision 2026-10-22: a ZWJ typed inside `ක්ෂ` draws exactly like the
+plain spelling. Mapping version 4 therefore converts both `ආරක්‍ෂා` and
+`ආරක්ෂා` to FM `wdrlaId`, matching the owner-confirmed Word spelling.
+The prepared run's source range still includes the ZWJ and carries the
+informational `ZWJ_NORMALIZED` warning, but the joiner is not emitted as a
+Unicode fallback run and is not reported as a character that cannot be drawn.
+Converting the FM text back to Unicode yields the plain `ක්ෂ` spelling; the ZWJ
+is intentionally not restored.
+
+Existing ZWJ behavior before `ර` and `ය` is unchanged. ZWJ use after a hal sign
+before consonants other than `ෂ`, `ර`, or `ය` remains unsupported and unverified;
+it continues to produce `UNSUPPORTED_SEQUENCE` rather than being dropped.
 
 ### Pending owner steps
 
-- Decide the ZWJ behavior described above.
+- Verify any required ZWJ sequences before consonants other than `ෂ`, `ර`, or `ය`; they remain unsupported.
 - Resolve or explicitly reject keys for `ඞ ඦ ඎ ඏ ඐ ඖ`.
 - Confirm or reject the unverified community keys `Ù`, `â`, `¨` and `´` before any decoder mapping is added.
 - Compare the generated 3A.4b contact sheet against the Word references and approve or reject each sentence; re-check sentences 5 and 9 in Word with the mapping-version-three `|` key for `ඳ`.
