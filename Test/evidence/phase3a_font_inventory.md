@@ -48,7 +48,44 @@ atomic overlay sequences, active-word parity, cache behavior, a 300-cue frame,
 font failure, migrations and undo. The refreshed Fonts inspector snapshots
 `caption-fonts-inspector-light-win32.png` and
 `caption-fonts-inspector-dark-win32.png` are **PENDING owner review**. Full
-Word-reference golden comparison remains **PENDING (3A.4b)**.
+Word-reference approval remains **PENDING**; the deterministic 3A.4b contact
+sheet now exists for that comparison.
+
+## Phase 3A.4b golden sentences and visual comparison
+
+Before the expectations were committed, the mapping-version-three converter
+was run over all ten sentences. Every drawing string, FM/Inter run boundary and
+attached space matched the owner-provided expectation exactly; there were no
+differences to resolve.
+
+1. `අද අපි ඔබට අලුත් ක්‍රීම් එකක් පෙන්වන්නම්` — FMAbhaya `wo wms Tng w,q;a l%Sua tlla fmkajkakua`
+2. `මේක ස්ත්‍රී සම්බන්ධ ප්‍රශ්නයක් නෙමෙයි` — FMAbhaya `fual ia;%S iuankaO m%Yakhla fkfuhs`
+3. `ඊයේ රාත්‍රියේ මම කතා කළා` — FMAbhaya `Bfha rd;%sfha uu l;d l<d`
+4. `ඕනෑම කෙනෙකුට මේක පාවිච්චි කරන්න පුළුවන්` — FMAbhaya `TskEu flfklqg fual mdjspaps lrkak mq<qjka`
+5. `ව්‍යායාම කරලා කෘතිම සුවඳක් නැති ක්‍රමයක් බලන්න` — FMAbhaya `jHdhdu lr,d lD;su iqj|la ke;s l%uhla n,kak`
+6. `ශ්‍රී ලංකාවේ ධර්ම සුන්දර දේවල් ගැන කියමු` — FMAbhaya `Y%S ,xldfja O¾u iqkaor foaj,a .ek lshuq`
+7. `දෛනික ජීවිතේදී ඝන සහ ඛණ්ඩ ඥාන ලැබෙනවා` — FMAbhaya `ffoksl cSjsf;aoS >k iy LKav {dk ,efnkjd`
+8. `මේ සීරම් එක දවසට දෙපාරක් ගාන්න, ඊට පස්සේ සෝදන්න` — FMAbhaya `fua iSrua tl ojig fomdrla .dkak`, Inter `, `, FMAbhaya `Bg miafia fidaokak`
+9. `Vitamin C 20% ක් තියෙනවා, ඒ නිසා skin එකට හොඳයි!` — Inter `Vitamin C 20% `, FMAbhaya `la ;sfhkjd`, Inter `, `, FMAbhaya `ta ksid `, Inter `skin `, FMAbhaya `tlg fyd|hs`, Inter `!`
+10. `මේ product එක 2026 අවුරුද්දේ ඕන වෙයි, ඔයාට වැදගත්!` — FMAbhaya `fua `, Inter `product `, FMAbhaya `tl `, Inter `2026 `, FMAbhaya `wjqrqoafoa Tsk fjhs`, Inter `, `, FMAbhaya `Thdg jeo.;a`, Inter `!`
+
+The source data and exact-run tests are in
+`lib/legacyFonts/goldenSentences.ts` and
+`lib/legacyFonts/goldenSentences.test.ts`. The deterministic Playwright sheet
+is
+`Test/evidence/phase3a-golden-frames/fmabhaya-golden-and-prejoined-contact-sheet.png`.
+Its Unicode and FM columns both use the shared CaptionDeck renderer on the same
+plain dark frame. The same sheet compares the current overlay-mark output with
+the raw unapproved pre-joined candidates `ï`, `õ`, `ú`, `ñ`, `Í`, `Ó` and `Ü`.
+`approvedPrejoined` remains empty.
+
+Owner-reported on 2026-10-21: all ten Sinhala sentences in the Microsoft Word
+reference match their Unicode source lines. Punctuation, English text and
+digits are drawn with Inter in CaptionDeck by design. Sentences 5 and 9 were
+subsequently re-keyed to `|` for `ඳ` under mapping version 3, so those two
+sentences require another owner comparison in Word. The generated CaptionDeck
+contact sheet and all seven pre-joined pairs are **PENDING owner review** and
+are not recorded as approved.
 
 ## Exact duplicate hashes
 
@@ -121,7 +158,8 @@ remain an explicit fallback case. No behavior was changed in mapping version 3.
 - Decide the ZWJ behavior described above.
 - Resolve or explicitly reject keys for `ඞ ඦ ඎ ඏ ඐ ඖ`.
 - Confirm or reject the unverified community keys `Ù`, `â`, `¨` and `´` before any decoder mapping is added.
-- Complete the 3A.4b golden-frame comparison against Word references for the full set of ten sentences using mapping version 3.
+- Compare the generated 3A.4b contact sheet against the Word references and approve or reject each sentence; re-check sentences 5 and 9 in Word with the mapping-version-three `|` key for `ඳ`.
+- Approve or reject each of the seven overlay-versus-pre-joined comparisons; do not populate `approvedPrejoined` before that decision.
 - Review the refreshed FMAbhaya light/dark Fonts inspector snapshots recorded under Phase 3A.3.
 
 ## Per-file cmap coverage
