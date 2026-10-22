@@ -633,6 +633,7 @@ function FontsPane({
   legacyFontStatus: "idle" | "loading" | "loaded" | "error";
   legacyWarningCharacters: readonly string[];
 }>) {
+  const usesLegacySinhala = captionStyle.sinhalaRendering === "fm-abhaya";
   return <>
     <label className="cd-control-group"><span className="cd-control-label">Sinhala rendering</span><select className="cd-control-select" value={captionStyle.sinhalaRendering} onChange={(event) => setProperty("sinhalaRendering", event.target.value as CaptionGlobalStyle["sinhalaRendering"])}><option value="unicode">Unicode Noto Sans Sinhala</option><option value="fm-abhaya">FM Abhaya</option></select></label>
     <p className="cd-panel-desc">FM Abhaya is for matching legacy-font layouts. Caption text remains Unicode.</p>
@@ -648,9 +649,23 @@ function FontsPane({
         {legacyWarningCharacters.length} characters cannot be drawn in FM Abhaya: {legacyWarningCharacters.join(" ")}. They use Unicode Noto Sans Sinhala.
       </p>
     )}
-    <label className="cd-control-group"><span className="cd-control-label">Font family</span><select className="cd-control-select" value={captionStyle.fontFamily} onChange={(event) => setProperty("fontFamily", event.target.value as CaptionGlobalStyle["fontFamily"])}>{FONT_INVENTORY.filter((font) => font.id !== "fm-abhaya").map((font) => <option key={font.id} value={font.id}>{font.name} · {font.encoding}</option>)}</select></label>
-    <label className="cd-control-group"><span className="cd-control-label">Verified weight</span><select className="cd-control-select" value={captionStyle.fontWeight} onChange={(event) => setProperty("fontWeight", Number(event.target.value) as 400 | 700)}><option value="400">Regular 400</option><option value="700">Bold 700</option></select></label>
-    <label className="cd-checkbox-label"><input type="checkbox" checked={false} disabled /><span>Italic unavailable in the bundled files</span></label>
+    {usesLegacySinhala ? (
+      <div className="cd-control-group" role="group" aria-label="Effective font families">
+        <span className="cd-control-label">Effective fonts</span>
+        <p className="cd-panel-desc">
+          Sinhala: FM Abhaya (legacy keys), Latin and digits: Inter, fallback: Noto Sans Sinhala for characters FM Abhaya cannot draw
+        </p>
+      </div>
+    ) : (
+      <label className="cd-control-group"><span className="cd-control-label">Font family</span><select className="cd-control-select" value={captionStyle.fontFamily} onChange={(event) => setProperty("fontFamily", event.target.value as CaptionGlobalStyle["fontFamily"])}>{FONT_INVENTORY.filter((font) => font.id !== "fm-abhaya").map((font) => <option key={font.id} value={font.id}>{font.name} · {font.encoding}</option>)}</select></label>
+    )}
+    <label className="cd-control-group"><span className="cd-control-label">{usesLegacySinhala ? "Latin and fallback weight" : "Verified weight"}</span><select className="cd-control-select" value={captionStyle.fontWeight} onChange={(event) => setProperty("fontWeight", Number(event.target.value) as 400 | 700)}><option value="400">Regular 400</option><option value="700">Bold 700</option></select></label>
+    {usesLegacySinhala && (
+      <p className="cd-panel-desc">
+        FM Abhaya is available only at Regular 400. The selected weight applies to Inter and the Noto Sans Sinhala fallback.
+      </p>
+    )}
+    <label className="cd-checkbox-label"><input type="checkbox" checked={false} disabled /><span>{usesLegacySinhala ? "Italic unavailable for FM Abhaya, Inter, and Noto Sans Sinhala bundled files" : "Italic unavailable in the bundled files"}</span></label>
     <p className="cd-panel-desc">All fonts are bundled locally. Remote fonts are not supported.</p>
   </>;
 }
