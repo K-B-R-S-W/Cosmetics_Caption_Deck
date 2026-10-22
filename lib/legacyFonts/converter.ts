@@ -196,12 +196,15 @@ export function uni2fm(input: string, options: LegacyConversionOptions = {}): Un
       let body = consonant;
       index += 1;
       const halKey = asRecord(SIGN, HAL);
-      const shaKey = asRecord(CONS, "ෂ");
-      let informationalWarnings: LegacyWarning[] = [];
-      if (hasNormalizedZwjKsha && halKey !== undefined && shaKey !== undefined) {
-        body += halKey + shaKey;
-        informationalWarnings = [normalizedWarning!];
-        index += 3;
+      if (hasNormalizedZwjKsha && halKey !== undefined && normalizedWarning) {
+        emitFm(
+          body + halKey,
+          start,
+          tokens[index + 1].graphemeIndex + 1,
+          [normalizedWarning],
+        );
+        index += 2;
+        continue;
       }
       while (
         tokens[index]?.character === HAL &&
@@ -232,7 +235,7 @@ export function uni2fm(input: string, options: LegacyConversionOptions = {}): Un
         index += 1;
       }
       const end = Math.max(start + 1, tokens[Math.max(0, index - 1)]?.graphemeIndex + 1);
-      emitFm(before + body + after, start, end, informationalWarnings);
+      emitFm(before + body + after, start, end);
       continue;
     }
 
