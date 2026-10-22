@@ -27,6 +27,10 @@ function captionDrawCount(time: number): number {
     measureText: vi.fn(() => ({ width: 100 })),
     fillText,
     strokeText: vi.fn(),
+    save: vi.fn(),
+    restore: vi.fn(),
+    translate: vi.fn(),
+    scale: vi.fn(),
   } as unknown as CanvasRenderingContext2D;
   paintFrame(context, {} as CanvasImageSource, 1_080, 1_920, time, captions, style, 1_080, 1_920);
   return fillText.mock.calls.length;

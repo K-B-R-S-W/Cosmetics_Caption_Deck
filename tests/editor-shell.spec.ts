@@ -127,7 +127,124 @@ for (const theme of ["light", "dark"] as const) {
       { animations: "disabled", caret: "hide", maxDiffPixelRatio: 0.002 },
     );
   });
+
+  test(`position inspector visual ${theme}`, async ({ page }) => {
+    await page.addInitScript((selectedTheme) => {
+      localStorage.setItem("captiondeck-theme", selectedTheme);
+    }, theme);
+    await page.goto(EDITOR_URL);
+    await page.waitForSelector('.cd-editor-root[data-font-status="loaded"]');
+    await page.getByRole("tab", { name: "Position" }).click();
+    await expect(page.locator(".cd-inspector-panel")).toHaveScreenshot(
+      `caption-position-inspector-${theme}.png`,
+      { animations: "disabled", caret: "hide", maxDiffPixelRatio: 0.002 },
+    );
+  });
+
+  test(`display inspector visual ${theme}`, async ({ page }) => {
+    await page.addInitScript((selectedTheme) => {
+      localStorage.setItem("captiondeck-theme", selectedTheme);
+    }, theme);
+    await page.goto(EDITOR_URL);
+    await page.waitForSelector('.cd-editor-root[data-font-status="loaded"]');
+    await page.getByRole("tab", { name: "Display" }).click();
+    await expect(page.locator(".cd-inspector-panel")).toHaveScreenshot(
+      `caption-display-inspector-${theme}.png`,
+      { animations: "disabled", caret: "hide", maxDiffPixelRatio: 0.002 },
+    );
+  });
+
+  test(`transitions inspector visual ${theme}`, async ({ page }) => {
+    await page.addInitScript((selectedTheme) => {
+      localStorage.setItem("captiondeck-theme", selectedTheme);
+    }, theme);
+    await page.goto(EDITOR_URL);
+    await page.waitForSelector('.cd-editor-root[data-font-status="loaded"]');
+    await page.getByRole("tab", { name: "Transitions" }).click();
+    await page.getByLabel("Reduced-motion preview").check();
+    await expect(page.locator(".cd-inspector-panel")).toHaveScreenshot(
+      `caption-transitions-inspector-${theme}.png`,
+      { animations: "disabled", caret: "hide", maxDiffPixelRatio: 0.002 },
+    );
+  });
 }
+
+test("Display owns the single grouping control and supports keyboard swatch selection", async ({
+  page,
+}) => {
+  await page.goto(EDITOR_URL);
+  await page.waitForSelector('.cd-editor-root[data-font-status="loaded"]');
+  await expect(page.getByRole("radiogroup", { name: "Word grouping" }))
+    .toHaveCount(0);
+  await page.getByRole("tab", { name: "Display" }).click();
+  await expect(page.getByRole("radiogroup", { name: "Word grouping" }))
+    .toHaveCount(1);
+  const green = page.getByRole("button", { name: "Green active-word color" });
+  await green.focus();
+  await green.press("Enter");
+  await expect(green).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("radio", { name: "Gradient — after export parity" }))
+    .toBeDisabled();
+});
+
+test("labels approximate timing for the visible cue", async ({ page }) => {
+  await page.goto(EDITOR_URL);
+  await page.waitForSelector('.cd-editor-root[data-font-status="loaded"]');
+  await page.locator("input.cd-hidden-file-input").setInputFiles(
+    "tests/fixtures/sample.mp4",
+  );
+  await expect(page.getByText("Approximate word timing", { exact: true }))
+    .toBeVisible();
+});
+
+test("transition cards, scope, sliders and reduced-motion preview are keyboard operable", async ({
+  page,
+}) => {
+  await page.goto(EDITOR_URL);
+  await page.waitForSelector('.cd-editor-root[data-font-status="loaded"]');
+  await page.getByRole("button", { name: /Caption 1:/ }).click();
+  await page.getByRole("tab", { name: "Transitions" }).click();
+  const fade = page.getByRole("button", { name: "Fade caption entrance" });
+  await fade.focus();
+  await fade.press("Enter");
+  await expect(fade).toHaveAttribute("aria-pressed", "true");
+  const speed = page.getByRole("slider", { name: /Animation speed/ });
+  await speed.focus();
+  await speed.press("ArrowRight");
+  await expect(speed).toHaveValue("1.1");
+  await expect(page.getByText("1.1x", { exact: true })).toBeVisible();
+  await page.locator('label[for="caption-transition-scope-selected"]').click();
+  await page.getByRole("button", { name: "Slide up caption entrance" }).click();
+  await expect(page.getByRole("button", {
+    name: "Slide up caption entrance, selected",
+  })).toBeVisible();
+  await page.getByLabel("Reduced-motion preview").check();
+  await expect(page.getByText(/Exported MP4 files always use/u)).toBeVisible();
+  await page.getByRole("button", { name: "Reset selected cue" }).click();
+  await expect(page.getByRole("button", {
+    name: "Fade caption entrance, selected",
+  })).toBeVisible();
+});
+
+test("position presets and sliders expose live values and keyboard control", async ({
+  page,
+}) => {
+  await page.goto(EDITOR_URL);
+  await page.waitForSelector('.cd-editor-root[data-font-status="loaded"]');
+  await page.getByRole("tab", { name: "Position" }).click();
+  const x = page.getByRole("slider", { name: /X position/ });
+  const y = page.getByRole("slider", { name: /Y position/ });
+  await expect(x).toHaveValue("50");
+  await expect(y).toHaveValue("72");
+  await page.getByRole("button", { name: "Top" }).click();
+  await expect(y).toHaveValue("20");
+  await x.focus();
+  await x.press("ArrowRight");
+  await expect(x).toHaveValue("51");
+  await expect(page.getByText("51%")).toBeVisible();
+  await expect(page.getByLabel("Keep the complete caption inside the frame"))
+    .toBeChecked();
+});
 
 test("caption cards and status preserve their Unicode symbols", async ({
   page,
@@ -195,6 +312,38 @@ test("tabs use focus-follows-selection keyboard navigation", async ({
   await page.keyboard.press("ArrowRight");
   await expect(page.getByRole("tab", { name: "Styles" })).toBeFocused();
 });
+
+for (const theme of ["light", "dark"] as const) {
+  test(`caption style inspector sub-tabs visual ${theme}`, async ({ page }) => {
+    await page.addInitScript((selectedTheme) => {
+      localStorage.setItem("captiondeck-theme", selectedTheme);
+    }, theme);
+    await page.route("**/api/caption-presets", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ presets: [] }),
+      });
+    });
+    await page.goto(EDITOR_URL);
+    await page.waitForSelector('.cd-editor-root[data-font-status="loaded"]');
+    await page.getByRole("tab", { name: "Styles" }).click();
+    const sectionControl = page.getByRole("radiogroup", { name: "Caption style section" });
+    for (const section of ["Templates", "Styles", "Fonts", "Presets"] as const) {
+      if (section !== "Templates") await sectionControl.getByText(section, { exact: true }).click();
+      if (section === "Fonts") {
+        await page.getByLabel("Sinhala rendering").selectOption("fm-abhaya");
+        await expect(page.getByText("FM Abhaya loaded from the bundled verified file."))
+          .toBeVisible();
+      }
+      if (section === "Presets") await expect(page.getByText("No saved presets yet.")).toBeVisible();
+      await expect(page.locator(".cd-inspector-panel")).toHaveScreenshot(
+        `caption-${section.toLowerCase()}-inspector-${theme}.png`,
+        { animations: "disabled", caret: "hide", maxDiffPixelRatio: 0.002 },
+      );
+    }
+  });
+}
 
 test("shell actions make no Supabase or Gemini requests", async ({ page }) => {
   const forbiddenRequests: string[] = [];

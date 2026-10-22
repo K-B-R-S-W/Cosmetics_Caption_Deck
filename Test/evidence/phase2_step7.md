@@ -1,5 +1,25 @@
 # Phase 2 Step 7 evidence
 
+## Phase 2 closeout evidence recorded 2026-10-20
+
+- Step 6 opt-in live suites (owner run about 10:45 UTC / 16:15 local with
+  `RUN_LIVE_DB_TESTS=1`): `tests/reservation-live.test.ts` and
+  `tests/tenant-isolation.test.ts`; 2 files, 21 tests passed, 0 failed, 0
+  skipped.
+- Owner-reported, no measurements recorded: Auto/2/3/4/5 word-grouping modes
+  behaved correctly in the browser with undo.
+- Owner-reported, no measurements recorded: Preview and MP4 export passed for
+  a 9:16 mostly-Sinhala phone video, a 16:9 video with music, an iPhone `.mov`,
+  and a near-four-minute video.
+- Owner-reported, no measurements recorded: cue alignment was verified by ear
+  at an early, middle and late cue.
+- Owner-approved: refreshed editor empty/loaded snapshots in light, dark,
+  desktop and mobile, plus timeline and waveform snapshots.
+
+These closeout facts do not constitute Step 7 acceptance. **Owner sign-off:
+PENDING (owner action).** Every other existing PENDING field in this document
+remains PENDING (owner action).
+
 Status: **PARTIAL: database, live suite and gate evidence recorded; owner sign-off pending**
 
 This file is an evidence template. Empty fields and `PENDING (owner action)`

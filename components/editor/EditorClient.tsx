@@ -13,14 +13,25 @@ import { VideoStage } from "@/components/editor/VideoStage";
 import { Transport } from "@/components/editor/Transport";
 import { Timeline } from "@/components/editor/Timeline";
 import { SrtImportControl } from "@/components/editor/SrtImportControl";
-import { WordGroupingControl } from "@/components/editor/WordGroupingControl";
+import { StyleInspector } from "@/components/editor/StyleInspector";
+import { PositionInspector } from "@/components/editor/PositionInspector";
+import {
+  DisplayInspector,
+  visibleCueHasApproximateTiming,
+} from "@/components/editor/DisplayInspector";
+import { TransitionInspector } from "@/components/editor/TransitionInspector";
+import { LegacyExportConfirmation } from "@/components/editor/LegacyExportConfirmation";
 import { InspectorPanel } from "@/components/ui/InspectorPanel";
 import { Tabs } from "@/components/ui/Tabs";
 import { Button } from "@/components/ui/Button";
 import { ModalDialog } from "@/components/ui/ModalDialog";
 import type { RenderStyle } from "@/lib/renderer/canvasRenderer";
 import { exportCaptionedMp4 } from "@/lib/export/mediabunnyExporter";
-import { ensureFontsLoaded } from "@/lib/fonts/fontLoader";
+import { ensureFontsLoaded, ensureRenderingFontsLoaded } from "@/lib/fonts/fontLoader";
+import {
+  prepareLegacyRenderRuns,
+  warningCharacters,
+} from "@/lib/legacyFonts/rendering";
 import {
   GENERIC_TRANSCRIPTION_ERROR_MESSAGE,
   getTranscriptionErrorMessage,
@@ -60,6 +71,7 @@ import {
   createSplitCueCommand,
   fromTranscriptionResult,
   getHistoryShortcut,
+  resolveCaptionStyle,
   toRenderCaptions,
   type CaptionCommand,
   type RegroupMode,
@@ -84,17 +96,6 @@ const INITIAL_CAPTION_DOCUMENT = (() => {
   });
 })();
 
-function sameGlobalStyle(left: RenderStyle, right: RenderStyle): boolean {
-  return left.lay === right.lay &&
-    left.fs === right.fs &&
-    left.fc === right.fc &&
-    left.sc === right.sc &&
-    left.sw === right.sw &&
-    left.bold === right.bold &&
-    left.bar === right.bar &&
-    left.pill === right.pill;
-}
-
 export function EditorClient({ projectId }: { projectId?: string }) {
   const [projectTitle, setProjectTitle] = useState("Untitled Caption Project");
   const [videoFile, setVideoFile] = useState<File | null>(null);
@@ -115,8 +116,10 @@ export function EditorClient({ projectId }: { projectId?: string }) {
   // Inspector panel state (non-modal, persistent tab bar)
   const [activeTab, setActiveTab] = useState<string>("captions");
   const [isInspectorOpen, setIsInspectorOpen] = useState(true);
+  const [reducedMotionPreview, setReducedMotionPreview] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const [removeAllOpen, setRemoveAllOpen] = useState(false);
+  const [legacyExportConfirmOpen, setLegacyExportConfirmOpen] = useState(false);
   const [exportNotice, setExportNotice] = useState<{
     type: "success" | "warning" | "error";
     message: string;
@@ -126,26 +129,48 @@ export function EditorClient({ projectId }: { projectId?: string }) {
   const [retryJob, setRetryJob] = useState<string | null>(null);
   const [transcriptionErrorMessage, setTranscriptionErrorMessage] =
     useState(GENERIC_TRANSCRIPTION_ERROR_MESSAGE);
-  const [wordGrouping, setWordGrouping] = useState<RegroupMode | null>(null);
 
   const [fontStatus, setFontStatus] = useState<"loading" | "loaded" | "error">(
     "loading",
   );
+  const [legacyFontStatus, setLegacyFontStatus] = useState<
+    "idle" | "loading" | "loaded" | "error"
+  >("idle");
   const [captionState, dispatchCaption] = useReducer(
     captionEditorReducer,
     projectId ? createProjectDocument() : INITIAL_CAPTION_DOCUMENT,
     createCaptionEditorState,
   );
   const captionDocument = captionState.present;
+  const usesLegacyRendering = captionDocument.globalStyle.sinhalaRendering === "fm-abhaya" ||
+    captionDocument.cues.some((cue) =>
+      resolveCaptionStyle(captionDocument, cue).sinhalaRendering === "fm-abhaya"
+    );
+  const legacyWarningCharacters = useMemo(() => {
+    if (!usesLegacyRendering) return [];
+    return [...new Set(captionDocument.cues.flatMap((cue) => {
+      if (resolveCaptionStyle(captionDocument, cue).sinhalaRendering !== "fm-abhaya") return [];
+      const prepared = prepareLegacyRenderRuns(cue.text);
+      return warningCharacters(cue.text, prepared.warnings);
+    }))];
+  }, [captionDocument, usesLegacyRendering]);
+  const forceUnicodeRendering = legacyFontStatus === "error";
   const captions = useMemo(
-    () => toRenderCaptions(captionDocument),
-    [captionDocument],
+    () => toRenderCaptions(captionDocument, { forceUnicodeRendering }),
+    [captionDocument, forceUnicodeRendering],
   );
   const style = useMemo<RenderStyle>(() => ({
     ...captionDocument.globalStyle,
+    ...(forceUnicodeRendering ? { sinhalaRendering: "unicode" as const } : {}),
     yPosition: captionDocument.position.y,
-  }), [captionDocument.globalStyle, captionDocument.position.y]);
+    placement: captionDocument.position,
+  }), [captionDocument.globalStyle, captionDocument.position, forceUnicodeRendering]);
   const showSafeZone = captionDocument.safeZone;
+  const showApproximateTiming = mediaState === "ready" &&
+    visibleCueHasApproximateTiming(
+      captionDocument,
+      Math.round(currentTime * 1_000),
+    );
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -183,6 +208,24 @@ export function EditorClient({ projectId }: { projectId?: string }) {
         }
       });
   }, []);
+
+  useEffect(() => {
+    if (!usesLegacyRendering) return;
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (active) setLegacyFontStatus("loading");
+    });
+    void ensureRenderingFontsLoaded("fm-abhaya")
+      .then(() => {
+        if (active) setLegacyFontStatus("loaded");
+      })
+      .catch(() => {
+        if (active) setLegacyFontStatus("error");
+      });
+    return () => {
+      active = false;
+    };
+  }, [usesLegacyRendering]);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const videoUrlRef = useRef<string | null>(null);
@@ -395,7 +438,6 @@ export function EditorClient({ projectId }: { projectId?: string }) {
     const command = { type: "regroupCues", mode } as const;
     const nextState = captionEditorReducer(captionState, command);
     dispatchCaption(command);
-    if (nextState.present !== captionState.present) setWordGrouping(mode);
   }, [captionState]);
 
   const seekAdjacentCue = useCallback((direction: -1 | 1) => {
@@ -454,7 +496,7 @@ export function EditorClient({ projectId }: { projectId?: string }) {
   const exportAbortRef = useRef<AbortController | null>(null);
   const [exportProgressText, setExportProgressText] = useState("");
 
-  const handleExport = async () => {
+  const performExport = async () => {
     if (!videoFile) return;
     const controller = new AbortController();
     exportAbortRef.current = controller;
@@ -509,6 +551,14 @@ export function EditorClient({ projectId }: { projectId?: string }) {
       setExportProgressText("");
       exportAbortRef.current = null;
     }
+  };
+
+  const handleExport = () => {
+    if (legacyWarningCharacters.length > 0) {
+      setLegacyExportConfirmOpen(true);
+      return;
+    }
+    void performExport();
   };
 
   const handleCancelExport = () => {
@@ -588,7 +638,7 @@ export function EditorClient({ projectId }: { projectId?: string }) {
   };
 
   const stageState =
-    fontStatus === "loading"
+    fontStatus === "loading" || legacyFontStatus === "loading"
       ? "fonts-loading"
       : fontStatus === "error"
         ? "fonts-error"
@@ -610,6 +660,7 @@ export function EditorClient({ projectId }: { projectId?: string }) {
           Boolean(videoFile) &&
           mediaState === "ready" &&
           fontStatus === "loaded"
+          && legacyFontStatus !== "loading"
         }
         exportProgressText={exportProgressText}
       />
@@ -629,6 +680,14 @@ export function EditorClient({ projectId }: { projectId?: string }) {
           >
             ✕
           </button>
+        </div>
+      )}
+
+      {legacyWarningCharacters.length > 0 && (
+        <div className="cd-export-notice cd-export-warning" role="status" aria-live="polite">
+          <span className="cd-notice-text">
+            FM Abhaya fallback: {legacyWarningCharacters.join(" ")} will use Unicode Noto Sans Sinhala.
+          </span>
         </div>
       )}
 
@@ -673,27 +732,24 @@ export function EditorClient({ projectId }: { projectId?: string }) {
             videoRef={videoRef}
             captions={captions}
             captionStyle={style}
-            onStyleChange={(nextStyle) => {
-              const { yPosition, ...globalStyle } = nextStyle;
-              if (!sameGlobalStyle(style, nextStyle)) {
-                dispatchCaption({ type: "setStyle", style: globalStyle });
-              }
-              if (
-                yPosition !== undefined &&
-                yPosition !== captionDocument.position.y
-              ) {
-                dispatchCaption({
-                  type: "setPosition",
-                  position: { ...captionDocument.position, y: yPosition },
-                });
-              }
-            }}
+            captionPosition={captionDocument.position}
+            onPositionCommit={(position) => dispatchCaption({
+              type: "setPosition",
+              position,
+            })}
             showSafeZone={showSafeZone}
             onFileSelect={handleFileSelect}
             onChooseFile={handleChooseFile}
             stageState={stageState}
             stageDetail={mediaStateDetail}
+            reducedMotionPreview={reducedMotionPreview}
           />
+
+          {showApproximateTiming && (
+            <p className="cd-approximate-timing-label" role="status">
+              Approximate word timing
+            </p>
+          )}
 
           <Transport
             isPlaying={isPlaying}
@@ -886,11 +942,6 @@ export function EditorClient({ projectId }: { projectId?: string }) {
                         {captionState.notice.message}
                       </div>
                     )}
-                    <WordGroupingControl
-                      value={wordGrouping}
-                      disabled={captionDocument.cues.length === 0}
-                      onChange={handleRegroup}
-                    />
                     <div className="cd-caption-rows">
                       {captionDocument.cues.map((cue, i) => (
                         <div
@@ -938,103 +989,38 @@ export function EditorClient({ projectId }: { projectId?: string }) {
                 )}
 
                 {activeTab === "styles" && (
-                  <div className="cd-panel-section">
-                    <div className="cd-control-group">
-                      <label className="cd-control-label">Layout</label>
-                      <select
-                        className="cd-control-select"
-                        value={style.lay}
-                        onChange={(e) =>
-                          dispatchCaption({
-                            type: "setStyle",
-                            style: {
-                              ...captionDocument.globalStyle,
-                              lay: e.target.value as "over" | "bar" | "above",
-                            },
-                          })
-                        }
-                      >
-                        <option value="over">Overlay on video</option>
-                        <option value="bar">Bar below video</option>
-                        <option value="above">Bar above video</option>
-                      </select>
-                    </div>
-
-                    <div className="cd-control-group">
-                      <label className="cd-control-label">
-                        Box Pill Background
-                      </label>
-                      <label className="cd-checkbox-label">
-                        <input
-                          type="checkbox"
-                          checked={style.pill}
-                          onChange={(e) => dispatchCaption({
-                            type: "setStyle",
-                            style: {
-                              ...captionDocument.globalStyle,
-                              pill: e.target.checked,
-                            },
-                          })}
-                        />
-                        <span>Enable dark pill background</span>
-                      </label>
-                    </div>
-
-                    <div className="cd-control-group">
-                      <label className="cd-control-label">Bold Weight</label>
-                      <label className="cd-checkbox-label">
-                        <input
-                          type="checkbox"
-                          checked={style.bold}
-                          onChange={(e) => dispatchCaption({
-                            type: "setStyle",
-                            style: {
-                              ...captionDocument.globalStyle,
-                              bold: e.target.checked,
-                            },
-                          })}
-                        />
-                        <span>Bold typography</span>
-                      </label>
-                    </div>
-                  </div>
+                  <StyleInspector
+                    document={captionDocument}
+                    dispatch={dispatchCaption}
+                    styleConfigurationOutcome={captionState.styleConfigurationOutcome}
+                    legacyFontStatus={legacyFontStatus}
+                    legacyWarningCharacters={legacyWarningCharacters}
+                  />
                 )}
 
                 {activeTab === "position" && (
-                  <div className="cd-panel-section">
-                    <p className="cd-panel-desc">
-                      Drag the caption vertically on the video preview, or use
-                      safe zone boundaries.
-                    </p>
-                    <div className="cd-control-group">
-                      <label className="cd-control-label">
-                        Vertical Position:{" "}
-                        {Math.round((style.yPosition ?? 0.72) * 100)}%
-                      </label>
-                      <input
-                        type="range"
-                        min={8}
-                        max={95}
-                        value={Math.round((style.yPosition ?? 0.72) * 100)}
-                        onChange={(e) => dispatchCaption({
-                          type: "setPosition",
-                          position: {
-                            ...captionDocument.position,
-                            y: parseInt(e.target.value, 10) / 100,
-                          },
-                        })}
-                        className="cd-panel-range"
-                      />
-                    </div>
-                  </div>
+                  <PositionInspector
+                    position={captionDocument.position}
+                    dispatch={dispatchCaption}
+                  />
                 )}
 
-                {(activeTab === "display" || activeTab === "transitions") && (
-                  <div className="cd-panel-section">
-                    <p className="cd-panel-desc">
-                      Configured in Phase 3 styles and animation engine.
-                    </p>
-                  </div>
+                {activeTab === "display" && (
+                  <DisplayInspector
+                    document={captionDocument}
+                    dispatch={dispatchCaption}
+                    wordGrouping={captionDocument.wordGrouping}
+                    onWordGroupingChange={handleRegroup}
+                  />
+                )}
+
+                {activeTab === "transitions" && (
+                  <TransitionInspector
+                    document={captionDocument}
+                    dispatch={dispatchCaption}
+                    reducedMotionPreview={reducedMotionPreview}
+                    onReducedMotionPreviewChange={setReducedMotionPreview}
+                  />
                 )}
               </InspectorPanel>
             )}
@@ -1062,6 +1048,15 @@ export function EditorClient({ projectId }: { projectId?: string }) {
           </Button>
         </div>
       </ModalDialog>
+      <LegacyExportConfirmation
+        isOpen={legacyExportConfirmOpen}
+        characters={legacyWarningCharacters}
+        onCancel={() => setLegacyExportConfirmOpen(false)}
+        onConfirm={() => {
+          setLegacyExportConfirmOpen(false);
+          void performExport();
+        }}
+      />
     </div>
   );
 }

@@ -1,14 +1,26 @@
 import {
+  DEFAULT_HIGHLIGHT_SETTINGS,
   MINIMUM_CUE_DURATION_MS,
   recalculateApproximateWords,
   validateDocument,
   type CaptionCue,
   type CaptionGlobalStyle,
+  type CaptionHighlightSettings,
   type CaptionPosition,
   type DocumentValidationErrorCode,
   type ProjectDocument,
+  type RegroupMode,
 } from "./document";
-import { regroupCues, type RegroupErrorCode, type RegroupMode } from "./regroup";
+import { regroupCues, type RegroupErrorCode } from "./regroup";
+import {
+  DEFAULT_CAPTION_TRANSITION,
+  type CaptionTransition,
+} from "./transitions";
+import {
+  applyStyleConfiguration,
+  isProjectStyleConfiguration,
+  type ProjectStyleConfiguration,
+} from "./presets";
 
 export const CAPTION_HISTORY_LIMIT = 200;
 export const DEFAULT_NEW_CUE_DURATION_MS = 2_000;
@@ -21,16 +33,36 @@ export type CaptionCommandNoticeCode =
   | "SPLIT_NOT_AVAILABLE"
   | "VIDEO_DURATION_REQUIRED"
   | "INVALID_ZOOM"
-  | "REGROUP_UNCHANGED";
+  | "REGROUP_UNCHANGED"
+  | "STYLE_CONFIGURATION_INVALID";
 
 export type CaptionCommandNotice = Readonly<{
   code: CaptionCommandNoticeCode;
   message: string;
 }>;
 
+export type StyleConfigurationSource = "template" | "preset";
+export type StyleConfigurationOutcome = Readonly<{
+  requestId: string;
+  committed: boolean;
+  notice: CaptionCommandNotice | null;
+}>;
+
 type TextEditMarker = Readonly<{
   cueId: string;
   at: number;
+}>;
+type StyleEditMarker = Readonly<{
+  scope: "global" | "cue";
+  cueId?: string;
+  property: keyof CaptionGlobalStyle;
+  interactionId: string;
+}>;
+type HighlightEditMarker = Readonly<{ interactionId: string }>;
+type TransitionEditMarker = Readonly<{
+  scope: "global" | "cue";
+  cueId?: string;
+  interactionId: string;
 }>;
 
 export type CaptionEditorState = Readonly<{
@@ -40,6 +72,10 @@ export type CaptionEditorState = Readonly<{
   videoDurationMs: number | null;
   notice: CaptionCommandNotice | null;
   lastTextEdit: TextEditMarker | null;
+  lastStyleEdit: StyleEditMarker | null;
+  lastHighlightEdit: HighlightEditMarker | null;
+  lastTransitionEdit: TransitionEditMarker | null;
+  styleConfigurationOutcome: StyleConfigurationOutcome | null;
 }>;
 
 export type CaptionCommand =
@@ -78,6 +114,57 @@ export type CaptionCommand =
   | Readonly<{ type: "removeAllCues" }>
   | Readonly<{ type: "regroupCues"; mode: RegroupMode }>
   | Readonly<{ type: "setStyle"; style: CaptionGlobalStyle }>
+  | Readonly<{
+      type: "setGlobalStyleProperty";
+      property: keyof CaptionGlobalStyle;
+      value: CaptionGlobalStyle[keyof CaptionGlobalStyle];
+      interactionId?: string;
+    }>
+  | Readonly<{
+      type: "setCueStyleProperty";
+      cueId: string;
+      property: keyof CaptionGlobalStyle;
+      value: CaptionGlobalStyle[keyof CaptionGlobalStyle];
+      interactionId?: string;
+    }>
+  | Readonly<{
+      type: "resetCueStyleProperty";
+      cueId: string;
+      property: keyof CaptionGlobalStyle;
+    }>
+  | Readonly<{ type: "resetCueStyle"; cueId: string }>
+  | Readonly<{
+      type: "setHighlight";
+      highlight: CaptionHighlightSettings;
+      interactionId?: string;
+    }>
+  | Readonly<{ type: "resetHighlight" }>
+  | Readonly<{
+      type: "setGlobalTransition";
+      transition: CaptionTransition;
+      interactionId?: string;
+    }>
+  | Readonly<{
+      type: "setCueTransition";
+      cueId: string;
+      transition: CaptionTransition;
+      interactionId?: string;
+    }>
+  | Readonly<{ type: "resetGlobalTransition" }>
+  | Readonly<{ type: "resetCueTransition"; cueId: string }>
+  | Readonly<{
+      type: "applyStyleConfiguration";
+      configuration: ProjectStyleConfiguration;
+      clearPerCueOverrides?: boolean;
+      requestId?: string;
+      source?: StyleConfigurationSource;
+    }>
+  | Readonly<{
+      type: "applyCueStyleConfiguration";
+      cueId: string;
+      configuration: ProjectStyleConfiguration;
+      requestId?: string;
+    }>
   | Readonly<{ type: "setPosition"; position: CaptionPosition }>
   | Readonly<{ type: "setSafeZone"; safeZone: boolean }>
   | Readonly<{ type: "selectCue"; cueId: string | null }>
@@ -138,6 +225,10 @@ export function createCaptionEditorState(
     videoDurationMs: null,
     notice: null,
     lastTextEdit: null,
+    lastStyleEdit: null,
+    lastHighlightEdit: null,
+    lastTransitionEdit: null,
+    styleConfigurationOutcome: null,
   };
 }
 
@@ -162,8 +253,26 @@ function notice(
                 ? "Word grouping could not create valid caption timing."
                 : code === "REGROUP_UNCHANGED"
                   ? "The captions already use this word grouping."
+                : code === "STYLE_CONFIGURATION_INVALID"
+                  ? "That template or preset contains invalid settings and was not applied."
           : "That edit was not applied because it would create invalid caption timing.";
   return { code, message };
+}
+
+function partialStyleConfigurationNotice(
+  source: StyleConfigurationSource,
+  code: RegroupErrorCode,
+): CaptionCommandNotice {
+  const subject = source === "template" ? "Template" : "Preset";
+  const reason = code === "WORD_TEXT_MISMATCH"
+    ? "the caption text is out of sync"
+    : code === "REGROUPING_IMPOSSIBLE"
+      ? "valid caption timing could not be created"
+      : "there are no captions to regroup";
+  return {
+    code,
+    message: `${subject} applied. Word grouping was not applied because ${reason}.`,
+  };
 }
 
 function reject(
@@ -201,8 +310,12 @@ function commit(
   document: ProjectDocument,
   options: Readonly<{
     textEdit?: TextEditMarker;
+    styleEdit?: StyleEditMarker;
+    highlightEdit?: HighlightEditMarker;
+    transitionEdit?: TransitionEditMarker;
     coalesce?: boolean;
     validate?: boolean;
+    notice?: CaptionCommandNotice | null;
   }> = {},
 ): CaptionEditorState {
   if (document === state.present) {
@@ -217,8 +330,11 @@ function commit(
     past: options.coalesce ? state.past : pushPast(state.past, state.present),
     present: document,
     future: [],
-    notice: null,
+    notice: options.notice ?? null,
     lastTextEdit: options.textEdit ?? null,
+    lastStyleEdit: options.styleEdit ?? null,
+    lastHighlightEdit: options.highlightEdit ?? null,
+    lastTransitionEdit: options.transitionEdit ?? null,
   };
 }
 
@@ -532,11 +648,256 @@ export function captionEditorReducer(
         { ...state.present, globalStyle: { ...command.style } },
         { validate: false },
       );
+    case "setGlobalStyleProperty": {
+      const styleEdit = command.interactionId
+        ? {
+          scope: "global" as const,
+          property: command.property,
+          interactionId: command.interactionId,
+        }
+        : undefined;
+      const coalesce = Boolean(
+        styleEdit && state.lastStyleEdit &&
+        state.lastStyleEdit.scope === styleEdit.scope &&
+        state.lastStyleEdit.property === styleEdit.property &&
+        state.lastStyleEdit.interactionId === styleEdit.interactionId,
+      );
+      return commit(state, {
+        ...state.present,
+        globalStyle: {
+          ...state.present.globalStyle,
+          [command.property]: command.value,
+        },
+      }, { validate: false, coalesce, styleEdit });
+    }
+    case "setCueStyleProperty": {
+      const cue = state.present.cues.find((item) => item.id === command.cueId);
+      if (!cue) return reject(state, "CUE_NOT_FOUND");
+      const styleEdit = command.interactionId
+        ? {
+          scope: "cue" as const,
+          cueId: cue.id,
+          property: command.property,
+          interactionId: command.interactionId,
+        }
+        : undefined;
+      const coalesce = Boolean(
+        styleEdit && state.lastStyleEdit &&
+        state.lastStyleEdit.scope === styleEdit.scope &&
+        state.lastStyleEdit.cueId === styleEdit.cueId &&
+        state.lastStyleEdit.property === styleEdit.property &&
+        state.lastStyleEdit.interactionId === styleEdit.interactionId,
+      );
+      return commit(state, {
+        ...state.present,
+        cues: state.present.cues.map((item) => item.id === cue.id
+          ? {
+            ...item,
+            styleOverride: {
+              ...item.styleOverride,
+              [command.property]: command.value,
+            },
+          }
+          : item),
+      }, { coalesce, styleEdit });
+    }
+    case "resetCueStyleProperty": {
+      const cue = state.present.cues.find((item) => item.id === command.cueId);
+      if (!cue) return reject(state, "CUE_NOT_FOUND");
+      if (!cue.styleOverride || !(command.property in cue.styleOverride)) {
+        return { ...state, notice: null };
+      }
+      const styleOverride = { ...cue.styleOverride };
+      delete styleOverride[command.property];
+      return commit(state, {
+        ...state.present,
+        cues: state.present.cues.map((item) => item.id === cue.id
+          ? {
+            ...item,
+            styleOverride: Object.keys(styleOverride).length > 0
+              ? styleOverride
+              : undefined,
+          }
+          : item),
+      });
+    }
+    case "resetCueStyle": {
+      const cue = state.present.cues.find((item) => item.id === command.cueId);
+      if (!cue) return reject(state, "CUE_NOT_FOUND");
+      if (!cue.styleOverride) return { ...state, notice: null };
+      return commit(state, {
+        ...state.present,
+        cues: state.present.cues.map((item) => item.id === cue.id
+          ? { ...item, styleOverride: undefined }
+          : item),
+      });
+    }
+    case "setHighlight": {
+      const highlightEdit = command.interactionId
+        ? { interactionId: command.interactionId }
+        : undefined;
+      const coalesce = Boolean(
+        highlightEdit && state.lastHighlightEdit &&
+        state.lastHighlightEdit.interactionId === highlightEdit.interactionId,
+      );
+      return commit(state, {
+        ...state.present,
+        highlight: {
+          ...command.highlight,
+          activeWordBox: { ...command.highlight.activeWordBox },
+        },
+      }, { coalesce, highlightEdit });
+    }
+    case "resetHighlight":
+      return commit(state, {
+        ...state.present,
+        highlight: {
+          ...DEFAULT_HIGHLIGHT_SETTINGS,
+          activeWordBox: { ...DEFAULT_HIGHLIGHT_SETTINGS.activeWordBox },
+        },
+      });
+    case "setGlobalTransition": {
+      const transitionEdit = command.interactionId
+        ? {
+          scope: "global" as const,
+          interactionId: command.interactionId,
+        }
+        : undefined;
+      const coalesce = Boolean(
+        transitionEdit && state.lastTransitionEdit &&
+        state.lastTransitionEdit.scope === "global" &&
+        state.lastTransitionEdit.interactionId === transitionEdit.interactionId,
+      );
+      return commit(state, {
+        ...state.present,
+        transition: { ...command.transition },
+      }, { coalesce, transitionEdit });
+    }
+    case "setCueTransition": {
+      const cue = state.present.cues.find((item) => item.id === command.cueId);
+      if (!cue) return reject(state, "CUE_NOT_FOUND");
+      const transitionEdit = command.interactionId
+        ? {
+          scope: "cue" as const,
+          cueId: cue.id,
+          interactionId: command.interactionId,
+        }
+        : undefined;
+      const coalesce = Boolean(
+        transitionEdit && state.lastTransitionEdit &&
+        state.lastTransitionEdit.scope === "cue" &&
+        state.lastTransitionEdit.cueId === cue.id &&
+        state.lastTransitionEdit.interactionId === transitionEdit.interactionId,
+      );
+      return commit(state, {
+        ...state.present,
+        cues: state.present.cues.map((item) => item.id === cue.id
+          ? { ...item, transitionOverride: { ...command.transition } }
+          : item),
+      }, { coalesce, transitionEdit });
+    }
+    case "resetGlobalTransition":
+      return commit(state, {
+        ...state.present,
+        transition: { ...DEFAULT_CAPTION_TRANSITION },
+      });
+    case "resetCueTransition": {
+      const cue = state.present.cues.find((item) => item.id === command.cueId);
+      if (!cue) return reject(state, "CUE_NOT_FOUND");
+      if (!cue.transitionOverride) return { ...state, notice: null };
+      return commit(state, {
+        ...state.present,
+        cues: state.present.cues.map((item) => item.id === cue.id
+          ? { ...item, transitionOverride: undefined }
+          : item),
+      });
+    }
+    case "applyStyleConfiguration": {
+      const requestId = command.requestId;
+      const withOutcome = (
+        nextState: CaptionEditorState,
+        committed: boolean,
+      ): CaptionEditorState => requestId
+        ? {
+          ...nextState,
+          styleConfigurationOutcome: {
+            requestId,
+            committed,
+            notice: nextState.notice,
+          },
+        }
+        : nextState;
+      if (!isProjectStyleConfiguration(command.configuration)) {
+        return withOutcome(reject(state, "STYLE_CONFIGURATION_INVALID"), false);
+      }
+      const configuredDocument = applyStyleConfiguration(
+        state.present,
+        command.configuration,
+        command.clearPerCueOverrides,
+      );
+      const groupedDocument = configuredDocument.cues.length > 0
+        ? regroupCues(configuredDocument, command.configuration.grouping, {
+          videoDurationMs: state.videoDurationMs ?? undefined,
+        })
+        : null;
+      if (groupedDocument && !groupedDocument.ok) {
+        const partialNotice = partialStyleConfigurationNotice(
+          command.source ?? "template",
+          groupedDocument.error,
+        );
+        return withOutcome(commit(
+          state,
+          {
+            ...configuredDocument,
+            cues: state.present.cues,
+            wordGrouping: state.present.wordGrouping,
+          },
+          { validate: false, notice: partialNotice },
+        ), true);
+      }
+      return withOutcome(commit(
+        state,
+        groupedDocument?.ok ? groupedDocument.document : configuredDocument,
+        { validate: false },
+      ), true);
+    }
+    case "applyCueStyleConfiguration": {
+      const requestId = command.requestId;
+      const withOutcome = (
+        nextState: CaptionEditorState,
+        committed: boolean,
+      ): CaptionEditorState => requestId
+        ? {
+          ...nextState,
+          styleConfigurationOutcome: {
+            requestId,
+            committed,
+            notice: nextState.notice,
+          },
+        }
+        : nextState;
+      if (!isProjectStyleConfiguration(command.configuration)) {
+        return withOutcome(reject(state, "STYLE_CONFIGURATION_INVALID"), false);
+      }
+      if (!state.present.cues.some((cue) => cue.id === command.cueId)) {
+        return withOutcome(reject(state, "CUE_NOT_FOUND"), false);
+      }
+      const committedState = commit(state, {
+        ...state.present,
+        cues: state.present.cues.map((cue) => cue.id === command.cueId
+          ? {
+            ...cue,
+            styleOverride: structuredClone(command.configuration.style),
+            transitionOverride: structuredClone(command.configuration.transition),
+          }
+          : cue),
+      });
+      return withOutcome(committedState, committedState.present !== state.present);
+    }
     case "setPosition":
       return commit(
         state,
         { ...state.present, position: { ...command.position } },
-        { validate: false },
       );
     case "setSafeZone":
       return commit(
@@ -556,6 +917,7 @@ export function captionEditorReducer(
         present: { ...state.present, selectedCueId: command.cueId },
         notice: null,
         lastTextEdit: null,
+        lastStyleEdit: null,
       };
     case "setTimelineZoom":
       if (!Number.isFinite(command.timelineZoom) || command.timelineZoom <= 0) {
@@ -566,6 +928,7 @@ export function captionEditorReducer(
         present: { ...state.present, timelineZoom: command.timelineZoom },
         notice: null,
         lastTextEdit: null,
+        lastStyleEdit: null,
       };
     case "setVideoDuration":
       return {
@@ -586,6 +949,7 @@ export function captionEditorReducer(
         future: [state.present, ...state.future].slice(0, CAPTION_HISTORY_LIMIT),
         notice: null,
         lastTextEdit: null,
+        lastStyleEdit: null,
       };
     }
     case "redo": {
@@ -598,6 +962,7 @@ export function captionEditorReducer(
         future: remaining,
         notice: null,
         lastTextEdit: null,
+        lastStyleEdit: null,
       };
     }
   }

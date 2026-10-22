@@ -1,9 +1,14 @@
 import type { RenderCaption, RenderStyle } from "@/lib/renderer/canvasRenderer";
+import {
+  DEFAULT_CAPTION_TRANSITION,
+  isCaptionTransition,
+  type CaptionTransition,
+} from "./transitions";
 
-export const PROJECT_DOCUMENT_VERSION = 1 as const;
+export const PROJECT_DOCUMENT_VERSION = 7 as const;
 export const MINIMUM_CUE_DURATION_MS = 300;
 
-export type CaptionTransition = unknown;
+export type { CaptionTransition } from "./transitions";
 
 export type TimedWord = {
   id: string;
@@ -21,21 +26,107 @@ export type CaptionCue = {
   words: TimedWord[];
   sourceSentenceId?: string;
   styleOverrideId?: string;
+  styleOverride?: Partial<CaptionGlobalStyle>;
   transitionOverride?: CaptionTransition;
 };
 
-export type CaptionGlobalStyle = Omit<RenderStyle, "yPosition">;
+export const CAPTION_FONT_FAMILIES = ["noto-sans-sinhala", "inter"] as const;
+export type CaptionFontFamily = typeof CAPTION_FONT_FAMILIES[number];
+export const CAPTION_FONT_WEIGHTS = [400, 700] as const;
+export type CaptionFontWeight = typeof CAPTION_FONT_WEIGHTS[number];
+export const SINHALA_RENDERING_MODES = ["unicode", "fm-abhaya"] as const;
+export type SinhalaRenderingMode = typeof SINHALA_RENDERING_MODES[number];
+
+export type CaptionBackgroundStyle = Readonly<{
+  mode: "none" | "box" | "pill";
+  color: string;
+  opacity: number;
+  paddingEm: number;
+  radiusEm: number;
+}>;
+
+export type CaptionGlobalStyle = Omit<RenderStyle, "yPosition" | "placement"> & Readonly<{
+  fontFamily: CaptionFontFamily;
+  sinhalaRendering: SinhalaRenderingMode;
+  fontSize: number;
+  fontWeight: CaptionFontWeight;
+  italic: boolean;
+  letterSpacingEm: number;
+  lineHeight: number;
+  alignment: "left" | "center" | "right";
+  fillColor: string;
+  outlineColor: string;
+  outlineWidthEm: number;
+  shadowColor: string;
+  shadowBlurEm: number;
+  shadowOffsetXEm: number;
+  shadowOffsetYEm: number;
+  background: CaptionBackgroundStyle;
+  maxLineWidth: number;
+}>;
 
 export type CaptionPosition = {
   x: number;
   y: number;
+  clampToFrame: boolean;
+  snapToSafeZone: boolean;
+};
+
+export type RegroupMode = "auto" | 2 | 3 | 4 | 5;
+
+export type ActiveWordBoxStyle = Readonly<{
+  enabled: boolean;
+  fillColor: string;
+  textColor: string;
+  opacity: number;
+  paddingEm: number;
+  radiusEm: number;
+}>;
+
+export type CaptionHighlightSettings = Readonly<{
+  enabled: boolean;
+  activeWordTextColor: string;
+  activeWordBox: ActiveWordBoxStyle;
+}>;
+
+export const CAPTION_HIGHLIGHT_COLORS = {
+  copper: ["#", "BA8152"].join(""),
+  white: ["#", "FFFFFF"].join(""),
+  green: ["#", "2F7A4A"].join(""),
+  orange: ["#", "E3B15C"].join(""),
+  cyan: ["#", "2C6A94"].join(""),
+  gold: ["#", "DCAF86"].join(""),
+  black: ["#", "000000"].join(""),
+} as const;
+
+export const DEFAULT_HIGHLIGHT_SETTINGS: CaptionHighlightSettings = {
+  enabled: true,
+  activeWordTextColor: CAPTION_HIGHLIGHT_COLORS.copper,
+  activeWordBox: {
+    enabled: false,
+    fillColor: CAPTION_HIGHLIGHT_COLORS.copper,
+    textColor: CAPTION_HIGHLIGHT_COLORS.black,
+    opacity: 0.85,
+    paddingEm: 0.25,
+    radiusEm: 0.2,
+  },
+};
+
+export const DEFAULT_CAPTION_POSITION: CaptionPosition = {
+  x: 0.5,
+  y: 0.72,
+  clampToFrame: true,
+  snapToSafeZone: false,
 };
 
 export type ProjectDocument = {
-  version: 1;
+  version: 7;
   cues: CaptionCue[];
   globalStyle: CaptionGlobalStyle;
   position: CaptionPosition;
+  highlight: CaptionHighlightSettings;
+  transition: CaptionTransition;
+  wordGrouping: RegroupMode | null;
   safeZone: boolean;
   selectedCueId: string | null;
   timelineZoom: number;
@@ -50,7 +141,127 @@ export const DEFAULT_GLOBAL_STYLE: CaptionGlobalStyle = {
   bold: true,
   bar: 0.22,
   pill: false,
+  fontFamily: "inter",
+  sinhalaRendering: "unicode",
+  fontSize: 0.055,
+  fontWeight: 700,
+  italic: false,
+  letterSpacingEm: 0,
+  lineHeight: 1.35,
+  alignment: "center",
+  fillColor: "#ffffff",
+  outlineColor: "#000000",
+  outlineWidthEm: 0.18,
+  shadowColor: "rgba(0,0,0,0.55)",
+  shadowBlurEm: 0.15,
+  shadowOffsetXEm: 0,
+  shadowOffsetYEm: 0,
+  background: {
+    mode: "none",
+    color: "#000000",
+    opacity: 0.65,
+    paddingEm: 0.45,
+    radiusEm: 0.25,
+  },
+  maxLineWidth: 0.9,
 };
+
+export type LegacyProjectDocumentV6 = Omit<ProjectDocument, "version" | "globalStyle"> & {
+  version: 6;
+  globalStyle: Omit<CaptionGlobalStyle, "sinhalaRendering">;
+};
+
+export type LegacyProjectDocumentV5 = Omit<LegacyProjectDocumentV6, "version" | "wordGrouping"> & {
+  version: 5;
+};
+
+export type LegacyProjectDocumentV4 = Omit<LegacyProjectDocumentV5, "version" | "transition"> & {
+  version: 4;
+};
+
+export type LegacyProjectDocumentV3 = Omit<LegacyProjectDocumentV4, "version" | "highlight"> & {
+  version: 3;
+};
+
+export type LegacyProjectDocumentV2 = Omit<LegacyProjectDocumentV3, "version" | "position"> & {
+  version: 2;
+  position: Pick<CaptionPosition, "x" | "y">;
+};
+
+export type LegacyProjectDocumentV1 = Omit<LegacyProjectDocumentV2, "version" | "globalStyle"> & {
+  version: 1;
+  globalStyle: Omit<RenderStyle, "yPosition">;
+};
+
+export function migrateProjectDocument(
+  input: ProjectDocument | LegacyProjectDocumentV3 | LegacyProjectDocumentV2 |
+    LegacyProjectDocumentV1 | LegacyProjectDocumentV4 | LegacyProjectDocumentV5 |
+    LegacyProjectDocumentV6,
+): ProjectDocument {
+  if (input.version === PROJECT_DOCUMENT_VERSION) return input;
+  const globalStyle = input.version === 1
+    ? migrateLegacyStyle(input.globalStyle)
+    : { sinhalaRendering: "unicode" as const, ...input.globalStyle };
+  const highlight = "highlight" in input
+    ? input.highlight
+    : DEFAULT_HIGHLIGHT_SETTINGS;
+  const transition = "transition" in input
+    ? input.transition
+    : DEFAULT_CAPTION_TRANSITION;
+  return {
+    ...input,
+    version: PROJECT_DOCUMENT_VERSION,
+    globalStyle,
+    position: { ...DEFAULT_CAPTION_POSITION, ...input.position },
+    highlight: {
+      ...highlight,
+      activeWordBox: {
+        ...highlight.activeWordBox,
+      },
+    },
+    transition: { ...transition },
+    wordGrouping: null,
+  };
+}
+
+function migrateLegacyStyle(
+  legacy: LegacyProjectDocumentV1["globalStyle"],
+): CaptionGlobalStyle {
+  return {
+    ...DEFAULT_GLOBAL_STYLE,
+    ...legacy,
+    fontSize: legacy.fs,
+    fontWeight: legacy.bold ? 700 : 400,
+    fillColor: legacy.fc,
+    outlineColor: legacy.sc,
+    outlineWidthEm: legacy.sw,
+    background: {
+      ...DEFAULT_GLOBAL_STYLE.background,
+      mode: legacy.pill ? "pill" : "none",
+    },
+  };
+}
+
+export function resolveCaptionStyle(
+  document: ProjectDocument,
+  cue: CaptionCue,
+): CaptionGlobalStyle {
+  return {
+    ...document.globalStyle,
+    ...cue.styleOverride,
+    background: {
+      ...document.globalStyle.background,
+      ...cue.styleOverride?.background,
+    },
+  };
+}
+
+export function resolveCaptionTransition(
+  document: ProjectDocument,
+  cue: CaptionCue | undefined,
+): CaptionTransition {
+  return cue?.transitionOverride ?? document.transition;
+}
 
 export function createProjectDocument(
   overrides: Partial<ProjectDocument> = {},
@@ -59,7 +270,13 @@ export function createProjectDocument(
     version: PROJECT_DOCUMENT_VERSION,
     cues: [],
     globalStyle: { ...DEFAULT_GLOBAL_STYLE },
-    position: { x: 0.5, y: 0.72 },
+    position: { ...DEFAULT_CAPTION_POSITION },
+    highlight: {
+      ...DEFAULT_HIGHLIGHT_SETTINGS,
+      activeWordBox: { ...DEFAULT_HIGHLIGHT_SETTINGS.activeWordBox },
+    },
+    transition: { ...DEFAULT_CAPTION_TRANSITION },
+    wordGrouping: null,
     safeZone: false,
     selectedCueId: null,
     timelineZoom: 1,
@@ -148,14 +365,31 @@ export function fromTranscriptionResult(
 
 export function toRenderCaptions(
   documentOrCues: Pick<ProjectDocument, "cues"> | readonly CaptionCue[],
+  options: Readonly<{ forceUnicodeRendering?: boolean }> = {},
 ): RenderCaption[] {
   const cues = "cues" in documentOrCues
     ? documentOrCues.cues
     : documentOrCues;
+  const document = "cues" in documentOrCues ? documentOrCues as ProjectDocument : null;
   return cues.map((cue) => ({
     s: cue.startMs / 1_000,
     e: cue.endMs / 1_000,
     t: cue.text,
+    ...(document ? {
+      style: {
+        ...resolveCaptionStyle(document, cue),
+        ...(options.forceUnicodeRendering ? { sinhalaRendering: "unicode" as const } : {}),
+        yPosition: document.position.y,
+        placement: document.position,
+      },
+      words: cue.words.map((word) => ({
+        text: word.text,
+        start: word.startMs / 1_000,
+        end: word.endMs / 1_000,
+      })),
+      highlight: document.highlight,
+      transition: resolveCaptionTransition(document, cue),
+    } : {}),
   }));
 }
 
@@ -174,11 +408,15 @@ export type DocumentValidationErrorCode =
   | "WORD_OUTSIDE_CUE"
   | "CUE_OVERLAP"
   | "DUPLICATE_CUE_ID"
-  | "DUPLICATE_WORD_ID";
+  | "DUPLICATE_WORD_ID"
+  | "POSITION_OUT_OF_RANGE"
+  | "HIGHLIGHT_SETTING_INVALID"
+  | "TRANSITION_SETTING_INVALID"
+  | "SINHALA_RENDERING_INVALID";
 
 export type DocumentValidationError = Readonly<{
   code: DocumentValidationErrorCode;
-  cueId: string;
+  cueId?: string;
   wordId?: string;
 }>;
 
@@ -194,7 +432,45 @@ export function validateDocument(
   const cueIds = new Set<string>();
   const wordIds = new Set<string>();
 
+  if (
+    !Number.isFinite(document.position.x) ||
+    !Number.isFinite(document.position.y) ||
+    document.position.x < 0 ||
+    document.position.x > 1 ||
+    document.position.y < 0 ||
+    document.position.y > 1
+  ) {
+    errors.push({ code: "POSITION_OUT_OF_RANGE" });
+  }
+  const highlight = document.highlight;
+  if (
+    !Number.isFinite(highlight.activeWordBox.opacity) ||
+    highlight.activeWordBox.opacity < 0 ||
+    highlight.activeWordBox.opacity > 1 ||
+    !Number.isFinite(highlight.activeWordBox.paddingEm) ||
+    highlight.activeWordBox.paddingEm < 0 ||
+    !Number.isFinite(highlight.activeWordBox.radiusEm) ||
+    highlight.activeWordBox.radiusEm < 0
+  ) {
+    errors.push({ code: "HIGHLIGHT_SETTING_INVALID" });
+  }
+  if (!isCaptionTransition(document.transition)) {
+    errors.push({ code: "TRANSITION_SETTING_INVALID" });
+  }
+  if (!SINHALA_RENDERING_MODES.includes(document.globalStyle.sinhalaRendering)) {
+    errors.push({ code: "SINHALA_RENDERING_INVALID" });
+  }
+
   for (const cue of document.cues) {
+    if (cue.transitionOverride && !isCaptionTransition(cue.transitionOverride)) {
+      errors.push({ code: "TRANSITION_SETTING_INVALID", cueId: cue.id });
+    }
+    if (
+      cue.styleOverride?.sinhalaRendering !== undefined &&
+      !SINHALA_RENDERING_MODES.includes(cue.styleOverride.sinhalaRendering)
+    ) {
+      errors.push({ code: "SINHALA_RENDERING_INVALID", cueId: cue.id });
+    }
     if (cueIds.has(cue.id)) {
       errors.push({ code: "DUPLICATE_CUE_ID", cueId: cue.id });
     }

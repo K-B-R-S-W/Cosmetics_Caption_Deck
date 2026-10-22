@@ -1,0 +1,323 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  captionEditorReducer,
+  createCaptionEditorState,
+} from "./commands";
+import {
+  DEFAULT_GLOBAL_STYLE,
+  createProjectDocument,
+  fromTranscriptionResult,
+} from "./document";
+import {
+  applyStyleConfiguration,
+  configurationFromPreset,
+  createProjectStylePreset,
+  parseProjectStylePreset,
+} from "./presets";
+import {
+  BUILTIN_CAPTION_TEMPLATES,
+  configurationFromTemplate,
+  getBuiltinCaptionTemplate,
+} from "./templates";
+
+function editedDocumentFixture(kind: "edited" | "merged" | "split" | "imported" | "boundary") {
+  let idSequence = 0;
+  const baseCues = fromTranscriptionResult(
+    [{ s: 0, e: 0.3, t: "one two" }, { s: 0.3, e: 1, t: "three four" }],
+    () => `${kind}-${idSequence += 1}`,
+  );
+  const cues = kind === "merged"
+    ? [{
+      ...baseCues[0],
+      endMs: 1_000,
+      text: "one two three four edited",
+      words: [...baseCues[0].words, ...baseCues[1].words],
+      styleOverride: { fillColor: "#123456" },
+    }]
+    : kind === "split"
+      ? [
+        { ...baseCues[0], text: "one edited" },
+        { ...baseCues[1], text: "three four" },
+      ]
+      : kind === "imported"
+        ? baseCues.map((cue, index) => ({
+          ...cue,
+          id: `srt-${index}`,
+          text: index === 0 ? "Imported text changed" : cue.text,
+          words: cue.words.map((word) => ({ ...word, id: `srt-word-${index}-${word.id}` })),
+        }))
+        : kind === "boundary"
+          ? [{
+            ...baseCues[0],
+            startMs: 700,
+            endMs: 1_000,
+            text: "boundary edited",
+            styleOverride: { fillColor: "#123456" },
+          }]
+          : [{ ...baseCues[0], text: "manually edited text" }, baseCues[1]];
+  return createProjectDocument({ cues, selectedCueId: cues[0].id });
+}
+
+function validPreset() {
+  const result = createProjectStylePreset("Studio clean", createProjectDocument());
+  if (!result.ok) throw new Error(result.error.message);
+  return result.preset;
+}
+
+describe("ProjectStylePreset", () => {
+  it("round-trips a strict versioned preset", () => {
+    const preset = validPreset();
+    expect(parseProjectStylePreset(preset)).toEqual({
+      ok: true,
+      preset,
+      notices: [],
+    });
+  });
+
+  it("migrates the supported version-zero position shape", () => {
+    const preset = validPreset();
+    const { sinhalaRendering: _sinhalaRendering, ...legacyStyle } = preset.style;
+    const legacy = {
+      ...preset,
+      version: 0,
+      style: legacyStyle,
+      position: { x: 0.25, y: 0.8 },
+    };
+    const parsed = parseProjectStylePreset(legacy);
+    expect(parsed).toMatchObject({
+      ok: true,
+      preset: {
+        version: 2,
+        position: {
+          x: 0.25,
+          y: 0.8,
+          clampToFrame: true,
+          snapToSafeZone: false,
+        },
+      },
+    });
+  });
+
+  it("migrates version-one presets to Unicode Sinhala rendering", () => {
+    const preset = validPreset();
+    const { sinhalaRendering: _sinhalaRendering, ...legacyStyle } = preset.style;
+    const parsed = parseProjectStylePreset({ ...preset, version: 1, style: legacyStyle });
+
+    expect(parsed).toMatchObject({
+      ok: true,
+      preset: { version: 2, style: { sinhalaRendering: "unicode" } },
+    });
+  });
+
+  it.each([
+    [{ ...validPreset(), version: 3 }, "PRESET_VERSION_UNSUPPORTED"],
+    [{ ...validPreset(), version: -1 }, "PRESET_VERSION_UNSUPPORTED"],
+    [{ ...validPreset(), name: "   " }, "PRESET_NAME_INVALID"],
+    [{ ...validPreset(), name: "x".repeat(61) }, "PRESET_NAME_INVALID"],
+    [{ ...validPreset(), extra: true }, "PRESET_DOCUMENT_INVALID"],
+  ])("rejects an invalid or unknown document", (input, code) => {
+    const parsed = parseProjectStylePreset(input);
+    expect(parsed.ok).toBe(false);
+    if (!parsed.ok) expect(parsed.error.code).toBe(code);
+  });
+
+  it("applies documented font and unavailable-setting fallbacks with visible notices", () => {
+    const preset = validPreset();
+    const parsed = parseProjectStylePreset({
+      ...preset,
+      style: {
+        ...preset.style,
+        fontFamily: "missing-remote-font",
+        fontWeight: 900,
+        italic: true,
+        alignment: "justify",
+        background: { ...preset.style.background, mode: "gradient" },
+      },
+      grouping: 8,
+      transition: { ...preset.transition, effect: "spin" },
+    });
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.preset.style).toMatchObject({
+      fontFamily: "inter",
+      fontWeight: 400,
+      italic: false,
+      alignment: "center",
+      background: { mode: "none" },
+    });
+    expect(parsed.preset.grouping).toBe("auto");
+    expect(parsed.preset.transition.effect).toBe("none");
+    expect(parsed.notices.map((notice) => notice.message).join(" ")).toContain(
+      "Noto Sans Sinhala",
+    );
+    expect(parsed.notices.length).toBeGreaterThan(1);
+  });
+
+  it("keeps per-cue overrides unless explicit clearing is requested", () => {
+    const cues = fromTranscriptionResult([{ s: 0, e: 1, t: "Hello world" }], () => "stable");
+    const cue = {
+      ...cues[0],
+      styleOverride: { fillColor: "#123456" },
+      transitionOverride: { effect: "fade" as const, entranceDurationMs: 300, speed: 1 },
+    };
+    const document = createProjectDocument({ cues: [cue] });
+    const configuration = getBuiltinCaptionTemplate("gold-block");
+
+    expect(applyStyleConfiguration(document, configuration).cues[0]).toMatchObject({
+      styleOverride: cue.styleOverride,
+      transitionOverride: cue.transitionOverride,
+    });
+    expect(applyStyleConfiguration(document, configuration, true).cues[0])
+      .not.toHaveProperty("styleOverride");
+  });
+
+  it("applies a template or preset as one exact undo step", () => {
+    const cues = fromTranscriptionResult(
+      [{ s: 0, e: 2, t: "one two three four" }],
+      () => "stable-template-cue",
+    );
+    const original = createProjectDocument({
+      cues,
+      globalStyle: { ...DEFAULT_GLOBAL_STYLE, fillColor: "#123456" },
+    });
+    const configuration = { ...configurationFromPreset(validPreset()), grouping: 2 as const };
+    const applied = captionEditorReducer(createCaptionEditorState(original), {
+      type: "applyStyleConfiguration",
+      configuration,
+    });
+    expect(applied.past).toHaveLength(1);
+    expect(applied.present.globalStyle).toEqual(configuration.style);
+    expect(applied.present.wordGrouping).toBe(configuration.grouping);
+    expect(applied.present.cues.map((cue) => cue.text)).toEqual(["one two", "three four"]);
+
+    const undone = captionEditorReducer(applied, { type: "undo" });
+    expect(undone.present).toEqual(original);
+  });
+
+  it.each(["edited", "merged", "split", "imported", "boundary"] as const)(
+    "partially applies configuration to a realistic %s document when regrouping is unsafe",
+    (kind) => {
+      const original = editedDocumentFixture(kind);
+      const configuration = configurationFromTemplate(getBuiltinCaptionTemplate("gold-block"));
+      const applied = captionEditorReducer(createCaptionEditorState(original), {
+        type: "applyStyleConfiguration",
+        configuration,
+        clearPerCueOverrides: true,
+        requestId: `apply-${kind}`,
+        source: kind === "imported" ? "preset" : "template",
+      });
+
+      expect(applied.past).toHaveLength(1);
+      expect(applied.present.cues).toEqual(original.cues);
+      expect(applied.present.globalStyle).toEqual(configuration.style);
+      expect(applied.present.highlight).toEqual(configuration.highlight);
+      expect(applied.present.position).toEqual(configuration.position);
+      expect(applied.present.transition).toEqual(configuration.transition);
+      expect(applied.present.wordGrouping).toBe(original.wordGrouping);
+      expect(applied.notice?.message).toBe(
+        `${kind === "imported" ? "Preset" : "Template"} applied. Word grouping was not applied because the caption text is out of sync.`,
+      );
+      expect(applied.styleConfigurationOutcome).toEqual({
+        requestId: `apply-${kind}`,
+        committed: true,
+        notice: applied.notice,
+      });
+
+      const undone = captionEditorReducer(applied, { type: "undo" });
+      expect(undone.present).toEqual(original);
+    },
+  );
+
+  it("rejects only an invalid configuration and records the real outcome", () => {
+    const original = editedDocumentFixture("edited");
+    const state = createCaptionEditorState(original);
+    const rejected = captionEditorReducer(state, {
+      type: "applyStyleConfiguration",
+      configuration: { ...getBuiltinCaptionTemplate("default"), grouping: 8 } as never,
+      requestId: "invalid-template",
+      source: "template",
+    });
+    expect(rejected.present).toBe(original);
+    expect(rejected.past).toEqual([]);
+    expect(rejected.styleConfigurationOutcome).toEqual({
+      requestId: "invalid-template",
+      committed: false,
+      notice: {
+        code: "STYLE_CONFIGURATION_INVALID",
+        message: "That template or preset contains invalid settings and was not applied.",
+      },
+    });
+  });
+
+  it("applies only template style and transition to one selected cue as one undo step", () => {
+    let idSequence = 0;
+    const cues = fromTranscriptionResult(
+      [{ s: 0, e: 1, t: "one two" }, { s: 1, e: 2, t: "three four" }],
+      () => `selected-template-${idSequence += 1}`,
+    );
+    const original = createProjectDocument({
+      cues: [
+        { ...cues[0], styleOverride: { fillColor: "#123456" } },
+        { ...cues[1], transitionOverride: { effect: "fade", entranceDurationMs: 300, speed: 1 } },
+      ],
+      selectedCueId: cues[0].id,
+    });
+    const configuration = configurationFromTemplate(getBuiltinCaptionTemplate("gold-block"));
+    const applied = captionEditorReducer(createCaptionEditorState(original), {
+      type: "applyCueStyleConfiguration",
+      cueId: cues[0].id,
+      configuration,
+      requestId: "selected-template",
+    });
+
+    expect(applied.past).toEqual([original]);
+    expect(applied.present.globalStyle).toEqual(original.globalStyle);
+    expect(applied.present.highlight).toEqual(original.highlight);
+    expect(applied.present.position).toEqual(original.position);
+    expect(applied.present.wordGrouping).toEqual(original.wordGrouping);
+    expect(applied.present.transition).toEqual(original.transition);
+    expect(applied.present.cues[0]).toMatchObject({
+      styleOverride: configuration.style,
+      transitionOverride: configuration.transition,
+    });
+    expect(applied.present.cues[1]).toEqual(original.cues[1]);
+    expect(captionEditorReducer(applied, { type: "undo" }).present).toEqual(original);
+  });
+});
+
+describe("built-in CaptionDeck templates", () => {
+  it("contains only the six immutable, proposed-color Unicode templates", () => {
+    expect(BUILTIN_CAPTION_TEMPLATES.map((template) => template.id)).toEqual([
+      "default",
+      "clean-white",
+      "green-spoken",
+      "orange-red",
+      "cyan-boxed",
+      "gold-block",
+    ]);
+    for (const template of BUILTIN_CAPTION_TEMPLATES) {
+      expect(template.colorApproval).toBe("proposed");
+      expect(["inter", "noto-sans-sinhala"]).toContain(template.style.fontFamily);
+      expect(Object.isFrozen(template)).toBe(true);
+      expect(Object.isFrozen(template.style.background)).toBe(true);
+      expect(parseProjectStylePreset({
+        version: 2,
+        name: template.name,
+        style: template.style,
+        highlight: template.highlight,
+        position: template.position,
+        grouping: template.grouping,
+        transition: template.transition,
+      }).ok).toBe(true);
+    }
+  });
+
+  it("cannot be modified by applying a cloned configuration", () => {
+    const template = getBuiltinCaptionTemplate("cyan-boxed");
+    const before = structuredClone(template);
+    const result = applyStyleConfiguration(createProjectDocument(), template);
+    (result.globalStyle.background as { opacity: number }).opacity = 0.1;
+    expect(template).toEqual(before);
+  });
+});

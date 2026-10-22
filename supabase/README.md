@@ -463,3 +463,48 @@ reservation/upload/finalize flow, and prints its full report before asserting.
 Copy only the requested timings, model, regions, deployed SHA, and cleanup and
 capacity summaries into the evidence template. A plain `npm test` runs neither
 the live lifecycle suite nor this deployed executor gate.
+
+---
+
+## 11. Phase 3 caption presets
+
+Migration `20261021044251_phase3_caption_presets_hardening.sql` alters the
+existing `public.caption_presets` table; it does not recreate it or replace its
+owner RLS policies. It adds these database-enforced limits:
+
+- names contain 1 to 60 characters after trimming;
+- `preset_document` is a JSON object with a numeric `version`;
+- the encoded preset document is smaller than 16 KiB;
+- an owner can store at most 50 presets.
+
+The cap is enforced by a `SECURITY DEFINER` trigger owned by `postgres`, with a
+fixed empty `search_path` and a transaction advisory lock per owner. Browser
+roles cannot call the trigger function directly. The application performs the
+stricter versioned document validation before every write; unknown and newer
+versions are rejected. Built-in templates are immutable application data and
+are never stored in this table.
+
+Use this exact owner sequence. The verification file is read-only. Review the
+migration list and dry-run output before applying anything:
+
+```powershell
+npx supabase migration list --linked
+npx supabase db push --linked --dry-run --skip-vault
+npx supabase db push --linked --skip-vault
+npx supabase db query --linked --file supabase/verification/phase3_presets_readonly.sql
+```
+
+Then run the isolated live preset suite against the intended development
+project. It creates and removes its own users and rows; the exact value `1` is
+required and a plain `npm test` skips it:
+
+```powershell
+$env:RUN_LIVE_DB_TESTS='1'
+npx vitest run tests/caption-presets-live.test.ts --reporter=verbose
+Remove-Item Env:RUN_LIVE_DB_TESTS
+```
+
+Record migration parity, every verification row, the live-suite result and
+cleanup confirmation before treating saved presets as deployed. No service
+role credential is used by the browser; preset routes verify the user and keep
+administrative access server-only.

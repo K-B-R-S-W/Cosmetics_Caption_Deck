@@ -9,10 +9,12 @@ import {
   type CaptionEditorState,
 } from "./commands";
 import {
+  DEFAULT_HIGHLIGHT_SETTINGS,
   createProjectDocument,
   recalculateApproximateWords,
   type CaptionCue,
 } from "./document";
+import { DEFAULT_CAPTION_TRANSITION } from "./transitions";
 
 function cue(
   id: string,
@@ -218,13 +220,25 @@ describe("caption command history", () => {
         type: "setStyle",
         style: { ...initial.present.globalStyle, bold: false },
       },
-      { type: "setPosition", position: { x: 0.4, y: 0.6 } },
+      {
+        type: "setPosition",
+        position: {
+          ...initial.present.position,
+          x: 0.4,
+          y: 0.6,
+        },
+      },
       { type: "setSafeZone", safeZone: true },
     );
 
     expect(changed.past).toHaveLength(3);
     expect(changed.present.globalStyle.bold).toBe(false);
-    expect(changed.present.position).toEqual({ x: 0.4, y: 0.6 });
+    expect(changed.present.position).toEqual({
+      x: 0.4,
+      y: 0.6,
+      clampToFrame: true,
+      snapToSafeZone: false,
+    });
     expect(changed.present.safeZone).toBe(true);
   });
 
@@ -233,11 +247,170 @@ describe("caption command history", () => {
     for (let index = 1; index <= CAPTION_HISTORY_LIMIT + 5; index += 1) {
       current = captionEditorReducer(current, {
         type: "setPosition",
-        position: { x: 0.5, y: index / 1_000 },
+        position: {
+          ...current.present.position,
+          x: 0.5,
+          y: index / 1_000,
+        },
       });
     }
 
     expect(current.past).toHaveLength(CAPTION_HISTORY_LIMIT);
+  });
+
+  it("rejects an out-of-range position without changing the document", () => {
+    const initial = state();
+    const result = captionEditorReducer(initial, {
+      type: "setPosition",
+      position: { ...initial.present.position, x: -0.01 },
+    });
+
+    expect(result.present).toBe(initial.present);
+    expect(result.notice?.code).toBe("POSITION_OUT_OF_RANGE");
+    expect(result.past).toEqual([]);
+  });
+
+  it("restores the exact placement policy and coordinates with undo", () => {
+    const initial = state();
+    const moved = captionEditorReducer(initial, {
+      type: "setPosition",
+      position: {
+        x: 0.2,
+        y: 0.3,
+        clampToFrame: false,
+        snapToSafeZone: true,
+      },
+    });
+
+    expect(captionEditorReducer(moved, { type: "undo" }).present.position)
+      .toEqual(initial.present.position);
+    expect(moved.past).toHaveLength(1);
+  });
+
+  it("updates and resets highlight settings as undoable commands", () => {
+    const initial = state();
+    const changed = captionEditorReducer(initial, {
+      type: "setHighlight",
+      highlight: {
+        ...initial.present.highlight,
+        activeWordTextColor: "#123456",
+      },
+    });
+    const reset = captionEditorReducer(changed, { type: "resetHighlight" });
+
+    expect(changed.present.highlight.activeWordTextColor).toBe("#123456");
+    expect(reset.present.highlight).toEqual(DEFAULT_HIGHLIGHT_SETTINGS);
+    expect(reset.past).toHaveLength(2);
+    expect(captionEditorReducer(changed, { type: "undo" }).present.highlight)
+      .toEqual(initial.present.highlight);
+  });
+
+  it("coalesces a highlight slider drag into one undo step", () => {
+    const initial = state();
+    const first = captionEditorReducer(initial, {
+      type: "setHighlight",
+      interactionId: "box-opacity-drag",
+      highlight: {
+        ...initial.present.highlight,
+        activeWordBox: {
+          ...initial.present.highlight.activeWordBox,
+          opacity: 0.7,
+        },
+      },
+    });
+    const second = captionEditorReducer(first, {
+      type: "setHighlight",
+      interactionId: "box-opacity-drag",
+      highlight: {
+        ...first.present.highlight,
+        activeWordBox: {
+          ...first.present.highlight.activeWordBox,
+          opacity: 0.6,
+        },
+      },
+    });
+
+    expect(second.past).toHaveLength(1);
+    expect(captionEditorReducer(second, { type: "undo" }).present.highlight)
+      .toEqual(initial.present.highlight);
+  });
+
+  it("rejects invalid highlight controls without changing the document", () => {
+    const initial = state();
+    const result = captionEditorReducer(initial, {
+      type: "setHighlight",
+      highlight: {
+        ...initial.present.highlight,
+        activeWordBox: {
+          ...initial.present.highlight.activeWordBox,
+          paddingEm: -0.1,
+        },
+      },
+    });
+    expect(result.present).toBe(initial.present);
+    expect(result.notice?.code).toBe("HIGHLIGHT_SETTING_INVALID");
+  });
+
+  it("sets and resets global and selected-cue transitions with undo", () => {
+    const cue = state().present.cues[0];
+    const initial = createCaptionEditorState(createProjectDocument({
+      cues: [cue],
+      selectedCueId: cue.id,
+    }));
+    const transition = {
+      effect: "soft-rise" as const,
+      entranceDurationMs: 700,
+      speed: 1.25,
+    };
+    const global = captionEditorReducer(initial, {
+      type: "setGlobalTransition",
+      transition,
+    });
+    const selected = captionEditorReducer(global, {
+      type: "setCueTransition",
+      cueId: cue.id,
+      transition: { ...transition, effect: "pop" },
+    });
+    const resetCue = captionEditorReducer(selected, {
+      type: "resetCueTransition",
+      cueId: cue.id,
+    });
+    const resetGlobal = captionEditorReducer(resetCue, {
+      type: "resetGlobalTransition",
+    });
+    expect(global.present.transition).toEqual(transition);
+    expect(selected.present.cues[0].transitionOverride?.effect).toBe("pop");
+    expect(resetCue.present.cues[0].transitionOverride).toBeUndefined();
+    expect(resetGlobal.present.transition).toEqual(DEFAULT_CAPTION_TRANSITION);
+    expect(captionEditorReducer(global, { type: "undo" }).present.transition)
+      .toEqual(initial.present.transition);
+  });
+
+  it("coalesces one transition slider interaction into one undo step", () => {
+    const initial = state();
+    const first = captionEditorReducer(initial, {
+      type: "setGlobalTransition",
+      transition: { effect: "fade", entranceDurationMs: 500, speed: 1 },
+      interactionId: "speed-drag",
+    });
+    const second = captionEditorReducer(first, {
+      type: "setGlobalTransition",
+      transition: { effect: "fade", entranceDurationMs: 500, speed: 1.5 },
+      interactionId: "speed-drag",
+    });
+    expect(second.past).toHaveLength(1);
+    expect(captionEditorReducer(second, { type: "undo" }).present.transition)
+      .toEqual(initial.present.transition);
+  });
+
+  it("rejects an invalid transition without changing the document", () => {
+    const initial = state();
+    const result = captionEditorReducer(initial, {
+      type: "setGlobalTransition",
+      transition: { effect: "fade", entranceDurationMs: 600, speed: 3 },
+    });
+    expect(result.present).toBe(initial.present);
+    expect(result.notice?.code).toBe("TRANSITION_SETTING_INVALID");
   });
 
   it.each([
@@ -510,5 +683,84 @@ describe("caption command history", () => {
     const brokenResult = captionEditorReducer(brokenState, { type: "regroupCues", mode: 2 });
     expect(brokenResult.present).toBe(brokenState.present);
     expect(brokenResult.notice?.code).toBe("WORD_TEXT_MISMATCH");
+  });
+
+  it("applies global and selected-cue style properties as undoable commands", () => {
+    const initial = state();
+    const global = captionEditorReducer(initial, {
+      type: "setGlobalStyleProperty",
+      property: "fontWeight",
+      value: 400,
+    });
+    const selected = captionEditorReducer(global, {
+      type: "setCueStyleProperty",
+      cueId: "cue-1",
+      property: "fillColor",
+      value: "#abcdef",
+    });
+    expect(global.present.globalStyle.fontWeight).toBe(400);
+    expect(selected.present.cues[0].styleOverride?.fillColor).toBe("#abcdef");
+    expect(selected.past).toHaveLength(2);
+    expect(captionEditorReducer(selected, { type: "undo" }).present).toEqual(global.present);
+  });
+
+  it("changes global and per-cue Sinhala rendering as undoable style edits", () => {
+    const initial = state();
+    const global = captionEditorReducer(initial, {
+      type: "setGlobalStyleProperty",
+      property: "sinhalaRendering",
+      value: "fm-abhaya",
+    });
+    const selected = captionEditorReducer(global, {
+      type: "setCueStyleProperty",
+      cueId: "cue-1",
+      property: "sinhalaRendering",
+      value: "unicode",
+    });
+
+    expect(selected.present.globalStyle.sinhalaRendering).toBe("fm-abhaya");
+    expect(selected.present.cues[0].styleOverride?.sinhalaRendering).toBe("unicode");
+    expect(captionEditorReducer(selected, { type: "undo" }).present).toEqual(global.present);
+    expect(captionEditorReducer(global, { type: "undo" }).present.globalStyle.sinhalaRendering)
+      .toBe("unicode");
+  });
+
+  it("resets one override or the whole cue to global style", () => {
+    const styled = reduce(
+      state(),
+      { type: "setCueStyleProperty", cueId: "cue-1", property: "fillColor", value: "#abcdef" },
+      { type: "setCueStyleProperty", cueId: "cue-1", property: "fontWeight", value: 400 },
+    );
+    const oneReset = captionEditorReducer(styled, {
+      type: "resetCueStyleProperty",
+      cueId: "cue-1",
+      property: "fillColor",
+    });
+    expect(oneReset.present.cues[0].styleOverride).toEqual({ fontWeight: 400 });
+    const allReset = captionEditorReducer(oneReset, { type: "resetCueStyle", cueId: "cue-1" });
+    expect(allReset.present.cues[0].styleOverride).toBeUndefined();
+    expect(captionEditorReducer(allReset, { type: "undo" }).present).toEqual(oneReset.present);
+  });
+
+  it("coalesces one slider interaction into one undo step", () => {
+    const changed = reduce(
+      state(),
+      {
+        type: "setGlobalStyleProperty",
+        property: "fontSize",
+        value: 0.06,
+        interactionId: "drag-1",
+      },
+      {
+        type: "setGlobalStyleProperty",
+        property: "fontSize",
+        value: 0.07,
+        interactionId: "drag-1",
+      },
+    );
+    expect(changed.past).toHaveLength(1);
+    expect(changed.present.globalStyle.fontSize).toBe(0.07);
+    expect(captionEditorReducer(changed, { type: "undo" }).present.globalStyle.fontSize)
+      .toBe(state().present.globalStyle.fontSize);
   });
 });

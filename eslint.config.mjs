@@ -9,6 +9,7 @@ const config = [
       "Test/**",
       "scratch/**",
       "coverage/**",
+      "scripts/font-inventory/*.d.mts",
     ],
   },
 ];

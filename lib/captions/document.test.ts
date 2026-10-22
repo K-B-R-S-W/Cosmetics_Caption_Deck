@@ -1,15 +1,21 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  DEFAULT_GLOBAL_STYLE,
+  DEFAULT_CAPTION_POSITION,
+  DEFAULT_HIGHLIGHT_SETTINGS,
   createProjectDocument,
   fromTranscriptionResult,
   hasApproximateTiming,
+  migrateProjectDocument,
   recalculateApproximateWords,
+  resolveCaptionStyle,
   toRenderCaptions,
   validateDocument,
   type CaptionCue,
   type DocumentValidationErrorCode,
 } from "./document";
+import { DEFAULT_CAPTION_TRANSITION } from "./transitions";
 
 function sequentialIds(): () => string {
   let sequence = 0;
@@ -88,7 +94,31 @@ describe("caption project document", () => {
     const cues = fromTranscriptionResult(source, sequentialIds());
 
     expect(toRenderCaptions(cues)).toEqual(source);
-    expect(toRenderCaptions(createProjectDocument({ cues }))).toEqual(source);
+    const rendered = toRenderCaptions(createProjectDocument({ cues }));
+    expect(rendered.map(({ s, e, t }) => ({ s, e, t }))).toEqual(source);
+    expect(rendered[0].style).toEqual({
+      ...DEFAULT_GLOBAL_STYLE,
+      yPosition: DEFAULT_CAPTION_POSITION.y,
+      placement: DEFAULT_CAPTION_POSITION,
+    });
+    expect(rendered[0].words).toEqual([
+      { text: "One", start: 0.3, end: 0.95 },
+      { text: "sentence", start: 0.95, end: 1.6 },
+    ]);
+    expect(rendered[0].highlight).toEqual(DEFAULT_HIGHLIGHT_SETTINGS);
+    expect(rendered[0].transition).toEqual(DEFAULT_CAPTION_TRANSITION);
+  });
+
+  it("can force a render-only Unicode fallback without changing the document", () => {
+    const document = createProjectDocument({
+      globalStyle: { ...DEFAULT_GLOBAL_STYLE, sinhalaRendering: "fm-abhaya" },
+      cues: [cue()],
+    });
+    const rendered = toRenderCaptions(document, { forceUnicodeRendering: true });
+
+    expect(rendered[0].style?.sinhalaRendering).toBe("unicode");
+    expect(document.globalStyle.sinhalaRendering).toBe("fm-abhaya");
+    expect(document.cues[0].text).toBe("hello world");
   });
 
   it("assigns unique stable cue and word IDs", () => {
@@ -222,5 +252,182 @@ describe("caption project document", () => {
 
     expect(validateDocument(document, 3_000)).toEqual({ valid: true, errors: [] });
     expect(document.cues[0]).toEqual(cue());
+  });
+
+  it("migrates version 1 styles without changing caption content", () => {
+    const current = createProjectDocument({ cues: [cue()] });
+    const legacy = {
+      ...current,
+      version: 1 as const,
+      globalStyle: {
+        lay: "over" as const,
+        fs: 0.07,
+        fc: "#eeeeee",
+        sc: "#111111",
+        sw: 0.2,
+        bold: false,
+        bar: 0.22,
+        pill: true,
+      },
+    };
+    const migrated = migrateProjectDocument(legacy);
+    expect(migrated.version).toBe(7);
+    expect(migrated.globalStyle.sinhalaRendering).toBe("unicode");
+    expect(migrated.cues).toEqual(legacy.cues);
+    expect(migrated.globalStyle).toMatchObject({
+      fontSize: 0.07,
+      fontWeight: 400,
+      fillColor: "#eeeeee",
+      outlineColor: "#111111",
+      outlineWidthEm: 0.2,
+      background: { mode: "pill" },
+    });
+    expect(migrated.position).toEqual(DEFAULT_CAPTION_POSITION);
+    expect(migrated.highlight).toEqual(DEFAULT_HIGHLIGHT_SETTINGS);
+  });
+
+  it("migrates version 2 normalized coordinates to the placement policy", () => {
+    const current = createProjectDocument({ cues: [cue()] });
+    const versionTwo = {
+      ...current,
+      version: 2 as const,
+      position: { x: 0.25, y: 0.8 },
+    };
+
+    expect(migrateProjectDocument(versionTwo).position).toEqual({
+      x: 0.25,
+      y: 0.8,
+      clampToFrame: true,
+      snapToSafeZone: false,
+    });
+  });
+
+  it("migrates version 3 documents with default highlight settings", () => {
+    const current = createProjectDocument({ cues: [cue()] });
+    const { highlight: _highlight, ...withoutHighlight } = current;
+    const versionThree = { ...withoutHighlight, version: 3 as const };
+
+    const migrated = migrateProjectDocument(versionThree);
+    expect(migrated.version).toBe(7);
+    expect(migrated.highlight).toEqual(DEFAULT_HIGHLIGHT_SETTINGS);
+    expect(validateDocument(migrated, 3_000).valid).toBe(true);
+  });
+
+  it("migrates version 4 documents with the default transition", () => {
+    const current = createProjectDocument({ cues: [cue()] });
+    const { transition: _transition, ...withoutTransition } = current;
+    const versionFour = { ...withoutTransition, version: 4 as const };
+
+    const migrated = migrateProjectDocument(versionFour);
+    expect(migrated.version).toBe(7);
+    expect(migrated.transition).toEqual(DEFAULT_CAPTION_TRANSITION);
+    expect(validateDocument(migrated, 3_000).valid).toBe(true);
+  });
+
+  it("migrates version 5 documents with no selected word grouping", () => {
+    const current = createProjectDocument({ cues: [cue()] });
+    const { wordGrouping: _wordGrouping, ...withoutGrouping } = current;
+    const versionFive = { ...withoutGrouping, version: 5 as const };
+
+    const migrated = migrateProjectDocument(versionFive);
+    expect(migrated.version).toBe(7);
+    expect(migrated.wordGrouping).toBeNull();
+    expect(validateDocument(migrated, 3_000).valid).toBe(true);
+  });
+
+  it("defaults new documents to the lower safe zone", () => {
+    expect(createProjectDocument().position).toEqual(DEFAULT_CAPTION_POSITION);
+    expect(DEFAULT_CAPTION_POSITION.y).toBeGreaterThan(0.5);
+  });
+
+  it("migrates version 6 documents to Unicode rendering", () => {
+    const current = createProjectDocument({ cues: [cue()] });
+    const { sinhalaRendering: _sinhalaRendering, ...legacyStyle } = current.globalStyle;
+    const legacy = { ...current, version: 6 as const, globalStyle: legacyStyle };
+
+    const migrated = migrateProjectDocument(legacy);
+    expect(migrated.version).toBe(7);
+    expect(migrated.globalStyle.sinhalaRendering).toBe("unicode");
+    expect(validateDocument(migrated, 3_000).valid).toBe(true);
+  });
+
+  it("rejects unsupported global and per-cue Sinhala rendering modes", () => {
+    const document = createProjectDocument({
+      globalStyle: { ...DEFAULT_GLOBAL_STYLE, sinhalaRendering: "bad" as "unicode" },
+      cues: [cue({ styleOverride: { sinhalaRendering: "bad" as "unicode" } })],
+    });
+
+    expect(validateDocument(document, 3_000).errors).toEqual(
+      expect.arrayContaining([
+        { code: "SINHALA_RENDERING_INVALID" },
+        { code: "SINHALA_RENDERING_INVALID", cueId: "cue-1" },
+      ]),
+    );
+  });
+
+  it("rejects non-normalized positions", () => {
+    const document = createProjectDocument({
+      position: { ...DEFAULT_CAPTION_POSITION, x: 1.01 },
+    });
+    expect(validateDocument(document, 3_000).errors).toContainEqual({
+      code: "POSITION_OUT_OF_RANGE",
+    });
+  });
+
+  it("rejects invalid highlight numeric settings", () => {
+    const document = createProjectDocument({
+      highlight: {
+        ...DEFAULT_HIGHLIGHT_SETTINGS,
+        activeWordBox: {
+          ...DEFAULT_HIGHLIGHT_SETTINGS.activeWordBox,
+          opacity: 1.01,
+        },
+      },
+    });
+    expect(validateDocument(document, 3_000).errors).toContainEqual({
+      code: "HIGHLIGHT_SETTING_INVALID",
+    });
+  });
+
+  it("rejects invalid global and per-cue transition settings", () => {
+    const invalidGlobal = createProjectDocument({
+      transition: { effect: "fade", entranceDurationMs: 600, speed: 3 },
+    });
+    expect(validateDocument(invalidGlobal, 3_000).errors).toContainEqual({
+      code: "TRANSITION_SETTING_INVALID",
+    });
+
+    const invalidCue = cue({
+      transitionOverride: {
+        effect: "soft-rise",
+        entranceDurationMs: 50,
+        speed: 1,
+      },
+    });
+    expect(validateDocument(
+      createProjectDocument({ cues: [invalidCue] }),
+      3_000,
+    ).errors).toContainEqual({
+      code: "TRANSITION_SETTING_INVALID",
+      cueId: invalidCue.id,
+    });
+  });
+
+  it("resolves partial cue overrides over the global style", () => {
+    const styledCue = cue({
+      styleOverride: {
+        fillColor: "#123456",
+        fontWeight: 400,
+        background: { ...DEFAULT_GLOBAL_STYLE.background, mode: "box" },
+      },
+    });
+    const document = createProjectDocument({ cues: [styledCue] });
+    expect(resolveCaptionStyle(document, styledCue)).toEqual({
+      ...DEFAULT_GLOBAL_STYLE,
+      fillColor: "#123456",
+      fontWeight: 400,
+      background: { ...DEFAULT_GLOBAL_STYLE.background, mode: "box" },
+    });
+    expect(validateDocument(document, 3_000).valid).toBe(true);
   });
 });

@@ -9,7 +9,7 @@ import path from "path";
  * utilizes design tokens (var(--...)) rather than raw hex or rgba literals.
  *
  * DOCUMENTED EXEMPTIONS:
- * 1. Caption Payload Data Defaults (app/editor/page.tsx: style.fc = "#ffffff", style.sc = "#000000"):
+ * 1. Caption Payload Data Defaults (`fc`/`sc` and the versioned caption style fields):
  *    These represent editable video caption payload data (not UI chrome styling),
  *    which are saved into project metadata and burned onto exported frames.
  * 2. Next.js Static Viewport Metadata (app/layout.tsx: viewport.themeColor):
@@ -85,6 +85,16 @@ describe("Static Token Check", () => {
         continue;
       }
 
+      if (relPath.endsWith(path.join("lib", "captions", "templates.ts"))) {
+        exemptionsApplied.push({
+          file: relPath,
+          reason:
+            "Proposed footage-caption template payloads: serialized export colors, not UI chrome",
+          count: 1,
+        });
+        continue;
+      }
+
       // Exempt canvasRenderer (bitmap drawing engine)
       if (file.includes("canvasRenderer.ts")) {
         exemptionsApplied.push({
@@ -98,8 +108,17 @@ describe("Static Token Check", () => {
 
       const lines = fs.readFileSync(file, "utf-8").split("\n");
       lines.forEach((line, index) => {
-        // Exemption 1: Caption style data payload defaults (style.fc, style.sc)
-        if (line.includes("fc:") || line.includes("sc:")) {
+        // Exemption 1: Serialized caption-output style data, not UI chrome.
+        if (
+          line.includes("fc:") ||
+          line.includes("sc:") ||
+          (
+            relPath.endsWith(path.join("lib", "captions", "document.ts")) &&
+            ["fillColor:", "outlineColor:", "shadowColor:", "color:"].some(
+              (property) => line.includes(property),
+            )
+          )
+        ) {
           exemptionsApplied.push({
             file: `${relPath}:${index + 1}`,
             reason:

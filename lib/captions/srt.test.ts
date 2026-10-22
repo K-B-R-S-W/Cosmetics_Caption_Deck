@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { validateDocument } from "./document";
+import { createProjectDocument, validateDocument } from "./document";
 import {
   normalizeSrtCues,
   parseUnicodeSrt,
@@ -146,17 +146,7 @@ describe("normalizeSrtCues", () => {
     expect(captions.flatMap((item) => item.words).every(
       (word) => word.timingSource === "approximate",
     )).toBe(true);
-    expect(validateDocument({
-      version: 1,
-      cues: captions,
-      globalStyle: {
-        lay: "over", fs: 0.055, fc: "#ffffff", sc: "#000000",
-        sw: 0.18, bold: true, bar: 0.22, pill: false,
-      },
-      position: { x: 0.5, y: 0.72 },
-      safeZone: false,
-      selectedCueId: null,
-      timelineZoom: 1,
-    }, 1_000)).toEqual({ valid: true, errors: [] });
+    expect(validateDocument(createProjectDocument({ cues: captions }), 1_000))
+      .toEqual({ valid: true, errors: [] });
   });
 });
