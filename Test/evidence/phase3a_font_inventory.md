@@ -23,7 +23,7 @@ These counts are deliberately not interchangeable: files are paths, distinct has
 
 ## Release classification
 
-- FMAbhaya is the only production candidate, and only the exact canonical binary hash plus its exact duplicate aliases receive that label. Mapping version 5 includes the owner-confirmed Word corrections through 2026-10-22, including seven approved pre-joined keys; unresolved letters and visual gates remain before production approval.
+- FMAbhaya is the only production candidate, and only the exact canonical binary hash plus its exact duplicate aliases receive that label. Mapping version 6 includes the owner-confirmed Word corrections through 2026-10-22, including fourteen approved pre-joined keys; unresolved letters and visual gates remain before production approval.
 - FMMalithi is QA-only.
 - Every other non-excluded file is hidden pending QA.
 - Excluded designs/binaries remain excluded even if their cmap appears complete.
@@ -58,16 +58,30 @@ all ten sentences and compared with the version 5 result. Only sentences 1, 2,
 4, 7 and 8 changed, and every difference was one of the seven approved
 pre-joined substitutions. Sentences 3, 5, 6, 9 and 10 were unchanged.
 
+Before mapping version 6 was committed, the version 5 expectations were
+compared with the version 6 converter. Only sentences 2, 4, 6, 8 and 10
+changed, and every difference was one of the approved 2026-10-22 rules:
+
+- Sentence 2: `fual ia;%S iïnkaO m%Yakhla fkfuhs` → `fïl ia;%S iïnkaO m%Yakhla fkfuhs` (`මේ` uses the approved `ම්=ï` halant glyph under `ේ`).
+- Sentence 4: `TskEu flfklqg fual mdúpaps lrkak mq<qjka` → `TskEu flfklqg fïl mdúÉÑ lrkak mq<qjka` (`මේ`, `ච්=É`, and `චි=Ñ`).
+- Sentence 6: `Y%S ,xldfja O¾u iqkaor foaj,a .ek lshuq` → `Y%S ,xldfõ O¾u iqkaor foaj,a .ek lshuq` (`වේ` uses the approved `ව්=õ` halant glyph under `ේ`).
+- Sentence 8 first FM run: `fua iSrï tl ojig fomdrla .dkak` → `fï iSrï tl ojig fomdrla .dkak` (`මේ`).
+- Sentence 10 first FM run: `fua ` → `fï ` (`මේ`).
+
+Sentences 1, 3, 5, 7 and 9 are byte-for-byte unchanged from the version 5
+expectations. Prototype samples 1, 3 and 6 also changed only through the same
+approved `වේ`, `මේ`, `ච්`, or `චි` substitutions.
+
 1. `අද අපි ඔබට අලුත් ක්‍රීම් එකක් පෙන්වන්නම්` — FMAbhaya `wo wms Tng w,q;a l%Sï tlla fmkajkakï` (was `wo wms Tng w,q;a l%Sua tlla fmkajkakua`)
-2. `මේක ස්ත්‍රී සම්බන්ධ ප්‍රශ්නයක් නෙමෙයි` — FMAbhaya `fual ia;%S iïnkaO m%Yakhla fkfuhs` (was `fual ia;%S iuankaO m%Yakhla fkfuhs`)
+2. `මේක ස්ත්‍රී සම්බන්ධ ප්‍රශ්නයක් නෙමෙයි` — FMAbhaya `fïl ia;%S iïnkaO m%Yakhla fkfuhs` (version 5: `fual ia;%S iïnkaO m%Yakhla fkfuhs`)
 3. `ඊයේ රාත්‍රියේ මම කතා කළා` — FMAbhaya `Bfha rd;%sfha uu l;d l<d`
-4. `ඕනෑම කෙනෙකුට මේක පාවිච්චි කරන්න පුළුවන්` — FMAbhaya `TskEu flfklqg fual mdúpaps lrkak mq<qjka` (was `TskEu flfklqg fual mdjspaps lrkak mq<qjka`)
+4. `ඕනෑම කෙනෙකුට මේක පාවිච්චි කරන්න පුළුවන්` — FMAbhaya `TskEu flfklqg fïl mdúÉÑ lrkak mq<qjka` (version 5: `TskEu flfklqg fual mdúpaps lrkak mq<qjka`)
 5. `ව්‍යායාම කරලා කෘතිම සුවඳක් නැති ක්‍රමයක් බලන්න` — FMAbhaya `jHdhdu lr,d lD;su iqj|la ke;s l%uhla n,kak`
-6. `ශ්‍රී ලංකාවේ ධර්ම සුන්දර දේවල් ගැන කියමු` — FMAbhaya `Y%S ,xldfja O¾u iqkaor foaj,a .ek lshuq`
+6. `ශ්‍රී ලංකාවේ ධර්ම සුන්දර දේවල් ගැන කියමු` — FMAbhaya `Y%S ,xldfõ O¾u iqkaor foaj,a .ek lshuq` (version 5: `Y%S ,xldfja O¾u iqkaor foaj,a .ek lshuq`)
 7. `දෛනික ජීවිතේදී ඝන සහ ඛණ්ඩ ඥාන ලැබෙනවා` — FMAbhaya `ffoksl cSúf;aoS >k iy LKav {dk ,efnkjd` (was `ffoksl cSjsf;aoS >k iy LKav {dk ,efnkjd`)
-8. `මේ සීරම් එක දවසට දෙපාරක් ගාන්න, ඊට පස්සේ සෝදන්න` — FMAbhaya `fua iSrï tl ojig fomdrla .dkak`, Inter `, `, FMAbhaya `Bg miafia fidaokak` (first FM run was `fua iSrua tl ojig fomdrla .dkak`)
+8. `මේ සීරම් එක දවසට දෙපාරක් ගාන්න, ඊට පස්සේ සෝදන්න` — FMAbhaya `fï iSrï tl ojig fomdrla .dkak`, Inter `, `, FMAbhaya `Bg miafia fidaokak` (version 5 first FM run: `fua iSrï tl ojig fomdrla .dkak`)
 9. `Vitamin C 20% ක් තියෙනවා, ඒ නිසා skin එකට හොඳයි!` — Inter `Vitamin C 20% `, FMAbhaya `la ;sfhkjd`, Inter `, `, FMAbhaya `ta ksid `, Inter `skin `, FMAbhaya `tlg fyd|hs`, Inter `!`
-10. `මේ product එක 2026 අවුරුද්දේ ඕන වෙයි, ඔයාට වැදගත්!` — FMAbhaya `fua `, Inter `product `, FMAbhaya `tl `, Inter `2026 `, FMAbhaya `wjqrqoafoa Tsk fjhs`, Inter `, `, FMAbhaya `Thdg jeo.;a`, Inter `!`
+10. `මේ product එක 2026 අවුරුද්දේ ඕන වෙයි, ඔයාට වැදගත්!` — FMAbhaya `fï `, Inter `product `, FMAbhaya `tl `, Inter `2026 `, FMAbhaya `wjqrqoafoa Tsk fjhs`, Inter `, `, FMAbhaya `Thdg jeo.;a`, Inter `!` (version 5 first FM run: `fua `)
 
 The source data and exact-run tests are in
 `lib/legacyFonts/goldenSentences.ts` and
@@ -77,7 +91,8 @@ is
 Its Unicode and FM columns both use the shared CaptionDeck renderer on the same
 plain dark frame. The same sheet shows each approved Unicode pair beside its
 pre-joined FMAbhaya key at the same size. The owner approved `ම්=ï`, `ව්=õ`,
-`ට්=Ü`, `වි=ú`, `මි=ñ`, `රී=Í` and `ථි=Ó` in Microsoft Word on 2026-10-22.
+`ට්=Ü`, `වි=ú`, `මි=ñ`, `රී=Í`, `ථි=Ó`, `දු=ÿ`, `දූ=¥`, `ච්=É`, `චි=Ñ`,
+`චී=Ö`, `ඳු=ª`, and `ඳූ=÷` in Microsoft Word on 2026-10-22.
 The owner will retain the side-by-side Word reference as
 `Test/evidence/phase3a-word-references/FMAbhaya-prejoined-candidates-vs-overlay.png`;
 that specifically named file is not yet recorded in the repository.
@@ -86,9 +101,11 @@ Owner-reported on 2026-10-21: all ten Sinhala sentences in the Microsoft Word
 reference match their Unicode source lines. Punctuation, English text and
 digits are drawn with Inter in CaptionDeck by design. Sentences 5 and 9 were
 subsequently re-keyed to `|` for `ඳ` under mapping version 3, so those two
-sentences still require another owner comparison in Word. The seven pre-joined
-pairs are approved. Golden sentences 1, 2, 4, 7 and 8 are **PENDING owner
-re-check** in Word after their mapping-version-five substitutions.
+sentences still require another owner comparison in Word. The fourteen
+pre-joined pairs are approved. Golden sentences 1 and 7 remain **PENDING owner
+re-check** for their mapping-version-five substitutions. Golden sentences 2,
+4, 6, 8 and 10 are **PENDING owner re-check** in Word after the mapping-version-six
+substitutions listed above.
 
 ## Exact duplicate hashes
 
@@ -139,18 +156,28 @@ re-check** in Word after their mapping-version-five substitutions.
 | මි | `ñ` (U+00F1) — present; approved pre-joined key, owner-confirmed in Word on 2026-10-22 |
 | රී | `Í` (U+00CD) — present; approved pre-joined key, owner-confirmed in Word on 2026-10-22 |
 | ථි | `Ó` (U+00D3) — present; approved pre-joined key, owner-confirmed in Word on 2026-10-22 |
+| දු | `ÿ` (U+00FF) — present; approved pre-joined key, owner-confirmed in Word on 2026-10-22 |
+| දූ | `¥` (U+00A5) — present; approved pre-joined key, owner-confirmed in Word on 2026-10-22; absent from the community reference |
+| ච් | `É` (U+00C9) — present; approved pre-joined key, owner-confirmed in Word on 2026-10-22 |
+| චි | `Ñ` (U+00D1) — present; approved pre-joined key, owner-confirmed in Word on 2026-10-22 |
+| චී | `Ö` (U+00D6) — present; approved pre-joined key, owner-confirmed in Word on 2026-10-22 |
+| ඳු | `ª` (U+00AA) — present; approved pre-joined key, owner-confirmed in Word on 2026-10-22; community reference assigns it to `ඳූ` |
+| ඳූ | `÷` (U+00F7) — present; approved pre-joined key, owner-confirmed in Word on 2026-10-22; community reference assigns it to `ඳු` |
+| ඳා decoder alias | `\` (U+005C) — present; owner-confirmed in Word on 2026-10-22; encoding remains canonical `|d` |
 
 The owner-confirmed Word reference for ඊ and ඕ is
-`Test/evidence/phase3a-word-references/FMAbhaya-B-and-Ts.png`. Mapping version 5
+`Test/evidence/phase3a-word-references/FMAbhaya-B-and-Ts.png`. Mapping version 6
 retains those keys, the later corrections, and the approved pre-joined pairs
 above. The community reference at
 `Test/evidence/reference/fm_abhaya_reference_mapping.json` combines two
 published tables with shared lineage; it is regression data, not ground truth,
-and owner Word results take precedence. Mapping version 5 emits the seven
+and owner Word results take precedence. Mapping version 6 emits the fourteen
 approved pre-joined keys only for their exact consonant/sign pairs. It excludes
 HAL followed by ZWJ, rakaransaya and yansaya consonants, reph, and the ZWJ-ක්ෂ
-normalization path. Kombuva forms continue through the established overlay-key
-ordering. Following anusvara or visarga is appended after the approved key.
+normalization path. Simple `ෙ` and `ො` forms keep the established overlay-key
+ordering. For `ේ` and `ෝ`, an untouched consonant base with an approved halant
+glyph uses `f` plus that glyph (and trailing `d` for `ෝ`); other consonants keep
+the overlay form. Following anusvara or visarga is appended after the approved key.
 
 ### Mapping version 5 conjunct guard follow-up
 
@@ -200,9 +227,11 @@ it continues to produce `UNSUPPORTED_SEQUENCE` rather than being dropped.
 - Verify any required ZWJ sequences before consonants other than `ෂ`, `ර`, or `ය`; they remain unsupported.
 - Resolve or explicitly reject keys for `ඞ ඦ ඎ ඏ ඐ ඖ`.
 - Confirm or reject the unverified community keys `Ù`, `â`, `¨` and `´` before any decoder mapping is added.
-- Re-check golden sentences 1, 2, 4, 7 and 8 in Word with the mapping-version-five pre-joined keys.
+- Re-check golden sentences 1 and 7 in Word with the mapping-version-five pre-joined keys.
+- Re-check golden sentences 2, 4, 6, 8 and 10 in Word with the mapping-version-six substitutions.
 - Re-check sentences 5 and 9 in Word with the mapping-version-three `|` key for `ඳ`.
 - Add the owner Word comparison screenshot at `Test/evidence/phase3a-word-references/FMAbhaya-prejoined-candidates-vs-overlay.png`.
+- Add the mapping-version-six owner screenshots at `Test/evidence/phase3a-word-references/FMAbhaya-prejoined-v6-da-cha.png` and `Test/evidence/phase3a-word-references/FMAbhaya-prejoined-v6-nda-backslash.png`; these files were not available in the working tree when this change was recorded.
 - Review the refreshed FMAbhaya light/dark Fonts inspector snapshots recorded under Phase 3A.3.
 
 ## Per-file cmap coverage

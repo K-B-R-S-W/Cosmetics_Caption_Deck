@@ -29,21 +29,28 @@ test("writes the deterministic FMAbhaya golden and pre-joined comparison sheet",
     "මි": "ñ",
     "රී": "Í",
     "ථි": "Ó",
+    "දු": "ÿ",
+    "දූ": "¥",
+    "ච්": "É",
+    "චි": "Ñ",
+    "චී": "Ö",
+    "ඳු": "ª",
+    "ඳූ": "÷",
   });
 
   await sheet.locator(".cd-legacy-golden-header p").evaluate((element) => {
-    element.textContent = "Mapping version 5. Unicode and FM columns use CaptionDeck's shared renderer on the same plain dark frame.";
+    element.textContent = "Mapping version 6. Unicode and FM columns use CaptionDeck's shared renderer on the same plain dark frame.";
   });
   await sheet.locator("#prejoined-heading").evaluate((element) => {
     element.textContent = "Approved pre-joined FMAbhaya keys";
   });
   await sheet.locator("#prejoined-heading + p").evaluate((element) => {
-    element.textContent = "Owner-approved in Microsoft Word on 2026-10-22. Each Unicode pair and its approved pre-joined key are shown at the same size.";
+    element.textContent = "Fourteen pairs owner-approved in Microsoft Word on 2026-10-22. Each Unicode pair and its approved pre-joined key are shown at the same size.";
   });
   const candidateRows = sheet.locator("#prejoined-heading ~ .cd-legacy-golden-list .cd-legacy-golden-row");
   await candidateRows.locator("figure:first-child figcaption").evaluateAll((captions) => {
     for (const caption of captions) {
-      caption.textContent = "Approved Unicode pair — converted through mapping version 5";
+      caption.textContent = "Approved Unicode pair — converted through mapping version 6";
     }
   });
   await candidateRows.locator("figure:last-child figcaption").evaluateAll((captions) => {
@@ -69,6 +76,61 @@ test("writes the deterministic FMAbhaya golden and pre-joined comparison sheet",
       canvas.setAttribute("aria-label", `Approved FM Abhaya pre-joined key ${key}`);
     }
   });
+
+  const versionSixPairs = [
+    ["දු", "ÿ"],
+    ["දූ", "¥"],
+    ["ච්", "É"],
+    ["චි", "Ñ"],
+    ["චී", "Ö"],
+    ["ඳු", "ª"],
+    ["ඳූ", "÷"],
+  ] as const;
+  await sheet.locator("#prejoined-heading ~ .cd-legacy-golden-list").evaluate(
+    (list, pairs) => {
+      const tokens = getComputedStyle(list);
+      const draw = (canvas: HTMLCanvasElement, text: string, family: string) => {
+        const context = canvas.getContext("2d");
+        if (!context) return;
+        context.fillStyle = tokens.getPropertyValue("--stage-black").trim();
+        context.fillRect(0, 0, canvas.width, canvas.height);
+        context.fillStyle = tokens.getPropertyValue("--cap-white").trim();
+        context.font = `400 ${Math.round(canvas.width * 0.072)}px "${family}"`;
+        context.textAlign = "center";
+        context.textBaseline = "middle";
+        context.fillText(text, canvas.width / 2, canvas.height / 2);
+      };
+
+      for (const [unicode, key] of pairs) {
+        const row = document.createElement("article");
+        row.className = "cd-legacy-golden-row";
+        const title = document.createElement("h3");
+        title.textContent = `${unicode} / ${key}`;
+        row.append(title);
+        const pair = document.createElement("div");
+        pair.className = "cd-legacy-golden-pair";
+        for (const [text, family, captionText, label] of [
+          [unicode, "Noto Sans Sinhala", "Approved Unicode pair — mapping version 6", `Unicode pair ${unicode}`],
+          [key, "FMAbhaya", `Approved pre-joined FM key ${key} — owner-confirmed in Word`, `Approved FM Abhaya pre-joined key ${key}`],
+        ]) {
+          const figure = document.createElement("figure");
+          const canvas = document.createElement("canvas");
+          canvas.width = 720;
+          canvas.height = 220;
+          canvas.setAttribute("aria-label", label);
+          draw(canvas, text, family);
+          const caption = document.createElement("figcaption");
+          caption.textContent = captionText;
+          figure.append(canvas, caption);
+          pair.append(figure);
+        }
+        row.append(pair);
+        list.append(row);
+      }
+    },
+    versionSixPairs,
+  );
+  await expect(sheet.locator("canvas")).toHaveCount(48);
 
   await sheet.screenshot({
     path: OUTPUT_PATH,
