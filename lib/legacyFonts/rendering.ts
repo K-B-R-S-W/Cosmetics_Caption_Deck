@@ -10,6 +10,7 @@ export const FM_ABHAYA_HASH =
 export type LegacyRenderRun = Readonly<{
   unicodeText: string;
   drawingText: string;
+  encoding: "fm" | "unicode";
   family: "FMAbhaya" | "Inter" | "Noto Sans Sinhala";
   unicodeSpan: Readonly<{ start: number; end: number; unit: "grapheme" }>;
   warnings: readonly LegacyWarning[];
@@ -21,6 +22,10 @@ export type LegacyRenderPreparation = Readonly<{
 }>;
 
 const cache = new Map<string, LegacyRenderPreparation>();
+
+function isInformationalWarning(warning: LegacyWarning): boolean {
+  return warning.code === "ZWJ_NORMALIZED";
+}
 
 function graphemes(text: string): string[] {
   const segmenter = new Intl.Segmenter("si", { granularity: "grapheme" });
@@ -49,10 +54,11 @@ export function prepareLegacyRenderRuns(
     const unicodeText = sourceGraphemes
       .slice(run.unicodeSpan.start, run.unicodeSpan.end)
       .join("");
-    const useFm = run.encoding === "fm" && run.warnings.length === 0;
+    const useFm = run.encoding === "fm" && run.warnings.every(isInformationalWarning);
     return Object.freeze({
       unicodeText,
       drawingText: useFm ? run.drawingText : unicodeText,
+      encoding: useFm ? "fm" : "unicode",
       family: useFm
         ? FM_ABHAYA_FAMILY
         : run.script === "sinhala"
@@ -83,9 +89,12 @@ export function warningCharacters(
   warnings: readonly LegacyWarning[],
 ): string[] {
   const source = graphemes(text);
-  return [...new Set(warnings.map((warning) =>
-    warning.code === "UNMAPPED_UNICODE"
-      ? warning.character
-      : source[warning.position] ?? "",
-  ).filter(Boolean))];
+  return [...new Set(warnings
+    .filter((warning) => !isInformationalWarning(warning))
+    .map((warning) =>
+      warning.code === "UNMAPPED_UNICODE"
+        ? warning.character
+        : source[warning.position] ?? "",
+    )
+    .filter(Boolean))];
 }

@@ -30,6 +30,48 @@ describe("FMAbhaya renderer preparation", () => {
     }]);
   });
 
+  it("keeps a normalized ZWJ ksha run in FM rendering with its informational warning", () => {
+    const text = "ආරක්‍ෂා";
+    const prepared = prepareLegacyRenderRuns(text);
+
+    expect(prepared.runs).toMatchObject([{
+      unicodeText: text,
+      drawingText: "wdrlaId",
+      encoding: "fm",
+      family: "FMAbhaya",
+      warnings: [{ code: "ZWJ_NORMALIZED" }],
+    }]);
+    expect(prepared.runs).toHaveLength(1);
+    expect(prepared.runs.some((run) => run.family === "Noto Sans Sinhala")).toBe(false);
+    expect(prepared.runs.some((run) => run.drawingText.includes("\u200d"))).toBe(false);
+    expect(prepared.warnings).toContainEqual(expect.objectContaining({ code: "ZWJ_NORMALIZED" }));
+    expect(warningCharacters(text, prepared.warnings)).toEqual([]);
+  });
+
+  it("reports only a genuinely unmapped letter beside a normalized ZWJ run", () => {
+    const text = "ආරක්‍ෂා ඞ";
+    const prepared = prepareLegacyRenderRuns(text);
+
+    expect(prepared.warnings.map((warning) => warning.code)).toEqual([
+      "ZWJ_NORMALIZED",
+      "UNMAPPED_UNICODE",
+    ]);
+    expect(warningCharacters(text, prepared.warnings)).toEqual(["ඞ"]);
+  });
+
+  it("continues to force Unicode fallback for an unsupported ZWJ sequence", () => {
+    const prepared = prepareLegacyRenderRuns("ක්‍ත");
+
+    expect(prepared.warnings).toContainEqual(expect.objectContaining({
+      code: "UNSUPPORTED_SEQUENCE",
+    }));
+    expect(prepared.runs).toContainEqual(expect.objectContaining({
+      encoding: "unicode",
+      family: "Noto Sans Sinhala",
+      warnings: [expect.objectContaining({ code: "UNSUPPORTED_SEQUENCE" })],
+    }));
+  });
+
   it("caches by text, font key set, hash, and mapping version", () => {
     clearLegacyRenderCacheForTests();
     const first = prepareLegacyRenderRuns("සිංහල");
