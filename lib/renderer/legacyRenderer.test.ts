@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { uni2fm } from "@/lib/legacyFonts/converter";
+import { afterEach } from "vitest";
 import {
   clearCaptionLayoutCacheForTests,
+  invalidateCaptionLayoutCacheForFontReadiness,
   paintFrame,
   prepareCaptionLayout,
   type RenderCaption,
@@ -29,6 +31,23 @@ function context() {
   } as unknown as CanvasRenderingContext2D;
 }
 
+function fontAwareContext(fontsLoaded: { value: boolean }) {
+  const target = context() as CanvasRenderingContext2D & { font: string };
+  target.font = "";
+  target.measureText = vi.fn((text: string) => {
+    const size = Number(/(\d+)px/u.exec(target.font)?.[1] ?? 100);
+    const ready = document.fonts.check(target.font);
+    if (target.font.includes("FMAbhaya")) {
+      const emWidths: Record<string, number> = ready
+        ? { wms: 1.2, "n,uq": 1.93, "fyd|u": 2.73, " ": 0.37 }
+        : { wms: 2.06, "n,uq": 1.95, "fyd|u": 2.15, " ": 0.32 };
+      return { width: (emWidths[text] ?? text.length * 0.65) * size } as TextMetrics;
+    }
+    return { width: text.length * size * 0.55 } as TextMetrics;
+  });
+  return target;
+}
+
 const PROTOTYPE_INTEGRATION_SAMPLES = [
   "විශේෂ පුවත්: ශ්‍රී ලංකාවේ නව ආර්ථික සැලැස්ම එළිදක්වයි",
   "ක්‍රීඩා පුවත්: Sri Lanka ක්‍රිකට් පිල ප්‍රබල ජයක් ලබයි",
@@ -48,6 +67,130 @@ const PROTOTYPE_INTEGRATION_SAMPLES = [
 ] as const;
 
 describe("FMAbhaya shared renderer", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    clearCaptionLayoutCacheForTests();
+  });
+
+  it("recomputes fallback-measured FM layout once the canvas fonts become ready", () => {
+    const fontsLoaded = { value: false };
+    const check = vi.fn(() => fontsLoaded.value);
+    vi.stubGlobal("document", { fonts: { check } });
+    const target = fontAwareContext(fontsLoaded);
+    clearCaptionLayoutCacheForTests();
+
+    const fallbackLayout = prepareCaptionLayout(
+      target,
+      "අද අපි බලමු හොඳම skincare products",
+      1_000,
+      { ...fmStyle, fontSize: 0.1 },
+    );
+    const fallbackWidth = fallbackLayout.lines[0].words.find((word) => word.text === "අපි")?.width;
+    expect(fallbackWidth).toBeCloseTo(206);
+
+    fontsLoaded.value = true;
+    const loadedLayout = prepareCaptionLayout(
+      target,
+      "අද අපි බලමු හොඳම skincare products",
+      1_000,
+      { ...fmStyle, fontSize: 0.1 },
+    );
+    expect(loadedLayout).not.toBe(fallbackLayout);
+    expect(loadedLayout.lines[0].words.find((word) => word.text === "අපි")?.width)
+      .toBeCloseTo(120);
+    expect(check).toHaveBeenCalledWith('400 100px "FMAbhaya"');
+    expect(check).toHaveBeenCalledWith('700 100px "Inter"');
+  });
+
+  it("does not cache an FM layout before its measured font strings are ready", () => {
+    const fontsLoaded = { value: false };
+    vi.stubGlobal("document", { fonts: { check: vi.fn(() => false) } });
+    const target = fontAwareContext(fontsLoaded);
+    const first = prepareCaptionLayout(target, "අද අපි", 1_000, {
+      ...fmStyle,
+      fontSize: 0.1,
+    });
+    const firstMeasurementCount = vi.mocked(target.measureText).mock.calls.length;
+    const second = prepareCaptionLayout(target, "අද අපි", 1_000, {
+      ...fmStyle,
+      fontSize: 0.1,
+    });
+
+    expect(second).not.toBe(first);
+    expect(vi.mocked(target.measureText).mock.calls.length).toBeGreaterThan(firstMeasurementCount);
+  });
+
+  it("recomputes a ready FM layout after the font-readiness epoch advances", () => {
+    const fontsLoaded = { value: true };
+    vi.stubGlobal("document", { fonts: { check: vi.fn(() => true) } });
+    const target = fontAwareContext(fontsLoaded);
+    const first = prepareCaptionLayout(target, "අද අපි", 1_000, {
+      ...fmStyle,
+      fontSize: 0.1,
+    });
+    const measurementCount = vi.mocked(target.measureText).mock.calls.length;
+    const cached = prepareCaptionLayout(target, "අද අපි", 1_000, {
+      ...fmStyle,
+      fontSize: 0.1,
+    });
+    expect(cached).toBe(first);
+    expect(vi.mocked(target.measureText)).toHaveBeenCalledTimes(measurementCount);
+
+    invalidateCaptionLayoutCacheForFontReadiness();
+    const refreshed = prepareCaptionLayout(target, "අද අපි", 1_000, {
+      ...fmStyle,
+      fontSize: 0.1,
+    });
+    expect(refreshed).not.toBe(first);
+    expect(vi.mocked(target.measureText).mock.calls.length).toBeGreaterThan(measurementCount);
+  });
+
+  it("keeps Unicode layout caching unchanged when browser fonts are unavailable", () => {
+    vi.stubGlobal("document", { fonts: { check: vi.fn(() => false) } });
+    const target = context();
+    const unicodeStyle = { ...fmStyle, sinhalaRendering: "unicode" as const };
+    const first = prepareCaptionLayout(target, "සිංහල English", 1_000, unicodeStyle);
+    const measurementCount = vi.mocked(target.measureText).mock.calls.length;
+    const second = prepareCaptionLayout(target, "සිංහල English", 1_000, unicodeStyle);
+    expect(second).toBe(first);
+    expect(vi.mocked(target.measureText)).toHaveBeenCalledTimes(measurementCount);
+  });
+
+  it("lays out the reviewed mixed FM sample without wide gaps or overlap", () => {
+    const fontsLoaded = { value: true };
+    vi.stubGlobal("document", { fonts: { check: vi.fn(() => true) } });
+    const target = fontAwareContext(fontsLoaded);
+    const sample = "අද අපි බලමු හොඳම skincare products";
+    const sampleStyle = { ...fmStyle, fontSize: 1 / 30 };
+
+    paintFrame(
+      target,
+      {} as CanvasImageSource,
+      3_000,
+      1_000,
+      1,
+      [{ s: 0, e: 3, t: sample, style: sampleStyle }],
+      sampleStyle,
+      3_000,
+      1_000,
+    );
+    const calls = vi.mocked(target.fillText).mock.calls;
+    const api = calls.find((call) => call[0] === "wms");
+    const balamu = calls.find((call) => call[0] === "n,uq");
+    const hondamaIndex = calls.findIndex((call) => call[0] === "fyd|u");
+    const hondama = calls[hondamaIndex];
+    const skincare = calls.slice(hondamaIndex + 1).find((call) => call[0] === "s");
+
+    expect(api).toBeDefined();
+    expect(balamu).toBeDefined();
+    expect(hondama).toBeDefined();
+    expect(skincare).toBeDefined();
+    expect(Number(balamu![1]) - (Number(api![1]) + 120)).toBeCloseTo(37);
+    expect(Number(skincare![1]) - (Number(hondama![1]) + 273)).toBeCloseTo(37);
+    expect(Number(api![1]) + 120).toBeLessThanOrEqual(Number(balamu![1]));
+    expect(Number(hondama![1]) + 273).toBeLessThanOrEqual(Number(skincare![1]));
+  });
+
   it.each(PROTOTYPE_INTEGRATION_SAMPLES)(
     "prepares prototype sample %s without putting FM text in the caption",
     (unicode) => {

@@ -3,6 +3,7 @@ import {
   getFontInventoryEntry,
   type CaptionFontId,
 } from "./fontInventory";
+import { invalidateCaptionLayoutCacheForFontReadiness } from "../renderer/canvasRenderer";
 
 export interface VerifiedFontFace {
   id: CaptionFontId;
@@ -66,5 +67,6 @@ export async function ensureRenderingFontsLoaded(
     : ["inter", "noto-sans-sinhala"];
   const faces = await Promise.all(ids.map(loadCaptionFont));
   await document.fonts.ready;
+  invalidateCaptionLayoutCacheForFontReadiness();
   return faces;
 }
