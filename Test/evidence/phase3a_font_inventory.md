@@ -156,6 +156,15 @@ Unicode fallback run and is not reported as a character that cannot be drawn.
 Converting the FM text back to Unicode yields the plain `ක්ෂ` spelling; the ZWJ
 is intentionally not restored.
 
+Owner review found and the version 4 follow-up corrected kombuva ordering after
+the normalized cluster. The ZWJ forms now match their plain equivalents:
+`ක්‍ෂේත්‍රය` produces `lafIa;%h`, `ක්‍ෂෙ` produces `lafI`, and
+`ක්‍ෂො` produces `lafId`. Automated parity coverage confirms the same
+ordering for base consonants `ක`, `ල`, `ග`, and `ම` with every supported
+following vowel sign, anusvara, visarga, hal, and ZWJ rakaransaya. The normalized
+reph form `ර්‍ෂ` remains `¾I`. This correction does not change the mapping
+version.
+
 Existing ZWJ behavior before `ර` and `ය` is unchanged. ZWJ use after a hal sign
 before consonants other than `ෂ`, `ර`, or `ය` remains unsupported and unverified;
 it continues to produce `UNSUPPORTED_SEQUENCE` rather than being dropped.
