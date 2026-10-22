@@ -116,8 +116,15 @@ export type PaintFrameOptions = Readonly<{
 }>;
 
 const layoutCache = new Map<string, PreparedCaptionLayout>();
+let fontReadinessEpoch = 0;
 
 export function clearCaptionLayoutCacheForTests(): void {
+  layoutCache.clear();
+  fontReadinessEpoch = 0;
+}
+
+export function invalidateCaptionLayoutCacheForFontReadiness(): void {
+  fontReadinessEpoch += 1;
   layoutCache.clear();
 }
 
@@ -164,6 +171,18 @@ function resolved(style: RenderStyle) {
 function fontString(style: ReturnType<typeof resolved>, family: string, fontSizePx: number) {
   const legacy = family === "FMAbhaya";
   return `${!legacy && style.italic ? "italic " : ""}${legacy ? 400 : style.fontWeight} ${fontSizePx}px "${family}"`;
+}
+
+function fontsAreReadyForLayoutCache(
+  style: ReturnType<typeof resolved>,
+  fontSizePx: number,
+): boolean {
+  if (style.sinhalaRendering !== "fm-abhaya") return true;
+  if (typeof document === "undefined" || typeof document.fonts?.check !== "function") {
+    return false;
+  }
+  return document.fonts.check(fontString(style, "FMAbhaya", fontSizePx)) &&
+    document.fonts.check(fontString(style, "Inter", fontSizePx));
 }
 
 function measureRun(
@@ -248,14 +267,16 @@ export function prepareCaptionLayout(
   const style = resolved(styleInput);
   const fontSizePx = Math.round(canvasW * style.fontSize);
   const maxWidthPx = canvasW * style.maxLineWidth;
+  const fontsReadyForCache = fontsAreReadyForLayoutCache(style, fontSizePx);
   const key = JSON.stringify([
     text,
     canvasW,
     style,
     style.sinhalaRendering === "fm-abhaya" ? FM_ABHAYA_HASH : null,
     LEGACY_MAPPING_VERSION,
+    fontReadinessEpoch,
   ]);
-  const cached = layoutCache.get(key);
+  const cached = fontsReadyForCache ? layoutCache.get(key) : undefined;
   if (cached) return cached;
   const words = text.trim().split(/\s+/u).filter(Boolean);
   const lineTexts: string[] = [];
@@ -303,7 +324,7 @@ export function prepareCaptionLayout(
     lineHeightPx: fontSizePx * style.lineHeight,
     maxWidthPx,
   };
-  layoutCache.set(key, prepared);
+  if (fontsReadyForCache) layoutCache.set(key, prepared);
   return prepared;
 }
 

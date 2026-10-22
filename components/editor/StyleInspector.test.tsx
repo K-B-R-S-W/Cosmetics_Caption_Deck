@@ -13,6 +13,7 @@ import {
   fromTranscriptionResult,
 } from "@/lib/captions";
 import type { CaptionPresetDto } from "@/lib/captions/presetApi";
+import { paintFrame } from "@/lib/renderer/canvasRenderer";
 import { StyleInspector } from "./StyleInspector";
 
 function ReducerHarness({ document = documentWithSelection() }: { document?: ReturnType<typeof createProjectDocument> }) {
@@ -88,6 +89,35 @@ function savedPreset(name = "Saved look"): CaptionPresetDto {
 }
 
 describe("StyleInspector", () => {
+  it("repaints the Fonts-pane sample when FM Abhaya becomes ready", async () => {
+    const canvasContext = {
+      fillRect: vi.fn(),
+      fillStyle: "",
+    } as unknown as CanvasRenderingContext2D;
+    vi.mocked(HTMLCanvasElement.prototype.getContext).mockReturnValue(canvasContext);
+    const project = documentWithSelection();
+    project.globalStyle = { ...project.globalStyle, sinhalaRendering: "fm-abhaya" };
+    const { rerender } = render(
+      <StyleInspector
+        document={project}
+        dispatch={vi.fn()}
+        legacyFontStatus="idle"
+      />,
+    );
+    fireEvent.click(screen.getByRole("radio", { name: "Fonts" }));
+    await waitFor(() => expect(paintFrame).toHaveBeenCalled());
+    const beforeReady = vi.mocked(paintFrame).mock.calls.length;
+
+    rerender(
+      <StyleInspector
+        document={project}
+        dispatch={vi.fn()}
+        legacyFontStatus="loaded"
+      />,
+    );
+    await waitFor(() => expect(vi.mocked(paintFrame).mock.calls.length).toBeGreaterThan(beforeReady));
+  });
+
   it("offers Templates, Styles, Fonts, and Presets as one keyboard-operable group", () => {
     render(<StyleInspector document={documentWithSelection()} dispatch={vi.fn()} />);
     const group = screen.getByRole("radiogroup", { name: "Caption style section" });

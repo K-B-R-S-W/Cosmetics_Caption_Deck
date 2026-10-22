@@ -85,11 +85,13 @@ function paintPreviewSource(
 export function TemplatePreviewCanvas({
   configuration,
   frame = "product-shelf",
+  fontReadinessKey,
   label,
   sampleText = CAPTION_TEMPLATE_SAMPLE,
 }: Readonly<{
   configuration: ProjectStyleConfiguration;
   frame?: TemplatePreviewFrame;
+  fontReadinessKey?: string | number;
   label: string;
   sampleText?: string;
 }>) {
@@ -122,7 +124,7 @@ export function TemplatePreviewCanvas({
         end: (index + 1) * (3 / words.length),
       })),
     }], configuration.style, canvas.width, canvas.height);
-  }, [configuration, frame, sampleText]);
+  }, [configuration, fontReadinessKey, frame, sampleText]);
   return <canvas ref={canvasRef} width={560} height={180} className="cd-style-preview" aria-label={label} />;
 }
 
@@ -401,6 +403,7 @@ export function StyleInspector({
                     ? { ...style, sinhalaRendering: "unicode" }
                     : style,
                 }}
+                fontReadinessKey={legacyFontStatus}
                 label="Caption style preview"
               />
             )}
