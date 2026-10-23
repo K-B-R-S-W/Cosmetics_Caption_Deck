@@ -16,6 +16,7 @@
     "test:executor:gate": "playwright test --config=playwright.executor-live.config.ts",
     "test:csp": "playwright test --config=playwright.production.config.ts tests/csp-violations.spec.ts",
     "test:visual": "playwright test --config=playwright.production.config.ts tests/visual-shell.spec.ts",
+    "test:legacy:benchmark": "playwright test tests/legacy-benchmark.spec.ts",
     "font:inventory": "node scripts/font-inventory/index.mjs",
     "font:glyph-sheet": "node scripts/font-inventory/glyph-sheet.mjs"
   },

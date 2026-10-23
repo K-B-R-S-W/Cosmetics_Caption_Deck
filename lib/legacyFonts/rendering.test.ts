@@ -4,10 +4,19 @@ import {
   FM_ABHAYA_HASH,
   legacyRenderCacheSizeForTests,
   prepareLegacyRenderRuns,
+  splitLegacyConvertedRuns,
   warningCharacters,
 } from "./rendering";
+import { uni2fm } from "./converter";
 
 describe("FMAbhaya renderer preparation", () => {
+  it("splits a converted result without changing its run semantics", () => {
+    const text = "සිංහල A1";
+
+    expect(splitLegacyConvertedRuns(uni2fm(text)))
+      .toEqual(prepareLegacyRenderRuns(text));
+  });
+
   it("keeps Unicode canonical while preparing FM, Inter, and fallback runs", () => {
     const prepared = prepareLegacyRenderRuns("කA1 ඖ");
     expect(prepared.runs.map(({ unicodeText, drawingText, family }) => ({

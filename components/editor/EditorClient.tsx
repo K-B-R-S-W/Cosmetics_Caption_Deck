@@ -13,6 +13,13 @@ import { VideoStage } from "@/components/editor/VideoStage";
 import { Transport } from "@/components/editor/Transport";
 import { Timeline } from "@/components/editor/Timeline";
 import { SrtImportControl } from "@/components/editor/SrtImportControl";
+import { LegacyCaptionInput } from "@/components/editor/LegacyCaptionInput";
+import { LegacyInputModeControl } from "@/components/editor/LegacyInputModeControl";
+import {
+  captionTextLimitWarning,
+  findCaptionTextLimitFlags,
+  getCaptionExportBlock,
+} from "@/lib/captions/textLimits";
 import { StyleInspector } from "@/components/editor/StyleInspector";
 import { PositionInspector } from "@/components/editor/PositionInspector";
 import {
@@ -120,6 +127,7 @@ export function EditorClient({ projectId }: { projectId?: string }) {
   const [isExporting, setIsExporting] = useState(false);
   const [removeAllOpen, setRemoveAllOpen] = useState(false);
   const [legacyExportConfirmOpen, setLegacyExportConfirmOpen] = useState(false);
+  const [legacyTypingEnabled, setLegacyTypingEnabled] = useState(false);
   const [exportNotice, setExportNotice] = useState<{
     type: "success" | "warning" | "error";
     message: string;
@@ -498,6 +506,11 @@ export function EditorClient({ projectId }: { projectId?: string }) {
 
   const performExport = async () => {
     if (!videoFile) return;
+    const textLimitBlock = getCaptionExportBlock(captionDocument.cues);
+    if (textLimitBlock.blocked) {
+      setExportNotice({ type: "error", message: textLimitBlock.message });
+      return;
+    }
     const controller = new AbortController();
     exportAbortRef.current = controller;
     setIsExporting(true);
@@ -554,6 +567,14 @@ export function EditorClient({ projectId }: { projectId?: string }) {
   };
 
   const handleExport = () => {
+    const textLimitBlock = getCaptionExportBlock(captionDocument.cues);
+    if (textLimitBlock.blocked) {
+      setExportNotice({
+        type: "error",
+        message: textLimitBlock.message,
+      });
+      return;
+    }
     if (legacyWarningCharacters.length > 0) {
       setLegacyExportConfirmOpen(true);
       return;
@@ -865,6 +886,10 @@ export function EditorClient({ projectId }: { projectId?: string }) {
               >
                 {activeTab === "captions" && (
                   <div className="cd-panel-section">
+                    <LegacyInputModeControl
+                      enabled={legacyTypingEnabled}
+                      onChange={setLegacyTypingEnabled}
+                    />
                     <div className="cd-panel-row">
                       <Button
                         size="sm"
@@ -943,7 +968,9 @@ export function EditorClient({ projectId }: { projectId?: string }) {
                       </div>
                     )}
                     <div className="cd-caption-rows">
-                      {captionDocument.cues.map((cue, i) => (
+                      {captionDocument.cues.map((cue, i) => {
+                        const textLimitFlag = findCaptionTextLimitFlags([cue])[0];
+                        return (
                         <div
                           key={cue.id}
                           className={`cd-caption-item${
@@ -970,20 +997,26 @@ export function EditorClient({ projectId }: { projectId?: string }) {
                               ✕
                             </button>
                           </div>
-                          <input
-                            type="text"
-                            className="cd-caption-input"
+                          <LegacyCaptionInput
+                            ariaLabel={`Caption ${i + 1} text`}
                             value={cue.text}
+                            legacyMode={legacyTypingEnabled}
                             onFocus={() => selectCueAndSeek(cue.id)}
-                            onChange={(e) => dispatchCaption({
+                            onCommit={(text) => dispatchCaption({
                               type: "updateCueText",
                               cueId: cue.id,
-                              text: e.target.value,
+                              text,
                               at: Date.now(),
                             })}
                           />
+                          {textLimitFlag && (
+                            <p className="cd-caption-limit-warning" role="alert">
+                              {captionTextLimitWarning(textLimitFlag)}
+                            </p>
+                          )}
                         </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   </div>
                 )}

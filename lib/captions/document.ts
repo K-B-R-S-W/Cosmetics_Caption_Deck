@@ -28,6 +28,10 @@ export type CaptionCue = {
   styleOverrideId?: string;
   styleOverride?: Partial<CaptionGlobalStyle>;
   transitionOverride?: CaptionTransition;
+  legacyImportSource?: Readonly<{
+    fontId: "fm-abhaya";
+    mappingVersion: number;
+  }>;
 };
 
 export const CAPTION_FONT_FAMILIES = ["noto-sans-sinhala", "inter"] as const;

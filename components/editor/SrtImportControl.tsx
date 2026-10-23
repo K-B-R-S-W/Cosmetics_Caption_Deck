@@ -6,9 +6,11 @@ import { Button } from "@/components/ui/Button";
 import { ModalDialog } from "@/components/ui/ModalDialog";
 import {
   normalizeSrtCues,
+  parseLegacyFmSrt,
   parseUnicodeSrt,
   srtCuesToCaptionCues,
   type CaptionCue,
+  type ParsedSrtCue,
   type SrtAdjustment,
   type SrtAdjustmentReason,
 } from "@/lib/captions";
@@ -18,6 +20,9 @@ type SrtPreview = Readonly<{
   cues: readonly CaptionCue[];
   adjustments: readonly SrtAdjustment[];
   adjustedCueCount: number;
+  sourceMode: "unicode" | "legacy-fm";
+  legacyWarningCount: number;
+  legacyOriginalTexts: readonly string[];
 }>;
 
 type SrtImportControlProps = Readonly<{
@@ -44,6 +49,7 @@ export function SrtImportControl({
   const inputRef = useRef<HTMLInputElement>(null);
   const [preview, setPreview] = useState<SrtPreview | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [sourceMode, setSourceMode] = useState<"unicode" | "legacy-fm">("unicode");
 
   async function handleFile(file: File | undefined) {
     setErrorMessage(null);
@@ -59,21 +65,45 @@ export function SrtImportControl({
       setErrorMessage("This SRT file could not be read. Choose it again.");
       return;
     }
-    const parsed = parseUnicodeSrt(bytes);
-    if (!parsed.ok) {
-      setErrorMessage(parsed.error.message);
-      return;
+    let parsedCues: readonly ParsedSrtCue[];
+    let legacySource: CaptionCue["legacyImportSource"];
+    let legacyWarningCount = 0;
+    let legacyOriginalTexts: readonly string[] = [];
+    if (sourceMode === "legacy-fm") {
+      const parsed = parseLegacyFmSrt(bytes);
+      if (!parsed.ok) {
+        setErrorMessage(parsed.error.message);
+        return;
+      }
+      parsedCues = parsed.cues;
+      legacySource = parsed.source;
+      legacyWarningCount = parsed.warnings.length;
+      legacyOriginalTexts = parsed.originalCues.map((cue) => cue.text);
+    } else {
+      const parsed = parseUnicodeSrt(bytes);
+      if (!parsed.ok) {
+        setErrorMessage(parsed.error.message);
+        return;
+      }
+      parsedCues = parsed.cues;
     }
-    const normalized = normalizeSrtCues(parsed.cues, durationMs);
+    const normalized = normalizeSrtCues(parsedCues, durationMs);
     if (!normalized.ok) {
       setErrorMessage(normalized.error.message);
       return;
     }
     setPreview({
       fileName: file.name,
-      cues: srtCuesToCaptionCues(normalized.cues),
+      cues: srtCuesToCaptionCues(
+        normalized.cues,
+        undefined,
+        legacySource,
+      ),
       adjustments: normalized.adjustments,
       adjustedCueCount: normalized.adjustedCueCount,
+      sourceMode,
+      legacyWarningCount,
+      legacyOriginalTexts,
     });
   }
 
@@ -84,12 +114,33 @@ export function SrtImportControl({
 
   return (
     <>
+      <fieldset className="cd-srt-source-mode">
+        <legend>SRT source encoding</legend>
+        <label>
+          <input
+            type="radio"
+            name="srt-source-mode"
+            checked={sourceMode === "unicode"}
+            onChange={() => setSourceMode("unicode")}
+          />
+          Unicode
+        </label>
+        <label>
+          <input
+            type="radio"
+            name="srt-source-mode"
+            checked={sourceMode === "legacy-fm"}
+            onChange={() => setSourceMode("legacy-fm")}
+          />
+          Legacy / FM Abhaya
+        </label>
+      </fieldset>
       <input
         ref={inputRef}
         className="cd-srt-file-input"
         type="file"
         accept=".srt"
-        aria-label="Choose Unicode SRT file"
+        aria-label="Choose SRT file"
         onChange={(event) => void handleFile(event.target.files?.[0])}
       />
       <Button
@@ -98,17 +149,28 @@ export function SrtImportControl({
         disabled={disabled || durationMs <= 0}
         onClick={() => inputRef.current?.click()}
       >
-        Import Unicode SRT
+        Import SRT
       </Button>
       {errorMessage && <p className="cd-panel-desc" role="alert">{errorMessage}</p>}
       <ModalDialog
         isOpen={preview !== null}
         onClose={closePreview}
-        title="Preview Unicode SRT import"
+        title={`Preview ${preview?.sourceMode === "legacy-fm" ? "Legacy / FM" : "Unicode"} SRT import`}
       >
         {preview && (
           <div className="cd-srt-preview">
             <p><strong>{preview.cues.length}</strong> cues in {preview.fileName}</p>
+            <p>
+              Source: {preview.sourceMode === "legacy-fm"
+                ? "FM Abhaya, converted to Unicode with mapping version 7"
+                : "Unicode UTF-8"}
+            </p>
+            {preview.legacyWarningCount > 0 && (
+              <div className="cd-caption-limit-warning" role="alert">
+                <p>{preview.legacyWarningCount} legacy sequence warning(s). Correct the source before importing.</p>
+                <p>Original legacy text: {preview.legacyOriginalTexts.join(" / ")}</p>
+              </div>
+            )}
             <p>
               <strong>{preview.adjustedCueCount}</strong> cues adjusted during timing normalization.
             </p>
@@ -137,6 +199,7 @@ export function SrtImportControl({
               <Button variant="secondary" onClick={closePreview}>Cancel</Button>
               <Button
                 variant="primary"
+                disabled={preview.legacyWarningCount > 0}
                 onClick={() => {
                   onConfirm(preview.cues);
                   closePreview();

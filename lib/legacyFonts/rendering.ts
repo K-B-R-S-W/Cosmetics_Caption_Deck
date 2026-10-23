@@ -1,5 +1,9 @@
 import inventory from "../../data/fonts/legacy-font-inventory.json";
-import { uni2fm, type LegacyWarning } from "./converter";
+import {
+  uni2fm,
+  type LegacyWarning,
+  type Uni2FmResult,
+} from "./converter";
 import { LEGACY_MAPPING_VERSION } from "./mappingData";
 
 export const FM_ABHAYA_FONT_ID = "fm-abhaya" as const;
@@ -49,6 +53,14 @@ export function prepareLegacyRenderRuns(
   if (cached) return cached;
 
   const converted = uni2fm(text, { availableFontKeys });
+  const prepared = splitLegacyConvertedRuns(converted);
+  cache.set(cacheKey, prepared);
+  return prepared;
+}
+
+export function splitLegacyConvertedRuns(
+  converted: Uni2FmResult,
+): LegacyRenderPreparation {
   const sourceGraphemes = graphemes(converted.normalizedText);
   const runs = converted.runs.map((run): LegacyRenderRun => {
     const unicodeText = sourceGraphemes
@@ -68,12 +80,10 @@ export function prepareLegacyRenderRuns(
       warnings: Object.freeze([...run.warnings]),
     });
   });
-  const prepared = Object.freeze({
+  return Object.freeze({
     runs: Object.freeze(runs),
     warnings: Object.freeze([...converted.warnings]),
   });
-  cache.set(cacheKey, prepared);
-  return prepared;
 }
 
 export function clearLegacyRenderCacheForTests(): void {

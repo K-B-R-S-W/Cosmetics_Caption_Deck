@@ -1,0 +1,202 @@
+"use client";
+
+import React, { useEffect, useRef, useState } from "react";
+
+import { Button } from "@/components/ui/Button";
+import { ModalDialog } from "@/components/ui/ModalDialog";
+import { validateCaptionTextLimit } from "@/lib/captions/textLimits";
+import {
+  LEGACY_INPUT_LAYOUT,
+  appendLegacyComposition,
+  backspaceLegacyComposition,
+  createLegacyPasteProposal,
+  insertCommittedLegacyText,
+  isLegacyCommitDelimiter,
+  renderLegacyPasteProposal,
+  togglePasteToken,
+  updateLegacyComposition,
+  type LegacyPasteProposal,
+} from "@/lib/legacyFonts/input";
+
+type LegacyCaptionInputProps = Readonly<{
+  value: string;
+  legacyMode: boolean;
+  ariaLabel: string;
+  onFocus?: () => void;
+  onCommit: (text: string) => void;
+}>;
+
+const EMPTY_COMPOSITION = updateLegacyComposition("");
+
+export function LegacyCaptionInput({
+  value,
+  legacyMode,
+  ariaLabel,
+  onFocus,
+  onCommit,
+}: LegacyCaptionInputProps) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const insertionRef = useRef({ start: 0, end: 0 });
+  const previousModeRef = useRef(legacyMode);
+  const [composition, setComposition] = useState(EMPTY_COMPOSITION);
+  const [pasteProposal, setPasteProposal] = useState<LegacyPasteProposal | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+
+  const renderedPaste = pasteProposal ? renderLegacyPasteProposal(pasteProposal) : null;
+
+  function commitComposition(delimiter = ""): boolean {
+    if (!composition.buffer) return true;
+    const result = insertCommittedLegacyText(
+      value,
+      insertionRef.current.start,
+      insertionRef.current.end,
+      composition,
+      delimiter,
+    );
+    if (!result.ok) {
+      setMessage("This FM sequence is not recognized. Correct it, or switch to Unicode / English to enter it literally.");
+      return false;
+    }
+    const limit = validateCaptionTextLimit(result.text);
+    if (!limit.valid) {
+      setMessage(`This edit would exceed the caption limit (${limit.measurement.codePoints} code points, ${limit.measurement.graphemeClusters} grapheme clusters). Shorten or split the caption first.`);
+      return false;
+    }
+    onCommit(result.text);
+    setComposition(EMPTY_COMPOSITION);
+    setMessage(null);
+    queueMicrotask(() => inputRef.current?.setSelectionRange(result.caret, result.caret));
+    return true;
+  }
+
+  useEffect(() => {
+    if (previousModeRef.current && !legacyMode) commitComposition();
+    previousModeRef.current = legacyMode;
+    // A mode switch is the explicit commit boundary; current value is intentionally used.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [legacyMode]);
+
+  return (
+    <div className="cd-legacy-caption-input">
+      <input
+        ref={inputRef}
+        type="text"
+        className="cd-caption-input"
+        aria-label={ariaLabel}
+        value={value}
+        onFocus={onFocus}
+        onChange={(event) => {
+          if (!legacyMode) onCommit(event.target.value);
+        }}
+        onBlur={() => {
+          if (legacyMode) commitComposition();
+        }}
+        onKeyDown={(event) => {
+          if (!legacyMode || event.ctrlKey || event.metaKey || event.altKey) return;
+          if (event.key === "Backspace" && composition.buffer) {
+            event.preventDefault();
+            setComposition(backspaceLegacyComposition(composition));
+            setMessage(null);
+            return;
+          }
+          if (isLegacyCommitDelimiter(event.key)) {
+            if (!composition.buffer) return;
+            event.preventDefault();
+            commitComposition(" ");
+            return;
+          }
+          if (event.key.length !== 1) return;
+          event.preventDefault();
+          if (!composition.buffer) {
+            insertionRef.current = {
+              start: event.currentTarget.selectionStart ?? value.length,
+              end: event.currentTarget.selectionEnd ?? value.length,
+            };
+          }
+          setComposition(appendLegacyComposition(composition, event.key));
+          setMessage(null);
+        }}
+        onPaste={(event) => {
+          event.preventDefault();
+          setPasteProposal(createLegacyPasteProposal(
+            event.clipboardData.getData("text/plain"),
+            event.clipboardData.getData("text/html"),
+          ));
+        }}
+      />
+      {legacyMode && (
+        <div className="cd-legacy-composition" aria-live="polite">
+          <span>Source layout: {LEGACY_INPUT_LAYOUT.label}</span>
+          {composition.buffer && (
+            <>
+              <code>{composition.buffer}</code>
+              <span aria-label="Unicode preview">Preview: {composition.unicodePreview}</span>
+              <Button size="sm" variant="secondary" onMouseDown={(event) => event.preventDefault()} onClick={() => commitComposition()}>
+                Commit Unicode
+              </Button>
+            </>
+          )}
+        </div>
+      )}
+      {message && <p className="cd-caption-limit-warning" role="alert">{message}</p>}
+      <ModalDialog
+        isOpen={pasteProposal !== null}
+        onClose={() => setPasteProposal(null)}
+        title="Preview pasted text"
+      >
+        {pasteProposal && renderedPaste && (
+          <div className="cd-legacy-paste-preview">
+            <p className="cd-panel-desc">
+              Plain ASCII is never converted automatically. Check each word, then confirm the Unicode result.
+            </p>
+            <div className="cd-legacy-paste-tokens" aria-label="Pasted word classifications">
+              {pasteProposal.tokens.map((token) => token.whitespace
+                ? <span key={token.id}> </span>
+                : (
+                  <button
+                    type="button"
+                    key={token.id}
+                    className="cd-legacy-paste-token"
+                    aria-pressed={token.classification === "fm"}
+                    aria-label={`${token.text}: ${token.classification === "fm" ? "FM" : "English"}`}
+                    onClick={() => setPasteProposal(togglePasteToken(pasteProposal, token.id))}
+                  >
+                    {token.text} · {token.classification === "fm" ? "FM" : "English"}
+                  </button>
+                ))}
+            </div>
+            <p className="cd-legacy-paste-result"><strong>Unicode preview:</strong> {renderedPaste.unicodeText}</p>
+            {renderedPaste.warnings.length > 0 && (
+              <p className="cd-caption-limit-warning" role="alert">
+                One or more FM sequences are unknown. Toggle those words to English or cancel the paste.
+              </p>
+            )}
+            <div className="cd-dialog-actions">
+              <Button variant="secondary" onClick={() => setPasteProposal(null)}>Cancel</Button>
+              <Button
+                variant="primary"
+                disabled={renderedPaste.warnings.length > 0}
+                onClick={() => {
+                  const input = inputRef.current;
+                  const start = input?.selectionStart ?? value.length;
+                  const end = input?.selectionEnd ?? value.length;
+                  const next = value.slice(0, start) + renderedPaste.unicodeText + value.slice(end);
+                  const limit = validateCaptionTextLimit(next);
+                  if (!limit.valid) {
+                    setMessage("The pasted text is over the caption limit. Shorten it or split the caption before pasting.");
+                    setPasteProposal(null);
+                    return;
+                  }
+                  onCommit(next);
+                  setPasteProposal(null);
+                }}
+              >
+                Insert Unicode text
+              </Button>
+            </div>
+          </div>
+        )}
+      </ModalDialog>
+    </div>
+  );
+}

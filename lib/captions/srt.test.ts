@@ -3,7 +3,9 @@ import { describe, expect, it } from "vitest";
 import { createProjectDocument, validateDocument } from "./document";
 import {
   normalizeSrtCues,
+  parseLegacyFmSrt,
   parseUnicodeSrt,
+  serializeCaptionCuesToUnicodeSrt,
   srtCuesToCaptionCues,
   type ParsedSrtCue,
 } from "./srt";
@@ -58,6 +60,26 @@ describe("parseUnicodeSrt", () => {
     const result = parseUnicodeSrt(bytes as Uint8Array);
     expect(result).toMatchObject({ ok: false, error: { code } });
     if (!result.ok) expect(result.error.message.length).toBeGreaterThan(20);
+  });
+});
+
+describe("legacy FM SRT import", () => {
+  it("converts explicitly selected FM source text to Unicode and records its mapping", () => {
+    const parsed = parseLegacyFmSrt(encode("1\n00:00:00,000 --> 00:00:01,000\nwms skincare 20%\n"));
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.source).toEqual({ fontId: "fm-abhaya", mappingVersion: 7 });
+    expect(parsed.cues[0].text).toContain("අපි");
+    const captions = srtCuesToCaptionCues(parsed.cues, undefined, parsed.source);
+    expect(captions[0].legacyImportSource).toEqual(parsed.source);
+    expect(serializeCaptionCuesToUnicodeSrt(captions)).toContain(captions[0].text);
+    expect(JSON.stringify(captions)).not.toContain('"wms skincare 20%"');
+  });
+
+  it("leaves unknown legacy input visible with a warning", () => {
+    const parsed = parseLegacyFmSrt(encode("1\n00:00:00,000 --> 00:00:01,000\n@\n"));
+    expect(parsed.ok && parsed.cues[0].text).toBe("@");
+    expect(parsed.ok && parsed.warnings).not.toHaveLength(0);
   });
 });
 

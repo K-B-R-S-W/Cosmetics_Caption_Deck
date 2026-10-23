@@ -244,4 +244,24 @@ names affected characters. Tests cover all 15 prototype samples, mixed text,
 cache invalidation, highlights/parity at three times, fallback, migration,
 undo, and a 300-cue render path. Refreshed light/dark Fonts inspector snapshots
 are **PENDING owner approval**. Phase 3A remains **PARTIAL** because the full
-Word-reference comparison (3A.4b) and later typing/import flows remain open.
+Word-reference comparison (3A.4b), physical-mobile benchmark evidence and new
+input-flow visual approvals remain open.
+
+Phase 3A piece 3A.4 (latency benchmark and editor text limit) is **DONE on the
+measured local desktop; physical mobile evidence remains PENDING owner action**.
+`Test/evidence/phase3a_benchmarks.md` records the raw Chromium samples and gate
+results. The corrected limit behavior preserves over-limit transcription and
+SRT cues unchanged, flags each affected cue with measured code-point/grapheme
+counts, and blocks export until fixed; deliberate text edits and merges remain
+rejecting operations. `textLimits.test.ts` and `commands.test.ts` prove these
+boundaries.
+
+Phase 3A piece 3A.5 (legacy typing, paste and SRT input) is **DONE for automated
+scope; visual approval remains PENDING** through feature commit `0cdee5d`.
+`lib/legacyFonts/input.ts`, `LegacyCaptionInput.tsx`,
+`LegacyInputModeControl.tsx` and `SrtImportControl.tsx` implement explicit
+FMAbhaya typing, transient longest-match preview, reversible per-word paste
+classification, exact clipboard-family alias handling and explicit Unicode or
+Legacy/FM SRT preview. Only Unicode is committed to caption documents, history
+and serialized SRT. Automated proof and the four pending light/dark baselines
+are listed in `Test/evidence/phase3a_input.md`.

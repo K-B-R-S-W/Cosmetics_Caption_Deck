@@ -21,6 +21,7 @@ import {
   isProjectStyleConfiguration,
   type ProjectStyleConfiguration,
 } from "./presets";
+import { validateCaptionTextLimit } from "./textLimits";
 
 export const CAPTION_HISTORY_LIMIT = 200;
 export const DEFAULT_NEW_CUE_DURATION_MS = 2_000;
@@ -34,7 +35,8 @@ export type CaptionCommandNoticeCode =
   | "VIDEO_DURATION_REQUIRED"
   | "INVALID_ZOOM"
   | "REGROUP_UNCHANGED"
-  | "STYLE_CONFIGURATION_INVALID";
+  | "STYLE_CONFIGURATION_INVALID"
+  | "CAPTION_TEXT_TOO_LONG";
 
 export type CaptionCommandNotice = Readonly<{
   code: CaptionCommandNoticeCode;
@@ -255,6 +257,8 @@ function notice(
                   ? "The captions already use this word grouping."
                 : code === "STYLE_CONFIGURATION_INVALID"
                   ? "That template or preset contains invalid settings and was not applied."
+                  : code === "CAPTION_TEXT_TOO_LONG"
+                    ? "Shorten this caption to 200 Unicode code points and 100 grapheme clusters or fewer."
           : "That edit was not applied because it would create invalid caption timing.";
   return { code, message };
 }
@@ -560,6 +564,9 @@ export function captionEditorReducer(
     case "updateCueText": {
       const index = state.present.cues.findIndex((cue) => cue.id === command.cueId);
       if (index < 0) return reject(state, "CUE_NOT_FOUND");
+      if (!validateCaptionTextLimit(command.text).valid) {
+        return reject(state, "CAPTION_TEXT_TOO_LONG");
+      }
       const cues = [...state.present.cues];
       cues[index] = recalculateApproximateWords(cues[index], { text: command.text });
       const coalesce = Boolean(
@@ -611,11 +618,15 @@ export function captionEditorReducer(
       }
       const cue = state.present.cues[index];
       const next = state.present.cues[index + 1];
+      const mergedText = `${cue.text} ${next.text}`.trim();
+      if (!validateCaptionTextLimit(mergedText).valid) {
+        return reject(state, "CAPTION_TEXT_TOO_LONG");
+      }
       let sequence = 0;
       const merged = recalculateApproximateWords({
         ...cue,
         endMs: next.endMs,
-        text: `${cue.text} ${next.text}`.trim(),
+        text: mergedText,
         words: [],
       }, {}, () => `${cue.id}-merge-${++sequence}`);
       return commit(state, {

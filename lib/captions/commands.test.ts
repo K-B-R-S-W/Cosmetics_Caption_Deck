@@ -114,6 +114,73 @@ describe("caption command history", () => {
     expect(later.past).toHaveLength(2);
   });
 
+  it("rejects over-limit text without changing the document or history", () => {
+    const initial = state();
+    const rejected = captionEditorReducer(initial, {
+      type: "updateCueText",
+      cueId: "cue-1",
+      text: "A".repeat(101),
+      at: 100,
+    });
+
+    expect(rejected.present).toBe(initial.present);
+    expect(rejected.past).toEqual(initial.past);
+    expect(rejected.notice).toEqual({
+      code: "CAPTION_TEXT_TOO_LONG",
+      message: "Shorten this caption to 200 Unicode code points and 100 grapheme clusters or fewer.",
+    });
+  });
+
+  it("rejects a deliberate merge whose combined text exceeds the limit", () => {
+    const initial = state([
+      cue("first", 0, 1_000, "A".repeat(60)),
+      cue("second", 1_000, 2_000, "B".repeat(60)),
+    ]);
+    const rejected = captionEditorReducer(initial, {
+      type: "mergeWithNext",
+      cueId: "first",
+    });
+    expect(rejected.present).toBe(initial.present);
+    expect(rejected.notice?.code).toBe("CAPTION_TEXT_TOO_LONG");
+  });
+
+  it("loads every imported cue unchanged and leaves over-limit cues flagged", () => {
+    const initial = state();
+    const overLimitText = "A".repeat(101);
+    const importedCues = [
+      cue("normal", 0, 1_000, "unchanged"),
+      cue("too-long", 1_000, 2_000, overLimitText),
+    ];
+    const imported = captionEditorReducer(initial, {
+      type: "importSrt",
+      cues: importedCues,
+    });
+
+    expect(imported.present.cues.map((item) => item.text)).toEqual([
+      "unchanged",
+      overLimitText,
+    ]);
+    expect(imported.present.cues[1].text).toHaveLength(overLimitText.length);
+    expect(imported.notice).toBeNull();
+    expect(imported.past).toHaveLength(1);
+  });
+
+  it("loads an over-limit transcription cue without modifying other cues", () => {
+    const overLimitText = "A".repeat(101);
+    const loaded = captionEditorReducer(state(), {
+      type: "loadTranscription",
+      cues: [
+        cue("normal", 0, 1_000, "Normal cue"),
+        cue("flagged", 1_000, 2_000, overLimitText),
+      ],
+    });
+
+    expect(loaded.present.cues[0].text).toBe("Normal cue");
+    expect(loaded.present.cues[1].text).toBe(overLimitText);
+    expect(loaded.present.cues[1].words.map((word) => word.text).join(" "))
+      .toBe(overLimitText);
+  });
+
   it("rejects an invalid transcription without changing the document", () => {
     const initial = state();
     const rejected = captionEditorReducer(initial, {

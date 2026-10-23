@@ -3,6 +3,8 @@ import {
   fromTranscriptionResult,
   type CaptionCue,
 } from "./document";
+import { fm2uni, type LegacyWarning } from "@/lib/legacyFonts/converter";
+import { LEGACY_MAPPING_VERSION } from "@/lib/legacyFonts/mappingData";
 
 export const MAX_SRT_BYTES = 1024 * 1024;
 
@@ -26,6 +28,21 @@ export type ParsedSrtCue = Readonly<{
 
 export type SrtParseResult =
   | Readonly<{ ok: true; cues: readonly ParsedSrtCue[] }>
+  | Readonly<{ ok: false; error: SrtImportError }>;
+
+export type LegacySrtWarning = Readonly<{
+  sourceIndex: number;
+  warning: LegacyWarning;
+}>;
+
+export type LegacySrtParseResult =
+  | Readonly<{
+      ok: true;
+      cues: readonly ParsedSrtCue[];
+      originalCues: readonly ParsedSrtCue[];
+      warnings: readonly LegacySrtWarning[];
+      source: Readonly<{ fontId: "fm-abhaya"; mappingVersion: number }>;
+    }>
   | Readonly<{ ok: false; error: SrtImportError }>;
 
 export type SrtAdjustmentReason =
@@ -170,6 +187,32 @@ export function parseUnicodeSrt(bytes: Uint8Array): SrtParseResult {
     : { ok: false, error: error("NO_VALID_CUES") };
 }
 
+export function parseLegacyFmSrt(bytes: Uint8Array): LegacySrtParseResult {
+  if (bytes.byteLength > MAX_SRT_BYTES) return { ok: false, error: error("FILE_TOO_LARGE") };
+  if (looksLikeUtf16(bytes)) return { ok: false, error: error("INVALID_UTF8") };
+  let legacyText: string;
+  try {
+    legacyText = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    legacyText = new TextDecoder("windows-1252").decode(bytes);
+  }
+  const parsed = parseUnicodeSrt(new TextEncoder().encode(legacyText));
+  if (!parsed.ok) return parsed;
+  const warnings: LegacySrtWarning[] = [];
+  const cues = parsed.cues.map((cue) => {
+    const converted = fm2uni(cue.text);
+    warnings.push(...converted.warnings.map((warning) => ({ sourceIndex: cue.sourceIndex, warning })));
+    return { ...cue, text: converted.unicodeText };
+  });
+  return {
+    ok: true,
+    cues,
+    originalCues: parsed.cues,
+    warnings,
+    source: { fontId: "fm-abhaya", mappingVersion: LEGACY_MAPPING_VERSION },
+  };
+}
+
 type MutableCue = {
   sourceIndex: number;
   startMs: number;
@@ -274,6 +317,7 @@ export function normalizeSrtCues(
 export function srtCuesToCaptionCues(
   cues: readonly ParsedSrtCue[],
   createId?: () => string,
+  legacyImportSource?: CaptionCue["legacyImportSource"],
 ): CaptionCue[] {
   return fromTranscriptionResult(
     cues.map((cue) => ({
@@ -282,5 +326,22 @@ export function srtCuesToCaptionCues(
       t: cue.text,
     })),
     createId,
-  );
+  ).map((cue) => legacyImportSource ? { ...cue, legacyImportSource } : cue);
+}
+
+function formatSrtTimestamp(milliseconds: number): string {
+  const hours = Math.floor(milliseconds / 3_600_000);
+  const minutes = Math.floor((milliseconds % 3_600_000) / 60_000);
+  const seconds = Math.floor((milliseconds % 60_000) / 1_000);
+  const millis = Math.round(milliseconds % 1_000);
+  return [hours, minutes, seconds].map((value) => String(value).padStart(2, "0")).join(":") +
+    `,${String(millis).padStart(3, "0")}`;
+}
+
+export function serializeCaptionCuesToUnicodeSrt(cues: readonly CaptionCue[]): string {
+  return cues.map((cue, index) => [
+    String(index + 1),
+    `${formatSrtTimestamp(cue.startMs)} --> ${formatSrtTimestamp(cue.endMs)}`,
+    cue.text,
+  ].join("\n")).join("\n\n") + (cues.length > 0 ? "\n" : "");
 }
