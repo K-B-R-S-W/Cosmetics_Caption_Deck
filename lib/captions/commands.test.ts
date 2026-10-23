@@ -114,6 +114,34 @@ describe("caption command history", () => {
     expect(later.past).toHaveLength(2);
   });
 
+  it("rejects over-limit text without changing the document or history", () => {
+    const initial = state();
+    const rejected = captionEditorReducer(initial, {
+      type: "updateCueText",
+      cueId: "cue-1",
+      text: "A".repeat(101),
+      at: 100,
+    });
+
+    expect(rejected.present).toBe(initial.present);
+    expect(rejected.past).toEqual(initial.past);
+    expect(rejected.notice).toEqual({
+      code: "CAPTION_TEXT_TOO_LONG",
+      message: "Shorten this caption to 200 Unicode code points and 100 grapheme clusters or fewer.",
+    });
+  });
+
+  it("rejects imported cues over the editor limit", () => {
+    const initial = state();
+    const rejected = captionEditorReducer(initial, {
+      type: "importSrt",
+      cues: [cue("too-long", 0, 1_000, "A".repeat(101))],
+    });
+
+    expect(rejected.present).toBe(initial.present);
+    expect(rejected.notice?.code).toBe("CAPTION_TEXT_TOO_LONG");
+  });
+
   it("rejects an invalid transcription without changing the document", () => {
     const initial = state();
     const rejected = captionEditorReducer(initial, {

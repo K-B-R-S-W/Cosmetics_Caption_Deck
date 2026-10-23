@@ -279,33 +279,67 @@ export function prepareCaptionLayout(
   const cached = fontsReadyForCache ? layoutCache.get(key) : undefined;
   if (cached) return cached;
   const words = text.trim().split(/\s+/u).filter(Boolean);
-  const lineTexts: string[] = [];
-  let current = "";
-  for (const word of words) {
-    const candidate = current ? `${current} ${word}` : word;
-    const width = prepareRuns(ctx, candidate, fontSizePx, style)
-      .reduce((sum, run) => sum + run.width, 0);
-    if (width > maxWidthPx && current) {
-      lineTexts.push(current);
-      current = word;
-    } else current = candidate;
+  const wordRunCache = new Map<string, readonly PreparedRun[]>();
+  const wordRuns = (word: string) => {
+    const cachedRuns = wordRunCache.get(word);
+    if (cachedRuns) return cachedRuns;
+    const runs = prepareRuns(ctx, word, fontSizePx, style);
+    wordRunCache.set(word, runs);
+    return runs;
+  };
+  const preparedWords = words.map((word) => {
+    const runs = wordRuns(word);
+    return {
+      text: word,
+      runs,
+      width: runs.reduce((sum, run) => sum + run.width, 0),
+    };
+  });
+  const lineWords: typeof preparedWords[] = [];
+  let currentWords: typeof preparedWords = [];
+  let currentWidth = 0;
+  const interWordWidth = (
+    previous: (typeof preparedWords)[number],
+    next: (typeof preparedWords)[number],
+  ) => {
+    const previousFamily = previous.runs.at(-1)?.family ??
+      (style.fontFamily === "noto-sans-sinhala" ? "Noto Sans Sinhala" : "Inter");
+    const nextFamily = next.runs[0]?.family;
+    const letterSpacing = fontSizePx * style.letterSpacingEm;
+    return measureRun(ctx, " ", previousFamily, fontSizePx, style) +
+      (previous.runs.length > 0 ? letterSpacing : 0) +
+      (nextFamily === previousFamily ? letterSpacing : 0);
+  };
+  for (const word of preparedWords) {
+    const gapWidth = currentWords.length > 0
+      ? interWordWidth(currentWords.at(-1)!, word)
+      : 0;
+    const candidateWidth = currentWidth + gapWidth + word.width;
+    if (candidateWidth > maxWidthPx && currentWords.length > 0) {
+      lineWords.push(currentWords);
+      currentWords = [word];
+      currentWidth = word.width;
+    } else {
+      currentWords = [...currentWords, word];
+      currentWidth = candidateWidth;
+    }
   }
-  if (current) lineTexts.push(current);
+  if (currentWords.length > 0) lineWords.push(currentWords);
   let tokenIndex = 0;
-  const lines = lineTexts.map((line) => {
+  const lines = lineWords.map((lineWordEntries) => {
+    const line = lineWordEntries.map((word) => word.text).join(" ");
     const runs = prepareRuns(ctx, line, fontSizePx, style);
-    const words = line.split(/\s+/u).filter(Boolean).map((word, index) => {
-      const wordRuns = prepareRuns(ctx, word, fontSizePx, style);
+    const words = lineWordEntries.map((word, index) => {
       const previousFamily = index > 0
-        ? prepareRuns(ctx, line.split(/\s+/u)[index - 1], fontSizePx, style).at(-1)?.family
+        ? lineWordEntries[index - 1].runs.at(-1)?.family
         : undefined;
       const spaceFamily = previousFamily ??
         (style.fontFamily === "noto-sans-sinhala" ? "Noto Sans Sinhala" : "Inter");
       const prepared = {
-        text: word,
+        text: word.text,
         tokenIndex: tokenIndex++,
-        runs: wordRuns,
-        width: wordRuns.reduce((sum, run) => sum + run.width, 0),
+        runs: word.runs,
+        width: word.width,
         leadingSpaceWidth: index === 0
           ? 0
           : measureRun(ctx, " ", spaceFamily, fontSizePx, style),
