@@ -104,8 +104,9 @@ snapshot approval remain PENDING (owner action).
   `legacy-typing-dark-win32.png`, `legacy-paste-light-win32.png`, and
   `legacy-paste-dark-win32.png` for the Phase 3A.5 typing and paste previews.
 - These approvals do not close the separate Phase 3A pending items: golden
-  sentences 1, 4, 7 and 10, unresolved rare-letter keys, and the benchmark on
-  a supported physical phone remain **PENDING (owner action)**.
+  sentences 1, 4, 7 and 10 and the benchmark on a supported physical phone
+  remain **PENDING (owner action)**. The rare-letter keys were subsequently
+  owner-confirmed in Word and implemented in mapping version 8.
 
 ## Phase 3 acceptance status
 
