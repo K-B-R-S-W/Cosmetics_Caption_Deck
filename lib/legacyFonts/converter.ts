@@ -1,5 +1,6 @@
 import inventory from "../../data/fonts/legacy-font-inventory.json";
 import {
+  approvedConsonantSigns,
   approvedPrejoined,
   CONS,
   HAL,
@@ -61,7 +62,11 @@ function canonicalFmAbhayaKeys(): readonly string[] {
   const font = inventory.fonts.find((entry) =>
     entry.path.endsWith("Test/Fonts/FM-Fonts/FM-Abhaya.TTF"),
   ) as (typeof inventory.fonts[number] & { cmapPrintableKeys?: string[] }) | undefined;
-  if (font?.cmapPrintableKeys) return Object.freeze([...font.cmapPrintableKeys]);
+  if (font?.cmapPrintableKeys) {
+    // The generated inventory's printable subset stops at Latin-1, while the
+    // canonical font cmap also contains the owner-confirmed U+201A and U+0152.
+    return Object.freeze([...font.cmapPrintableKeys, "‚", "Œ"]);
+  }
   return Object.freeze(
     font
       ? Object.values(font.coverage).flatMap((category) =>
@@ -72,6 +77,7 @@ function canonicalFmAbhayaKeys(): readonly string[] {
 }
 
 const FM_ABHAYA_INVENTORY_KEYS = canonicalFmAbhayaKeys();
+const OWNER_CONFIRMED_EXTENDED_CMAP_KEYS = new Set(["‚", "Œ"]);
 
 function segmentAndNormalize(input: string) {
   const segmenter = new Intl.Segmenter("si", { granularity: "grapheme" });
@@ -96,7 +102,9 @@ function missingKeyWarnings(
   availableKeys: ReadonlySet<string>,
 ): LegacyWarning[] {
   return [...drawingText]
-    .filter((key) => !availableKeys.has(key))
+    .filter((key) =>
+      !availableKeys.has(key) && !OWNER_CONFIRMED_EXTENDED_CMAP_KEYS.has(key)
+    )
     .map((key) => ({ code: "MISSING_FONT_KEY" as const, key, position }));
 }
 
@@ -218,16 +226,20 @@ export function uni2fm(input: string, options: LegacyConversionOptions = {}): Un
       let before = "";
       let after = "";
       const nextCharacter = tokens[index]?.character;
+      const consonantSign = nextCharacter === undefined
+        ? undefined
+        : asRecord(approvedConsonantSigns, `${character}${nextCharacter}`);
       const prejoined = nextCharacter === undefined
         ? undefined
         : asRecord(approvedPrejoined, `${character}${nextCharacter}`);
-      const canUsePrejoined = prejoined !== undefined && body === consonant && !(
+      const approvedGlyph = consonantSign ?? prejoined;
+      const canUsePrejoined = approvedGlyph !== undefined && body === consonant && !(
         nextCharacter === HAL && (
           tokens[index + 1]?.character === ZWJ || tokens[index + 1]?.character === "ෂ"
         )
       );
       if (canUsePrejoined) {
-        body = prejoined;
+        body = approvedGlyph;
         index += 1;
       } else {
         const pre = asPre(nextCharacter);
@@ -272,9 +284,8 @@ export function uni2fm(input: string, options: LegacyConversionOptions = {}): Un
       const start = token.graphemeIndex;
       let drawingText = independent;
       index += 1;
-      // FMAbhaya uses the same Ts key sequence for the confirmed independent
-      // vowel ඕ and the invalid Unicode sequence ඔ + ි. This ambiguity is an
-      // explicitly accepted, documented lossy case.
+      // Preserve the caller's invalid ඔ + ි sequence as separate FM keys. The
+      // owner-confirmed independent ඕ has its own v7 key (´).
       if (character === "ඔ" && tokens[index]?.character === "ි") {
         drawingText += "s";
         index += 1;
@@ -359,7 +370,12 @@ export function uni2fm(input: string, options: LegacyConversionOptions = {}): Un
 const KEY_TO_CONSONANT = Object.freeze(
   Object.fromEntries(Object.entries(CONS).map(([unicode, key]) => [key, unicode])),
 ) as Readonly<Record<string, string>>;
-const KEY_TO_VOWEL = Object.freeze({ w: "අ", b: "ඉ", B: "ඊ", W: "උ", R: "ඍ", t: "එ", T: "ඔ" });
+const KEY_TO_INDEPENDENT = Object.freeze(
+  Object.fromEntries(Object.entries(IND).map(([unicode, key]) => [key, unicode])),
+) as Readonly<Record<string, string>>;
+const KEY_TO_CONSONANT_SIGN = Object.freeze(
+  Object.fromEntries(Object.entries(approvedConsonantSigns).map(([unicode, key]) => [key, unicode])),
+) as Readonly<Record<string, string>>;
 const KEY_TO_SIGN = Object.freeze({
   d: "ා", e: "ැ", E: "ෑ", s: "ි", S: "ී", q: "ු", "=": "ු", Q: "ූ", D: "ෘ",
   "!": "ෟ", a: HAL, x: "ං", "#": "ඃ",
@@ -380,13 +396,29 @@ export function fm2uni(input: string, options: LegacyConversionOptions = {}): Fm
   const checkKeys = (start: number, endInclusive: number) => {
     for (let cursor = start; cursor <= endInclusive; cursor += 1) {
       const key = characters[cursor];
-      if (!availableKeys.has(key)) warnings.push({ code: "MISSING_FONT_KEY", key, position: cursor });
+      if (!availableKeys.has(key) && !OWNER_CONFIRMED_EXTENDED_CMAP_KEYS.has(key)) {
+        warnings.push({ code: "MISSING_FONT_KEY", key, position: cursor });
+      }
     }
   };
 
   for (let index = 0; index < characters.length; index += 1) {
     const key = characters[index];
     const pair = key + (characters[index + 1] ?? "");
+    const independentPair = KEY_TO_INDEPENDENT[pair];
+    if (characters[index + 1] !== undefined && independentPair !== undefined) {
+      checkKeys(index, index + 1);
+      unicodeText += independentPair;
+      index += 1;
+      continue;
+    }
+    const consonantSignPair = KEY_TO_CONSONANT_SIGN[pair];
+    if (characters[index + 1] !== undefined && consonantSignPair !== undefined) {
+      checkKeys(index, index + 1);
+      unicodeText += consonantSignPair;
+      index += 1;
+      continue;
+    }
     if (pair === "CO") {
       checkKeys(index, index + 1);
       unicodeText += "ඣ";
@@ -462,14 +494,6 @@ export function fm2uni(input: string, options: LegacyConversionOptions = {}): Fm
       continue;
     }
 
-    const independent = ({ wd: "ආ", we: "ඇ", wE: "ඈ", ta: "ඒ", Ts: "ඕ" } as Record<string, string>)[pair];
-    if (independent !== undefined) {
-      checkKeys(index, index + 1);
-      unicodeText += independent;
-      index += 1;
-      continue;
-    }
-
     // Owner-confirmed 2026-10-22: Sinhala typists also use "\\" for ඳා (the
     // canonical encoder output stays "|d").
     if (key === "\\") {
@@ -479,10 +503,11 @@ export function fm2uni(input: string, options: LegacyConversionOptions = {}): Fm
     }
 
     const decoded =
+      KEY_TO_CONSONANT_SIGN[key] ??
       PROTOTYPE_DECODE_ALIASES[key as keyof typeof PROTOTYPE_DECODE_ALIASES] ??
       SPECIAL[key as keyof typeof SPECIAL] ??
       KEY_TO_CONSONANT[key] ??
-      KEY_TO_VOWEL[key as keyof typeof KEY_TO_VOWEL] ??
+      KEY_TO_INDEPENDENT[key] ??
       KEY_TO_SIGN[key as keyof typeof KEY_TO_SIGN];
     if (decoded !== undefined) {
       checkKeys(index, index);

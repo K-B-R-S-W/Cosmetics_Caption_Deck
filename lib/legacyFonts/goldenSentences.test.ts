@@ -26,15 +26,15 @@ describe("FMAbhaya owner-approved golden sentences", () => {
     }
   });
 
-  it("records version-six substitutions only in sentences 2, 4, 6, 8 and 10", () => {
-    const changed = LEGACY_GOLDEN_SENTENCES
-      .filter((sentence) => {
-        const drawingText = sentence.expectedRuns.map((run) => run.drawingText).join("");
-        return drawingText.includes("fï") || drawingText.includes("fõ") ||
-          drawingText.includes("É") || drawingText.includes("Ñ");
-      })
-      .map((sentence) => sentence.id);
+  it("records the exact version-seven substitutions in sentences 1, 4, 7 and 10", () => {
+    const byId = Object.fromEntries(LEGACY_GOLDEN_SENTENCES.map((sentence) => [
+      sentence.id,
+      sentence.expectedRuns.map((run) => run.drawingText).join(""),
+    ]));
 
-    expect(changed).toEqual([2, 4, 6, 8, 10]);
+    expect(byId[1]).toContain("w¨;a");
+    expect(byId[4]).toContain("´kEu flfkl=g");
+    expect(byId[7]).toContain("Ôúf;a§");
+    expect(byId[10]).toContain("wjqreoafoa ´k");
   });
 });

@@ -1,4 +1,4 @@
-export const LEGACY_MAPPING_VERSION = 6 as const;
+export const LEGACY_MAPPING_VERSION = 7 as const;
 
 // Version history:
 // - v2 resolved the two previously pending FMAbhaya independent vowels.
@@ -7,11 +7,13 @@ export const LEGACY_MAPPING_VERSION = 6 as const;
 // - v5 uses seven owner-confirmed FMAbhaya pre-joined consonant/sign glyphs.
 // - v6 adds seven more owner-confirmed pre-joined glyphs and confirms the
 //   FMAbhaya kombuva-halant and backslash decoding rules.
+// - v7 adds only the owner-confirmed 2026-10-22/23 keys recorded in the v7
+//   owner check sheet: one new halant, consonant-specific signs, and ඕ/ඖ.
 // Owner-confirmed in Microsoft Word using these references and decisions:
 // Test/evidence/phase3a-word-references/FMAbhaya-B-and-Ts.png
 export const LEGACY_MAPPING_REVIEW = Object.freeze({
   status: "owner-confirmed in Word",
-  date: "2026-10-22",
+  date: "2026-10-23",
   evidencePath: "Test/evidence/phase3a-word-references/FMAbhaya-B-and-Ts.png",
   changes: Object.freeze([
     Object.freeze({ date: "2026-10-21", character: "ඊ", key: "B", note: "owner-confirmed in Word 2026-10-21" }),
@@ -43,6 +45,10 @@ export const LEGACY_MAPPING_REVIEW = Object.freeze({
     Object.freeze({ date: "2026-10-22", character: "ඳු", key: "ª", note: "owner-confirmed in Word 2026-10-22", evidencePath: "Test/evidence/phase3a-word-references/FMAbhaya-prejoined-v6-nda-backslash.png" }),
     Object.freeze({ date: "2026-10-22", character: "ඳූ", key: "÷", note: "owner-confirmed in Word 2026-10-22", evidencePath: "Test/evidence/phase3a-word-references/FMAbhaya-prejoined-v6-nda-backslash.png" }),
     Object.freeze({ date: "2026-10-22", character: "ඳා", key: "\\", note: "owner-confirmed fm2uni alias in Word 2026-10-22; uni2fm remains |d", evidencePath: "Test/evidence/phase3a-word-references/FMAbhaya-prejoined-v6-nda-backslash.png" }),
+    Object.freeze({ date: "2026-10-23", character: "ච්, ඹ්", key: "É, ò", note: "owner-confirmed halant forms in Word 2026-10-22/23; source fmabhaya-v7-keys.ts" }),
+    Object.freeze({ date: "2026-10-23", character: "consonant + sign table", key: "approvedConsonantSigns", note: "all entries owner-confirmed in Word 2026-10-22/23; source fmabhaya-v7-keys.ts" }),
+    Object.freeze({ date: "2026-10-23", character: "ඟු, ඟූ", key: "Õ=, Õ+", note: "owner-confirmed in Word 2026-10-23" }),
+    Object.freeze({ date: "2026-10-23", character: "ඕ, ඖ", key: "´, T!", note: "owner-confirmed independent vowels in Word 2026-10-22/23; source fmabhaya-v7-keys.ts" }),
   ]),
 });
 
@@ -57,7 +63,7 @@ export const CONS = Object.freeze({
 
 export const IND = Object.freeze({
   "අ": "w", "ආ": "wd", "ඇ": "we", "ඈ": "wE", "ඉ": "b", "ඊ": "B", "උ": "W", "ඍ": "R", "එ": "t",
-  "ඒ": "ta", "ඓ": "ft", "ඔ": "T", "ඕ": "Ts",
+  "ඒ": "ta", "ඓ": "ft", "ඔ": "T", "ඕ": "´", "ඖ": "T!",
 } satisfies Record<string, string>);
 
 export const SIGN = Object.freeze({
@@ -80,7 +86,6 @@ export const pendingKeys = Object.freeze({
   "ඎ": { status: "unresolved" },
   "ඏ": { status: "unresolved" },
   "ඐ": { status: "unresolved" },
-  "ඖ": { status: "unresolved" },
 } satisfies Record<string, { status: "unresolved" }>);
 
 export const ZWJ = "\u200d";
@@ -107,6 +112,21 @@ export const approvedPrejoined = Object.freeze({
   "චී": "Ö",
   "ඳු": "ª",
   "ඳූ": "÷",
+  "ඹ්": "ò",
+} satisfies Record<string, string>);
+
+// Owner-confirmed consonant-specific sign glyphs from fmabhaya-v7-keys.ts.
+// These are checked before generic SIGN/PRE overlays in both directions.
+export const approvedConsonantSigns = Object.freeze({
+  "කු": "l=", "කූ": "l+", "ඛි": "Å", "ඛී": "Ç", "ගු": ".=", "ගූ": ".+", "ඟු": "Õ=", "ඟූ": "Õ+",
+  "චි": "Ñ", "චී": "Ö", "ජී": "Ô", "ඣි": "¯", "ඣී": "°", "ඤු": "û", "ඤූ": "ü",
+  "ටි": "á", "ටී": "à", "ඨි": "À", "ඨී": "Á", "ඩි": "ä", "ඩී": "ã", "ඪි": "Î", "ඪී": "Ð",
+  "ණි": "‚", "ණී": "Œ", "ඬි": "ç", "ඬී": "é", "තු": ";=", "තූ": ";+", "ථි": "Ó", "ථී": "Ò",
+  "දි": "È", "දී": "§", "දු": "ÿ", "දූ": "¥", "ධි": "ê", "ධී": "ë", "ඳි": "¢", "ඳී": "£",
+  "ඳු": "ª", "ඳූ": "÷", "ඵි": "Ý", "ඵී": "Ú", "බි": "ì", "බී": "î", "භු": "N=", "භූ": "N+",
+  "මි": "ñ", "මී": "ó", "ඹි": "ô", "ඹී": "ö", "රැ": "/", "රෑ": "?", "රි": "ß", "රී": "Í",
+  "රු": "re", "රූ": "rE", "ලු": "¨", "ලූ": "Æ", "වි": "ú", "වී": "ù", "ශු": "Y=", "ශූ": "Y+",
+  "ළු": "¿", "ළූ": "¿E",
 } satisfies Record<string, string>);
 
 // Retain the established decoder exports while deriving them from the approved

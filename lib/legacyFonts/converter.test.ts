@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { fm2uni, uni2fm, type PreparedLegacyRun } from "./converter";
 import referenceMapping from "../../Test/evidence/reference/fm_abhaya_reference_mapping.json";
 import {
+  approvedConsonantSigns,
   approvedPrejoined,
   CONS,
   HAL,
@@ -17,25 +18,25 @@ import {
 const PROTOTYPE_SAMPLES = [
   ["Line 1", "විශේෂ පුවත්: ශ්‍රී ලංකාවේ නව ආර්ථික සැලැස්ම එළිදක්වයි", "úfYaI mqj;a⟦: ⟧Y%S ,xldfõ kj wd¾Ól ie,eiau t<solajhs"],
   ["Line 2", "ක්‍රීඩා පුවත්: Sri Lanka ක්‍රිකට් පිල ප්‍රබල ජයක් ලබයි", "l%Svd mqj;a⟦: Sri Lanka ⟧l%slÜ ms, m%n, chla ,nhs"],
-  ["Line 3", "පාර්ලිමේන්තුව හෙට රැස්වෙයි - Budget 2026 සාකච්ඡා", "md¾,sfïka;qj fyg reiafjhs ⟦- Budget 2026 ⟧idlÉPd"],
+  ["Line 3", "පාර්ලිමේන්තුව හෙට රැස්වෙයි - Budget 2026 සාකච්ඡා", "md¾,sfïka;=j fyg /iafjhs ⟦- Budget 2026 ⟧idlÉPd"],
   ["Line 4", "නව Digital තාක්ෂණය භාවිතයෙන් අධ්‍යාපනය සබල කිරීම", "kj ⟦Digital ⟧;dlaIKh Ndú;fhka wOHdmkh in, lsÍu"],
   ["Line 5", "සෞඛ්‍ය ක්ෂේත්‍රයේ නව උන්නතිය සඳහා COVID-19 පාඩම්", "fi!LH lafIa;%fha kj Wkak;sh i|yd ⟦COVID-19 ⟧mdvï"],
-  ["Line 6", "පරිසර සංරක්ෂණය: Rainforest සුරැකීමේ වැඩසටහන", "mrsir ixrlaIKh⟦: Rainforest ⟧iqrelSfï jevigyk"],
+  ["Line 6", "පරිසර සංරක්ෂණය: Rainforest සුරැකීමේ වැඩසටහන", "mßir ixrlaIKh⟦: Rainforest ⟧iq/lSfï jevigyk"],
   ["Line 7", "විද්‍යා සහ Math ප්‍රදර්ශනය 2026: සිසුන්ගේ නිර්මාණ", "úoHd iy ⟦Math ⟧m%o¾Ykh ⟦2026: ⟧isiqkaf.a ks¾udK"],
   ["Line 8", "ඓතිහාසික ඥාන පද්ධතිය සහ ශ්‍රී ලාංකීය සංස්කෘතිය", "ft;sydisl {dk moaO;sh iy Y%S ,dxlSh ixialD;sh"],
   ["Line 9", "කොළඹ Stock Exchange හි ඡන්ද විමසීම සහ නව කොටස්", "fld<U ⟦Stock Exchange ⟧ys Pkao úuiSu iy kj fldgia"],
-  ["Line 10", "කෘෂිකාර්මික AI තාක්ෂණයෙන් ග්‍රාමීය ජනතාවට සහන", "lDIsld¾ñl ⟦AI ⟧;dlaIKfhka .%duSh ck;djg iyk"],
+  ["Line 10", "කෘෂිකාර්මික AI තාක්ෂණයෙන් ග්‍රාමීය ජනතාවට සහන", "lDIsld¾ñl ⟦AI ⟧;dlaIKfhka .%dóh ck;djg iyk"],
   ["ALL consonants", "ක ඛ ග ඝ ච ඡ ජ ඣ ට ඨ ඩ ඪ ණ ත ථ ද ධ න ඳ ප ඵ බ භ ම ඹ ය ර ල ව ශ ෂ ස හ ළ ෆ ඥ ඤ ඬ ඟ", "l L . > p P c ® g G v V K ; : o O k | m M n N u U h r , j Y I i y < * { [ ~ Õ"],
   ["ALL vowels", "අ ආ ඇ ඈ ඉ උ එ ඒ ඓ ඔ ඍ", "w wd we wE b W t ta ft T R"],
-  ["ALL vowel signs", "කා කැ කෑ කි කී කු කූ කෘ කෙ කේ කො කෝ කෛ කෞ ක් කං කඃ", "ld le lE ls lS lq lQ lD fl fla fld flda ffl fl! la lx l#"],
+  ["ALL vowel signs", "කා කැ කෑ කි කී කු කූ කෘ කෙ කේ කො කෝ කෛ කෞ ක් කං කඃ", "ld le lE ls lS l= l+ lD fl fla fld flda ffl fl! la lx l#"],
   ["Conjuncts", "ක්‍ර ක්‍ය ශ්‍රී ප්‍ර ත්‍ර ද්‍ය ර්ම ර්ථ ක්ෂ ඥා ත්ත ද්ධ ම්භ", "l% lH Y%S m% ;% oH ¾u ¾: laI {d ;a; oaO ïN"],
-  ["Hard cases", "රු රූ තු තූ ගු ඩි ඩී ඨි ණි ළු ඹු", "rq rQ ;q ;Q .q vs vS Gs Ks <q Uq"],
+  ["Hard cases", "රු රූ තු තූ ගු ඩි ඩී ඨි ණි ළු ඹු", "re rE ;= ;+ .= ä ã À ‚ ¿ Uq"],
 ] as const;
 
 const PREJOINED_WORD_CASES = [
   ["ම්", "කම්", "lï"],
   ["ව්", "ඔව්", "Tõ"],
-  ["ට්", "කට්ටිය", "lÜgsh"],
+  ["ට්", "කට්ටිය", "lÜáh"],
   ["වි", "විශේෂ", "úfYaI"],
   ["මි", "මිල", "ñ,"],
   ["රී", "රීති", "Í;s"],
@@ -58,17 +59,20 @@ function roundTripPrepared(input: string) {
 }
 
 describe("legacy mapping data", () => {
-  it("records the owner-confirmed version-six correction set", () => {
-    expect(LEGACY_MAPPING_VERSION).toBe(6);
+  it("records the owner-confirmed version-seven correction set", () => {
+    expect(LEGACY_MAPPING_VERSION).toBe(7);
     expect(LEGACY_MAPPING_REVIEW).toMatchObject({
       status: "owner-confirmed in Word",
-      date: "2026-10-22",
+      date: "2026-10-23",
     });
     expect(LEGACY_MAPPING_REVIEW.changes).toEqual(expect.arrayContaining([
       expect.objectContaining({ date: "2026-10-21", character: "ඳ", key: "|" }),
       expect.objectContaining({ date: "2026-10-22", character: "ෆ", key: "*" }),
       expect.objectContaining({ date: "2026-10-22", character: "ක්ෂ", key: "laI" }),
       expect.objectContaining({ date: "2026-10-22", character: "ක්‍ෂ", key: "laI" }),
+      expect.objectContaining({ date: "2026-10-23", character: "ච්, ඹ්", key: "É, ò" }),
+      expect.objectContaining({ date: "2026-10-23", character: "ඟු, ඟූ", key: "Õ=, Õ+" }),
+      expect.objectContaining({ date: "2026-10-23", character: "ඕ, ඖ", key: "´, T!" }),
     ]));
     expect(pendingKeys).toEqual({
       ඞ: { status: "unresolved" },
@@ -76,7 +80,6 @@ describe("legacy mapping data", () => {
       ඎ: { status: "unresolved" },
       ඏ: { status: "unresolved" },
       ඐ: { status: "unresolved" },
-      ඖ: { status: "unresolved" },
     });
     expect(approvedPrejoined).toEqual({
       "ම්": "ï",
@@ -93,12 +96,26 @@ describe("legacy mapping data", () => {
       "චී": "Ö",
       "ඳු": "ª",
       "ඳූ": "÷",
+      "ඹ්": "ò",
     });
+    expect(approvedConsonantSigns).toEqual({
+      "කු": "l=", "කූ": "l+", "ඛි": "Å", "ඛී": "Ç", "ගු": ".=", "ගූ": ".+", "ඟු": "Õ=", "ඟූ": "Õ+",
+      "චි": "Ñ", "චී": "Ö", "ජී": "Ô", "ඣි": "¯", "ඣී": "°", "ඤු": "û", "ඤූ": "ü",
+      "ටි": "á", "ටී": "à", "ඨි": "À", "ඨී": "Á", "ඩි": "ä", "ඩී": "ã", "ඪි": "Î", "ඪී": "Ð",
+      "ණි": "‚", "ණී": "Œ", "ඬි": "ç", "ඬී": "é", "තු": ";=", "තූ": ";+", "ථි": "Ó", "ථී": "Ò",
+      "දි": "È", "දී": "§", "දු": "ÿ", "දූ": "¥", "ධි": "ê", "ධී": "ë", "ඳි": "¢", "ඳී": "£",
+      "ඳු": "ª", "ඳූ": "÷", "ඵි": "Ý", "ඵී": "Ú", "බි": "ì", "බී": "î", "භු": "N=", "භූ": "N+",
+      "මි": "ñ", "මී": "ó", "ඹි": "ô", "ඹී": "ö", "රැ": "/", "රෑ": "?", "රි": "ß", "රී": "Í",
+      "රු": "re", "රූ": "rE", "ලු": "¨", "ලූ": "Æ", "වි": "ú", "වී": "ù", "ශු": "Y=", "ශූ": "Y+",
+      "ළු": "¿", "ළූ": "¿E",
+    });
+    expect(IND).toMatchObject({ "ඕ": "´", "ඖ": "T!" });
   });
 
   it("agrees with the community reference tables except reviewed discrepancies", () => {
     const exceptions: Readonly<Record<string, string>> = {
-      ඕ: "Owner-confirmed Ts in Word; both community tables interpret that sequence as ඔ plus ි.",
+      ඕ: "Owner-confirmed ´ in Word 2026-10-23; the community tables do not contain this v7 key.",
+      ඖ: "Owner-confirmed T! in Word 2026-10-23; the community tables do not contain this v7 sequence.",
       ඡ: "Pandukabhaya lists P; the UCSC-derived table has a malformed rule artifact.",
     };
     const letters = referenceMapping.letters as Array<{
@@ -118,7 +135,7 @@ describe("legacy mapping data", () => {
         .toContain(primaryKey);
       expect(reference?.ucsc_keys, `${unicode} UCSC disagreement`).toContain(primaryKey);
     }
-    expect(Object.keys(exceptions)).toEqual(["ඕ", "ඡ"]);
+    expect(Object.keys(exceptions)).toEqual(["ඕ", "ඖ", "ඡ"]);
   });
 
   it("agrees with both reference tables for every approved pre-joined key", () => {
@@ -141,6 +158,22 @@ describe("legacy mapping data", () => {
       expect(reference?.ucsc, `${unicode} UCSC disagreement`).toContain(unicode);
     }
     expect(Object.keys(exceptions)).toEqual(["දූ", "ඳු", "ඳූ"]);
+  });
+
+  it("assigns no FM key to two different approved Unicode sequences", () => {
+    const assignments = [
+      ...Object.entries(IND),
+      ...Object.entries(approvedPrejoined),
+      ...Object.entries(approvedConsonantSigns),
+    ];
+    const owners = new Map<string, string>();
+
+    for (const [unicode, key] of assignments) {
+      const existing = owners.get(key);
+      expect(existing === undefined || existing === unicode, `${key}: ${existing} vs ${unicode}`)
+        .toBe(true);
+      owners.set(key, unicode);
+    }
   });
 });
 
@@ -171,20 +204,18 @@ describe("uni2fm prototype characterization", () => {
     ]);
   });
 
-  it("maps the confirmed vowels and leaves only the unresolved vowel visible", () => {
+  it("maps every owner-confirmed independent vowel", () => {
     const result = uni2fm("ඊ ඕ ඖ");
-    expect(result.runs.map((run) => run.drawingText).join("")).toBe("B Ts ඖ");
-    expect(result.warnings).toEqual([
-      { code: "UNMAPPED_UNICODE", character: "ඖ", position: 4 },
-    ]);
+    expect(result.runs.map((run) => run.drawingText).join("")).toBe("B ´ T!");
+    expect(result.warnings).toEqual([]);
   });
 
   it("keeps all unresolved letters unmapped with typed warnings", () => {
-    const input = "ඞ ඦ ඎ ඏ ඐ ඖ";
+    const input = "ඞ ඦ ඎ ඏ ඐ";
     const result = uni2fm(input);
     expect(result.runs.map((run) => run.drawingText).join("")).toBe(input);
     expect(result.warnings.map((warning) => warning.code)).toEqual(
-      Array.from({ length: 6 }, () => "UNMAPPED_UNICODE"),
+      Array.from({ length: 5 }, () => "UNMAPPED_UNICODE"),
     );
   });
 
@@ -328,6 +359,52 @@ describe("uni2fm prototype characterization", () => {
     },
   );
 
+  it.each(Object.entries(approvedConsonantSigns))(
+    "round-trips the approved consonant-sign key %s → %s",
+    (unicode, expectedFm) => {
+      expect(uni2fm(unicode).runs.map((run) => run.drawingText).join("")).toBe(expectedFm);
+      expect(fm2uni(expectedFm).unicodeText).toBe(unicode);
+      expect(uni2fm(unicode).warnings).toEqual([]);
+      expect(fm2uni(expectedFm).warnings).toEqual([]);
+    },
+  );
+
+  it.each([
+    "අලුත්", "ඕනෑම", "කෙනෙකුට", "පුළුවන්", "ජීවිතේදී", "අවුරුද්දේ", "ඕන",
+    "පාර්ලිමේන්තුව", "රැස්වෙයි", "පරිසර", "සුරැකීමේ", "ග්‍රාමීය", "ඹ", "ඹු", "ඹේ",
+    "ඳි", "ඳී", "ඣි", "ණි", "ණී",
+  ])("round-trips the owner check-sheet word %s", (word) => {
+    expect(roundTripPrepared(word)).toBe(word);
+    expect(uni2fm(word).warnings).toEqual([]);
+  });
+
+  it.each(["කෙනෙකුට", "රැස්වෙයි", "අවුරුද්දේ", "ඉංග්‍රීසි"])(
+    "keeps punctuation-shaped FM keys inside the Sinhala FM run for %s",
+    (word) => {
+      const result = uni2fm(word);
+      expect(result.runs).toHaveLength(1);
+      expect(result.runs[0]).toMatchObject({ script: "sinhala", encoding: "fm" });
+      expect(roundTripPrepared(word)).toBe(word);
+    },
+  );
+
+  it.each([
+    ["ච්", "É"],
+    ["ඹ්", "ò"],
+    ["ඕ", "´"],
+    ["ඖ", "T!"],
+    ["ඟු", "Õ="],
+    ["ඟූ", "Õ+"],
+  ])("round-trips the version-seven mapping %s → %s", (unicode, expectedFm) => {
+    expect(uni2fm(unicode).runs.map((run) => run.drawingText).join("")).toBe(expectedFm);
+    expect(fm2uni(expectedFm).unicodeText).toBe(unicode);
+  });
+
+  it("keeps standalone ඟ on its established consonant key", () => {
+    expect(uni2fm("ඟ").runs.map((run) => run.drawingText).join("")).toBe("Õ");
+    expect(fm2uni("Õ").unicodeText).toBe("ඟ");
+  });
+
   it.each([
     ["ක්‍රීම්", "l%Sï"],
     ["ස්ත්‍රී", "ia;%S"],
@@ -358,6 +435,7 @@ describe("uni2fm prototype characterization", () => {
     ["වේ", "fõ"],
     ["ටේ", "fÜ"],
     ["චේ", "fÉ"],
+    ["ඹේ", "fò"],
     ["සුදු", "iqÿ"],
     ["සුදූ", "iq¥"],
     ["පාවිච්චි", "mdúÉÑ"],
@@ -372,15 +450,15 @@ describe("uni2fm prototype characterization", () => {
     ["ඳුං", "ªx"],
     ["ඳූං", "÷x"],
     ["ඳාං", "|dx"],
-  ])("uses the version-six form and round-trips %s", (unicode, expectedFm) => {
+  ])("uses the reviewed pre-joined form and round-trips %s", (unicode, expectedFm) => {
     const prepared = uni2fm(unicode);
     expect(prepared.runs.map((run) => run.drawingText).join("")).toBe(expectedFm);
     expect(roundTripPrepared(unicode)).toBe(unicode);
   });
 
-  it("keeps unapproved ඳ forms and ordinary kombuva-halant forms on overlays", () => {
-    expect(uni2fm("ඳ් ඳි ඳී කේ").runs.map((run) => run.drawingText).join(""))
-      .toBe("|a |s |S fla");
+  it("keeps unapproved halants and ordinary overlay forms unchanged", () => {
+    expect(uni2fm("ඳ් ඛැ කේ").runs.map((run) => run.drawingText).join(""))
+      .toBe("|a Le fla");
   });
 
   it.each([
@@ -418,10 +496,11 @@ describe("uni2fm prototype characterization", () => {
     expect(uni2fm(input).warnings).toEqual([]);
   });
 
-  it("finds B, T, and s in the canonical FMAbhaya cmap inventory", () => {
-    expect(uni2fm("ඊඕ").warnings).toEqual([]);
-    expect(fm2uni("BTs").warnings).toEqual([]);
-    expect(uni2fm("ඊඕ", { availableFontKeys: new Set(["B", "T", "s"]) }).warnings).toEqual([]);
+  it("finds the version-seven independent-vowel keys in the FMAbhaya cmap", () => {
+    expect(uni2fm("ඊඕඖ").warnings).toEqual([]);
+    expect(fm2uni("B´T!").warnings).toEqual([]);
+    expect(uni2fm("ඊඕඖ", { availableFontKeys: new Set(["B", "´", "T", "!"]) }).warnings)
+      .toEqual([]);
   });
 
   it("reports every emitted key absent from the selected font cmap", () => {
@@ -471,13 +550,14 @@ describe("fm2uni", () => {
   });
 
   it("uses longest matches for independent vowels and kombuva sequences", () => {
-    expect(fm2uni("wd we wE B ta ft T Ts fld flda ffl fl!").unicodeText).toBe(
-      "ආ ඇ ඈ ඊ ඒ ඓ ඔ ඕ කො කෝ කෛ කෞ",
+    expect(fm2uni("wd we wE B ta ft T ´ T! fld flda ffl fl!").unicodeText).toBe(
+      "ආ ඇ ඈ ඊ ඒ ඓ ඔ ඕ ඖ කො කෝ කෛ කෞ",
     );
   });
 
-  it("decodes Ts greedily while preserving following marks and standalone T or s", () => {
-    expect(fm2uni("Ts Tsd Tsa lTs T s").unicodeText).toBe("ඕ ඕා ඕ් කඕ ඔ ි");
+  it("matches approved two-character signs before generic base-plus-sign decoding", () => {
+    expect(fm2uni("rE re / ? ¿E l= ;= lE <E").unicodeText)
+      .toBe("රූ රු රැ රෑ ළූ කු තු කෑ ළෑ");
   });
 
   it("decodes corrected primary keys and owner-confirmed alternates", () => {
@@ -513,7 +593,7 @@ describe("fm2uni", () => {
     },
   );
 
-  it.each(["Ù", "â", "¨", "´"])("does not decode unverified key %s", (key) => {
+  it.each(["Ù", "â"])("does not decode unverified key %s", (key) => {
     const result = fm2uni(key);
     expect(result.unicodeText).toBe(key);
     expect(result.warnings).toContainEqual({
@@ -523,11 +603,11 @@ describe("fm2uni", () => {
     });
   });
 
-  it("records the accepted lossy conversion of invalid Unicode ඔ + ි", () => {
+  it("preserves the invalid Unicode ඔ + ි sequence without conflating it with ඕ", () => {
     const invalidSpelling = "ඔි";
     const prepared = uni2fm(invalidSpelling);
     expect(prepared.runs.map((run) => run.drawingText).join("")).toBe("Ts");
-    expect(roundTripPrepared(invalidSpelling)).toBe("ඕ");
+    expect(roundTripPrepared(invalidSpelling)).toBe(invalidSpelling);
   });
 
   it("keeps unknown keys visible with a typed warning", () => {

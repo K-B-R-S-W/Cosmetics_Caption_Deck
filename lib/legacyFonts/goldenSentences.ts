@@ -21,15 +21,15 @@ const inter = (drawingText: string): GoldenSentenceRun => ({
 
 /**
  * Owner-approved Unicode sentences and FMAbhaya drawing runs confirmed in
- * Microsoft Word on 2026-10-21. Mapping version 6 applies fourteen approved
- * pre-joined keys. Sentences 2, 4, 6, 8 and 10 require a new Word re-check
- * because their drawing text changed under the 2026-10-22 approvals.
+ * Microsoft Word on 2026-10-21. Mapping version 7 applies the owner-confirmed
+ * 2026-10-22/23 key tables. Sentences 1, 4, 7 and 10 changed from version 6
+ * and require a new Word re-check.
  */
 export const LEGACY_GOLDEN_SENTENCES: readonly LegacyGoldenSentence[] = [
   {
     id: 1,
     unicode: "අද අපි ඔබට අලුත් ක්‍රීම් එකක් පෙන්වන්නම්",
-    expectedRuns: [fm("wo wms Tng w,q;a l%Sï tlla fmkajkakï")],
+    expectedRuns: [fm("wo wms Tng w¨;a l%Sï tlla fmkajkakï")],
   },
   {
     id: 2,
@@ -44,7 +44,7 @@ export const LEGACY_GOLDEN_SENTENCES: readonly LegacyGoldenSentence[] = [
   {
     id: 4,
     unicode: "ඕනෑම කෙනෙකුට මේක පාවිච්චි කරන්න පුළුවන්",
-    expectedRuns: [fm("TskEu flfklqg fïl mdúÉÑ lrkak mq<qjka")],
+    expectedRuns: [fm("´kEu flfkl=g fïl mdúÉÑ lrkak mq¿jka")],
   },
   {
     id: 5,
@@ -59,7 +59,7 @@ export const LEGACY_GOLDEN_SENTENCES: readonly LegacyGoldenSentence[] = [
   {
     id: 7,
     unicode: "දෛනික ජීවිතේදී ඝන සහ ඛණ්ඩ ඥාන ලැබෙනවා",
-    expectedRuns: [fm("ffoksl cSúf;aoS >k iy LKav {dk ,efnkjd")],
+    expectedRuns: [fm("ffoksl Ôúf;a§ >k iy LKav {dk ,efnkjd")],
   },
   {
     id: 8,
@@ -91,7 +91,7 @@ export const LEGACY_GOLDEN_SENTENCES: readonly LegacyGoldenSentence[] = [
       inter("product "),
       fm("tl "),
       inter("2026 "),
-      fm("wjqrqoafoa Tsk fjhs"),
+      fm("wjqreoafoa ´k fjhs"),
       inter(", "),
       fm("Thdg jeo.;a"),
       inter("!"),
