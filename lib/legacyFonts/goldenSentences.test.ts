@@ -37,4 +37,13 @@ describe("FMAbhaya owner-approved golden sentences", () => {
     expect(byId[7]).toContain("Ôúf;a§");
     expect(byId[10]).toContain("wjqreoafoa ´k");
   });
+
+  it("keeps all ten golden drawing runs unchanged in mapping version eight", () => {
+    for (const sentence of LEGACY_GOLDEN_SENTENCES) {
+      expect(uni2fm(sentence.unicode).runs.map((run) => ({
+        family: run.encoding === "fm" ? "FMAbhaya" : "Inter",
+        drawingText: run.drawingText,
+      }))).toEqual(sentence.expectedRuns);
+    }
+  });
 });

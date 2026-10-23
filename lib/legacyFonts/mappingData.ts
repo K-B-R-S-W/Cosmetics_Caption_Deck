@@ -1,4 +1,4 @@
-export const LEGACY_MAPPING_VERSION = 7 as const;
+export const LEGACY_MAPPING_VERSION = 8 as const;
 
 // Version history:
 // - v2 resolved the two previously pending FMAbhaya independent vowels.
@@ -9,6 +9,8 @@ export const LEGACY_MAPPING_VERSION = 7 as const;
 //   FMAbhaya kombuva-halant and backslash decoding rules.
 // - v7 adds only the owner-confirmed 2026-10-22/23 keys recorded in the v7
 //   owner check sheet: one new halant, consonant-specific signs, and ඕ/ඖ.
+// - v8 resolves the five remaining rare letters and approves the ඞ්/ඩ්
+//   pre-joined halants, all owner-confirmed in Word on 2026-10-23.
 // Owner-confirmed in Microsoft Word using these references and decisions:
 // Test/evidence/phase3a-word-references/FMAbhaya-B-and-Ts.png
 export const LEGACY_MAPPING_REVIEW = Object.freeze({
@@ -49,12 +51,15 @@ export const LEGACY_MAPPING_REVIEW = Object.freeze({
     Object.freeze({ date: "2026-10-23", character: "consonant + sign table", key: "approvedConsonantSigns", note: "all entries owner-confirmed in Word 2026-10-22/23; source fmabhaya-v7-keys.ts" }),
     Object.freeze({ date: "2026-10-23", character: "ඟු, ඟූ", key: "Õ=, Õ+", note: "owner-confirmed in Word 2026-10-23" }),
     Object.freeze({ date: "2026-10-23", character: "ඕ, ඖ", key: "´, T!", note: "owner-confirmed independent vowels in Word 2026-10-22/23; source fmabhaya-v7-keys.ts" }),
+    Object.freeze({ date: "2026-10-23", character: "ඞ, ඦ", key: "X, `P", note: "owner-confirmed in Word 2026-10-23" }),
+    Object.freeze({ date: "2026-10-23", character: "ඎ, ඏ, ඐ", key: "RD, Ì, Ï", note: "owner-confirmed in Word 2026-10-23" }),
+    Object.freeze({ date: "2026-10-23", character: "ඞ්, ඩ්", key: "Ù, â", note: "owner-confirmed pre-joined halants in Word 2026-10-23" }),
   ]),
 });
 
 // Reviewed source: Test/fm_font_test.html. Do not add a key without review.
 export const CONS = Object.freeze({
-  "ක": "l", "ඛ": "L", "ග": ".", "ඝ": ">", "ඟ": "Õ", "ච": "p", "ඡ": "P", "ජ": "c", "ඣ": "®", "ඤ": "[",
+  "ක": "l", "ඛ": "L", "ග": ".", "ඝ": ">", "ඞ": "X", "ඟ": "Õ", "ච": "p", "ඡ": "P", "ජ": "c", "ඣ": "®", "ඤ": "[", "ඦ": "`P",
   "ට": "g", "ඨ": "G", "ඩ": "v", "ඪ": "V", "ණ": "K", "ඬ": "~", "ත": ";", "ථ": ":", "ද": "o",
   "ධ": "O", "න": "k", "ඳ": "|", "ප": "m", "ඵ": "M", "බ": "n", "භ": "N", "ම": "u",
   "ඹ": "U", "ය": "h", "ර": "r", "ල": ",", "ව": "j", "ශ": "Y", "ෂ": "I", "ස": "i",
@@ -62,7 +67,7 @@ export const CONS = Object.freeze({
 } satisfies Record<string, string>);
 
 export const IND = Object.freeze({
-  "අ": "w", "ආ": "wd", "ඇ": "we", "ඈ": "wE", "ඉ": "b", "ඊ": "B", "උ": "W", "ඍ": "R", "එ": "t",
+  "අ": "w", "ආ": "wd", "ඇ": "we", "ඈ": "wE", "ඉ": "b", "ඊ": "B", "උ": "W", "ඍ": "R", "ඎ": "RD", "ඏ": "Ì", "ඐ": "Ï", "එ": "t",
   "ඒ": "ta", "ඓ": "ft", "ඔ": "T", "ඕ": "´", "ඖ": "T!",
 } satisfies Record<string, string>);
 
@@ -80,13 +85,9 @@ export const PRE = Object.freeze({
   "ෞ": ["f", "!"],
 } satisfies Record<string, readonly [string, string]>);
 
-export const pendingKeys = Object.freeze({
-  "ඞ": { status: "unresolved" },
-  "ඦ": { status: "unresolved" },
-  "ඎ": { status: "unresolved" },
-  "ඏ": { status: "unresolved" },
-  "ඐ": { status: "unresolved" },
-} satisfies Record<string, { status: "unresolved" }>);
+export const pendingKeys = Object.freeze(
+  {} satisfies Record<string, { status: "unresolved" }>,
+);
 
 export const ZWJ = "\u200d";
 export const ZWNJ = "\u200c";
@@ -113,6 +114,8 @@ export const approvedPrejoined = Object.freeze({
   "ඳු": "ª",
   "ඳූ": "÷",
   "ඹ්": "ò",
+  "ඞ්": "Ù",
+  "ඩ්": "â",
 } satisfies Record<string, string>);
 
 // Owner-confirmed consonant-specific sign glyphs from fmabhaya-v7-keys.ts.
