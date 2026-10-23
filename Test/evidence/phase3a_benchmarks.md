@@ -74,4 +74,9 @@ legacyDrawOverhead = [0.1,0,0,0,0.1,0,0,0,0,0,0,0,0,0.1,0,0.1,0.1,0,0.1,0,0.2,0.
 
 ## Editor enforcement
 
-`lib/captions/textLimits.ts` counts Unicode code points and grapheme clusters. Text edits, transcription/SRT loads and cue merges over either limit are rejected before document/history mutation. The actionable notice asks the user to shorten the caption to 200 Unicode code points and 100 grapheme clusters or fewer. No truncation occurs.
+`lib/captions/textLimits.ts` counts Unicode code points and grapheme clusters.
+Deliberate text edits and cue merges over either limit are rejected before
+document/history mutation. Transcription and SRT loads preserve every cue
+unchanged; over-limit cues are flagged individually with their measured counts,
+and export remains blocked until each flagged cue is shortened or split. No
+path truncates or silently splits text.
