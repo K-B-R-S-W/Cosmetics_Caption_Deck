@@ -94,6 +94,19 @@ Phase 3 remains **PARTIAL**. In addition to the Phase 3.5 snapshot review,
 Phase 3.3 Display/loaded-editor snapshot approval and Phase 3.4 Transitions
 snapshot approval remain PENDING (owner action).
 
+## Phase 3A owner visual evidence (2026-10-23)
+
+- **APPROVED (owner, 2026-10-23):**
+  `caption-fonts-inspector-light-win32.png` and
+  `caption-fonts-inspector-dark-win32.png` for the Phase 3A.3 FMAbhaya Fonts
+  inspector.
+- **APPROVED (owner, 2026-10-23):** `legacy-typing-light-win32.png`,
+  `legacy-typing-dark-win32.png`, `legacy-paste-light-win32.png`, and
+  `legacy-paste-dark-win32.png` for the Phase 3A.5 typing and paste previews.
+- These approvals do not close the separate Phase 3A pending items: golden
+  sentences 1, 4, 7 and 10, unresolved rare-letter keys, and the benchmark on
+  a supported physical phone remain **PENDING (owner action)**.
+
 ## Phase 3 acceptance status
 
 | §8.6 criterion | Status | Evidence / remaining boundary |

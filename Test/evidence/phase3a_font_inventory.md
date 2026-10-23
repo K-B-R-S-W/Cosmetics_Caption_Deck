@@ -47,7 +47,7 @@ Automated coverage includes the 15 prototype samples, mixed-script wrapping,
 atomic overlay sequences, active-word parity, cache behavior, a 300-cue frame,
 font failure, migrations and undo. The refreshed Fonts inspector snapshots
 `caption-fonts-inspector-light-win32.png` and
-`caption-fonts-inspector-dark-win32.png` are **PENDING owner review**. Full
+`caption-fonts-inspector-dark-win32.png` are **APPROVED (owner, 2026-10-23)**. Full
 Word-reference approval remains **PENDING**; the deterministic 3A.4b contact
 sheet now exists for that comparison.
 
@@ -266,7 +266,7 @@ it continues to produce `UNSUPPORTED_SEQUENCE` rather than being dropped.
 - Add the mapping-version-six owner screenshots at `Test/evidence/phase3a-word-references/FMAbhaya-prejoined-v6-da-cha.png` and `Test/evidence/phase3a-word-references/FMAbhaya-prejoined-v6-nda-backslash.png`; these files were not available in the working tree when this change was recorded.
 - Add the separately named mapping-version-seven owner check-sheet documents and screenshots; their filenames are **PENDING (owner action)** because no such files were present in the workspace.
 - Re-check golden sentences 1, 4, 7 and 10 in Word against the refreshed mapping-version-seven contact sheet.
-- Review the refreshed FMAbhaya light/dark Fonts inspector snapshots recorded under Phase 3A.3.
+- The refreshed FMAbhaya light/dark Fonts inspector snapshots recorded under Phase 3A.3 were **APPROVED (owner, 2026-10-23)**.
 
 ## Per-file cmap coverage
 

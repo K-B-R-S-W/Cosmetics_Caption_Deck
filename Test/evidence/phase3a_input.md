@@ -1,7 +1,7 @@
 # Phase 3A.5 legacy input evidence
 
 Date: 2026-10-23
-Status: **DONE for automated scope; new light/dark visual baselines are PENDING owner approval.**
+Status: **DONE. Automated scope is complete and the owner approved the light/dark visual baselines on 2026-10-23.**
 
 Feature commit: `0cdee5d` (`feat: add Unicode-safe legacy input flows`)
 
@@ -66,7 +66,7 @@ still reject an over-limit result without changing the document or history.
 - `tests/legacy-input-visual.spec.ts`: **4 passed**, covering typing and paste
   previews in light and dark.
 
-## Visual baselines pending owner approval
+## Visual baselines approved by the owner
 
 - `legacy-typing-light-win32.png`
 - `legacy-typing-dark-win32.png`
@@ -74,10 +74,10 @@ still reject an over-limit result without changing the document or history.
 - `legacy-paste-dark-win32.png`
 
 These are stored under
-`tests/legacy-input-visual.spec.ts-snapshots/`. Approval has not been inferred.
+`tests/legacy-input-visual.spec.ts-snapshots/`. All four were **APPROVED
+(owner, 2026-10-23)**.
 
 ## Remaining owner actions
 
-- Review and approve or reject the four Stage 2 light/dark baselines above.
 - Run the Phase 3A.4 benchmark probe on each supported physical mobile device,
   as already recorded in `phase3a_benchmarks.md`.
