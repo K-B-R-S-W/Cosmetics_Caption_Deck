@@ -15,9 +15,9 @@ describe("FMAbhaya renderer preparation", () => {
     }))).toEqual([
       { unicodeText: "ක", drawingText: "l", family: "FMAbhaya" },
       { unicodeText: "A1 ", drawingText: "A1 ", family: "Inter" },
-      { unicodeText: "ඖ", drawingText: "ඖ", family: "Noto Sans Sinhala" },
+      { unicodeText: "ඖ", drawingText: "T!", family: "FMAbhaya" },
     ]);
-    expect(warningCharacters("කA1 ඖ", prepared.warnings)).toEqual(["ඖ"]);
+    expect(warningCharacters("කA1 ඖ", prepared.warnings)).toEqual([]);
   });
 
   it("falls back to the original Unicode grapheme when an FM key is missing", () => {
