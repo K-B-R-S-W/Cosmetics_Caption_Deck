@@ -551,9 +551,6 @@ export function captionEditorReducer(
   switch (command.type) {
     case "loadTranscription":
     case "importSrt": {
-      if (command.cues.some((cue) => !validateCaptionTextLimit(cue.text).valid)) {
-        return reject(state, "CAPTION_TEXT_TOO_LONG");
-      }
       const cues = command.cues.map((cue) => ({
         ...cue,
         words: cue.words.map((word) => ({ ...word })),

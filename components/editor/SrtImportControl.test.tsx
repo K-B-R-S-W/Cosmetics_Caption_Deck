@@ -32,16 +32,17 @@ function file(name: string, bytes: Uint8Array): File {
 }
 
 describe("SrtImportControl", () => {
-  it("accepts only .srt and exposes no legacy conversion path", () => {
+  it("accepts only .srt and requires an explicit Unicode or Legacy/FM source choice", () => {
     render(<SrtImportControl durationMs={2_000} existingCueCount={0} onConfirm={vi.fn()} />);
-    expect(screen.getByLabelText("Choose Unicode SRT file")).toHaveAttribute("accept", ".srt");
-    expect(screen.queryByText(/Legacy|FM|ASCII/i)).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Choose SRT file")).toHaveAttribute("accept", ".srt");
+    expect(screen.getByRole("radio", { name: "Unicode" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "Legacy / FM Abhaya" })).not.toBeChecked();
   });
 
   it("previews adjustments and preserves the document until replacement is confirmed", async () => {
     const onConfirm = vi.fn();
     render(<SrtImportControl durationMs={2_000} existingCueCount={2} onConfirm={onConfirm} />);
-    fireEvent.change(screen.getByLabelText("Choose Unicode SRT file"), {
+    fireEvent.change(screen.getByLabelText("Choose SRT file"), {
       target: { files: [file("captions.srt", SRT_FIXTURES.overlappingSub300PastDuration)] },
     });
 
@@ -60,7 +61,7 @@ describe("SrtImportControl", () => {
   it("cancels without changing captions", async () => {
     const onConfirm = vi.fn();
     render(<SrtImportControl durationMs={2_000} existingCueCount={1} onConfirm={onConfirm} />);
-    fireEvent.change(screen.getByLabelText("Choose Unicode SRT file"), {
+    fireEvent.change(screen.getByLabelText("Choose SRT file"), {
       target: { files: [file("unicode.srt", SRT_FIXTURES.sinhalaWithJoiners)] },
     });
     await screen.findByRole("dialog", { name: "Preview Unicode SRT import" });
@@ -70,7 +71,7 @@ describe("SrtImportControl", () => {
 
   it("shows safe actionable errors for invalid encoding and extension", async () => {
     render(<SrtImportControl durationMs={2_000} existingCueCount={0} onConfirm={vi.fn()} />);
-    const input = screen.getByLabelText("Choose Unicode SRT file");
+    const input = screen.getByLabelText("Choose SRT file");
     fireEvent.change(input, {
       target: { files: [file("captions.txt", SRT_FIXTURES.sinhalaWithJoiners)] },
     });
@@ -80,5 +81,38 @@ describe("SrtImportControl", () => {
       target: { files: [file("captions.srt", SRT_FIXTURES.utf16)] },
     });
     expect(await screen.findByRole("alert")).toHaveTextContent("Save this subtitle file as UTF-8");
+  });
+
+  it("previews an explicitly selected FM SRT as Unicode and records source metadata", async () => {
+    const onConfirm = vi.fn();
+    render(<SrtImportControl durationMs={2_000} existingCueCount={0} onConfirm={onConfirm} />);
+    fireEvent.click(screen.getByRole("radio", { name: "Legacy / FM Abhaya" }));
+    fireEvent.change(screen.getByLabelText("Choose SRT file"), {
+      target: { files: [file("legacy.srt", new TextEncoder().encode(
+        "1\n00:00:00,000 --> 00:00:01,000\nwms\n",
+      ))] },
+    });
+    const dialog = await screen.findByRole("dialog", { name: "Preview Legacy / FM SRT import" });
+    expect(dialog).toHaveTextContent("අපි");
+    expect(dialog).toHaveTextContent("mapping version 7");
+    fireEvent.click(screen.getByRole("button", { name: "Import captions" }));
+    const cue = onConfirm.mock.calls[0][0][0];
+    expect(cue.text).toBe("අපි");
+    expect(cue.legacyImportSource).toEqual({ fontId: "fm-abhaya", mappingVersion: 7 });
+  });
+
+  it("keeps unresolved legacy source visible and prevents a lossy import", async () => {
+    const onConfirm = vi.fn();
+    render(<SrtImportControl durationMs={2_000} existingCueCount={0} onConfirm={onConfirm} />);
+    fireEvent.click(screen.getByRole("radio", { name: "Legacy / FM Abhaya" }));
+    fireEvent.change(screen.getByLabelText("Choose SRT file"), {
+      target: { files: [file("legacy.srt", new TextEncoder().encode(
+        "1\n00:00:00,000 --> 00:00:01,000\nC\n",
+      ))] },
+    });
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Original legacy text: C");
+    expect(screen.getByRole("button", { name: "Import captions" })).toBeDisabled();
+    expect(onConfirm).not.toHaveBeenCalled();
   });
 });

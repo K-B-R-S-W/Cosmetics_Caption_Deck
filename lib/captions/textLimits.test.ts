@@ -1,36 +1,36 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  CAPTION_TEXT_LIMITS,
-  measureCaptionText,
-  validateCaptionTextLimit,
+  captionTextLimitWarning,
+  findCaptionTextLimitFlags,
+  getCaptionExportBlock,
 } from "./textLimits";
 
-describe("caption text limits", () => {
-  it("counts Unicode code points separately from grapheme clusters", () => {
-    const text = "A\u035c\u035d කො";
+describe("caption text limit flags", () => {
+  it("flags only over-limit cues with measured counts and never changes text", () => {
+    const overLimitText = "A".repeat(101);
+    const cues = [
+      { id: "normal", text: "Normal cue" },
+      { id: "flagged", text: overLimitText },
+    ];
 
-    expect(measureCaptionText(text)).toEqual({
-      codePoints: 7,
-      graphemeClusters: 3,
-    });
+    const flags = findCaptionTextLimitFlags(cues);
+
+    expect(flags).toEqual([{
+      cueId: "flagged",
+      codePoints: 101,
+      graphemeClusters: 101,
+    }]);
+    expect(cues[1].text).toBe(overLimitText);
+    expect(captionTextLimitWarning(flags[0])).toContain("101 Unicode code points");
+    expect(captionTextLimitWarning(flags[0])).toContain("split it, before export");
   });
 
-  it("accepts text at both limits", () => {
-    const text = `${"A\u035c".repeat(99)}A\u035c`;
+  it("unblocks export eligibility as soon as the flagged text is shortened", () => {
+    const cues = [{ id: "flagged", text: "A".repeat(101) }];
+    expect(getCaptionExportBlock(cues)).toMatchObject({ blocked: true });
 
-    expect(measureCaptionText(text)).toEqual(CAPTION_TEXT_LIMITS);
-    expect(validateCaptionTextLimit(text).valid).toBe(true);
-  });
-
-  it("rejects either limit without truncating the caller's text", () => {
-    const tooManyCodePoints = `A${"\u035c".repeat(200)}`;
-    const tooManyGraphemes = "A".repeat(101);
-
-    expect(validateCaptionTextLimit(tooManyCodePoints).valid).toBe(false);
-    expect(validateCaptionTextLimit(tooManyCodePoints).measurement.codePoints).toBe(201);
-    expect(validateCaptionTextLimit(tooManyGraphemes).valid).toBe(false);
-    expect(tooManyCodePoints).toHaveLength(201);
-    expect(tooManyGraphemes).toHaveLength(101);
+    const fixed = [{ ...cues[0], text: "Short enough" }];
+    expect(getCaptionExportBlock(fixed)).toEqual({ blocked: false, flags: [] });
   });
 });

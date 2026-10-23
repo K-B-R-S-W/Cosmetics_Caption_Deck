@@ -131,15 +131,54 @@ describe("caption command history", () => {
     });
   });
 
-  it("rejects imported cues over the editor limit", () => {
-    const initial = state();
+  it("rejects a deliberate merge whose combined text exceeds the limit", () => {
+    const initial = state([
+      cue("first", 0, 1_000, "A".repeat(60)),
+      cue("second", 1_000, 2_000, "B".repeat(60)),
+    ]);
     const rejected = captionEditorReducer(initial, {
-      type: "importSrt",
-      cues: [cue("too-long", 0, 1_000, "A".repeat(101))],
+      type: "mergeWithNext",
+      cueId: "first",
     });
-
     expect(rejected.present).toBe(initial.present);
     expect(rejected.notice?.code).toBe("CAPTION_TEXT_TOO_LONG");
+  });
+
+  it("loads every imported cue unchanged and leaves over-limit cues flagged", () => {
+    const initial = state();
+    const overLimitText = "A".repeat(101);
+    const importedCues = [
+      cue("normal", 0, 1_000, "unchanged"),
+      cue("too-long", 1_000, 2_000, overLimitText),
+    ];
+    const imported = captionEditorReducer(initial, {
+      type: "importSrt",
+      cues: importedCues,
+    });
+
+    expect(imported.present.cues.map((item) => item.text)).toEqual([
+      "unchanged",
+      overLimitText,
+    ]);
+    expect(imported.present.cues[1].text).toHaveLength(overLimitText.length);
+    expect(imported.notice).toBeNull();
+    expect(imported.past).toHaveLength(1);
+  });
+
+  it("loads an over-limit transcription cue without modifying other cues", () => {
+    const overLimitText = "A".repeat(101);
+    const loaded = captionEditorReducer(state(), {
+      type: "loadTranscription",
+      cues: [
+        cue("normal", 0, 1_000, "Normal cue"),
+        cue("flagged", 1_000, 2_000, overLimitText),
+      ],
+    });
+
+    expect(loaded.present.cues[0].text).toBe("Normal cue");
+    expect(loaded.present.cues[1].text).toBe(overLimitText);
+    expect(loaded.present.cues[1].words.map((word) => word.text).join(" "))
+      .toBe(overLimitText);
   });
 
   it("rejects an invalid transcription without changing the document", () => {
