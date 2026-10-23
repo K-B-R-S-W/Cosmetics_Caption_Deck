@@ -1,6 +1,6 @@
 # Phase 3 status
 
-Updated 2026-10-23 with owner-supplied database and visual evidence. Phase 3 status: **PARTIAL — only “Legacy weight controls and no silent fallback” remains open because FM/4u weight behavior is tracked under Phase 3A.**
+Updated 2026-10-23 with owner-supplied database and visual evidence. Phase 3 status: **COMPLETE**.
 
 | Piece | Status | Evidence and remaining boundary |
 |---|---|---|
@@ -92,9 +92,9 @@ Updated 2026-10-23 with owner-supplied database and visual evidence. Phase 3 sta
   snapshots, and all six Unicode templates on bright, dark, skin-tone and
   product-shelf frames.
 
-Phase 3 remains **PARTIAL** only because the acceptance item “Legacy weight
-controls and no silent fallback” still depends on FM/4u weight behavior tracked
-under Phase 3A.
+Phase 3 is **COMPLETE**. The owner approved the legacy-weight behavior on
+2026-10-23: FM Abhaya remains Regular 400 by design while selected weight applies
+to Inter and the Noto Sans Sinhala fallback.
 
 ## Phase 3A owner visual evidence (2026-10-23)
 
@@ -107,7 +107,8 @@ under Phase 3A.
   `legacy-paste-dark-win32.png` for the Phase 3A.5 typing and paste previews.
 - These approvals do not close the separate Phase 3A pending items: golden
   sentences 1, 4, 7 and 10 and the benchmark on a supported physical phone
-  remain **PENDING (owner action)**. The rare-letter keys were subsequently
+  remain **PENDING (owner action)**; the physical-phone benchmark is
+  non-blocking. The rare-letter keys were subsequently
   owner-confirmed in Word and implemented in mapping version 8.
 
 ## Phase 3 acceptance status
@@ -123,7 +124,7 @@ under Phase 3A.
 | Consistent non-modal inspector shell | **DONE** | All five editor tabs share the same inspector shell; keyboard and editor-shell tests verify transport/timeline remain available. |
 | Complete keyboard/data states and dark/light regression coverage | **DONE** | Automated keyboard and loading/empty/error coverage passes; the owner approved the Phase 3.3, 3.4 and 3.5 light/dark snapshots on 2026-10-23. |
 | Proposed footage styles pass real-frame readability review | **DONE for the Phase 3 Unicode scope** | The owner approved all six Unicode templates on representative bright, dark, skin-tone and product-shelf frames on 2026-10-23. The FMAbhaya portion remains tracked under Phase 3A. |
-| Legacy weight controls and no silent fallback | **PARTIAL** | Unicode preset fallback is visible and tested. FM/4u weight behavior remains Phase 3A and is not implemented in piece 3.5. |
+| Legacy weight controls and no silent fallback | **DONE** | **APPROVED (owner, 2026-10-23).** FM Abhaya is Regular 400 only by design: the renderer forces weight 400 and disables italic for FM runs, while the Styles inspector states, “FM Abhaya is available only at Regular 400. The selected weight applies to Inter and the Noto Sans Sinhala fallback.” The owner verified in the editor with Bold 700 selected that Latin text became bold while Sinhala remained regular. |
 
 ## Explicitly outside pieces 3.1-3.5
 
