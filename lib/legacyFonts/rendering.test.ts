@@ -58,14 +58,14 @@ describe("FMAbhaya renderer preparation", () => {
   });
 
   it("reports only a genuinely unmapped letter beside a normalized ZWJ run", () => {
-    const text = "ආරක්‍ෂා ඞ";
+    const text = "ආරක්‍ෂා ඌ";
     const prepared = prepareLegacyRenderRuns(text);
 
     expect(prepared.warnings.map((warning) => warning.code)).toEqual([
       "ZWJ_NORMALIZED",
       "UNMAPPED_UNICODE",
     ]);
-    expect(warningCharacters(text, prepared.warnings)).toEqual(["ඞ"]);
+    expect(warningCharacters(text, prepared.warnings)).toEqual(["ඌ"]);
   });
 
   it("continues to force Unicode fallback for an unsupported ZWJ sequence", () => {

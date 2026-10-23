@@ -21,9 +21,10 @@ const inter = (drawingText: string): GoldenSentenceRun => ({
 
 /**
  * Owner-approved Unicode sentences and FMAbhaya drawing runs confirmed in
- * Microsoft Word on 2026-10-21. Mapping version 7 applies the owner-confirmed
+ * Microsoft Word on 2026-10-21. Mapping version 8 applies the owner-confirmed
  * 2026-10-22/23 key tables. Sentences 1, 4, 7 and 10 changed from version 6
- * and require a new Word re-check.
+ * and require a new Word re-check. Version 8 adds rare-letter keys that do not
+ * occur in these ten sentences, so their expected runs remain unchanged.
  */
 export const LEGACY_GOLDEN_SENTENCES: readonly LegacyGoldenSentence[] = [
   {

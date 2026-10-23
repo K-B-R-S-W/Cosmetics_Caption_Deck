@@ -98,7 +98,7 @@ describe("SrtImportControl", () => {
     fireEvent.click(screen.getByRole("button", { name: "Import captions" }));
     const cue = onConfirm.mock.calls[0][0][0];
     expect(cue.text).toBe("අපි");
-    expect(cue.legacyImportSource).toEqual({ fontId: "fm-abhaya", mappingVersion: 7 });
+    expect(cue.legacyImportSource).toEqual({ fontId: "fm-abhaya", mappingVersion: 8 });
   });
 
   it("keeps unresolved legacy source visible and prevents a lossy import", async () => {

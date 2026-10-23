@@ -59,8 +59,8 @@ function roundTripPrepared(input: string) {
 }
 
 describe("legacy mapping data", () => {
-  it("records the owner-confirmed version-seven correction set", () => {
-    expect(LEGACY_MAPPING_VERSION).toBe(7);
+  it("records the owner-confirmed version-eight correction set", () => {
+    expect(LEGACY_MAPPING_VERSION).toBe(8);
     expect(LEGACY_MAPPING_REVIEW).toMatchObject({
       status: "owner-confirmed in Word",
       date: "2026-10-23",
@@ -73,14 +73,11 @@ describe("legacy mapping data", () => {
       expect.objectContaining({ date: "2026-10-23", character: "ච්, ඹ්", key: "É, ò" }),
       expect.objectContaining({ date: "2026-10-23", character: "ඟු, ඟූ", key: "Õ=, Õ+" }),
       expect.objectContaining({ date: "2026-10-23", character: "ඕ, ඖ", key: "´, T!" }),
+      expect.objectContaining({ date: "2026-10-23", character: "ඞ, ඦ", key: "X, `P" }),
+      expect.objectContaining({ date: "2026-10-23", character: "ඎ, ඏ, ඐ", key: "RD, Ì, Ï" }),
+      expect.objectContaining({ date: "2026-10-23", character: "ඞ්, ඩ්", key: "Ù, â" }),
     ]));
-    expect(pendingKeys).toEqual({
-      ඞ: { status: "unresolved" },
-      ඦ: { status: "unresolved" },
-      ඎ: { status: "unresolved" },
-      ඏ: { status: "unresolved" },
-      ඐ: { status: "unresolved" },
-    });
+    expect(pendingKeys).toEqual({});
     expect(approvedPrejoined).toEqual({
       "ම්": "ï",
       "ව්": "õ",
@@ -97,6 +94,8 @@ describe("legacy mapping data", () => {
       "ඳු": "ª",
       "ඳූ": "÷",
       "ඹ්": "ò",
+      "ඞ්": "Ù",
+      "ඩ්": "â",
     });
     expect(approvedConsonantSigns).toEqual({
       "කු": "l=", "කූ": "l+", "ඛි": "Å", "ඛී": "Ç", "ගු": ".=", "ගූ": ".+", "ඟු": "Õ=", "ඟූ": "Õ+",
@@ -109,7 +108,8 @@ describe("legacy mapping data", () => {
       "රු": "re", "රූ": "rE", "ලු": "¨", "ලූ": "Æ", "වි": "ú", "වී": "ù", "ශු": "Y=", "ශූ": "Y+",
       "ළු": "¿", "ළූ": "¿E",
     });
-    expect(IND).toMatchObject({ "ඕ": "´", "ඖ": "T!" });
+    expect(CONS).toMatchObject({ "ඞ": "X", "ඦ": "`P" });
+    expect(IND).toMatchObject({ "ඎ": "RD", "ඏ": "Ì", "ඐ": "Ï", "ඕ": "´", "ඖ": "T!" });
   });
 
   it("agrees with the community reference tables except reviewed discrepancies", () => {
@@ -117,6 +117,8 @@ describe("legacy mapping data", () => {
       ඕ: "Owner-confirmed ´ in Word 2026-10-23; the community tables do not contain this v7 key.",
       ඖ: "Owner-confirmed T! in Word 2026-10-23; the community tables do not contain this v7 sequence.",
       ඡ: "Pandukabhaya lists P; the UCSC-derived table has a malformed rule artifact.",
+      ඦ: "Owner-confirmed `P in Word 2026-10-23; only the Pandukabhaya-derived table contains it.",
+      ඎ: "Owner-confirmed RD in Word 2026-10-23; only the Pandukabhaya-derived table contains it.",
     };
     const letters = referenceMapping.letters as Array<{
       unicode: string;
@@ -135,7 +137,7 @@ describe("legacy mapping data", () => {
         .toContain(primaryKey);
       expect(reference?.ucsc_keys, `${unicode} UCSC disagreement`).toContain(primaryKey);
     }
-    expect(Object.keys(exceptions)).toEqual(["ඕ", "ඖ", "ඡ"]);
+    expect(Object.keys(exceptions)).toEqual(["ඕ", "ඖ", "ඡ", "ඦ", "ඎ"]);
   });
 
   it("agrees with both reference tables for every approved pre-joined key", () => {
@@ -143,6 +145,8 @@ describe("legacy mapping data", () => {
       "දූ": "The community reference has no row for ¥; owner-confirmed in Word 2026-10-22.",
       "ඳු": "The community reference assigns ª to ඳූ; owner-confirmed in Word 2026-10-22.",
       "ඳූ": "The community reference assigns ÷ to ඳු; owner-confirmed in Word 2026-10-22.",
+      "ඞ්": "The community tables conflict on Ù; owner-confirmed in Word 2026-10-23.",
+      "ඩ්": "The community tables conflict on â; owner-confirmed in Word 2026-10-23.",
     };
     const rows = referenceMapping.single_keys_all as Array<{
       key: string;
@@ -157,11 +161,12 @@ describe("legacy mapping data", () => {
       expect(reference?.pandukabhaya, `${unicode} Pandukabhaya disagreement`).toBe(unicode);
       expect(reference?.ucsc, `${unicode} UCSC disagreement`).toContain(unicode);
     }
-    expect(Object.keys(exceptions)).toEqual(["දූ", "ඳු", "ඳූ"]);
+    expect(Object.keys(exceptions)).toEqual(["දූ", "ඳු", "ඳූ", "ඞ්", "ඩ්"]);
   });
 
   it("assigns no FM key to two different approved Unicode sequences", () => {
     const assignments = [
+      ...Object.entries(CONS),
       ...Object.entries(IND),
       ...Object.entries(approvedPrejoined),
       ...Object.entries(approvedConsonantSigns),
@@ -210,13 +215,12 @@ describe("uni2fm prototype characterization", () => {
     expect(result.warnings).toEqual([]);
   });
 
-  it("keeps all unresolved letters unmapped with typed warnings", () => {
+  it("maps all version-eight rare letters without warnings", () => {
     const input = "ඞ ඦ ඎ ඏ ඐ";
     const result = uni2fm(input);
-    expect(result.runs.map((run) => run.drawingText).join("")).toBe(input);
-    expect(result.warnings.map((warning) => warning.code)).toEqual(
-      Array.from({ length: 5 }, () => "UNMAPPED_UNICODE"),
-    );
+    expect(result.runs.map((run) => run.drawingText).join("")).toBe("X `P RD Ì Ï");
+    expect(result.warnings).toEqual([]);
+    expect(roundTripPrepared(input)).toBe(input);
   });
 
   it("uses the owner-confirmed ක්ෂ spelling in ආරක්ෂා", () => {
@@ -398,6 +402,29 @@ describe("uni2fm prototype characterization", () => {
   ])("round-trips the version-seven mapping %s → %s", (unicode, expectedFm) => {
     expect(uni2fm(unicode).runs.map((run) => run.drawingText).join("")).toBe(expectedFm);
     expect(fm2uni(expectedFm).unicodeText).toBe(unicode);
+  });
+
+  it.each([
+    ["ඞ", "X"],
+    ["ඦ", "`P"],
+    ["ඎ", "RD"],
+    ["ඏ", "Ì"],
+    ["ඐ", "Ï"],
+    ["ඞ්", "Ù"],
+    ["ඩ්", "â"],
+    ["ඩේ", "fâ"],
+    ["ඩෝ", "fâd"],
+    ["ඞේ", "fÙ"],
+    ["ඞෝ", "fÙd"],
+  ])("round-trips the version-eight mapping %s → %s", (unicode, expectedFm) => {
+    expect(uni2fm(unicode).runs.map((run) => run.drawingText).join("")).toBe(expectedFm);
+    expect(fm2uni(expectedFm).unicodeText).toBe(unicode);
+  });
+
+  it("uses the approved ඩ් glyph inside words", () => {
+    expect(uni2fm("ෆ්ලඩ්").runs.map((run) => run.drawingText).join(""))
+      .toBe("*a,â");
+    expect(roundTripPrepared("ෆ්ලඩ්")).toBe("ෆ්ලඩ්");
   });
 
   it("keeps standalone ඟ on its established consonant key", () => {
@@ -593,13 +620,13 @@ describe("fm2uni", () => {
     },
   );
 
-  it.each(["Ù", "â"])("does not decode unverified key %s", (key) => {
-    const result = fm2uni(key);
-    expect(result.unicodeText).toBe(key);
-    expect(result.warnings).toContainEqual({
-      code: "UNSUPPORTED_SEQUENCE",
-      sequence: key,
-      position: 0,
+  it("keeps shorter keys unchanged beside the new multi-key mappings", () => {
+    expect(fm2uni("P")).toMatchObject({ unicodeText: "ඡ", warnings: [] });
+    expect(fm2uni("R")).toMatchObject({ unicodeText: "ඍ", warnings: [] });
+    expect(fm2uni("D")).toMatchObject({ unicodeText: "ෘ", warnings: [] });
+    expect(fm2uni("`")).toMatchObject({
+      unicodeText: "`",
+      warnings: [{ code: "UNSUPPORTED_SEQUENCE", sequence: "`", position: 0 }],
     });
   });
 

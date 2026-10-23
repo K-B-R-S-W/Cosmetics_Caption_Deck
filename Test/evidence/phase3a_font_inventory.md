@@ -47,7 +47,7 @@ Automated coverage includes the 15 prototype samples, mixed-script wrapping,
 atomic overlay sequences, active-word parity, cache behavior, a 300-cue frame,
 font failure, migrations and undo. The refreshed Fonts inspector snapshots
 `caption-fonts-inspector-light-win32.png` and
-`caption-fonts-inspector-dark-win32.png` are **PENDING owner review**. Full
+`caption-fonts-inspector-dark-win32.png` are **APPROVED (owner, 2026-10-23)**. Full
 Word-reference approval remains **PENDING**; the deterministic 3A.4b contact
 sheet now exists for that comparison.
 
@@ -161,8 +161,13 @@ re-check** after the mapping-version-seven substitutions.
 | ඤ | `[` (U+005B), alternate `Ø` (U+00D8) — both present and owner-confirmed in Microsoft Word on 2026-10-22; `J` is only a front-part glyph |
 | ඣ | `®` (U+00AE), alternate `CO` — all keys present and owner-confirmed in Microsoft Word on 2026-10-22; `C` is only a front-part glyph |
 | ක්ෂ | `laI`; `ආරක්ෂා` converts to `wdrlaId` — owner-confirmed in Microsoft Word on 2026-10-22; the old `CI` conjunct form is not used |
-| ඞ ඦ ඎ ඏ ඐ | **UNRESOLVED** — remain `UNMAPPED_UNICODE`; no community-table key was promoted without owner confirmation |
-| `Ù` `â` | **UNVERIFIED** — deliberately not decoded |
+| ඞ | `X` — present; owner-confirmed in Microsoft Word on 2026-10-23 |
+| ඦ | `` `P `` — both keys present; owner-confirmed in Microsoft Word on 2026-10-23 and decoded as one longest-match key |
+| ඎ | `RD` — both keys present; owner-confirmed in Microsoft Word on 2026-10-23 and decoded as one longest-match key |
+| ඏ | `Ì` (U+00CC) — present; owner-confirmed in Microsoft Word on 2026-10-23 |
+| ඐ | `Ï` (U+00CF) — present; owner-confirmed in Microsoft Word on 2026-10-23 |
+| ඞ් | `Ù` (U+00D9) — present; approved pre-joined halant, owner-confirmed in Microsoft Word on 2026-10-23 |
+| ඩ් | `â` (U+00E2) — present; approved pre-joined halant, owner-confirmed in Microsoft Word on 2026-10-23 |
 | ම් | `ï` (U+00EF) — present; approved pre-joined key, owner-confirmed in Word on 2026-10-22 |
 | ව් | `õ` (U+00F5) — present; approved pre-joined key, owner-confirmed in Word on 2026-10-22 |
 | ට් | `Ü` (U+00DC) — present; approved pre-joined key, owner-confirmed in Word on 2026-10-22 |
@@ -181,13 +186,12 @@ re-check** after the mapping-version-seven substitutions.
 | ඳා decoder alias | `\` (U+005C) — present; owner-confirmed in Word on 2026-10-22; encoding remains canonical `|d` |
 
 The owner-confirmed Word reference for the historical ඊ and ඕ check is
-`Test/evidence/phase3a-word-references/FMAbhaya-B-and-Ts.png`. Mapping version 7
-retains ඊ, replaces the canonical ඕ key with the later owner-confirmed `´`, and
-adds the later corrections and approved pre-joined/consonant-sign pairs
-above. The community reference at
+`Test/evidence/phase3a-word-references/FMAbhaya-B-and-Ts.png`. Mapping version 8
+retains those mappings and adds the five rare-letter keys and two pre-joined
+halants owner-confirmed on 2026-10-23. The community reference at
 `Test/evidence/reference/fm_abhaya_reference_mapping.json` combines two
 published tables with shared lineage; it is regression data, not ground truth,
-and owner Word results take precedence. Mapping version 7 emits the fifteen
+and owner Word results take precedence. Mapping version 8 emits the seventeen
 approved pre-joined entries and 65 consonant-sign entries only for their exact
 pairs. It excludes
 HAL followed by ZWJ, rakaransaya and yansaya consonants, reph, and the ZWJ-ක්ෂ
@@ -195,6 +199,19 @@ normalization path. Simple `ෙ` and `ො` forms keep the established overlay-ke
 ordering. For `ේ` and `ෝ`, an untouched consonant base with an approved halant
 glyph uses `f` plus that glyph (and trailing `d` for `ෝ`); other consonants keep
 the overlay form. Following anusvara or visarga is appended after the approved key.
+
+### Mapping version 8 owner confirmation
+
+The owner confirmed `ඞ=X`, ``ඦ=`P``, `ඎ=RD`, `ඏ=Ì`, `ඐ=Ï`, `ඞ්=Ù`, and
+`ඩ්=â` in Microsoft Word on 2026-10-23. The two-character keys `` `P `` and
+`RD` are decoded before their shorter components: standalone `P` remains `ඡ`,
+standalone `R` remains `ඍ`, standalone `D` keeps its existing vowel-sign
+handling, and a standalone backtick remains visible with its existing warning.
+The approved halants follow the existing kombuva rule: `ඩේ=fâ`, `ඩෝ=fâd`,
+`ඞේ=fÙ`, and `ඞෝ=fÙd`. `ෆ්ලඩ්` now converts to `*a,â` and round-trips.
+
+All ten golden sentences were re-run against mapping version 8. None contains
+a newly mapped sequence, and all expected FM/Inter runs are unchanged.
 
 ### Mapping version 7 owner check-sheet sources
 
@@ -257,8 +274,6 @@ it continues to produce `UNSUPPORTED_SEQUENCE` rather than being dropped.
 ### Pending owner steps
 
 - Verify any required ZWJ sequences before consonants other than `ෂ`, `ර`, or `ය`; they remain unsupported.
-- Resolve or explicitly reject keys for `ඞ ඦ ඎ ඏ ඐ`.
-- Confirm or reject the unverified community keys `Ù` and `â` before any decoder mapping is added.
 - Re-check golden sentences 1 and 7 in Word with the mapping-version-five pre-joined keys.
 - Re-check golden sentences 2, 4, 6, 8 and 10 in Word with the mapping-version-six substitutions.
 - Re-check sentences 5 and 9 in Word with the mapping-version-three `|` key for `ඳ`.
@@ -266,7 +281,7 @@ it continues to produce `UNSUPPORTED_SEQUENCE` rather than being dropped.
 - Add the mapping-version-six owner screenshots at `Test/evidence/phase3a-word-references/FMAbhaya-prejoined-v6-da-cha.png` and `Test/evidence/phase3a-word-references/FMAbhaya-prejoined-v6-nda-backslash.png`; these files were not available in the working tree when this change was recorded.
 - Add the separately named mapping-version-seven owner check-sheet documents and screenshots; their filenames are **PENDING (owner action)** because no such files were present in the workspace.
 - Re-check golden sentences 1, 4, 7 and 10 in Word against the refreshed mapping-version-seven contact sheet.
-- Review the refreshed FMAbhaya light/dark Fonts inspector snapshots recorded under Phase 3A.3.
+- The refreshed FMAbhaya light/dark Fonts inspector snapshots recorded under Phase 3A.3 were **APPROVED (owner, 2026-10-23)**.
 
 ## Per-file cmap coverage
 

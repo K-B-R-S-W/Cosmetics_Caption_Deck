@@ -419,6 +419,13 @@ export function fm2uni(input: string, options: LegacyConversionOptions = {}): Fm
       index += 1;
       continue;
     }
+    const consonantPair = KEY_TO_CONSONANT[pair];
+    if (characters[index + 1] !== undefined && consonantPair !== undefined) {
+      checkKeys(index, index + 1);
+      unicodeText += consonantPair;
+      index += 1;
+      continue;
+    }
     if (pair === "CO") {
       checkKeys(index, index + 1);
       unicodeText += "ඣ";

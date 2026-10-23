@@ -68,7 +68,7 @@ describe("legacy FM SRT import", () => {
     const parsed = parseLegacyFmSrt(encode("1\n00:00:00,000 --> 00:00:01,000\nwms skincare 20%\n"));
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;
-    expect(parsed.source).toEqual({ fontId: "fm-abhaya", mappingVersion: 7 });
+    expect(parsed.source).toEqual({ fontId: "fm-abhaya", mappingVersion: 8 });
     expect(parsed.cues[0].text).toContain("අපි");
     const captions = srtCuesToCaptionCues(parsed.cues, undefined, parsed.source);
     expect(captions[0].legacyImportSource).toEqual(parsed.source);
