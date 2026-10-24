@@ -167,6 +167,35 @@ The following regenerated baselines are **PENDING (owner action)**:
 - `caption-styles-inspector-light-win32.png`
 - `caption-styles-inspector-dark-win32.png`
 
+### Styles inspector layout follow-up
+
+Status: **IMPLEMENTED; refreshed visual baselines PENDING (owner action)**.
+
+Feature commit: `2dbafac`.
+
+- The existing Styles controls are arranged in six token-styled, accessible
+  collapsible cards: Text, Fill and color, Outline, Shadow, Glow, and
+  Background. The Global/Selected scope and live preview remain above them.
+- Text and Fill and color start open. The other cards start open only when
+  their resolved values differ from the default style; their local open state
+  is not written to the caption document.
+- Each heading is a native button with `aria-expanded` and `aria-controls`.
+  Browser coverage verifies Enter-key collapse/expand behavior.
+- Background mode remains reachable when the card is open. With mode None,
+  color, opacity, padding, and radius remain visible but disabled alongside an
+  explanatory helper; Box and Pill enable them without changing their labels.
+- Existing control labels and dispatch behavior are unchanged. The Display
+  inspector was intentionally left alone because it already separates the
+  highlight mode and named swatches into fieldsets and does not have the same
+  long flat-list problem.
+- `npm run typecheck` and `npm run lint`: PASS. `npm test`: PASS, 1,046 passed
+  and 53 opt-in tests skipped. Targeted Playwright: PASS, three checks (one
+  keyboard/background behavior test and two theme snapshots).
+
+The refreshed `caption-styles-inspector-light-win32.png` and
+`caption-styles-inspector-dark-win32.png` baselines are **PENDING (owner
+action)**. No approval is inferred from the passing visual regression tests.
+
 ## Later stages
 
 - Stage 2C (templates built on the style engine): **NOT STARTED**.
