@@ -2,7 +2,7 @@
 
 ## Stage 1: timeline and per-caption position
 
-Status: **IMPLEMENTED; visual approval PENDING (owner action)**.
+Status: **DONE; owner visual approval recorded 2026-10-24**.
 
 Feature commit: `7551d65`.
 
@@ -36,13 +36,19 @@ Feature commit: `7551d65`.
   inspector baselines, selected-cue position scope, ruler seek, pointer-anchored
   wheel zoom, Shift-wheel pan, zoom buttons, waveform redraw scale, video-stage
   selected-cue drag, and the affected Templates/Presets inspector baselines.
-- A full editor-shell run passed 26 of 27 tests; the unrelated Unicode SRT
-  fixture did not become ready in that run. Its component suite and the Stage 1
-  focused rerun passed. No Stage 1 failure remained.
+- Before Stage 2, three consecutive full editor-shell runs reproduced the same
+  SRT test failure (27 passed, 1 failed per run). The page's accessibility tree
+  showed that the 18.4-second fixture, waveform, and caption controls were
+  ready; the failure was a stale test locator for the pre-legacy-import button
+  and file-input names, not a fixture-readiness timeout.
+- Test-only commit `964fd7b` aligned the test with the explicit Unicode source
+  choice and current `Import SRT` / `Choose SRT file` names. Three consecutive
+  full reruns then passed 28 of 28 tests each (84 of 84 total), so the failure
+  did not recur.
 
 ### Snapshot approval
 
-The following regenerated baselines are **PENDING (owner action)**:
+The owner approved the following regenerated baselines on **2026-10-24**:
 
 - `caption-position-inspector-light-win32.png`
 - `caption-position-inspector-dark-win32.png`
