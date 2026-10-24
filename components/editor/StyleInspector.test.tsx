@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import "@testing-library/jest-dom/vitest";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useReducer } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -11,10 +11,11 @@ import {
   createCaptionEditorState,
   captionEditorReducer,
   fromTranscriptionResult,
+  getBuiltinCaptionTemplate,
 } from "@/lib/captions";
 import type { CaptionPresetDto } from "@/lib/captions/presetApi";
 import { paintFrame } from "@/lib/renderer/canvasRenderer";
-import { StyleInspector } from "./StyleInspector";
+import { StyleInspector, TemplatePreviewCanvas } from "./StyleInspector";
 
 function ReducerHarness({ document = documentWithSelection() }: { document?: ReturnType<typeof createProjectDocument> }) {
   const [state, dispatch] = useReducer(captionEditorReducer, document, createCaptionEditorState);
@@ -54,7 +55,10 @@ vi.mock("@/lib/captions/presetClient", async () => {
   return { ...actual, ...presetClient };
 });
 
-afterEach(() => document.body.replaceChildren());
+afterEach(() => {
+  document.body.replaceChildren();
+  vi.unstubAllGlobals();
+});
 beforeEach(() => {
   vi.clearAllMocks();
   HTMLDialogElement.prototype.showModal = function showModal() {
@@ -89,6 +93,38 @@ function savedPreset(name = "Saved look"): CaptionPresetDto {
 }
 
 describe("StyleInspector", () => {
+  it("animates template-card words through the shared renderer and pauses for reduced motion", () => {
+    const callbacks: FrameRequestCallback[] = [];
+    vi.stubGlobal("requestAnimationFrame", vi.fn((callback: FrameRequestCallback) => {
+      callbacks.push(callback);
+      return callbacks.length;
+    }));
+    vi.stubGlobal("cancelAnimationFrame", vi.fn());
+    vi.stubGlobal("matchMedia", vi.fn(() => ({ matches: false })));
+    const canvasContext = { fillRect: vi.fn(), fillStyle: "" } as unknown as CanvasRenderingContext2D;
+    vi.mocked(HTMLCanvasElement.prototype.getContext).mockReturnValue(canvasContext);
+    const template = getBuiltinCaptionTemplate("radiant-gold");
+    const { unmount } = render(
+      <TemplatePreviewCanvas animateWords configuration={template} label="Animated template" />,
+    );
+
+    expect(requestAnimationFrame).toHaveBeenCalledTimes(1);
+    act(() => callbacks.shift()?.(0));
+    act(() => callbacks.shift()?.(750));
+    act(() => callbacks.shift()?.(3_500));
+    act(() => callbacks.shift()?.(4_000));
+    expect(vi.mocked(paintFrame).mock.calls.map((call) => call[4]))
+      .toEqual([0, 0.75, 2.999, 0.1]);
+    unmount();
+
+    vi.clearAllMocks();
+    vi.stubGlobal("matchMedia", vi.fn(() => ({ matches: true })));
+    render(<TemplatePreviewCanvas animateWords configuration={template} label="Reduced template" />);
+    expect(paintFrame).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(paintFrame).mock.calls[0][4]).toBe(1.1);
+    expect(requestAnimationFrame).not.toHaveBeenCalled();
+  });
+
   it("repaints the Fonts-pane sample when FM Abhaya becomes ready", async () => {
     const canvasContext = {
       fillRect: vi.fn(),
@@ -198,7 +234,7 @@ describe("StyleInspector", () => {
 
   it("shows all immutable CaptionDeck templates with proposed colors and the live sample", () => {
     render(<StyleInspector document={documentWithSelection()} dispatch={vi.fn()} />);
-    expect(screen.getAllByText("Proposed colors")).toHaveLength(18);
+    expect(screen.getAllByText("Proposed colors")).toHaveLength(30);
     expect(screen.getByRole("button", { name: /Apply CaptionDeck Clean template/u }))
       .toBeVisible();
     expect(screen.getAllByLabelText(/preview:/u)[0].getAttribute("aria-label"))
@@ -285,6 +321,21 @@ describe("StyleInspector", () => {
     expect(toggles.map((toggle) => toggle.getAttribute("aria-expanded")))
       .toEqual(["true", "true", "false", "false", "false", "false"]);
     for (const toggle of toggles) expect(toggle).toHaveAttribute("aria-controls");
+  });
+
+  it("shows a new template's grouped gradient, glow, accent, shadow, and block values", () => {
+    render(<ReducerHarness />);
+    fireEvent.click(screen.getByRole("button", { name: /Apply CaptionDeck Midnight Neon template/u }));
+    fireEvent.click(screen.getByRole("radio", { name: "Styles" }));
+
+    expect(screen.getByLabelText("Fill mode")).toHaveValue("linear-gradient");
+    expect(screen.getByLabelText("First-word accent value")).toHaveValue("#ffffff");
+    expect(screen.getByLabelText("Shadow preset")).toHaveValue("wide-blur");
+    expect(screen.getByLabelText("Glow strength: 0.72")).toBeVisible();
+    expect(screen.getByLabelText("Background")).toHaveValue("box");
+    for (const section of ["Text", "Fill and color", "Outline", "Shadow", "Glow", "Background"]) {
+      expect(screen.getByRole("button", { name: section })).toHaveAttribute("aria-expanded", "true");
+    }
   });
 
   it("collapses and expands a focused section while preserving its controls", () => {
@@ -526,7 +577,7 @@ describe("StyleInspector", () => {
     document.documentElement.dataset.theme = theme;
     presetClient.listCaptionPresets.mockResolvedValue([savedPreset()]);
     const { container } = render(<StyleInspector document={documentWithSelection()} dispatch={vi.fn()} />);
-    expect(container.querySelectorAll(".cd-template-card")).toHaveLength(18);
+    expect(container.querySelectorAll(".cd-template-card")).toHaveLength(30);
     fireEvent.click(screen.getByRole("radio", { name: "Presets" }));
     expect(await screen.findByText("Saved look")).toBeVisible();
   });

@@ -340,7 +340,7 @@ describe("ProjectStylePreset", () => {
 });
 
 describe("built-in CaptionDeck templates", () => {
-  it("contains exactly the 18 immutable, proposed-color Unicode templates", () => {
+  it("contains exactly the 30 immutable, proposed-color Unicode templates", () => {
     expect(BUILTIN_CAPTION_TEMPLATES.map((template) => template.id)).toEqual([
       "default",
       "clean-white",
@@ -360,6 +360,18 @@ describe("built-in CaptionDeck templates", () => {
       "mono-dark-box",
       "sunrise-gold",
       "spoken-teal",
+      "radiant-gold",
+      "silver-edge",
+      "ember-word-block",
+      "cyan-halo-box",
+      "lime-pulse",
+      "clean-bold",
+      "soft-editorial",
+      "mint-aura",
+      "crimson-gold-pop",
+      "midnight-neon",
+      "cream-classic",
+      "sunlit-marker",
     ]);
     for (const template of BUILTIN_CAPTION_TEMPLATES) {
       expect(template.colorApproval).toBe("proposed");
@@ -396,6 +408,21 @@ describe("built-in CaptionDeck templates", () => {
         expect(Object.isFrozen(variant)).toBe(true);
         expect(Object.isFrozen(variant.roles)).toBe(true);
       }
+    }
+  });
+
+  it("builds every Stage 2C template from gradient, glow, accent, and word-block settings", () => {
+    const stage2cTemplates = BUILTIN_CAPTION_TEMPLATES.slice(18);
+    expect(stage2cTemplates).toHaveLength(12);
+    for (const template of stage2cTemplates) {
+      expect(template.style.textFill.mode, template.name).toBe("linear-gradient");
+      expect(template.style.glow.strength, template.name).toBeGreaterThan(0);
+      expect(template.style.firstWordAccentColor, template.name).not.toBeNull();
+      expect(template.highlight.activeWordBox.enabled, template.name).toBe(true);
+      expect(template.colorVariants, template.name).toHaveLength(6);
+      expect(template.position, template.name).toBeDefined();
+      expect(template.grouping, template.name).not.toBeNull();
+      expect(template.transition, template.name).toBeDefined();
     }
   });
 

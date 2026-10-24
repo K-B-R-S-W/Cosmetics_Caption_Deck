@@ -87,12 +87,14 @@ function paintPreviewSource(
 }
 
 export function TemplatePreviewCanvas({
+  animateWords = false,
   configuration,
   frame = "product-shelf",
   fontReadinessKey,
   label,
   sampleText = CAPTION_TEMPLATE_SAMPLE,
 }: Readonly<{
+  animateWords?: boolean;
   configuration: ProjectStyleConfiguration;
   frame?: TemplatePreviewFrame;
   fontReadinessKey?: string | number;
@@ -110,10 +112,12 @@ export function TemplatePreviewCanvas({
     const sourceContext = source.getContext("2d");
     if (!sourceContext) return;
     paintPreviewSource(sourceContext, source.width, source.height, frame);
+    const cueDurationSeconds = 3;
+    const loopPauseMs = 900;
     const words = sampleText.split(/\s+/u);
-    paintFrame(context, source, canvas.width, canvas.height, 1.1, [{
+    const caption = {
       s: 0,
-      e: 3,
+      e: cueDurationSeconds,
       t: sampleText,
       style: {
         ...configuration.style,
@@ -124,11 +128,39 @@ export function TemplatePreviewCanvas({
       transition: configuration.transition,
       words: words.map((text, index) => ({
         text,
-        start: index * (3 / words.length),
-        end: (index + 1) * (3 / words.length),
+        start: index * (cueDurationSeconds / words.length),
+        end: (index + 1) * (cueDurationSeconds / words.length),
       })),
-    }], configuration.style, canvas.width, canvas.height);
-  }, [configuration, fontReadinessKey, frame, sampleText]);
+    };
+    const draw = (timeSeconds: number) => paintFrame(
+      context,
+      source,
+      canvas.width,
+      canvas.height,
+      timeSeconds,
+      [caption],
+      configuration.style,
+      canvas.width,
+      canvas.height,
+    );
+    const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+    if (!animateWords || reducedMotion) {
+      draw(1.1);
+      return;
+    }
+
+    const loopDurationMs = cueDurationSeconds * 1_000 + loopPauseMs;
+    let animationFrame = 0;
+    let startedAt: number | null = null;
+    const animate = (timestamp: number) => {
+      startedAt ??= timestamp;
+      const elapsed = (timestamp - startedAt) % loopDurationMs;
+      draw(Math.min(elapsed / 1_000, cueDurationSeconds - 0.001));
+      animationFrame = window.requestAnimationFrame(animate);
+    };
+    animationFrame = window.requestAnimationFrame(animate);
+    return () => window.cancelAnimationFrame(animationFrame);
+  }, [animateWords, configuration, fontReadinessKey, frame, sampleText]);
   return <canvas ref={canvasRef} width={560} height={180} className="cd-style-preview" aria-label={label} />;
 }
 
@@ -591,7 +623,7 @@ function TemplatesPane({
           }}
         >
           <span className="cd-template-card-header"><strong>{template.name}</strong><span aria-hidden="true">{selected ? "✓" : ""}</span></span>
-          <TemplatePreviewCanvas configuration={template} sampleText={sampleText} label={`${template.name} preview: ${sampleText}`} />
+          <TemplatePreviewCanvas animateWords configuration={template} sampleText={sampleText} label={`${template.name} preview: ${sampleText}`} />
           <span className="cd-template-description">{template.description}</span>
           <span className="cd-template-proposed">Proposed colors</span>
           {appliedState && <span className="cd-template-proposed">{appliedState}</span>}

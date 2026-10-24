@@ -390,6 +390,7 @@ test("tabs use focus-follows-selection keyboard navigation", async ({
 
 for (const theme of ["light", "dark"] as const) {
   test(`caption style inspector sub-tabs visual ${theme}`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
     await page.addInitScript((selectedTheme) => {
       localStorage.setItem("captiondeck-theme", selectedTheme);
     }, theme);
@@ -406,6 +407,10 @@ for (const theme of ["light", "dark"] as const) {
     const sectionControl = page.getByRole("radiogroup", { name: "Caption style section" });
     for (const section of ["Templates", "Styles", "Fonts", "Presets"] as const) {
       if (section !== "Templates") await sectionControl.getByText(section, { exact: true }).click();
+      if (section === "Templates") {
+        await page.getByRole("button", { name: "Apply CaptionDeck Sunlit Marker template" })
+          .scrollIntoViewIfNeeded();
+      }
       if (section === "Fonts") {
         await page.getByLabel("Sinhala rendering").selectOption("fm-abhaya");
         await expect(page.getByText("FM Abhaya loaded from the bundled verified file."))
@@ -451,11 +456,11 @@ test("the expanded template catalog scrolls to every built-in template", async (
   await page.getByRole("tab", { name: "Styles" }).click();
 
   const grid = page.locator(".cd-template-grid");
-  await expect(grid.locator(".cd-template-card")).toHaveCount(18);
+  await expect(grid.locator(".cd-template-card")).toHaveCount(30);
   expect(await grid.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true);
 
   const lastTemplate = page.getByRole("button", {
-    name: "Apply CaptionDeck Spoken Teal template",
+    name: "Apply CaptionDeck Sunlit Marker template",
   });
   await lastTemplate.scrollIntoViewIfNeeded();
   await expect(lastTemplate).toBeVisible();
