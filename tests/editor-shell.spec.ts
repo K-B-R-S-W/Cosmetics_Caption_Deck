@@ -83,9 +83,10 @@ test("Unicode SRT preview replaces captions only after confirmation and undoes o
   await page.goto(EDITOR_URL);
   await page.waitForSelector('.cd-editor-root[data-font-status="loaded"]');
   await page.locator("input.cd-hidden-file-input").setInputFiles("tests/fixtures/sample.mp4");
-  await expect(page.getByRole("button", { name: "Import Unicode SRT" })).toBeEnabled();
+  await expect(page.getByRole("radio", { name: "Unicode" })).toBeChecked();
+  await expect(page.getByRole("button", { name: "Import SRT" })).toBeEnabled();
 
-  await page.getByLabel("Choose Unicode SRT file").setInputFiles({
+  await page.getByLabel("Choose SRT file").setInputFiles({
     name: "unicode.srt",
     mimeType: "application/x-subrip",
     buffer: Buffer.from(
