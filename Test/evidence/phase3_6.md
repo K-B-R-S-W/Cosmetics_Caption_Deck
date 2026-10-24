@@ -61,8 +61,53 @@ The Templates and Presets images changed only because the explicit clear option
 now says that position overrides are included. Timeline and waveform baselines
 did not change.
 
+## Stage 2: expanded Unicode template catalog
+
+Status: **IMPLEMENTED; visual approval PENDING (owner action)**.
+
+Feature commit: `991d129`.
+
+### Implemented
+
+- Twelve proposed-color, Unicode-only templates extend the original six:
+  Soft Shadow, Bold Impact, Classic Subtitle, News Strip, Beauty Pastel,
+  Highlighter, Karaoke Pop, Minimal Lower Third, Big Centered Emphasis, Mono
+  Dark Box, Sunrise Gold, and Spoken Teal.
+- Every template defines style, highlight, position, grouping, and transition,
+  uses only bundled Inter/Noto Sans Sinhala rendering, and passes the strict
+  preset validator. The complete 18-item catalog remains deeply immutable.
+- The inspector grid has a bounded, token-styled scroll area. A browser test
+  verifies all 18 cards exist and the final card can be scrolled into view.
+- Shared-renderer preview/export parity covers every template at 9:16, 1:1,
+  and 16:9 with Sinhala, English, and mixed text at three cue times.
+- The development readability gallery renders all 18 templates over bright,
+  dark, skin-tone, and product-shelf frames. Its canvases now invalidate and
+  repaint after the bundled Unicode fonts become ready, preventing cached
+  fallback-font measurements from making snapshots timing-dependent.
+
+### Automated verification (2026-10-24)
+
+- `npm run typecheck`: PASS.
+- `npm run lint`: PASS.
+- `npm test`: PASS, 1,023 passed and 53 opt-in tests skipped.
+- Targeted Playwright Stage 2 run: PASS, 5 passed. It covers both-theme
+  Templates inspector baselines, both-theme all-template readability
+  galleries, and scrolling through the complete 18-template catalog.
+
+### Snapshot approval
+
+The following regenerated baselines are **PENDING (owner action)**:
+
+- `caption-templates-inspector-light-win32.png`
+- `caption-templates-inspector-dark-win32.png`
+- `caption-template-readability-light-win32.png`
+- `caption-template-readability-dark-win32.png`
+
+The readability baselines include the original six and all twelve new
+templates on each of the four representative frame types. No visual approval
+is inferred from the passing screenshot regression test.
+
 ## Later stages
 
-- Stage 2 (more templates): **NOT STARTED**.
 - Stage 3 (more transitions): **NOT STARTED**.
 - Stage 4a-4d (voice sweep and timing): **NOT STARTED**.
