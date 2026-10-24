@@ -427,8 +427,45 @@ and the two affected browser snapshots pass. The refreshed
 `caption-captions-inspector-dark-win32.png` baselines are **PENDING owner
 approval**; no previously approved snapshot is reopened.
 
+## Stage 2E: remaining legacy-font owner-QA pool
+
+Status: **IMPLEMENTED; owner font approvals PENDING**.
+
+Feature commit: `fb56f93`.
+
+The existing inventory was rerun over all of `Test/Fonts/**` before selecting
+the QA pool. It found 174 total files / 165 distinct hashes, including 145
+legacy files. The approved pool rule selects 130 legacy paths / 123 distinct
+binaries: every `hidden-pending-qa` entry plus all 88 files under
+`Test/Fonts/Legacy-other`. Exact duplicate binaries are represented once on the
+review sheets while every alias remains in
+`data/fonts/legacy-font-qa-inventory.json`. The ten previously excluded
+decorative or incomplete 4u binaries remain excluded.
+
+`scripts/font-inventory/stage2e-qa.mjs` derives a 126-code-point coverage set
+from mapping version 8 and records cmap coverage per distinct binary. Cmap
+presence is explicitly not visual approval. Wije 4, 5, 6, 7 and 8, Aloka, and
+H. Somananda remain marked `likely-incompatible` from the owner's Latin-1
+quick check even where the cmap-only percentage is higher. A mapped cmap entry
+can still contain the wrong or unusable glyph.
+
+The Playwright review harness renders the ten current Sinhala golden sentences
+for each distinct binary across seven sheets under
+`Test/evidence/phase3_6-legacy-font-qa/`. Chromium loaded 120 of 123 binaries.
+It rejected `s_sar_1.ttf`, `v-__0010.ttf`, and `v-__0011.ttf`; those rows are
+visibly labeled as browser-load failures and show fallback text. No Stage 2E
+font is copied to `public/`, registered in an application inventory, or exposed
+in a picker. All 123 remain **ready for owner QA**, not enabled.
+
+Detailed coverage, aliases, exclusions and the owner-review list are in
+`Test/evidence/phase3_6_legacy_font_qa.md`. The owner must approve usable fonts
+by name before any later enablement change.
+
+Verification on 2026-10-24: typecheck and lint passed; Vitest passed 1,083
+tests with 53 opt-in tests skipped; the dedicated Playwright contact-sheet test
+passed 1/1. No live tests ran.
+
 ## Later stages
 
-- Stage 2E (remaining legacy-font QA): **NOT STARTED**.
 - Stage 3 (more transitions): **NOT STARTED**.
 - Stage 4a-4d (voice sweep and timing): **NOT STARTED**.

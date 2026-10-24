@@ -3,7 +3,8 @@
 The team confirmed permission on 2026-10-03 to bundle and use both:
 
 - the FM fonts in `Test/Fonts/FM-Fonts`; and
-- the 4u fonts in `Test/Fonts/4u-Fonts pack`.
+- the 4u fonts in `Test/Fonts/4u-Fonts pack`; and
+- the legacy fonts in `Test/Fonts/Legacy-other`.
 
 Both permissions were confirmed on the same day.
 
