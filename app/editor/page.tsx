@@ -8,7 +8,10 @@ export default async function EditorPage({
 }: {
   searchParams: Promise<{ project?: string | string[] }>;
 }) {
-  await requireVerifiedUser();
+  const user = await requireVerifiedUser();
   const project = (await searchParams).project;
-  return <EditorClient projectId={typeof project === "string" ? project : undefined} />;
+  return <EditorClient
+    projectId={typeof project === "string" ? project : undefined}
+    userEmail={user.email ?? "Signed-in account"}
+  />;
 }

@@ -181,7 +181,7 @@ describe("StyleInspector", () => {
       "Sinhala: FM Abhaya (legacy keys), Latin and digits: Inter, fallback: Noto Sans Sinhala for characters FM Abhaya cannot draw",
     );
     expect(screen.getByRole("radiogroup", { name: "English font" })).toBeVisible();
-    expect(screen.queryByRole("radiogroup", { name: "Sinhala font" })).not.toBeInTheDocument();
+    expect(screen.getByRole("radiogroup", { name: "Sinhala font" })).toBeVisible();
     expect(screen.getByLabelText("Latin and fallback weight")).toHaveValue("700");
     expect(screen.getByText(/FM Abhaya is available only at Regular 400/u)).toBeVisible();
     expect(screen.getByLabelText(/Italic unavailable for FM Abhaya/u)).toBeDisabled();
@@ -239,6 +239,22 @@ describe("StyleInspector", () => {
     }));
   });
 
+  it("hides known-defect Sinhala fonts and supports arrow-key font selection", () => {
+    const dispatch = vi.fn();
+    render(<StyleInspector document={documentWithSelection()} dispatch={dispatch} />);
+    fireEvent.click(screen.getByRole("radio", { name: "Fonts" }));
+
+    expect(screen.queryByRole("radio", { name: /AF Sigiri/u })).not.toBeInTheDocument();
+    expect(screen.queryByRole("radio", { name: /AFSandarenu/u })).not.toBeInTheDocument();
+    expect(screen.getByText("Decorative")).toBeInTheDocument();
+    const inter = screen.getByRole("radio", { name: /Inter/u });
+    inter.focus();
+    fireEvent.keyDown(inter, { key: "ArrowDown" });
+    expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({
+      type: "setGlobalStylePatch",
+    }));
+  });
+
   it("shows effective FM fonts and weight for a selected-cue override scope", () => {
     const document = documentWithSelection();
     document.cues = document.cues.map((cue) => ({
@@ -258,7 +274,7 @@ describe("StyleInspector", () => {
 
     expect(screen.getByRole("group", { name: "Effective font families" })).toBeVisible();
     expect(screen.getByRole("radiogroup", { name: "English font" })).toBeVisible();
-    expect(screen.queryByRole("radiogroup", { name: "Sinhala font" })).not.toBeInTheDocument();
+    expect(screen.getByRole("radiogroup", { name: "Sinhala font" })).toBeVisible();
     expect(screen.getByLabelText("Latin and fallback weight")).toHaveValue("400");
     expect(screen.getByText("FM Abhaya loaded from the bundled verified file."))
       .toBeVisible();

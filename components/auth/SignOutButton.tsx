@@ -7,9 +7,10 @@ import { Button } from "@/components/ui/Button";
 
 type SignOutButtonProps = {
   action?: () => Promise<never | void>;
+  menuItem?: boolean;
 };
 
-export function SignOutButton({ action = signOut }: SignOutButtonProps) {
+export function SignOutButton({ action = signOut, menuItem = false }: SignOutButtonProps) {
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -29,10 +30,12 @@ export function SignOutButton({ action = signOut }: SignOutButtonProps) {
     <div className="cd-signout-wrap">
       <Button
         type="button"
-        variant="secondary"
+        variant={menuItem ? "ghost" : "secondary"}
         size="sm"
         onClick={handleSignOut}
         disabled={pending}
+        role={menuItem ? "menuitem" : undefined}
+        className={menuItem ? "cd-account-menu-signout" : ""}
       >
         {pending ? "Signing out…" : "Sign out"}
       </Button>

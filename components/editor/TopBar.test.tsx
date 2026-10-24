@@ -40,4 +40,22 @@ describe("TopBar history controls", () => {
     expect(onUndo).toHaveBeenCalledOnce();
     expect(onRedo).toHaveBeenCalledOnce();
   });
+
+  it("keeps account actions reachable and restores focus after Escape", () => {
+    render(<TopBar projectTitle="Menu test" userEmail="ravindu@example.com" canExport />);
+    const account = screen.getByRole("button", { name: "Account menu" });
+    fireEvent.click(account);
+
+    expect(screen.getByRole("menu", { name: "Account options" })).toBeVisible();
+    expect(screen.getByText("ravindu@example.com")).toBeVisible();
+    expect(screen.getByRole("radiogroup", { name: "Interface theme selection" })).toBeVisible();
+    expect(screen.getByRole("menuitem", { name: "Sign out" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Export MP4" })).toBeVisible();
+
+    fireEvent.keyDown(screen.getByRole("menu", { name: "Account options" }), {
+      key: "Escape",
+    });
+    expect(screen.queryByRole("menu", { name: "Account options" })).not.toBeInTheDocument();
+    expect(account).toHaveFocus();
+  });
 });

@@ -119,13 +119,9 @@ type TimelineProps = Readonly<{
   currentTimeMs: number;
   zoom: number;
   selectedCueId: string | null;
-  canUndo: boolean;
-  canRedo: boolean;
   onSeek: (timeMs: number) => void;
   onSelectCue: (cueId: string) => void;
   onZoomChange: (zoom: number) => void;
-  onUndo: () => void;
-  onRedo: () => void;
   onAdd: () => void;
   onDelete: () => void;
   onMoveCue: (cueId: string, deltaMs: number) => void;
@@ -258,13 +254,9 @@ export function Timeline({
   currentTimeMs,
   zoom,
   selectedCueId,
-  canUndo,
-  canRedo,
   onSeek,
   onSelectCue,
   onZoomChange,
-  onUndo,
-  onRedo,
   onAdd,
   onDelete,
   onMoveCue,
@@ -511,12 +503,6 @@ export function Timeline({
           {cues.length} captions · {(durationMs / 1_000).toFixed(1)}s
         </span>
         <div className="cd-timeline-toolbar-actions">
-          <Button size="sm" variant="secondary" onClick={onUndo} disabled={!canUndo} title="Undo (Ctrl/Cmd+Z)">
-            Undo
-          </Button>
-          <Button size="sm" variant="secondary" onClick={onRedo} disabled={!canRedo} title="Redo (Ctrl+Y or Ctrl/Cmd+Shift+Z)">
-            Redo
-          </Button>
           <Button
             size="sm"
             variant="secondary"

@@ -35,6 +35,15 @@ describe("bundled font inventory", () => {
       .toBe(FONT_INVENTORY.length - 2);
   });
 
+  it("records the two owner-confirmed shaping defects without removing their binaries", () => {
+    expect(SINHALA_FONT_INVENTORY.find((font) => font.id === "af-sigiri"))
+      .toMatchObject({ verificationStatus: "hidden-known-defect" });
+    expect(SINHALA_FONT_INVENTORY.find((font) => font.id === "afsandarenu"))
+      .toMatchObject({ verificationStatus: "hidden-known-defect" });
+    expect(SINHALA_FONT_INVENTORY.find((font) => font.id === "atlas-chirani"))
+      .toMatchObject({ decorative: true });
+  });
+
   it("records the approved legacy and Stage 2D licensing evidence", () => {
     expect(FONT_INVENTORY.find((font) => font.id === "fm-abhaya")).toMatchObject({
       family: "FMAbhaya",

@@ -77,6 +77,25 @@ test("Remove All confirms once and restores all captions with one undo", async (
   await expect(page.locator(".cd-caption-item")).toHaveCount(2);
 });
 
+test("top bar account menu supports keyboard access without duplicating history controls", async ({ page }) => {
+  await page.goto(EDITOR_URL);
+  await page.waitForSelector('.cd-editor-root[data-font-status="loaded"]');
+  await expect(page.getByRole("button", { name: "Undo" })).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Redo" })).toHaveCount(1);
+  await expect(page.getByRole("button", { name: /Close Captions panel/u })).toBeHidden();
+
+  const account = page.getByRole("button", { name: "Account menu" });
+  await account.click();
+  const menu = page.getByRole("menu", { name: "Account options" });
+  await expect(menu).toContainText("staff@captiondeck.test");
+  await expect(menu.getByRole("menuitem", { name: "Sign out" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Export MP4" })).toBeVisible();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await expect(account).toBeFocused();
+});
+
 test("Unicode SRT preview replaces captions only after confirmation and undoes once", async ({
   page,
 }) => {
@@ -105,6 +124,26 @@ test("Unicode SRT preview replaces captions only after confirmation and undoes o
 });
 
 for (const theme of ["light", "dark"] as const) {
+  test(`top bar visual ${theme}`, async ({ page }) => {
+    await page.addInitScript((value) => localStorage.setItem("captiondeck-theme", value), theme);
+    await page.goto(EDITOR_URL);
+    await page.waitForSelector('.cd-editor-root[data-font-status="loaded"]');
+    await expect(page.locator(".cd-topbar")).toHaveScreenshot(
+      `top-bar-${theme}.png`,
+      { animations: "disabled", caret: "hide", maxDiffPixelRatio: 0.002 },
+    );
+  });
+
+  test(`captions inspector visual ${theme}`, async ({ page }) => {
+    await page.addInitScript((value) => localStorage.setItem("captiondeck-theme", value), theme);
+    await page.goto(EDITOR_URL);
+    await page.waitForSelector('.cd-editor-root[data-font-status="loaded"]');
+    await expect(page.locator(".cd-inspector-panel")).toHaveScreenshot(
+      `caption-captions-inspector-${theme}.png`,
+      { animations: "disabled", caret: "hide", maxDiffPixelRatio: 0.002 },
+    );
+  });
+
   test(`timeline visual ${theme}`, async ({ page }) => {
     await page.addInitScript((value) => localStorage.setItem("captiondeck-theme", value), theme);
     await page.goto(EDITOR_URL);

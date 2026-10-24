@@ -792,17 +792,20 @@ function FontsPane({
             : {}),
         })}
       />
-      {!usesLegacySinhala && <FontPicker
+      <FontPicker
         label="Sinhala font"
-        fonts={SINHALA_FONT_INVENTORY}
-        value={captionStyle.sinhalaFontFamily}
-        onChange={(font) => setStylePatch({
-          sinhalaFontFamily: font.id,
-          ...(!font.weights.includes(captionStyle.fontWeight)
-            ? { fontWeight: font.weights[0] }
-            : {}),
-        })}
-      />}
+        fonts={[...SINHALA_FONT_INVENTORY, getFontInventoryEntry("fm-abhaya")]}
+        value={usesLegacySinhala ? "fm-abhaya" : captionStyle.sinhalaFontFamily}
+        onChange={(font) => font.id === "fm-abhaya"
+          ? setProperty("sinhalaRendering", "fm-abhaya")
+          : setStylePatch({
+            sinhalaRendering: "unicode",
+            sinhalaFontFamily: font.id,
+            ...(!font.weights.includes(captionStyle.fontWeight)
+              ? { fontWeight: font.weights[0] }
+              : {}),
+          })}
+      />
     </div>
     <label className="cd-control-group"><span className="cd-control-label">{usesLegacySinhala ? "Latin and fallback weight" : "Verified weight"}</span><select className="cd-control-select" value={availableWeights.includes(captionStyle.fontWeight) ? captionStyle.fontWeight : availableWeights[0]} onChange={(event) => setProperty("fontWeight", Number(event.target.value) as 400 | 700)}>{availableWeights.map((weight) => <option key={weight} value={weight}>{weight === 400 ? "Regular 400" : "Bold 700"}</option>)}</select></label>
     {!usesLegacySinhala && (
@@ -835,15 +838,40 @@ function FontPicker({
   const groupId = useId();
   const normalizedQuery = query.trim().toLocaleLowerCase();
   const filtered = fonts.filter((font) =>
+    font.verificationStatus !== "hidden-known-defect" &&
     font.name.toLocaleLowerCase().includes(normalizedQuery));
   const categories = [...new Set(filtered.map((font) => font.category))];
   return <fieldset className="cd-font-picker">
     <legend>{label}</legend>
     <label className="cd-control-group">
       <span className="cd-control-label">Search {label.toLocaleLowerCase()}</span>
-      <input className="cd-control-input" type="search" value={query} onChange={(event) => setQuery(event.target.value)} />
+      <span className="cd-font-search-wrap">
+        <span className="cd-font-search-icon" aria-hidden="true">⌕</span>
+        <input
+          className="cd-control-input"
+          type="search"
+          aria-label={`Search ${label.toLocaleLowerCase()}`}
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+        />
+      </span>
     </label>
-    <div className="cd-font-picker-options" role="radiogroup" aria-label={label}>
+    <div
+      className="cd-font-picker-options"
+      role="radiogroup"
+      aria-label={label}
+      onKeyDown={(event) => {
+        if (!["ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight"].includes(event.key)) return;
+        const radios = [...event.currentTarget.querySelectorAll<HTMLInputElement>('input[type="radio"]:not(:disabled)')];
+        const current = radios.indexOf(document.activeElement as HTMLInputElement);
+        if (current < 0 || radios.length === 0) return;
+        event.preventDefault();
+        const delta = event.key === "ArrowDown" || event.key === "ArrowRight" ? 1 : -1;
+        const next = radios[(current + delta + radios.length) % radios.length];
+        next.focus();
+        next.click();
+      }}
+    >
       {categories.map((category) => <section key={category} aria-labelledby={`${groupId}-${category}`}>
         <h4 id={`${groupId}-${category}`}>{fontCategoryLabel(category)}</h4>
         {filtered.filter((font) => font.category === category).map((font) => <FontChoice
@@ -885,8 +913,12 @@ function FontChoice({ checked, font, name, onChange }: Readonly<{
   }, [load]);
   return <label className="cd-font-choice" onMouseEnter={load}>
     <input type="radio" name={name} value={font.id} checked={checked} onChange={onChange} onFocus={load} />
-    <span ref={labelRef}>{font.name}</span>
-    <small>{font.weights.join(" / ")}</small>
+    <span ref={labelRef} className="cd-font-choice-name">{font.name}</span>
+    <span className="cd-font-choice-meta">
+      {font.decorative && <small className="cd-font-tag">Decorative</small>}
+      {font.knownIssue && <small className="cd-font-tag">Needs review</small>}
+      <small className="cd-font-weight-chip">{font.weights.join(" / ")}</small>
+    </span>
   </label>;
 }
 
@@ -898,6 +930,7 @@ function fontCategoryLabel(category: string): string {
     serif: "Serif",
     "fun-pop": "Fun and pop",
     "unicode-sinhala": "Unicode Sinhala",
+    "legacy-sinhala": "Legacy (FM Abhaya)",
   } as Record<string, string>)[category] ?? category;
 }
 

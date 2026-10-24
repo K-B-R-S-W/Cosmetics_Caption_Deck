@@ -1,6 +1,7 @@
 /* TopBar.tsx */
 .cd-topbar {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
   justify-content: space-between;
   padding: var(--sp-2) var(--sp-4);
@@ -14,7 +15,7 @@
   display: flex;
   align-items: center;
   gap: var(--sp-3);
-  flex: 1;
+  min-width: 0;
 }
 .cd-topbar-brand {
   display: flex;
@@ -51,14 +52,113 @@
   background-color: var(--input);
 }
 .cd-topbar-history {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: var(--sp-1);
+  padding: var(--sp-1);
+  border: 1px solid var(--border);
+  border-radius: var(--r-full);
+  background: var(--surface-2);
+}
+.cd-topbar-center {
+  display: flex;
+  justify-content: center;
 }
 .cd-topbar-right {
   display: flex;
   align-items: center;
   gap: var(--sp-3);
+  justify-content: flex-end;
+  min-width: 0;
+}
+
+.cd-account-menu-wrap {
+  position: relative;
+}
+.cd-account-menu-button {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-full);
+  color: var(--text-primary);
+  background: var(--surface-2);
+  font: 600 var(--fs-caption) var(--font-ui);
+  cursor: pointer;
+}
+.cd-account-menu-button:hover,
+.cd-account-menu-button[aria-expanded="true"] {
+  border-color: var(--accent);
+  background: var(--accent-wash);
+}
+.cd-account-menu-button:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.cd-account-menu {
+  position: absolute;
+  z-index: 40;
+  top: calc(100% + var(--sp-2));
+  right: 0;
+  width: min(23rem, calc(100vw - var(--sp-4)));
+  display: grid;
+  gap: var(--sp-3);
+  padding: var(--sp-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-md);
+  color: var(--text-primary);
+  background: var(--surface-3);
+  box-shadow: var(--shadow-lg);
+}
+.cd-account-email {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: var(--fs-caption);
+  font-weight: 600;
+}
+.cd-account-theme {
+  display: grid;
+  gap: var(--sp-2);
+}
+.cd-account-theme > span {
+  color: var(--text-secondary);
+  font-size: var(--fs-caption);
+}
+.cd-account-theme .cd-seg-ctrl {
+  width: 100%;
+}
+.cd-account-theme .cd-seg-btn {
+  flex: 1;
+}
+.cd-account-menu-signout {
+  width: 100%;
+  justify-content: flex-start;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  padding-top: var(--sp-3);
+}
+
+@media (max-width: 760px) {
+  .cd-topbar {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: var(--sp-2);
+    padding-inline: var(--sp-2);
+  }
+  .cd-topbar-logo {
+    width: 28px;
+    height: 28px;
+  }
+  .cd-topbar-title-wrap {
+    max-width: none;
+  }
+  .cd-topbar-right {
+    gap: var(--sp-2);
+  }
+  .cd-topbar-right > .cd-btn span {
+    font-size: var(--fs-caption);
+  }
 }
 
 .cd-signout-wrap {

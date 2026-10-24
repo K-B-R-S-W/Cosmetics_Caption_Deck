@@ -107,7 +107,13 @@ const INITIAL_CAPTION_DOCUMENT = (() => {
   });
 })();
 
-export function EditorClient({ projectId }: { projectId?: string }) {
+export function EditorClient({
+  projectId,
+  userEmail = "editor@cosmetics.lk",
+}: {
+  projectId?: string;
+  userEmail?: string;
+}) {
   const [projectTitle, setProjectTitle] = useState("Untitled Caption Project");
   const [videoFile, setVideoFile] = useState<File | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -708,6 +714,7 @@ export function EditorClient({ projectId }: { projectId?: string }) {
           && legacyFontStatus !== "loading"
         }
         exportProgressText={exportProgressText}
+        userEmail={userEmail}
       />
 
       {exportNotice && (
@@ -837,16 +844,12 @@ export function EditorClient({ projectId }: { projectId?: string }) {
             currentTimeMs={Math.round(currentTime * 1_000)}
             zoom={captionDocument.timelineZoom}
             selectedCueId={captionDocument.selectedCueId}
-            canUndo={captionState.past.length > 0}
-            canRedo={captionState.future.length > 0}
             onSeek={(timeMs) => handleSeek(timeMs / 1_000)}
             onSelectCue={(cueId) => dispatchCaption({ type: "selectCue", cueId })}
             onZoomChange={(timelineZoom) => dispatchCaption({
               type: "setTimelineZoom",
               timelineZoom,
             })}
-            onUndo={() => dispatchCaption({ type: "undo" })}
-            onRedo={() => dispatchCaption({ type: "redo" })}
             onAdd={() => dispatchCaption(createAddCueCommand(
               Math.round(currentTime * 1_000),
             ))}
@@ -914,14 +917,16 @@ export function EditorClient({ projectId }: { projectId?: string }) {
                 isOpen={isInspectorOpen}
                 onClose={() => setIsInspectorOpen(false)}
                 title={activeItem.label}
+                closeOnSmallScreensOnly
               >
                 {activeTab === "captions" && (
                   <div className="cd-panel-section">
-                    <LegacyInputModeControl
-                      enabled={legacyTypingEnabled}
-                      onChange={setLegacyTypingEnabled}
-                    />
-                    <div className="cd-panel-row">
+                    <div className="cd-caption-action-card">
+                      <LegacyInputModeControl
+                        enabled={legacyTypingEnabled}
+                        onChange={setLegacyTypingEnabled}
+                      />
+                      <div className="cd-caption-primary-actions">
                       <Button
                         size="sm"
                         variant="primary"
@@ -950,14 +955,20 @@ export function EditorClient({ projectId }: { projectId?: string }) {
                       >
                         + Add Caption
                       </Button>
-                      <Button
-                        size="sm"
-                        variant="danger"
-                        disabled={captionDocument.cues.length === 0}
-                        onClick={() => setRemoveAllOpen(true)}
-                      >
-                        Remove All Captions
-                      </Button>
+                      </div>
+                      <div className="cd-caption-destructive-row">
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          disabled={captionDocument.cues.length === 0}
+                          onClick={() => setRemoveAllOpen(true)}
+                        >
+                          Remove All Captions
+                        </Button>
+                      </div>
+                    </div>
+                    <section className="cd-srt-import-card" aria-labelledby="srt-import-heading">
+                      <h3 id="srt-import-heading">Import SRT</h3>
                       <SrtImportControl
                         durationMs={Math.round(duration * 1_000)}
                         existingCueCount={captionDocument.cues.length}
@@ -967,7 +978,7 @@ export function EditorClient({ projectId }: { projectId?: string }) {
                           cues,
                         })}
                       />
-                    </div>
+                    </section>
                     {transcriptionState !== "idle" && (
                       <div
                         className="cd-panel-desc"

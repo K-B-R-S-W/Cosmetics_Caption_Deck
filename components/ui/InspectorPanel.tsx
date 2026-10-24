@@ -10,6 +10,7 @@ export interface InspectorPanelProps {
   className?: string;
   id?: string;
   ariaLabelledBy?: string;
+  closeOnSmallScreensOnly?: boolean;
 }
 
 export function InspectorPanel({
@@ -21,6 +22,7 @@ export function InspectorPanel({
   className = "",
   id,
   ariaLabelledBy,
+  closeOnSmallScreensOnly = false,
 }: InspectorPanelProps) {
   if (!isOpen) return null;
 
@@ -41,6 +43,7 @@ export function InspectorPanel({
             size="sm"
             aria-label={`Close ${title} panel`}
             onClick={onClose}
+            className={closeOnSmallScreensOnly ? "cd-inspector-mobile-close" : ""}
           >
             ✕
           </IconButton>
