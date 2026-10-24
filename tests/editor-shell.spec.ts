@@ -412,9 +412,8 @@ for (const theme of ["light", "dark"] as const) {
           .scrollIntoViewIfNeeded();
       }
       if (section === "Fonts") {
-        await page.getByLabel("Sinhala rendering").selectOption("fm-abhaya");
-        await expect(page.getByText("FM Abhaya loaded from the bundled verified file."))
-          .toBeVisible();
+        await expect(page.getByRole("radiogroup", { name: "English font" })).toBeVisible();
+        await expect(page.getByRole("radiogroup", { name: "Sinhala font" })).toBeVisible();
       }
       if (section === "Presets") await expect(page.getByText("No saved presets yet.")).toBeVisible();
       await expect(page.locator(".cd-inspector-panel")).toHaveScreenshot(

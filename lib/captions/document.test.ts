@@ -395,7 +395,7 @@ describe("caption project document", () => {
       globalStyle: legacyStyle,
     });
 
-    expect(migrated.version).toBe(9);
+    expect(migrated.version).toBe(PROJECT_DOCUMENT_VERSION);
     expect(migrated.wordGrouping).toBe(3);
     expect(migrated.globalStyle).toMatchObject({
       textFill: {
@@ -409,6 +409,22 @@ describe("caption project document", () => {
       shadowPreset: "default",
       glow: { blurEm: 0, strength: 0 },
     });
+    expect(validateDocument(migrated, 3_000)).toEqual({ valid: true, errors: [] });
+  });
+
+  it("migrates version 9 documents to separate English and Sinhala fonts", () => {
+    const current = createProjectDocument({ cues: [cue()] });
+    const { sinhalaFontFamily: _sinhalaFontFamily, ...legacyStyle } = current.globalStyle;
+    const migrated = migrateProjectDocument({
+      ...current,
+      version: 9,
+      globalStyle: legacyStyle,
+      cues: current.cues,
+    });
+
+    expect(migrated.version).toBe(PROJECT_DOCUMENT_VERSION);
+    expect(migrated.globalStyle.fontFamily).toBe("inter");
+    expect(migrated.globalStyle.sinhalaFontFamily).toBe("noto-sans-sinhala");
     expect(validateDocument(migrated, 3_000)).toEqual({ valid: true, errors: [] });
   });
 

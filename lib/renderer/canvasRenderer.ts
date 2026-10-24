@@ -8,6 +8,13 @@ import {
   prepareLegacyRenderRuns,
 } from "@/lib/legacyFonts/rendering";
 import { LEGACY_MAPPING_VERSION } from "@/lib/legacyFonts/mappingData";
+import {
+  fontFamilyName,
+  isEnglishFontId,
+  isSinhalaFontId,
+  supportedWeight,
+  type CaptionFontWeight,
+} from "@/lib/fonts/fontInventory";
 
 export interface RenderCaption {
   cueId?: string;
@@ -56,7 +63,8 @@ export interface RenderStyle {
     clampToFrame: boolean;
     snapToSafeZone: boolean;
   };
-  fontFamily?: "noto-sans-sinhala" | "inter";
+  fontFamily?: string;
+  sinhalaFontFamily?: string;
   sinhalaRendering?: "unicode" | "fm-abhaya";
   fontSize?: number;
   fontWeight?: 400 | 700;
@@ -93,7 +101,7 @@ export interface RenderStyle {
 
 export type PreparedRun = Readonly<{
   text: string;
-  family: "Inter" | "Noto Sans Sinhala" | "FMAbhaya";
+  family: string;
   width: number;
   clusters: readonly Readonly<{ text: string; width: number }>[];
   script: "sinhala" | "latin";
@@ -154,8 +162,18 @@ function isSinhala(value: string): boolean {
 }
 
 function resolved(style: RenderStyle) {
+  const englishFontId = isEnglishFontId(style.fontFamily) ? style.fontFamily : "inter";
+  const sinhalaFontId = isSinhalaFontId(style.sinhalaFontFamily)
+    ? style.sinhalaFontFamily
+    : "noto-sans-sinhala";
+  const requestedWeight = (style.fontWeight ?? (style.bold ? 700 : 400)) as CaptionFontWeight;
   return {
-    fontFamily: style.fontFamily ?? "inter",
+    fontFamily: englishFontId,
+    sinhalaFontFamily: sinhalaFontId,
+    englishFamilyName: fontFamilyName(englishFontId),
+    sinhalaFamilyName: fontFamilyName(sinhalaFontId),
+    englishFontWeight: supportedWeight(englishFontId, requestedWeight),
+    sinhalaFontWeight: supportedWeight(sinhalaFontId, requestedWeight),
     sinhalaRendering: style.sinhalaRendering ?? "unicode",
     fontSize: style.fontSize ?? style.fs,
     fontWeight: style.fontWeight ?? (style.bold ? 700 : 400),
@@ -193,19 +211,25 @@ function resolved(style: RenderStyle) {
 
 function fontString(style: ReturnType<typeof resolved>, family: string, fontSizePx: number) {
   const legacy = family === "FMAbhaya";
-  return `${!legacy && style.italic ? "italic " : ""}${legacy ? 400 : style.fontWeight} ${fontSizePx}px "${family}"`;
+  const weight = legacy
+    ? 400
+    : family === style.sinhalaFamilyName
+      ? style.sinhalaFontWeight
+      : style.englishFontWeight;
+  return `${!legacy && style.italic ? "italic " : ""}${weight} ${fontSizePx}px "${family}"`;
 }
 
 function fontsAreReadyForLayoutCache(
   style: ReturnType<typeof resolved>,
   fontSizePx: number,
 ): boolean {
-  if (style.sinhalaRendering !== "fm-abhaya") return true;
-  if (typeof document === "undefined" || typeof document.fonts?.check !== "function") {
-    return false;
-  }
-  return document.fonts.check(fontString(style, "FMAbhaya", fontSizePx)) &&
-    document.fonts.check(fontString(style, "Inter", fontSizePx));
+  if (typeof document === "undefined") return true;
+  if (typeof document.fonts?.check !== "function") return false;
+  const families = style.sinhalaRendering === "fm-abhaya"
+    ? ["FMAbhaya", style.englishFamilyName, style.sinhalaFamilyName]
+    : [style.englishFamilyName, style.sinhalaFamilyName];
+  return [...new Set(families)].every((family) =>
+    document.fonts.check(fontString(style, family, fontSizePx)));
 }
 
 function measureRun(
@@ -258,7 +282,11 @@ function prepareRuns(
     return prepareLegacyRenderRuns(text).runs.map((run) => prepareRun(
       ctx,
       run.drawingText,
-      run.family,
+      run.family === "FMAbhaya"
+        ? run.family
+        : isSinhala(run.unicodeText)
+          ? style.sinhalaFamilyName
+          : style.englishFamilyName,
       fontSizePx,
       style,
       isSinhala(run.unicodeText) ? "sinhala" : "latin",
@@ -270,9 +298,9 @@ function prepareRuns(
     const script = isSinhala(cluster) ? "sinhala" as const : "latin" as const;
     const family = /^\s+$/u.test(cluster) && last
       ? last.family
-      : isSinhala(cluster) || style.fontFamily === "noto-sans-sinhala"
-        ? "Noto Sans Sinhala"
-        : "Inter";
+      : isSinhala(cluster)
+        ? style.sinhalaFamilyName
+        : style.englishFamilyName;
     if (last?.family === family && last.script === script) last.text += cluster;
     else runs.push({ text: cluster, family, script });
   }
@@ -331,7 +359,7 @@ export function prepareCaptionLayout(
     next: (typeof preparedWords)[number],
   ) => {
     const previousFamily = previous.runs.at(-1)?.family ??
-      (style.fontFamily === "noto-sans-sinhala" ? "Noto Sans Sinhala" : "Inter");
+      style.englishFamilyName;
     const nextFamily = next.runs[0]?.family;
     const letterSpacing = fontSizePx * style.letterSpacingEm;
     return measureRun(ctx, " ", previousFamily, fontSizePx, style) +
@@ -362,7 +390,7 @@ export function prepareCaptionLayout(
         ? lineWordEntries[index - 1].runs.at(-1)?.family
         : undefined;
       const spaceFamily = previousFamily ??
-        (style.fontFamily === "noto-sans-sinhala" ? "Noto Sans Sinhala" : "Inter");
+        style.englishFamilyName;
       const prepared = {
         text: word.text,
         tokenIndex: tokenIndex++,

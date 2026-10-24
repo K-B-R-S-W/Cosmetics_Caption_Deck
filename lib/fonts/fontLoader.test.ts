@@ -70,6 +70,19 @@ describe("bundled FontFace loading", () => {
     expect(legacyFace?.weight).toBe("400");
   });
 
+  it("loads only the selected on-demand English and Sinhala families", async () => {
+    const faces = await ensureRenderingFontsLoaded("unicode", {
+      englishFontFamily: "montserrat",
+      sinhalaFontFamily: "gemunu-libre",
+    });
+    expect(faces.map((face) => face.id)).toEqual(["montserrat", "gemunu-libre"]);
+    expect(add).toHaveBeenCalledTimes(2);
+    expect(add.mock.calls.map(([face]) => (face as FakeFontFace).source)).toEqual([
+      'url("/fonts/english/montserrat/montserrat-variable.woff2")',
+      'url("/fonts/sinhala/gemunu-libre/gemunu-libre-variable.woff2")',
+    ]);
+  });
+
   it("surfaces a load failure and permits a later retry", async () => {
     shouldFail = true;
     await expect(loadCaptionFont("noto-sans-sinhala")).rejects.toThrow(

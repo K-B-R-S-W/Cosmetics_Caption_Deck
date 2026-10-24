@@ -229,12 +229,25 @@ export function EditorClient({ projectId }: { projectId?: string }) {
   }, []);
 
   useEffect(() => {
-    if (!usesLegacyRendering) return;
     let active = true;
+    const renderStyles = [
+      captionDocument.globalStyle,
+      ...captionDocument.cues.map((cue) => resolveCaptionStyle(captionDocument, cue)),
+    ];
+    const uniqueSelections = [...new Map(renderStyles.map((renderStyle) => [
+      `${renderStyle.sinhalaRendering}:${renderStyle.fontFamily}:${renderStyle.sinhalaFontFamily}`,
+      renderStyle,
+    ])).values()];
     void Promise.resolve().then(() => {
       if (active) setLegacyFontStatus("loading");
     });
-    void ensureRenderingFontsLoaded("fm-abhaya")
+    void Promise.all(uniqueSelections.map((renderStyle) => ensureRenderingFontsLoaded(
+      renderStyle.sinhalaRendering,
+      {
+        englishFontFamily: renderStyle.fontFamily,
+        sinhalaFontFamily: renderStyle.sinhalaFontFamily,
+      },
+    )))
       .then(() => {
         if (active) setLegacyFontStatus("loaded");
       })
@@ -244,7 +257,7 @@ export function EditorClient({ projectId }: { projectId?: string }) {
     return () => {
       active = false;
     };
-  }, [usesLegacyRendering]);
+  }, [captionDocument]);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const videoUrlRef = useRef<string | null>(null);

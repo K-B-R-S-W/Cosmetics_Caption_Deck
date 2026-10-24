@@ -28,19 +28,24 @@ export function loadCaptionFont(id: CaptionFontId): Promise<VerifiedFontFace> {
     if (typeof document === "undefined" || !document.fonts || typeof FontFace === "undefined") {
       throw new Error("Bundled fonts are unavailable in this environment.");
     }
-    const face = new FontFace(entry.family, `url("${entry.assetPath}")`, {
-      style: "normal",
-      weight: entry.weights.length > 1 ? "100 900" : String(entry.weights[0]),
-      display: "swap",
-    });
-    const loaded = await face.load();
-    document.fonts.add(loaded);
-    if (loaded.status !== "loaded") throw new Error("Bundled font did not load.");
+    const loadedFaces = await Promise.all(entry.faces.map(async (source) => {
+      const face = new FontFace(entry.family, `url("${source.assetPath}")`, {
+        style: "normal",
+        weight: source.weights.length > 1
+          ? `${Math.min(...source.weights)} ${Math.max(...source.weights)}`
+          : String(source.weights[0]),
+        display: "swap",
+      });
+      const loaded = await face.load();
+      document.fonts.add(loaded);
+      if (loaded.status !== "loaded") throw new Error("Bundled font did not load.");
+      return loaded;
+    }));
     return {
       id: entry.id,
       family: entry.family,
-      weight: loaded.weight,
-      status: loaded.status,
+      weight: entry.weights.join(" "),
+      status: "loaded" as const,
       hash: entry.sha256,
     };
   })();
@@ -60,12 +65,18 @@ export async function ensureFontsLoaded(): Promise<VerifiedFontFace[]> {
 
 export async function ensureRenderingFontsLoaded(
   sinhalaRendering: "unicode" | "fm-abhaya",
+  selection: Readonly<{
+    englishFontFamily?: CaptionFontId;
+    sinhalaFontFamily?: CaptionFontId;
+  }> = {},
 ): Promise<VerifiedFontFace[]> {
   if (typeof document === "undefined") return [];
-  const ids: CaptionFontId[] = sinhalaRendering === "fm-abhaya"
-    ? ["inter", "noto-sans-sinhala", "fm-abhaya"]
-    : ["inter", "noto-sans-sinhala"];
-  const faces = await Promise.all(ids.map(loadCaptionFont));
+  const ids: CaptionFontId[] = [
+    selection.englishFontFamily ?? "inter",
+    selection.sinhalaFontFamily ?? "noto-sans-sinhala",
+    ...(sinhalaRendering === "fm-abhaya" ? ["fm-abhaya"] : []),
+  ];
+  const faces = await Promise.all([...new Set(ids)].map(loadCaptionFont));
   await document.fonts.ready;
   invalidateCaptionLayoutCacheForFontReadiness();
   return faces;

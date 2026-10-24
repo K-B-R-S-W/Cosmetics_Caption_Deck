@@ -4,8 +4,15 @@ import {
   isCaptionTransition,
   type CaptionTransition,
 } from "./transitions";
+import {
+  ENGLISH_FONT_INVENTORY,
+  SINHALA_FONT_INVENTORY,
+  isEnglishFontId,
+  isSinhalaFontId,
+  type CaptionFontId,
+} from "@/lib/fonts/fontInventory";
 
-export const PROJECT_DOCUMENT_VERSION = 9 as const;
+export const PROJECT_DOCUMENT_VERSION = 10 as const;
 export const MINIMUM_CUE_DURATION_MS = 300;
 
 export type { CaptionTransition } from "./transitions";
@@ -35,8 +42,15 @@ export type CaptionCue = {
   }>;
 };
 
-export const CAPTION_FONT_FAMILIES = ["noto-sans-sinhala", "inter"] as const;
-export type CaptionFontFamily = typeof CAPTION_FONT_FAMILIES[number];
+// Noto Sans Sinhala remains accepted here for strict compatibility with templates
+// and v9 documents whose single font setting covered both scripts. The v10 picker
+// presents Inter as the effective English choice and stores separate script fonts.
+export const CAPTION_FONT_FAMILIES = [
+  ...ENGLISH_FONT_INVENTORY.map((font) => font.id),
+  "noto-sans-sinhala",
+];
+export const CAPTION_SINHALA_FONT_FAMILIES = SINHALA_FONT_INVENTORY.map((font) => font.id);
+export type CaptionFontFamily = CaptionFontId;
 export const CAPTION_FONT_WEIGHTS = [400, 700] as const;
 export type CaptionFontWeight = typeof CAPTION_FONT_WEIGHTS[number];
 export const SINHALA_RENDERING_MODES = ["unicode", "fm-abhaya"] as const;
@@ -93,6 +107,7 @@ export type CaptionGlowStyle = Readonly<{
 
 export type CaptionGlobalStyle = Omit<RenderStyle, "yPosition" | "placement"> & Readonly<{
   fontFamily: CaptionFontFamily;
+  sinhalaFontFamily: CaptionFontFamily;
   sinhalaRendering: SinhalaRenderingMode;
   fontSize: number;
   fontWeight: CaptionFontWeight;
@@ -172,7 +187,7 @@ export const DEFAULT_CAPTION_POSITION: CaptionPosition = {
 };
 
 export type ProjectDocument = {
-  version: 9;
+  version: 10;
   cues: CaptionCue[];
   globalStyle: CaptionGlobalStyle;
   position: CaptionPosition;
@@ -194,6 +209,7 @@ export const DEFAULT_GLOBAL_STYLE: CaptionGlobalStyle = {
   bar: 0.22,
   pill: false,
   fontFamily: "inter",
+  sinhalaFontFamily: "noto-sans-sinhala",
   sinhalaRendering: "unicode",
   fontSize: 0.055,
   fontWeight: 700,
@@ -232,7 +248,20 @@ export const DEFAULT_GLOBAL_STYLE: CaptionGlobalStyle = {
   maxLineWidth: 0.9,
 };
 
-type LegacyCaptionGlobalStyleV8 = Omit<CaptionGlobalStyle,
+type LegacyCaptionGlobalStyleV9 = Omit<CaptionGlobalStyle, "sinhalaFontFamily">;
+
+type LegacyCaptionCueV9 = Omit<CaptionCue, "styleOverride"> & {
+  styleOverride?: Partial<LegacyCaptionGlobalStyleV9>;
+};
+
+export type LegacyProjectDocumentV9 = Omit<ProjectDocument,
+  "version" | "globalStyle" | "cues"> & {
+  version: 9;
+  globalStyle: LegacyCaptionGlobalStyleV9;
+  cues: LegacyCaptionCueV9[];
+};
+
+type LegacyCaptionGlobalStyleV8 = Omit<LegacyCaptionGlobalStyleV9,
   "textFill" | "sinhalaFillColor" | "englishFillColor" |
   "firstWordAccentColor" | "shadowPreset" | "glow">;
 
@@ -281,13 +310,14 @@ export type LegacyProjectDocumentV1 = Omit<LegacyProjectDocumentV2, "version" | 
 export function migrateProjectDocument(
   input: ProjectDocument | LegacyProjectDocumentV3 | LegacyProjectDocumentV2 |
     LegacyProjectDocumentV1 | LegacyProjectDocumentV4 | LegacyProjectDocumentV5 |
-    LegacyProjectDocumentV6 | LegacyProjectDocumentV7 | LegacyProjectDocumentV8,
+    LegacyProjectDocumentV6 | LegacyProjectDocumentV7 | LegacyProjectDocumentV8 |
+    LegacyProjectDocumentV9,
 ): ProjectDocument {
   if (input.version === PROJECT_DOCUMENT_VERSION) return input;
   const legacyStyle = input.version === 1
     ? migrateLegacyStyle(input.globalStyle)
     : { sinhalaRendering: "unicode" as const, ...input.globalStyle };
-  const globalStyle = migrateStyleEngine(legacyStyle);
+  const globalStyle = migrateStage2dFonts(migrateStyleEngine(legacyStyle));
   const highlight = "highlight" in input
     ? input.highlight
     : DEFAULT_HIGHLIGHT_SETTINGS;
@@ -313,7 +343,9 @@ export function migrateProjectDocument(
   };
 }
 
-function migrateStyleEngine(style: LegacyCaptionGlobalStyleV8 | CaptionGlobalStyle): CaptionGlobalStyle {
+function migrateStyleEngine(
+  style: LegacyCaptionGlobalStyleV8 | LegacyCaptionGlobalStyleV9 | CaptionGlobalStyle,
+): LegacyCaptionGlobalStyleV9 | CaptionGlobalStyle {
   if ("textFill" in style) return style;
   return {
     ...style,
@@ -324,6 +356,14 @@ function migrateStyleEngine(style: LegacyCaptionGlobalStyleV8 | CaptionGlobalSty
     shadowPreset: "default",
     glow: { color: "#ffffff", blurEm: 0, strength: 0 },
   };
+}
+
+function migrateStage2dFonts(
+  style: LegacyCaptionGlobalStyleV9 | CaptionGlobalStyle,
+): CaptionGlobalStyle {
+  return "sinhalaFontFamily" in style
+    ? style
+    : { ...style, sinhalaFontFamily: "noto-sans-sinhala" };
 }
 
 function migrateLegacyStyle(
@@ -564,7 +604,9 @@ function isValidStyleEngine(style: CaptionGlobalStyle): boolean {
     style.firstWordAccentColor,
     style.glow.color,
   ].filter((color): color is string => color !== null);
-  return (style.textFill.mode === "solid" || style.textFill.mode === "linear-gradient") &&
+  return (isEnglishFontId(style.fontFamily) || style.fontFamily === "noto-sans-sinhala") &&
+    isSinhalaFontId(style.sinhalaFontFamily) &&
+    (style.textFill.mode === "solid" || style.textFill.mode === "linear-gradient") &&
     (style.textFill.stops.length === 2 || style.textFill.stops.length === 3) &&
     colors.every((color) => STYLE_COLOR_PATTERN.test(color)) &&
     Number.isFinite(style.textFill.angleDeg) &&

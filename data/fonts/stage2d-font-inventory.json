@@ -1,0 +1,1988 @@
+{
+  "schemaVersion": 1,
+  "recordedDate": "2026-10-24",
+  "english": [
+    {
+      "id": "montserrat",
+      "name": "Montserrat",
+      "family": "CaptionDeck Montserrat",
+      "category": "clean-sans",
+      "faces": [
+        {
+          "assetPath": "/fonts/english/montserrat/montserrat-variable.woff2",
+          "sha256": "06b16db7a969135d48d38c49183be7fb88d4452e2a3011957c7851941f4e4879",
+          "sizeBytes": 37956,
+          "weights": [
+            400,
+            700
+          ]
+        }
+      ],
+      "weights": [
+        400,
+        700
+      ],
+      "italic": false,
+      "source": "@fontsource-variable/montserrat via Fontsource",
+      "sourceUrl": "https://fontsource.org/fonts/montserrat",
+      "version": "5.3.0",
+      "license": "SIL Open Font License 1.1",
+      "licensePath": "Test/evidence/font-licensing/fontsource-5.3.0/montserrat-LICENSE.txt",
+      "verificationStatus": "verified-package"
+    },
+    {
+      "id": "roboto",
+      "name": "Roboto",
+      "family": "CaptionDeck Roboto",
+      "category": "clean-sans",
+      "faces": [
+        {
+          "assetPath": "/fonts/english/roboto/roboto-variable.woff2",
+          "sha256": "1404ca348bd75ef836f4dd8b6f2cc719458642d1237c368296b2fc652dca47dc",
+          "sizeBytes": 43136,
+          "weights": [
+            400,
+            700
+          ]
+        }
+      ],
+      "weights": [
+        400,
+        700
+      ],
+      "italic": false,
+      "source": "@fontsource-variable/roboto via Fontsource",
+      "sourceUrl": "https://fontsource.org/fonts/roboto",
+      "version": "5.3.0",
+      "license": "SIL Open Font License 1.1",
+      "licensePath": "Test/evidence/font-licensing/fontsource-5.3.0/roboto-LICENSE.txt",
+      "verificationStatus": "verified-package"
+    },
+    {
+      "id": "open-sans",
+      "name": "Open Sans",
+      "family": "CaptionDeck Open Sans",
+      "category": "clean-sans",
+      "faces": [
+        {
+          "assetPath": "/fonts/english/open-sans/open-sans-variable.woff2",
+          "sha256": "d8e4fe0452aa2076429a9bb5d8757d00a994dd95986cf950e9a1a371b9a072a0",
+          "sizeBytes": 48320,
+          "weights": [
+            400,
+            700
+          ]
+        }
+      ],
+      "weights": [
+        400,
+        700
+      ],
+      "italic": false,
+      "source": "@fontsource-variable/open-sans via Fontsource",
+      "sourceUrl": "https://fontsource.org/fonts/open-sans",
+      "version": "5.3.0",
+      "license": "SIL Open Font License 1.1",
+      "licensePath": "Test/evidence/font-licensing/fontsource-5.3.0/open-sans-LICENSE.txt",
+      "verificationStatus": "verified-package"
+    },
+    {
+      "id": "nunito",
+      "name": "Nunito",
+      "family": "CaptionDeck Nunito",
+      "category": "clean-sans",
+      "faces": [
+        {
+          "assetPath": "/fonts/english/nunito/nunito-variable.woff2",
+          "sha256": "ba344451eab25b217a165363b1982048a5e5830a0daf36577973955a04cac793",
+          "sizeBytes": 39128,
+          "weights": [
+            400,
+            700
+          ]
+        }
+      ],
+      "weights": [
+        400,
+        700
+      ],
+      "italic": false,
+      "source": "@fontsource-variable/nunito via Fontsource",
+      "sourceUrl": "https://fontsource.org/fonts/nunito",
+      "version": "5.3.0",
+      "license": "SIL Open Font License 1.1",
+      "licensePath": "Test/evidence/font-licensing/fontsource-5.3.0/nunito-LICENSE.txt",
+      "verificationStatus": "verified-package"
+    },
+    {
+      "id": "raleway",
+      "name": "Raleway",
+      "family": "CaptionDeck Raleway",
+      "category": "clean-sans",
+      "faces": [
+        {
+          "assetPath": "/fonts/english/raleway/raleway-variable.woff2",
+          "sha256": "b1bef1f03a77a36fc257c5525e32a1dd621bb6f935b743a419da7ed0b18dc8f5",
+          "sizeBytes": 48264,
+          "weights": [
+            400,
+            700
+          ]
+        }
+      ],
+      "weights": [
+        400,
+        700
+      ],
+      "italic": false,
+      "source": "@fontsource-variable/raleway via Fontsource",
+      "sourceUrl": "https://fontsource.org/fonts/raleway",
+      "version": "5.3.0",
+      "license": "SIL Open Font License 1.1",
+      "licensePath": "Test/evidence/font-licensing/fontsource-5.3.0/raleway-LICENSE.txt",
+      "verificationStatus": "verified-package"
+    },
+    {
+      "id": "dm-sans",
+      "name": "DM Sans",
+      "family": "CaptionDeck DM Sans",
+      "category": "clean-sans",
+      "faces": [
+        {
+          "assetPath": "/fonts/english/dm-sans/dm-sans-variable.woff2",
+          "sha256": "9fea608a947e67020c33cad9a6fe3d60c54119dfb8cff87768a8117a15ed7543",
+          "sizeBytes": 36932,
+          "weights": [
+            400,
+            700
+          ]
+        }
+      ],
+      "weights": [
+        400,
+        700
+      ],
+      "italic": false,
+      "source": "@fontsource-variable/dm-sans via Fontsource",
+      "sourceUrl": "https://fontsource.org/fonts/dm-sans",
+      "version": "5.3.0",
+      "license": "SIL Open Font License 1.1",
+      "licensePath": "Test/evidence/font-licensing/fontsource-5.3.0/dm-sans-LICENSE.txt",
+      "verificationStatus": "verified-package"
+    },
+    {
+      "id": "outfit",
+      "name": "Outfit",
+      "family": "CaptionDeck Outfit",
+      "category": "clean-sans",
+      "faces": [
+        {
+          "assetPath": "/fonts/english/outfit/outfit-variable.woff2",
+          "sha256": "6c18d579fd87c3776be068b762cbc83fde3acb543d49eabd3ade842eb987e887",
+          "sizeBytes": 32292,
+          "weights": [
+            400,
+            700
+          ]
+        }
+      ],
+      "weights": [
+        400,
+        700
+      ],
+      "italic": false,
+      "source": "@fontsource-variable/outfit via Fontsource",
+      "sourceUrl": "https://fontsource.org/fonts/outfit",
+      "version": "5.3.0",
+      "license": "SIL Open Font License 1.1",
+      "licensePath": "Test/evidence/font-licensing/fontsource-5.3.0/outfit-LICENSE.txt",
+      "verificationStatus": "verified-package"
+    },
+    {
+      "id": "plus-jakarta-sans",
+      "name": "Plus Jakarta Sans",
+      "family": "CaptionDeck Plus Jakarta Sans",
+      "category": "clean-sans",
+      "faces": [
+        {
+          "assetPath": "/fonts/english/plus-jakarta-sans/plus-jakarta-sans-variable.woff2",
+          "sha256": "153fc85b70298beeb1d61a5f723331649e7f23bb77302a66e61cb3e2fbdb5e79",
+          "sizeBytes": 27348,
+          "weights": [
+            400,
+            700
+          ]
+        }
+      ],
+      "weights": [
+        400,
+        700
+      ],
+      "italic": false,
+      "source": "@fontsource-variable/plus-jakarta-sans via Fontsource",
+      "sourceUrl": "https://fontsource.org/fonts/plus-jakarta-sans",
+      "version": "5.3.0",
+      "license": "SIL Open Font License 1.1",
+      "licensePath": "Test/evidence/font-licensing/fontsource-5.3.0/plus-jakarta-sans-LICENSE.txt",
+      "verificationStatus": "verified-package"
+    },
+    {
+      "id": "work-sans",
+      "name": "Work Sans",
+      "family": "CaptionDeck Work Sans",
+      "category": "clean-sans",
+      "faces": [
+        {
+          "assetPath": "/fonts/english/work-sans/work-sans-variable.woff2",
+          "sha256": "1dd49afc07fb2231b2ff686cbf007725fb2742271bb1f28ebd98f22a0d817343",
+          "sizeBytes": 50316,
+          "weights": [
+            400,
+            700
+          ]
+        }
+      ],
+      "weights": [
+        400,
+        700
+      ],
+      "italic": false,
+      "source": "@fontsource-variable/work-sans via Fontsource",
+      "sourceUrl": "https://fontsource.org/fonts/work-sans",
+      "version": "5.3.0",
+      "license": "SIL Open Font License 1.1",
+      "licensePath": "Test/evidence/font-licensing/fontsource-5.3.0/work-sans-LICENSE.txt",
+      "verificationStatus": "verified-package"
+    },
+    {
+      "id": "oswald",
+      "name": "Oswald",
+      "family": "CaptionDeck Oswald",
+      "category": "display",
+      "faces": [
+        {
+          "assetPath": "/fonts/english/oswald/oswald-variable.woff2",
+          "sha256": "bd73278ee0c50041b91b4c03d1229e35b501637f46b6409e7da2d3a758446ea5",
+          "sizeBytes": 28488,
+          "weights": [
+            400,
+            700
+          ]
+        }
+      ],
+      "weights": [
+        400,
+        700
+      ],
+      "italic": false,
+      "source": "@fontsource-variable/oswald via Fontsource",
+      "sourceUrl": "https://fontsource.org/fonts/oswald",
+      "version": "5.3.0",
+      "license": "SIL Open Font License 1.1",
+      "licensePath": "Test/evidence/font-licensing/fontsource-5.3.0/oswald-LICENSE.txt",
+      "verificationStatus": "verified-package"
+    },
+    {
+      "id": "league-spartan",
+      "name": "League Spartan",
+      "family": "CaptionDeck League Spartan",
+      "category": "display",
+      "faces": [
+        {
+          "assetPath": "/fonts/english/league-spartan/league-spartan-variable.woff2",
+          "sha256": "7d843a9fa4dcd050da68405d9093f8ab8298f8f60a97155e85ab84c9ed3040e2",
+          "sizeBytes": 24020,
+          "weights": [
+            400,
+            700
+          ]
+        }
+      ],
+      "weights": [
+        400,
+        700
+      ],
+      "italic": false,
+      "source": "@fontsource-variable/league-spartan via Fontsource",
+      "sourceUrl": "https://fontsource.org/fonts/league-spartan",
+      "version": "5.3.0",
+      "license": "SIL Open Font License 1.1",
+      "licensePath": "Test/evidence/font-licensing/fontsource-5.3.0/league-spartan-LICENSE.txt",
+      "verificationStatus": "verified-package"
+    },
+    {
+      "id": "dancing-script",
+      "name": "Dancing Script",
+      "family": "CaptionDeck Dancing Script",
+      "category": "script",
+      "faces": [
+        {
+          "assetPath": "/fonts/english/dancing-script/dancing-script-variable.woff2",
+          "sha256": "51acdc0e009e1d84cca6b654c4218275d8ee33dd243f3df25f7412a824a78d99",
+          "sizeBytes": 42708,
+          "weights": [
+            400,
+            700
+          ]
+        }
+      ],
+      "weights": [
+        400,
+        700
+      ],
+      "italic": false,
+      "source": "@fontsource-variable/dancing-script via Fontsource",
+      "sourceUrl": "https://fontsource.org/fonts/dancing-script",
+      "version": "5.3.0",
+      "license": "SIL Open Font License 1.1",
+      "licensePath": "Test/evidence/font-licensing/fontsource-5.3.0/dancing-script-LICENSE.txt",
+      "verificationStatus": "verified-package"
+    },
+    {
+      "id": "caveat",
+      "name": "Caveat",
+      "family": "CaptionDeck Caveat",
+      "category": "script",
+      "faces": [
+        {
+          "assetPath": "/fonts/english/caveat/caveat-variable.woff2",
+          "sha256": "891951df5e8b5b0f0bc760d31375405e795c666b5add70437de12d4a6482b33f",
+          "sizeBytes": 74932,
+          "weights": [
+            400,
+            700
+          ]
+        }
+      ],
+      "weights": [
+        400,
+        700
+      ],
+      "italic": false,
+      "source": "@fontsource-variable/caveat via Fontsource",
+      "sourceUrl": "https://fontsource.org/fonts/caveat",
+      "version": "5.3.0",
+      "license": "SIL Open Font License 1.1",
+      "licensePath": "Test/evidence/font-licensing/fontsource-5.3.0/caveat-LICENSE.txt",
+      "verificationStatus": "verified-package"
+    },
+    {
+      "id": "playfair-display",
+      "name": "Playfair Display",
+      "family": "CaptionDeck Playfair Display",
+      "category": "serif",
+      "faces": [
+        {
+          "assetPath": "/fonts/english/playfair-display/playfair-display-variable.woff2",
+          "sha256": "e0c764a8e9e1cce92163c55bac4b2ad6cd4cf8c696ce2289ab5c41565e65b7e2",
+          "sizeBytes": 38404,
+          "weights": [
+            400,
+            700
+          ]
+        }
+      ],
+      "weights": [
+        400,
+        700
+      ],
+      "italic": false,
+      "source": "@fontsource-variable/playfair-display via Fontsource",
+      "sourceUrl": "https://fontsource.org/fonts/playfair-display",
+      "version": "5.3.0",
+      "license": "SIL Open Font License 1.1",
+      "licensePath": "Test/evidence/font-licensing/fontsource-5.3.0/playfair-display-LICENSE.txt",
+      "verificationStatus": "verified-package"
+    },
+    {
+      "id": "merriweather",
+      "name": "Merriweather",
+      "family": "CaptionDeck Merriweather",
+      "category": "serif",
+      "faces": [
+        {
+          "assetPath": "/fonts/english/merriweather/merriweather-variable.woff2",
+          "sha256": "4fbe8dd9c23b1fd62a988bb8a69b8e692d810f773d9ef6ebca2ba2760c7b11ee",
+          "sizeBytes": 97548,
+          "weights": [
+            400,
+            700
+          ]
+        }
+      ],
+      "weights": [
+        400,
+        700
+      ],
+      "italic": false,
+      "source": "@fontsource-variable/merriweather via Fontsource",
+      "sourceUrl": "https://fontsource.org/fonts/merriweather",
+      "version": "5.3.0",
+      "license": "SIL Open Font License 1.1",
+      "licensePath": "Test/evidence/font-licensing/fontsource-5.3.0/merriweather-LICENSE.txt",
+      "verificationStatus": "verified-package"
+    },
+    {
+      "id": "lora",
+      "name": "Lora",
+      "family": "CaptionDeck Lora",
+      "category": "serif",
+      "faces": [
+        {
+          "assetPath": "/fonts/english/lora/lora-variable.woff2",
+          "sha256": "ddb8c66035104e233fc024669183aad3738b6daa16deee2ebb1241bd0f98ace1",
+          "sizeBytes": 37788,
+          "weights": [
+            400,
+            700
+          ]
+        }
+      ],
+      "weights": [
+        400,
+        700
+      ],
+      "italic": false,
+      "source": "@fontsource-variable/lora via Fontsource",
+      "sourceUrl": "https://fontsource.org/fonts/lora",
+      "version": "5.3.0",
+      "license": "SIL Open Font License 1.1",
+      "licensePath": "Test/evidence/font-licensing/fontsource-5.3.0/lora-LICENSE.txt",
+      "verificationStatus": "verified-package"
+    },
+    {
+      "id": "cormorant-garamond",
+      "name": "Cormorant Garamond",
+      "family": "CaptionDeck Cormorant Garamond",
+      "category": "serif",
+      "faces": [
+        {
+          "assetPath": "/fonts/english/cormorant-garamond/cormorant-garamond-variable.woff2",
+          "sha256": "d80df8ff5aecd299a61549f9e29ab1ed0b9b05f4ea71d50fe978e07d5240b235",
+          "sizeBytes": 37640,
+          "weights": [
+            400,
+            700
+          ]
+        }
+      ],
+      "weights": [
+        400,
+        700
+      ],
+      "italic": false,
+      "source": "@fontsource-variable/cormorant-garamond via Fontsource",
+      "sourceUrl": "https://fontsource.org/fonts/cormorant-garamond",
+      "version": "5.3.0",
+      "license": "SIL Open Font License 1.1",
+      "licensePath": "Test/evidence/font-licensing/fontsource-5.3.0/cormorant-garamond-LICENSE.txt",
+      "verificationStatus": "verified-package"
+    },
+    {
+      "id": "fredoka",
+      "name": "Fredoka",
+      "family": "CaptionDeck Fredoka",
+      "category": "fun-pop",
+      "faces": [
+        {
+          "assetPath": "/fonts/english/fredoka/fredoka-variable.woff2",
+          "sha256": "99d6c78e043710d4f83ed90716779798b7b04eb690f73e0ad0e8f32d1f0e98c2",
+          "sizeBytes": 29732,
+          "weights": [
+            400,
+            700
+          ]
+        }
+      ],
+      "weights": [
+        400,
+        700
+      ],
+      "italic": false,
+      "source": "@fontsource-variable/fredoka via Fontsource",
+      "sourceUrl": "https://fontsource.org/fonts/fredoka",
+      "version": "5.3.0",
+      "license": "SIL Open Font License 1.1",
+      "licensePath": "Test/evidence/font-licensing/fontsource-5.3.0/fredoka-LICENSE.txt",
+      "verificationStatus": "verified-package"
+    },
+    {
+      "id": "baloo-2",
+      "name": "Baloo 2",
+      "family": "CaptionDeck Baloo 2",
+      "category": "fun-pop",
+      "faces": [
+        {
+          "assetPath": "/fonts/english/baloo-2/baloo-2-variable.woff2",
+          "sha256": "26fb4610d4bc976d2584ca15e66c11465dbc1f267a10dca668fcb3080dfe59c1",
+          "sizeBytes": 33188,
+          "weights": [
+            400,
+            700
+          ]
+        }
+      ],
+      "weights": [
+        400,
+        700
+      ],
+      "italic": false,
+      "source": "@fontsource-variable/baloo-2 via Fontsource",
+      "sourceUrl": "https://fontsource.org/fonts/baloo-2",
+      "version": "5.3.0",
+      "license": "SIL Open Font License 1.1",
+      "licensePath": "Test/evidence/font-licensing/fontsource-5.3.0/baloo-2-LICENSE.txt",
+      "verificationStatus": "verified-package"
+    },
+    {
+      "id": "poppins",
+      "name": "Poppins",
+      "family": "CaptionDeck Poppins",
+      "category": "clean-sans",
+      "faces": [
+        {
+          "assetPath": "/fonts/english/poppins/poppins-400.woff2",
+          "sha256": "7d93459d86585bfcdbb7e0376056226adb25821ee54b96236fe2123e9560929f",
+          "sizeBytes": 7884,
+          "weights": [
+            400
+          ]
+        },
+        {
+          "assetPath": "/fonts/english/poppins/poppins-700.woff2",
+          "sha256": "9338e65fc077355c7a87ae0d64cc101e23b9bf8ad78ae65f0f319c857311b526",
+          "sizeBytes": 7816,
+          "weights": [
+            700
+          ]
+        }
+      ],
+      "weights": [
+        400,
+        700
+      ],
+      "italic": false,
+      "source": "@fontsource/poppins via Fontsource",
+      "sourceUrl": "https://fontsource.org/fonts/poppins",
+      "version": "5.3.0",
+      "license": "SIL Open Font License 1.1",
+      "licensePath": "Test/evidence/font-licensing/fontsource-5.3.0/poppins-LICENSE.txt",
+      "verificationStatus": "verified-package"
+    },
+    {
+      "id": "lato",
+      "name": "Lato",
+      "family": "CaptionDeck Lato",
+      "category": "clean-sans",
+      "faces": [
+        {
+          "assetPath": "/fonts/english/lato/lato-400.woff2",
+          "sha256": "918b7dc3e2e2d015c16ce08b57bcb64d2253bafc1707658f361e72865498e537",
+          "sizeBytes": 23580,
+          "weights": [
+            400
+          ]
+        },
+        {
+          "assetPath": "/fonts/english/lato/lato-700.woff2",
+          "sha256": "c447dd7677b419db7b21dbdfc6277c7816a913ffda76fd2e52702df538de0e49",
+          "sizeBytes": 23040,
+          "weights": [
+            700
+          ]
+        }
+      ],
+      "weights": [
+        400,
+        700
+      ],
+      "italic": false,
+      "source": "@fontsource/lato via Fontsource",
+      "sourceUrl": "https://fontsource.org/fonts/lato",
+      "version": "5.3.0",
+      "license": "SIL Open Font License 1.1",
+      "licensePath": "Test/evidence/font-licensing/fontsource-5.3.0/lato-LICENSE.txt",
+      "verificationStatus": "verified-package"
+    },
+    {
+      "id": "bebas-neue",
+      "name": "Bebas Neue",
+      "family": "CaptionDeck Bebas Neue",
+      "category": "display",
+      "faces": [
+        {
+          "assetPath": "/fonts/english/bebas-neue/bebas-neue-400.woff2",
+          "sha256": "a7c90c89240c134f7fdd33d40c000ec90b79d675ea53e8cc5a6d423c073de412",
+          "sizeBytes": 13768,
+          "weights": [
+            400
+          ]
+        }
+      ],
+      "weights": [
+        400
+      ],
+      "italic": false,
+      "source": "@fontsource/bebas-neue via Fontsource",
+      "sourceUrl": "https://fontsource.org/fonts/bebas-neue",
+      "version": "5.3.0",
+      "license": "SIL Open Font License 1.1",
+      "licensePath": "Test/evidence/font-licensing/fontsource-5.3.0/bebas-neue-LICENSE.txt",
+      "verificationStatus": "verified-package"
+    },
+    {
+      "id": "anton",
+      "name": "Anton",
+      "family": "CaptionDeck Anton",
+      "category": "display",
+      "faces": [
+        {
+          "assetPath": "/fonts/english/anton/anton-400.woff2",
+          "sha256": "d0fa07ff63dd60cbc0e2f58e29c802dca2a5ae0276c999f59c6111ab7bbaec3b",
+          "sizeBytes": 18612,
+          "weights": [
+            400
+          ]
+        }
+      ],
+      "weights": [
+        400
+      ],
+      "italic": false,
+      "source": "@fontsource/anton via Fontsource",
+      "sourceUrl": "https://fontsource.org/fonts/anton",
+      "version": "5.3.0",
+      "license": "SIL Open Font License 1.1",
+      "licensePath": "Test/evidence/font-licensing/fontsource-5.3.0/anton-LICENSE.txt",
+      "verificationStatus": "verified-package"
+    },
+    {
+      "id": "archivo-black",
+      "name": "Archivo Black",
+      "family": "CaptionDeck Archivo Black",
+      "category": "display",
+      "faces": [
+        {
+          "assetPath": "/fonts/english/archivo-black/archivo-black-400.woff2",
+          "sha256": "25f33e61cf995abd6be62931cf03bf427286259177b43618cc410ee0157cfd30",
+          "sizeBytes": 18604,
+          "weights": [
+            400
+          ]
+        }
+      ],
+      "weights": [
+        400
+      ],
+      "italic": false,
+      "source": "@fontsource/archivo-black via Fontsource",
+      "sourceUrl": "https://fontsource.org/fonts/archivo-black",
+      "version": "5.3.0",
+      "license": "SIL Open Font License 1.1",
+      "licensePath": "Test/evidence/font-licensing/fontsource-5.3.0/archivo-black-LICENSE.txt",
+      "verificationStatus": "verified-package"
+    },
+    {
+      "id": "barlow-condensed",
+      "name": "Barlow Condensed",
+      "family": "CaptionDeck Barlow Condensed",
+      "category": "display",
+      "faces": [
+        {
+          "assetPath": "/fonts/english/barlow-condensed/barlow-condensed-400.woff2",
+          "sha256": "7fff1bb22e5773f0d1a55d3093068b6dac4539e8bb3ac23fb9f0a729df2c7bb4",
+          "sizeBytes": 21164,
+          "weights": [
+            400
+          ]
+        },
+        {
+          "assetPath": "/fonts/english/barlow-condensed/barlow-condensed-700.woff2",
+          "sha256": "3787a5a419171630e6890cfa47c4da067474d005cd0ff8dc11ec090fdc3ee2b8",
+          "sizeBytes": 22444,
+          "weights": [
+            700
+          ]
+        }
+      ],
+      "weights": [
+        400,
+        700
+      ],
+      "italic": false,
+      "source": "@fontsource/barlow-condensed via Fontsource",
+      "sourceUrl": "https://fontsource.org/fonts/barlow-condensed",
+      "version": "5.3.0",
+      "license": "SIL Open Font License 1.1",
+      "licensePath": "Test/evidence/font-licensing/fontsource-5.3.0/barlow-condensed-LICENSE.txt",
+      "verificationStatus": "verified-package"
+    },
+    {
+      "id": "fjalla-one",
+      "name": "Fjalla One",
+      "family": "CaptionDeck Fjalla One",
+      "category": "display",
+      "faces": [
+        {
+          "assetPath": "/fonts/english/fjalla-one/fjalla-one-400.woff2",
+          "sha256": "96bbdb37b0db8ffc26756924566453f5fdcdf58ada20262cd75071b540361b12",
+          "sizeBytes": 45228,
+          "weights": [
+            400
+          ]
+        }
+      ],
+      "weights": [
+        400
+      ],
+      "italic": false,
+      "source": "@fontsource/fjalla-one via Fontsource",
+      "sourceUrl": "https://fontsource.org/fonts/fjalla-one",
+      "version": "5.3.0",
+      "license": "SIL Open Font License 1.1",
+      "licensePath": "Test/evidence/font-licensing/fontsource-5.3.0/fjalla-one-LICENSE.txt",
+      "verificationStatus": "verified-package"
+    },
+    {
+      "id": "russo-one",
+      "name": "Russo One",
+      "family": "CaptionDeck Russo One",
+      "category": "display",
+      "faces": [
+        {
+          "assetPath": "/fonts/english/russo-one/russo-one-400.woff2",
+          "sha256": "8a6b754cd3bc5ad2bf0d0308bbd9c1b7f6b4ecdd915982ffedf50ed18fed4a46",
+          "sizeBytes": 7344,
+          "weights": [
+            400
+          ]
+        }
+      ],
+      "weights": [
+        400
+      ],
+      "italic": false,
+      "source": "@fontsource/russo-one via Fontsource",
+      "sourceUrl": "https://fontsource.org/fonts/russo-one",
+      "version": "5.3.0",
+      "license": "SIL Open Font License 1.1",
+      "licensePath": "Test/evidence/font-licensing/fontsource-5.3.0/russo-one-LICENSE.txt",
+      "verificationStatus": "verified-package"
+    },
+    {
+      "id": "pacifico",
+      "name": "Pacifico",
+      "family": "CaptionDeck Pacifico",
+      "category": "script",
+      "faces": [
+        {
+          "assetPath": "/fonts/english/pacifico/pacifico-400.woff2",
+          "sha256": "99ec044ad9040a708e38f90ebd5984ca03fc46afeee26d5c77c4769c66ed89e2",
+          "sizeBytes": 32280,
+          "weights": [
+            400
+          ]
+        }
+      ],
+      "weights": [
+        400
+      ],
+      "italic": false,
+      "source": "@fontsource/pacifico via Fontsource",
+      "sourceUrl": "https://fontsource.org/fonts/pacifico",
+      "version": "5.3.0",
+      "license": "SIL Open Font License 1.1",
+      "licensePath": "Test/evidence/font-licensing/fontsource-5.3.0/pacifico-LICENSE.txt",
+      "verificationStatus": "verified-package"
+    },
+    {
+      "id": "lobster",
+      "name": "Lobster",
+      "family": "CaptionDeck Lobster",
+      "category": "script",
+      "faces": [
+        {
+          "assetPath": "/fonts/english/lobster/lobster-400.woff2",
+          "sha256": "aed68c73817364906ff95d97be87246d106bd38d5e4397e4866ec831ee22f7ba",
+          "sizeBytes": 33844,
+          "weights": [
+            400
+          ]
+        }
+      ],
+      "weights": [
+        400
+      ],
+      "italic": false,
+      "source": "@fontsource/lobster via Fontsource",
+      "sourceUrl": "https://fontsource.org/fonts/lobster",
+      "version": "5.3.0",
+      "license": "SIL Open Font License 1.1",
+      "licensePath": "Test/evidence/font-licensing/fontsource-5.3.0/lobster-LICENSE.txt",
+      "verificationStatus": "verified-package"
+    },
+    {
+      "id": "great-vibes",
+      "name": "Great Vibes",
+      "family": "CaptionDeck Great Vibes",
+      "category": "script",
+      "faces": [
+        {
+          "assetPath": "/fonts/english/great-vibes/great-vibes-400.woff2",
+          "sha256": "c59dc73d29daf142ef2431f455d21464172374aa750d793a79d608735db2d856",
+          "sizeBytes": 42800,
+          "weights": [
+            400
+          ]
+        }
+      ],
+      "weights": [
+        400
+      ],
+      "italic": false,
+      "source": "@fontsource/great-vibes via Fontsource",
+      "sourceUrl": "https://fontsource.org/fonts/great-vibes",
+      "version": "5.3.0",
+      "license": "SIL Open Font License 1.1",
+      "licensePath": "Test/evidence/font-licensing/fontsource-5.3.0/great-vibes-LICENSE.txt",
+      "verificationStatus": "verified-package"
+    },
+    {
+      "id": "satisfy",
+      "name": "Satisfy",
+      "family": "CaptionDeck Satisfy",
+      "category": "script",
+      "faces": [
+        {
+          "assetPath": "/fonts/english/satisfy/satisfy-400.woff2",
+          "sha256": "efed75fb59ebfac3006c1a815cef791a300d1a4f7e75b0bf0654fa4f6884098e",
+          "sizeBytes": 22724,
+          "weights": [
+            400
+          ]
+        }
+      ],
+      "weights": [
+        400
+      ],
+      "italic": false,
+      "source": "@fontsource/satisfy via Fontsource",
+      "sourceUrl": "https://fontsource.org/fonts/satisfy",
+      "version": "5.3.0",
+      "license": "SIL Open Font License 1.1",
+      "licensePath": "Test/evidence/font-licensing/fontsource-5.3.0/satisfy-LICENSE.txt",
+      "verificationStatus": "verified-package"
+    },
+    {
+      "id": "sacramento",
+      "name": "Sacramento",
+      "family": "CaptionDeck Sacramento",
+      "category": "script",
+      "faces": [
+        {
+          "assetPath": "/fonts/english/sacramento/sacramento-400.woff2",
+          "sha256": "2fcd867d2812578d001b0eca921848e24de91d01986f26e038be374ec7c5cfd2",
+          "sizeBytes": 23708,
+          "weights": [
+            400
+          ]
+        }
+      ],
+      "weights": [
+        400
+      ],
+      "italic": false,
+      "source": "@fontsource/sacramento via Fontsource",
+      "sourceUrl": "https://fontsource.org/fonts/sacramento",
+      "version": "5.3.0",
+      "license": "SIL Open Font License 1.1",
+      "licensePath": "Test/evidence/font-licensing/fontsource-5.3.0/sacramento-LICENSE.txt",
+      "verificationStatus": "verified-package"
+    },
+    {
+      "id": "kaushan-script",
+      "name": "Kaushan Script",
+      "family": "CaptionDeck Kaushan Script",
+      "category": "script",
+      "faces": [
+        {
+          "assetPath": "/fonts/english/kaushan-script/kaushan-script-400.woff2",
+          "sha256": "addcc80ddcc170ff8c97140ab37ac380ac4e6d0b8fd14e5d107b4cb87ffd778f",
+          "sizeBytes": 34748,
+          "weights": [
+            400
+          ]
+        }
+      ],
+      "weights": [
+        400
+      ],
+      "italic": false,
+      "source": "@fontsource/kaushan-script via Fontsource",
+      "sourceUrl": "https://fontsource.org/fonts/kaushan-script",
+      "version": "5.3.0",
+      "license": "SIL Open Font License 1.1",
+      "licensePath": "Test/evidence/font-licensing/fontsource-5.3.0/kaushan-script-LICENSE.txt",
+      "verificationStatus": "verified-package"
+    },
+    {
+      "id": "permanent-marker",
+      "name": "Permanent Marker",
+      "family": "CaptionDeck Permanent Marker",
+      "category": "script",
+      "faces": [
+        {
+          "assetPath": "/fonts/english/permanent-marker/permanent-marker-400.woff2",
+          "sha256": "4884fec2c73aa52a2461073c1b87d1ceb80f400520391b43f97ca7d3c39eeb24",
+          "sizeBytes": 29564,
+          "weights": [
+            400
+          ]
+        }
+      ],
+      "weights": [
+        400
+      ],
+      "italic": false,
+      "source": "@fontsource/permanent-marker via Fontsource",
+      "sourceUrl": "https://fontsource.org/fonts/permanent-marker",
+      "version": "5.3.0",
+      "license": "SIL Open Font License 1.1",
+      "licensePath": "Test/evidence/font-licensing/fontsource-5.3.0/permanent-marker-LICENSE.txt",
+      "verificationStatus": "verified-package"
+    },
+    {
+      "id": "dm-serif-display",
+      "name": "DM Serif Display",
+      "family": "CaptionDeck DM Serif Display",
+      "category": "serif",
+      "faces": [
+        {
+          "assetPath": "/fonts/english/dm-serif-display/dm-serif-display-400.woff2",
+          "sha256": "fdf61e20fd2c0108e0ea28da4daca0035205b4b7fc031a3974b865b704de160a",
+          "sizeBytes": 24744,
+          "weights": [
+            400
+          ]
+        }
+      ],
+      "weights": [
+        400
+      ],
+      "italic": false,
+      "source": "@fontsource/dm-serif-display via Fontsource",
+      "sourceUrl": "https://fontsource.org/fonts/dm-serif-display",
+      "version": "5.3.0",
+      "license": "SIL Open Font License 1.1",
+      "licensePath": "Test/evidence/font-licensing/fontsource-5.3.0/dm-serif-display-LICENSE.txt",
+      "verificationStatus": "verified-package"
+    },
+    {
+      "id": "abril-fatface",
+      "name": "Abril Fatface",
+      "family": "CaptionDeck Abril Fatface",
+      "category": "serif",
+      "faces": [
+        {
+          "assetPath": "/fonts/english/abril-fatface/abril-fatface-400.woff2",
+          "sha256": "edf7a1f3bc22e815ea426b102fa0493d20af482b242066e689a1263ebb2eeb68",
+          "sizeBytes": 13156,
+          "weights": [
+            400
+          ]
+        }
+      ],
+      "weights": [
+        400
+      ],
+      "italic": false,
+      "source": "@fontsource/abril-fatface via Fontsource",
+      "sourceUrl": "https://fontsource.org/fonts/abril-fatface",
+      "version": "5.3.0",
+      "license": "SIL Open Font License 1.1",
+      "licensePath": "Test/evidence/font-licensing/fontsource-5.3.0/abril-fatface-LICENSE.txt",
+      "verificationStatus": "verified-package"
+    },
+    {
+      "id": "bangers",
+      "name": "Bangers",
+      "family": "CaptionDeck Bangers",
+      "category": "fun-pop",
+      "faces": [
+        {
+          "assetPath": "/fonts/english/bangers/bangers-400.woff2",
+          "sha256": "04f54ff42ea2b8fc50b4259c29c60b1e05e606b769c2fb541c98624346c9767c",
+          "sizeBytes": 23528,
+          "weights": [
+            400
+          ]
+        }
+      ],
+      "weights": [
+        400
+      ],
+      "italic": false,
+      "source": "@fontsource/bangers via Fontsource",
+      "sourceUrl": "https://fontsource.org/fonts/bangers",
+      "version": "5.3.0",
+      "license": "SIL Open Font License 1.1",
+      "licensePath": "Test/evidence/font-licensing/fontsource-5.3.0/bangers-LICENSE.txt",
+      "verificationStatus": "verified-package"
+    },
+    {
+      "id": "luckiest-guy",
+      "name": "Luckiest Guy",
+      "family": "CaptionDeck Luckiest Guy",
+      "category": "fun-pop",
+      "faces": [
+        {
+          "assetPath": "/fonts/english/luckiest-guy/luckiest-guy-400.woff2",
+          "sha256": "3877b522181765adf66ba89bd68d288ecb9f2483b441baab3424646b0c7aaa0a",
+          "sizeBytes": 17360,
+          "weights": [
+            400
+          ]
+        }
+      ],
+      "weights": [
+        400
+      ],
+      "italic": false,
+      "source": "@fontsource/luckiest-guy via Fontsource",
+      "sourceUrl": "https://fontsource.org/fonts/luckiest-guy",
+      "version": "5.3.0",
+      "license": "SIL Open Font License 1.1",
+      "licensePath": "Test/evidence/font-licensing/fontsource-5.3.0/luckiest-guy-LICENSE.txt",
+      "verificationStatus": "verified-package"
+    },
+    {
+      "id": "paytone-one",
+      "name": "Paytone One",
+      "family": "CaptionDeck Paytone One",
+      "category": "fun-pop",
+      "faces": [
+        {
+          "assetPath": "/fonts/english/paytone-one/paytone-one-400.woff2",
+          "sha256": "07b1f40d200f78b09482bfacca969678125ff4291209044bf0e391027f9981f3",
+          "sizeBytes": 23016,
+          "weights": [
+            400
+          ]
+        }
+      ],
+      "weights": [
+        400
+      ],
+      "italic": false,
+      "source": "@fontsource/paytone-one via Fontsource",
+      "sourceUrl": "https://fontsource.org/fonts/paytone-one",
+      "version": "5.3.0",
+      "license": "SIL Open Font License 1.1",
+      "licensePath": "Test/evidence/font-licensing/fontsource-5.3.0/paytone-one-LICENSE.txt",
+      "verificationStatus": "verified-package"
+    },
+    {
+      "id": "chewy",
+      "name": "Chewy",
+      "family": "CaptionDeck Chewy",
+      "category": "fun-pop",
+      "faces": [
+        {
+          "assetPath": "/fonts/english/chewy/chewy-400.woff2",
+          "sha256": "5fb894030e4ade4d9f76ede985bc96d468bcb923fcd4b908a5d8e38178819dc4",
+          "sizeBytes": 19920,
+          "weights": [
+            400
+          ]
+        }
+      ],
+      "weights": [
+        400
+      ],
+      "italic": false,
+      "source": "@fontsource/chewy via Fontsource",
+      "sourceUrl": "https://fontsource.org/fonts/chewy",
+      "version": "5.3.0",
+      "license": "SIL Open Font License 1.1",
+      "licensePath": "Test/evidence/font-licensing/fontsource-5.3.0/chewy-LICENSE.txt",
+      "verificationStatus": "verified-package"
+    },
+    {
+      "id": "righteous",
+      "name": "Righteous",
+      "family": "CaptionDeck Righteous",
+      "category": "fun-pop",
+      "faces": [
+        {
+          "assetPath": "/fonts/english/righteous/righteous-400.woff2",
+          "sha256": "17055c538efddf7a754a98bb7db3d15405316dfb4645c287421ed3e7f8769144",
+          "sizeBytes": 12756,
+          "weights": [
+            400
+          ]
+        }
+      ],
+      "weights": [
+        400
+      ],
+      "italic": false,
+      "source": "@fontsource/righteous via Fontsource",
+      "sourceUrl": "https://fontsource.org/fonts/righteous",
+      "version": "5.3.0",
+      "license": "SIL Open Font License 1.1",
+      "licensePath": "Test/evidence/font-licensing/fontsource-5.3.0/righteous-LICENSE.txt",
+      "verificationStatus": "verified-package"
+    }
+  ],
+  "sinhala": [
+    {
+      "id": "noto-serif-sinhala",
+      "name": "Noto Serif Sinhala",
+      "family": "CaptionDeck Noto Serif Sinhala",
+      "category": "unicode-sinhala",
+      "faces": [
+        {
+          "assetPath": "/fonts/sinhala/noto-serif-sinhala/noto-serif-sinhala-variable.woff2",
+          "sha256": "2ae6f3fb74caae9564c18bb3f0e1808ea138ff50385fd78ed8a8e0f0c96a1e0c",
+          "sizeBytes": 86200,
+          "weights": [
+            400,
+            700
+          ]
+        }
+      ],
+      "weights": [
+        400,
+        700
+      ],
+      "italic": false,
+      "source": "@fontsource-variable/noto-serif-sinhala via Fontsource",
+      "sourceUrl": "https://fontsource.org/fonts/noto-serif-sinhala",
+      "version": "5.3.0",
+      "license": "SIL Open Font License 1.1",
+      "licensePath": "Test/evidence/font-licensing/fontsource-5.3.0/noto-serif-sinhala-LICENSE.txt",
+      "verificationStatus": "verified-package"
+    },
+    {
+      "id": "gemunu-libre",
+      "name": "Gemunu Libre",
+      "family": "CaptionDeck Gemunu Libre",
+      "category": "unicode-sinhala",
+      "faces": [
+        {
+          "assetPath": "/fonts/sinhala/gemunu-libre/gemunu-libre-variable.woff2",
+          "sha256": "85058b324cd53cd1e1bb8898bc9263806ff0ff47def2225bb2f2db6315b7d7ac",
+          "sizeBytes": 49088,
+          "weights": [
+            400,
+            700
+          ]
+        }
+      ],
+      "weights": [
+        400,
+        700
+      ],
+      "italic": false,
+      "source": "@fontsource-variable/gemunu-libre via Fontsource",
+      "sourceUrl": "https://fontsource.org/fonts/gemunu-libre",
+      "version": "5.3.0",
+      "license": "SIL Open Font License 1.1",
+      "licensePath": "Test/evidence/font-licensing/fontsource-5.3.0/gemunu-libre-LICENSE.txt",
+      "verificationStatus": "verified-package"
+    },
+    {
+      "id": "abhaya-libre",
+      "name": "Abhaya Libre",
+      "family": "CaptionDeck Abhaya Libre",
+      "category": "unicode-sinhala",
+      "faces": [
+        {
+          "assetPath": "/fonts/sinhala/owner/abhayalibre.ttf",
+          "sha256": "b636a4f76bce555058e06e6821a618c413725b0b358d460f047dedf0b2d8cecf",
+          "sizeBytes": 538364,
+          "weights": [
+            400
+          ]
+        }
+      ],
+      "weights": [
+        400
+      ],
+      "italic": false,
+      "source": "Test/Fonts/UnicodeSinhala/abhayalibre.ttf",
+      "sourceUrl": "Test/Fonts/UnicodeSinhala/",
+      "version": "owner-supplied binary 2026-10-24",
+      "license": "Owner-stated permission 2026-10-24",
+      "licensePath": "Test/evidence/font-licensing/2026-10-24-unicode-sinhala-permission.md",
+      "verificationStatus": "cmap-covered; browser-review-required",
+      "decorative": false,
+      "knownIssue": null
+    },
+    {
+      "id": "adbhashitha",
+      "name": "AdBhashitha",
+      "family": "CaptionDeck AdBhashitha",
+      "category": "unicode-sinhala",
+      "faces": [
+        {
+          "assetPath": "/fonts/sinhala/owner/adbhashitha.ttf",
+          "sha256": "03cb7f040b20a85861dfbed17593c941f1512c9a6bed9ace16df555585c7d236",
+          "sizeBytes": 919628,
+          "weights": [
+            400
+          ]
+        }
+      ],
+      "weights": [
+        400
+      ],
+      "italic": false,
+      "source": "Test/Fonts/UnicodeSinhala/adbhashitha.ttf",
+      "sourceUrl": "Test/Fonts/UnicodeSinhala/",
+      "version": "owner-supplied binary 2026-10-24",
+      "license": "Owner-stated permission 2026-10-24",
+      "licensePath": "Test/evidence/font-licensing/2026-10-24-unicode-sinhala-permission.md",
+      "verificationStatus": "cmap-covered; browser-review-required",
+      "decorative": false,
+      "knownIssue": null
+    },
+    {
+      "id": "af-sigiri",
+      "name": "AF Sigiri",
+      "family": "CaptionDeck AF Sigiri",
+      "category": "unicode-sinhala",
+      "faces": [
+        {
+          "assetPath": "/fonts/sinhala/owner/af-sigiri.ttf",
+          "sha256": "33d99eb8c206092947926998df8f3f69b6f7958d6faddf15ea33e13c2c90228a",
+          "sizeBytes": 89748,
+          "weights": [
+            400
+          ]
+        }
+      ],
+      "weights": [
+        400
+      ],
+      "italic": false,
+      "source": "Test/Fonts/UnicodeSinhala/af-sigiri.ttf",
+      "sourceUrl": "Test/Fonts/UnicodeSinhala/",
+      "version": "owner-supplied binary 2026-10-24",
+      "license": "Owner-stated permission 2026-10-24",
+      "licensePath": "Test/evidence/font-licensing/2026-10-24-unicode-sinhala-permission.md",
+      "verificationStatus": "cmap-covered; browser-review-required",
+      "decorative": false,
+      "knownIssue": "Owner-supplied suspect: long-vowel visible-ink check required."
+    },
+    {
+      "id": "afsandarenu",
+      "name": "AFSandarenu",
+      "family": "CaptionDeck AFSandarenu",
+      "category": "unicode-sinhala",
+      "faces": [
+        {
+          "assetPath": "/fonts/sinhala/owner/afsandarenu-regular.ttf",
+          "sha256": "065bc699fb959cb6366a2b88bb408fde8bf600af58ebe69d18445cb3ef013b1b",
+          "sizeBytes": 176064,
+          "weights": [
+            400
+          ]
+        }
+      ],
+      "weights": [
+        400
+      ],
+      "italic": false,
+      "source": "Test/Fonts/UnicodeSinhala/afsandarenu-regular.ttf",
+      "sourceUrl": "Test/Fonts/UnicodeSinhala/",
+      "version": "owner-supplied binary 2026-10-24",
+      "license": "Owner-stated permission 2026-10-24",
+      "licensePath": "Test/evidence/font-licensing/2026-10-24-unicode-sinhala-permission.md",
+      "verificationStatus": "cmap-covered; browser-review-required",
+      "decorative": false,
+      "knownIssue": "Owner-supplied suspect: long-vowel visible-ink check required."
+    },
+    {
+      "id": "atlas-chirani",
+      "name": "Atlas-Chirani",
+      "family": "CaptionDeck Atlas-Chirani",
+      "category": "unicode-sinhala",
+      "faces": [
+        {
+          "assetPath": "/fonts/sinhala/owner/atlas-chirani.ttf",
+          "sha256": "fe784d68f8764d34e6699780bb68dcb9fab55aafb0d08b13c720081779a97b54",
+          "sizeBytes": 226388,
+          "weights": [
+            400
+          ]
+        }
+      ],
+      "weights": [
+        400
+      ],
+      "italic": false,
+      "source": "Test/Fonts/UnicodeSinhala/atlas-chirani.ttf",
+      "sourceUrl": "Test/Fonts/UnicodeSinhala/",
+      "version": "owner-supplied binary 2026-10-24",
+      "license": "Owner-stated permission 2026-10-24",
+      "licensePath": "Test/evidence/font-licensing/2026-10-24-unicode-sinhala-permission.md",
+      "verificationStatus": "cmap-covered; browser-review-required",
+      "decorative": true,
+      "knownIssue": null
+    },
+    {
+      "id": "maname",
+      "name": "Maname",
+      "family": "CaptionDeck Maname",
+      "category": "unicode-sinhala",
+      "faces": [
+        {
+          "assetPath": "/fonts/sinhala/owner/maname.ttf",
+          "sha256": "8e616ff912bf881ffafbf032c9b80a46d0200c6037271352871d526b3be3f24f",
+          "sizeBytes": 474876,
+          "weights": [
+            400
+          ]
+        }
+      ],
+      "weights": [
+        400
+      ],
+      "italic": false,
+      "source": "Test/Fonts/UnicodeSinhala/maname.ttf",
+      "sourceUrl": "Test/Fonts/UnicodeSinhala/",
+      "version": "owner-supplied binary 2026-10-24",
+      "license": "Owner-stated permission 2026-10-24",
+      "licensePath": "Test/evidence/font-licensing/2026-10-24-unicode-sinhala-permission.md",
+      "verificationStatus": "cmap-covered; browser-review-required",
+      "decorative": false,
+      "knownIssue": null
+    },
+    {
+      "id": "un-abhaya",
+      "name": "UN-Abhaya",
+      "family": "CaptionDeck UN-Abhaya",
+      "category": "unicode-sinhala",
+      "faces": [
+        {
+          "assetPath": "/fonts/sinhala/owner/un-abhaya-6-110-kern.ttf",
+          "sha256": "ef97f5031232ef156526fbd3845c77e18459bb117c0311be66c1566a1f7807f6",
+          "sizeBytes": 102280,
+          "weights": [
+            400
+          ]
+        },
+        {
+          "assetPath": "/fonts/sinhala/owner/un-abhaya-bold-2019-4-110.ttf",
+          "sha256": "ff51aa4561705722a227edded0b6012ea9d4593a1e41d965f367dce1cbe7072a",
+          "sizeBytes": 167292,
+          "weights": [
+            700
+          ]
+        }
+      ],
+      "weights": [
+        400,
+        700
+      ],
+      "italic": false,
+      "source": "Test/Fonts/UnicodeSinhala/UN-Abhaya regular and bold binaries",
+      "sourceUrl": "Test/Fonts/UnicodeSinhala/",
+      "version": "owner-supplied binary 2026-10-24",
+      "license": "Owner-stated permission 2026-10-24",
+      "licensePath": "Test/evidence/font-licensing/2026-10-24-unicode-sinhala-permission.md",
+      "verificationStatus": "cmap-covered; browser-review-required",
+      "decorative": false,
+      "knownIssue": null
+    },
+    {
+      "id": "un-alakamanda",
+      "name": "UN-Alakamanda",
+      "family": "CaptionDeck UN-Alakamanda",
+      "category": "unicode-sinhala",
+      "faces": [
+        {
+          "assetPath": "/fonts/sinhala/owner/un-alakamanda-4-95.ttf",
+          "sha256": "72c8faa3d894b2f410d5c394fea4505ee26fa6a0614948b5e5d73c5d69d203e7",
+          "sizeBytes": 105952,
+          "weights": [
+            400
+          ]
+        }
+      ],
+      "weights": [
+        400
+      ],
+      "italic": false,
+      "source": "Test/Fonts/UnicodeSinhala/un-alakamanda-4-95.ttf",
+      "sourceUrl": "Test/Fonts/UnicodeSinhala/",
+      "version": "owner-supplied binary 2026-10-24",
+      "license": "Owner-stated permission 2026-10-24",
+      "licensePath": "Test/evidence/font-licensing/2026-10-24-unicode-sinhala-permission.md",
+      "verificationStatus": "cmap-covered; browser-review-required",
+      "decorative": false,
+      "knownIssue": null
+    },
+    {
+      "id": "un-arundathee",
+      "name": "UN-Arundathee",
+      "family": "CaptionDeck UN-Arundathee",
+      "category": "unicode-sinhala",
+      "faces": [
+        {
+          "assetPath": "/fonts/sinhala/owner/un-arundathee.ttf",
+          "sha256": "6e7594a85ba2352b3f37a3a49db7a8b70158f1b57557f49a7c27f703422ef59c",
+          "sizeBytes": 158420,
+          "weights": [
+            400
+          ]
+        }
+      ],
+      "weights": [
+        400
+      ],
+      "italic": false,
+      "source": "Test/Fonts/UnicodeSinhala/un-arundathee.ttf",
+      "sourceUrl": "Test/Fonts/UnicodeSinhala/",
+      "version": "owner-supplied binary 2026-10-24",
+      "license": "Owner-stated permission 2026-10-24",
+      "licensePath": "Test/evidence/font-licensing/2026-10-24-unicode-sinhala-permission.md",
+      "verificationStatus": "cmap-covered; browser-review-required",
+      "decorative": false,
+      "knownIssue": null
+    },
+    {
+      "id": "un-basuru",
+      "name": "UN-Basuru",
+      "family": "CaptionDeck UN-Basuru",
+      "category": "unicode-sinhala",
+      "faces": [
+        {
+          "assetPath": "/fonts/sinhala/owner/un-basuru.ttf",
+          "sha256": "6d42a96d104dfe9f9823468a8e7de76b64f426a0c63b7e6ff2660e0967404926",
+          "sizeBytes": 90196,
+          "weights": [
+            400
+          ]
+        }
+      ],
+      "weights": [
+        400
+      ],
+      "italic": false,
+      "source": "Test/Fonts/UnicodeSinhala/un-basuru.ttf",
+      "sourceUrl": "Test/Fonts/UnicodeSinhala/",
+      "version": "owner-supplied binary 2026-10-24",
+      "license": "Owner-stated permission 2026-10-24",
+      "licensePath": "Test/evidence/font-licensing/2026-10-24-unicode-sinhala-permission.md",
+      "verificationStatus": "cmap-covered; browser-review-required",
+      "decorative": false,
+      "knownIssue": null
+    },
+    {
+      "id": "un-bindumathi",
+      "name": "UN-Bindumathi",
+      "family": "CaptionDeck UN-Bindumathi",
+      "category": "unicode-sinhala",
+      "faces": [
+        {
+          "assetPath": "/fonts/sinhala/owner/un-bindumathi.ttf",
+          "sha256": "312e3bd66a3b95ac525f388fe69d11667b30b204b1b5d10fa212f5810d0add4c",
+          "sizeBytes": 134620,
+          "weights": [
+            400
+          ]
+        }
+      ],
+      "weights": [
+        400
+      ],
+      "italic": false,
+      "source": "Test/Fonts/UnicodeSinhala/un-bindumathi.ttf",
+      "sourceUrl": "Test/Fonts/UnicodeSinhala/",
+      "version": "owner-supplied binary 2026-10-24",
+      "license": "Owner-stated permission 2026-10-24",
+      "licensePath": "Test/evidence/font-licensing/2026-10-24-unicode-sinhala-permission.md",
+      "verificationStatus": "cmap-covered; browser-review-required",
+      "decorative": false,
+      "knownIssue": null
+    },
+    {
+      "id": "un-davasa",
+      "name": "UN-Davasa",
+      "family": "CaptionDeck UN-Davasa",
+      "category": "unicode-sinhala",
+      "faces": [
+        {
+          "assetPath": "/fonts/sinhala/owner/un-davasa.ttf",
+          "sha256": "c91dfde6b0508d43695011d53c1f311ce07566112e98c5192080a196cc249923",
+          "sizeBytes": 63924,
+          "weights": [
+            400
+          ]
+        }
+      ],
+      "weights": [
+        400
+      ],
+      "italic": false,
+      "source": "Test/Fonts/UnicodeSinhala/un-davasa.ttf",
+      "sourceUrl": "Test/Fonts/UnicodeSinhala/",
+      "version": "owner-supplied binary 2026-10-24",
+      "license": "Owner-stated permission 2026-10-24",
+      "licensePath": "Test/evidence/font-licensing/2026-10-24-unicode-sinhala-permission.md",
+      "verificationStatus": "cmap-covered; browser-review-required",
+      "decorative": false,
+      "knownIssue": null
+    },
+    {
+      "id": "un-derana",
+      "name": "UN-Derana",
+      "family": "CaptionDeck UN-Derana",
+      "category": "unicode-sinhala",
+      "faces": [
+        {
+          "assetPath": "/fonts/sinhala/owner/un-derana.ttf",
+          "sha256": "cf22ba199c57a588083c8829f5b460386025754fdc99556e48726abc9b2a384e",
+          "sizeBytes": 101104,
+          "weights": [
+            400
+          ]
+        }
+      ],
+      "weights": [
+        400
+      ],
+      "italic": false,
+      "source": "Test/Fonts/UnicodeSinhala/un-derana.ttf",
+      "sourceUrl": "Test/Fonts/UnicodeSinhala/",
+      "version": "owner-supplied binary 2026-10-24",
+      "license": "Owner-stated permission 2026-10-24",
+      "licensePath": "Test/evidence/font-licensing/2026-10-24-unicode-sinhala-permission.md",
+      "verificationStatus": "cmap-covered; browser-review-required",
+      "decorative": false,
+      "knownIssue": null
+    },
+    {
+      "id": "un-dharanee",
+      "name": "UN-Dharanee",
+      "family": "CaptionDeck UN-Dharanee",
+      "category": "unicode-sinhala",
+      "faces": [
+        {
+          "assetPath": "/fonts/sinhala/owner/un-dharanee.ttf",
+          "sha256": "83662572721bff3d321b401d26accc4cf13079a8ab42883d1d4f0035f3074584",
+          "sizeBytes": 135844,
+          "weights": [
+            400
+          ]
+        }
+      ],
+      "weights": [
+        400
+      ],
+      "italic": false,
+      "source": "Test/Fonts/UnicodeSinhala/un-dharanee.ttf",
+      "sourceUrl": "Test/Fonts/UnicodeSinhala/",
+      "version": "owner-supplied binary 2026-10-24",
+      "license": "Owner-stated permission 2026-10-24",
+      "licensePath": "Test/evidence/font-licensing/2026-10-24-unicode-sinhala-permission.md",
+      "verificationStatus": "cmap-covered; browser-review-required",
+      "decorative": false,
+      "knownIssue": null
+    },
+    {
+      "id": "un-disapamok",
+      "name": "UN-Disapamok",
+      "family": "CaptionDeck UN-Disapamok",
+      "category": "unicode-sinhala",
+      "faces": [
+        {
+          "assetPath": "/fonts/sinhala/owner/un-disapamok.ttf",
+          "sha256": "4ee3eb74b4ae5015e5ebf1abae3aba6e17483a33deacca8776345a625d471d97",
+          "sizeBytes": 129836,
+          "weights": [
+            400
+          ]
+        }
+      ],
+      "weights": [
+        400
+      ],
+      "italic": false,
+      "source": "Test/Fonts/UnicodeSinhala/un-disapamok.ttf",
+      "sourceUrl": "Test/Fonts/UnicodeSinhala/",
+      "version": "owner-supplied binary 2026-10-24",
+      "license": "Owner-stated permission 2026-10-24",
+      "licensePath": "Test/evidence/font-licensing/2026-10-24-unicode-sinhala-permission.md",
+      "verificationStatus": "cmap-covered; browser-review-required",
+      "decorative": false,
+      "knownIssue": null
+    },
+    {
+      "id": "un-ganganee",
+      "name": "UN-Ganganee",
+      "family": "CaptionDeck UN-Ganganee",
+      "category": "unicode-sinhala",
+      "faces": [
+        {
+          "assetPath": "/fonts/sinhala/owner/un-ganganee.ttf",
+          "sha256": "90249f37b1d7be22372ae47152890e3ed5156f37209308b33359903e8f297de6",
+          "sizeBytes": 99820,
+          "weights": [
+            400
+          ]
+        }
+      ],
+      "weights": [
+        400
+      ],
+      "italic": false,
+      "source": "Test/Fonts/UnicodeSinhala/un-ganganee.ttf",
+      "sourceUrl": "Test/Fonts/UnicodeSinhala/",
+      "version": "owner-supplied binary 2026-10-24",
+      "license": "Owner-stated permission 2026-10-24",
+      "licensePath": "Test/evidence/font-licensing/2026-10-24-unicode-sinhala-permission.md",
+      "verificationStatus": "cmap-covered; browser-review-required",
+      "decorative": false,
+      "knownIssue": null
+    },
+    {
+      "id": "un-gemunu",
+      "name": "UN-Gemunu",
+      "family": "CaptionDeck UN-Gemunu",
+      "category": "unicode-sinhala",
+      "faces": [
+        {
+          "assetPath": "/fonts/sinhala/owner/un-gemunu.ttf",
+          "sha256": "28ecf17583be1d85e20eb05012be7d32a9746c3ecac69a09a0f48bdba48356df",
+          "sizeBytes": 60840,
+          "weights": [
+            400
+          ]
+        }
+      ],
+      "weights": [
+        400
+      ],
+      "italic": false,
+      "source": "Test/Fonts/UnicodeSinhala/un-gemunu.ttf",
+      "sourceUrl": "Test/Fonts/UnicodeSinhala/",
+      "version": "owner-supplied binary 2026-10-24",
+      "license": "Owner-stated permission 2026-10-24",
+      "licensePath": "Test/evidence/font-licensing/2026-10-24-unicode-sinhala-permission.md",
+      "verificationStatus": "cmap-covered; browser-review-required",
+      "decorative": false,
+      "knownIssue": null
+    },
+    {
+      "id": "un-gurulugomi",
+      "name": "UN-Gurulugomi",
+      "family": "CaptionDeck UN-Gurulugomi",
+      "category": "unicode-sinhala",
+      "faces": [
+        {
+          "assetPath": "/fonts/sinhala/owner/un-gurulugomi.ttf",
+          "sha256": "4e82586dad61679ee1d1af37445539140cca01a220bd8b027b10a56e85cdda51",
+          "sizeBytes": 164860,
+          "weights": [
+            400
+          ]
+        }
+      ],
+      "weights": [
+        400
+      ],
+      "italic": false,
+      "source": "Test/Fonts/UnicodeSinhala/un-gurulugomi.ttf",
+      "sourceUrl": "Test/Fonts/UnicodeSinhala/",
+      "version": "owner-supplied binary 2026-10-24",
+      "license": "Owner-stated permission 2026-10-24",
+      "licensePath": "Test/evidence/font-licensing/2026-10-24-unicode-sinhala-permission.md",
+      "verificationStatus": "cmap-covered; browser-review-required",
+      "decorative": false,
+      "knownIssue": null
+    },
+    {
+      "id": "un-imanee",
+      "name": "UN-Imanee",
+      "family": "CaptionDeck UN-Imanee",
+      "category": "unicode-sinhala",
+      "faces": [
+        {
+          "assetPath": "/fonts/sinhala/owner/un-imanee.ttf",
+          "sha256": "21d6700727311377c17d5546719450e259e37033ba64ce3ebc0ffad1ef56121f",
+          "sizeBytes": 109760,
+          "weights": [
+            400
+          ]
+        }
+      ],
+      "weights": [
+        400
+      ],
+      "italic": false,
+      "source": "Test/Fonts/UnicodeSinhala/un-imanee.ttf",
+      "sourceUrl": "Test/Fonts/UnicodeSinhala/",
+      "version": "owner-supplied binary 2026-10-24",
+      "license": "Owner-stated permission 2026-10-24",
+      "licensePath": "Test/evidence/font-licensing/2026-10-24-unicode-sinhala-permission.md",
+      "verificationStatus": "cmap-covered; browser-review-required",
+      "decorative": false,
+      "knownIssue": null
+    },
+    {
+      "id": "un-indeevaree",
+      "name": "UN-Indeevaree",
+      "family": "CaptionDeck UN-Indeevaree",
+      "category": "unicode-sinhala",
+      "faces": [
+        {
+          "assetPath": "/fonts/sinhala/owner/un-indeewaree.ttf",
+          "sha256": "813c4f9ed3bd4b8db228336d7cd5e4b1d32170bca043addb6f83ea8756dfc778",
+          "sizeBytes": 108540,
+          "weights": [
+            400
+          ]
+        }
+      ],
+      "weights": [
+        400
+      ],
+      "italic": false,
+      "source": "Test/Fonts/UnicodeSinhala/un-indeewaree.ttf",
+      "sourceUrl": "Test/Fonts/UnicodeSinhala/",
+      "version": "owner-supplied binary 2026-10-24",
+      "license": "Owner-stated permission 2026-10-24",
+      "licensePath": "Test/evidence/font-licensing/2026-10-24-unicode-sinhala-permission.md",
+      "verificationStatus": "cmap-covered; browser-review-required",
+      "decorative": false,
+      "knownIssue": null
+    },
+    {
+      "id": "un-isiwara",
+      "name": "UN-Isiwara",
+      "family": "CaptionDeck UN-Isiwara",
+      "category": "unicode-sinhala",
+      "faces": [
+        {
+          "assetPath": "/fonts/sinhala/owner/un-isiwara.ttf",
+          "sha256": "8ad72876362e75422049e5cc863d4c93e562b2e1cda316b0d13052ced6dcd487",
+          "sizeBytes": 143440,
+          "weights": [
+            400
+          ]
+        }
+      ],
+      "weights": [
+        400
+      ],
+      "italic": false,
+      "source": "Test/Fonts/UnicodeSinhala/un-isiwara.ttf",
+      "sourceUrl": "Test/Fonts/UnicodeSinhala/",
+      "version": "owner-supplied binary 2026-10-24",
+      "license": "Owner-stated permission 2026-10-24",
+      "licensePath": "Test/evidence/font-licensing/2026-10-24-unicode-sinhala-permission.md",
+      "verificationStatus": "cmap-covered; browser-review-required",
+      "decorative": false,
+      "knownIssue": null
+    },
+    {
+      "id": "un-malithi",
+      "name": "UN-Malithi",
+      "family": "CaptionDeck UN-Malithi",
+      "category": "unicode-sinhala",
+      "faces": [
+        {
+          "assetPath": "/fonts/sinhala/owner/un-malithi-4.ttf",
+          "sha256": "846a99d72f3232bf0246aa624220c3abe7f4d25cc047dad0560fb4cb7f531c54",
+          "sizeBytes": 90980,
+          "weights": [
+            400
+          ]
+        }
+      ],
+      "weights": [
+        400
+      ],
+      "italic": false,
+      "source": "Test/Fonts/UnicodeSinhala/un-malithi-4.ttf",
+      "sourceUrl": "Test/Fonts/UnicodeSinhala/",
+      "version": "owner-supplied binary 2026-10-24",
+      "license": "Owner-stated permission 2026-10-24",
+      "licensePath": "Test/evidence/font-licensing/2026-10-24-unicode-sinhala-permission.md",
+      "verificationStatus": "cmap-covered; browser-review-required",
+      "decorative": false,
+      "knownIssue": null
+    },
+    {
+      "id": "un-rajantha",
+      "name": "UN-Rajantha",
+      "family": "CaptionDeck UN-Rajantha",
+      "category": "unicode-sinhala",
+      "faces": [
+        {
+          "assetPath": "/fonts/sinhala/owner/un-rajantha.ttf",
+          "sha256": "53eb201a938a916eb0b62feac6f8dfd5102420edffd44b14d931501b53b60a98",
+          "sizeBytes": 114648,
+          "weights": [
+            400
+          ]
+        }
+      ],
+      "weights": [
+        400
+      ],
+      "italic": false,
+      "source": "Test/Fonts/UnicodeSinhala/un-rajantha.ttf",
+      "sourceUrl": "Test/Fonts/UnicodeSinhala/",
+      "version": "owner-supplied binary 2026-10-24",
+      "license": "Owner-stated permission 2026-10-24",
+      "licensePath": "Test/evidence/font-licensing/2026-10-24-unicode-sinhala-permission.md",
+      "verificationStatus": "cmap-covered; browser-review-required",
+      "decorative": false,
+      "knownIssue": null
+    },
+    {
+      "id": "un-rashmi",
+      "name": "UN-Rashmi",
+      "family": "CaptionDeck UN-Rashmi",
+      "category": "unicode-sinhala",
+      "faces": [
+        {
+          "assetPath": "/fonts/sinhala/owner/un-rashmi.ttf",
+          "sha256": "461cce4a0e93d5ae3e1215724581ebc1db67be9d90f703f5eff5322bd4a3a852",
+          "sizeBytes": 118072,
+          "weights": [
+            400
+          ]
+        }
+      ],
+      "weights": [
+        400
+      ],
+      "italic": false,
+      "source": "Test/Fonts/UnicodeSinhala/un-rashmi.ttf",
+      "sourceUrl": "Test/Fonts/UnicodeSinhala/",
+      "version": "owner-supplied binary 2026-10-24",
+      "license": "Owner-stated permission 2026-10-24",
+      "licensePath": "Test/evidence/font-licensing/2026-10-24-unicode-sinhala-permission.md",
+      "verificationStatus": "cmap-covered; browser-review-required",
+      "decorative": false,
+      "knownIssue": null
+    },
+    {
+      "id": "un-samantha",
+      "name": "UN-Samantha",
+      "family": "CaptionDeck UN-Samantha",
+      "category": "unicode-sinhala",
+      "faces": [
+        {
+          "assetPath": "/fonts/sinhala/owner/un-samantha.ttf",
+          "sha256": "b6801b9ead758ff9157904fc40dfaf4b9d06df828e79f8fb356628207bd1bfe5",
+          "sizeBytes": 140596,
+          "weights": [
+            400
+          ]
+        }
+      ],
+      "weights": [
+        400
+      ],
+      "italic": false,
+      "source": "Test/Fonts/UnicodeSinhala/un-samantha.ttf",
+      "sourceUrl": "Test/Fonts/UnicodeSinhala/",
+      "version": "owner-supplied binary 2026-10-24",
+      "license": "Owner-stated permission 2026-10-24",
+      "licensePath": "Test/evidence/font-licensing/2026-10-24-unicode-sinhala-permission.md",
+      "verificationStatus": "cmap-covered; browser-review-required",
+      "decorative": false,
+      "knownIssue": null
+    },
+    {
+      "id": "un-sandhyanee",
+      "name": "UN-Sandhyanee",
+      "family": "CaptionDeck UN-Sandhyanee",
+      "category": "unicode-sinhala",
+      "faces": [
+        {
+          "assetPath": "/fonts/sinhala/owner/un-sandhyanee.ttf",
+          "sha256": "a10eacbb83369beff22f514ed85e18a91d0346c5d631dfaeb98df491bbcfacbd",
+          "sizeBytes": 110348,
+          "weights": [
+            400
+          ]
+        }
+      ],
+      "weights": [
+        400
+      ],
+      "italic": false,
+      "source": "Test/Fonts/UnicodeSinhala/un-sandhyanee.ttf",
+      "sourceUrl": "Test/Fonts/UnicodeSinhala/",
+      "version": "owner-supplied binary 2026-10-24",
+      "license": "Owner-stated permission 2026-10-24",
+      "licensePath": "Test/evidence/font-licensing/2026-10-24-unicode-sinhala-permission.md",
+      "verificationStatus": "cmap-covered; browser-review-required",
+      "decorative": false,
+      "knownIssue": null
+    },
+    {
+      "id": "warna",
+      "name": "WARNA",
+      "family": "CaptionDeck WARNA",
+      "category": "unicode-sinhala",
+      "faces": [
+        {
+          "assetPath": "/fonts/sinhala/owner/warna.ttf",
+          "sha256": "13322344532b67b4955be9c5f16c789c4ac9e6b1842f2f0435e91adb6b682116",
+          "sizeBytes": 1374584,
+          "weights": [
+            400
+          ]
+        }
+      ],
+      "weights": [
+        400
+      ],
+      "italic": false,
+      "source": "Test/Fonts/UnicodeSinhala/warna.ttf",
+      "sourceUrl": "Test/Fonts/UnicodeSinhala/",
+      "version": "owner-supplied binary 2026-10-24",
+      "license": "Owner-stated permission 2026-10-24",
+      "licensePath": "Test/evidence/font-licensing/2026-10-24-unicode-sinhala-permission.md",
+      "verificationStatus": "cmap-covered; browser-review-required",
+      "decorative": false,
+      "knownIssue": null
+    },
+    {
+      "id": "yaldevi-colombo",
+      "name": "Yaldevi Colombo",
+      "family": "CaptionDeck Yaldevi Colombo",
+      "category": "unicode-sinhala",
+      "faces": [
+        {
+          "assetPath": "/fonts/sinhala/owner/yaldevicolombo-regular.ttf",
+          "sha256": "827932093727b8e80c4cfabf950f9becb8b2e71f7932120ebc23b381b64c984a",
+          "sizeBytes": 418756,
+          "weights": [
+            400
+          ]
+        }
+      ],
+      "weights": [
+        400
+      ],
+      "italic": false,
+      "source": "Test/Fonts/UnicodeSinhala/yaldevicolombo-regular.ttf",
+      "sourceUrl": "Test/Fonts/UnicodeSinhala/",
+      "version": "owner-supplied binary 2026-10-24",
+      "license": "Owner-stated permission 2026-10-24",
+      "licensePath": "Test/evidence/font-licensing/2026-10-24-unicode-sinhala-permission.md",
+      "verificationStatus": "cmap-covered; browser-review-required",
+      "decorative": false,
+      "knownIssue": null
+    }
+  ]
+}
