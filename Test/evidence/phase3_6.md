@@ -303,8 +303,8 @@ the quality or placement of shaping.
 | Gemunu Libre | PASS | Fontsource 5.3.0 | PASS | visual review pending |
 | Abhaya Libre | PASS | PASS | PASS | visual review pending |
 | AdBhashitha | PASS | PASS | PASS | visual review pending |
-| AF Sigiri | PASS | PASS | PASS | contextual `ඵලදායී` long-ී review pending |
-| AFSandarenu | PASS | PASS | PASS | contextual `ඵලදායී` long-ී review pending |
+| AF Sigiri | PASS | PASS | FAIL (`යී`) | hidden from picker: owner-confirmed long-ී loss after ය would silently change words |
+| AFSandarenu | PASS | PASS | FAIL (`යී`, `ඞ්`, `ඞේ`) | hidden from picker: owner-confirmed missing/stray glyph defects would silently change words |
 | Atlas-Chirani | PASS | PASS | PASS | decorative; swash/line-box review pending |
 | Maname | PASS | PASS | PASS | visual review pending |
 | UN-Abhaya | PASS | PASS | PASS | Regular 400 and Bold 700 |
@@ -357,6 +357,65 @@ contact sheet remains the owner gate for visual fallback or shaping defects.
 - The Templates inspector baselines were also refreshed because the v10 model
   now gives legacy single-Noto template configurations an explicit Inter
   English run. They are PENDING owner approval with the Stage 2D font visuals.
+
+## Stage 2F: editor-shell polish and font defect fixes
+
+Status: **IMPLEMENTED AND AUTOMATED CHECKS PASS; refreshed visual approval PENDING**.
+
+Feature commit: `cc4ed1a`.
+
+### Implemented
+
+- AF Sigiri and AFSandarenu remain in the immutable inventory and contact sheet,
+  but are excluded from the Sinhala picker with their owner-confirmed defect
+  reasons. Atlas-Chirani remains selectable with a visible `Decorative` tag.
+- The browser visible-ink matrix now evaluates every Sinhala consonant against
+  every required vowel sign. Its report also preserves the owner-confirmed
+  contextual failures (`යී`, `ඞ්`, and `ඞේ`) that a single base-consonant
+  comparison could not identify reliably.
+- The top bar now has three stable zones: brand/project title, one centered
+  Undo/Redo history pill, and an account menu separated from Export MP4. The
+  account menu shows the verified email, icon-labeled System/Light/Dark choices,
+  and Sign out; arrow keys, Escape, focus restoration, disabled history states,
+  and narrow-width reachability are covered.
+- Duplicate Undo/Redo buttons were removed from the timeline. The existing
+  shortcuts and shortcut help remain unchanged.
+- Desktop inspector tabs no longer expose a close action that could leave an
+  empty pane. The close action remains available for the small-screen sheet.
+- The Captions tab now groups its two equal-width source choices, aligned
+  Transcribe/Add actions, separated Remove All action, and an Import SRT card.
+  Existing confirmation, labels, test hooks, and Unicode-only document behavior
+  are unchanged.
+- The Fonts pane uses vertically stacked full-width searchable cards, bounded
+  scroll lists, sticky category headings, selected rows, ellipsized font names,
+  weight chips, review tags, and arrow-key selection. Unicode Sinhala and the
+  single approved Legacy (FM Abhaya) choice have explicit group headings.
+
+### Verification (2026-10-24)
+
+- `npm run typecheck`: PASS.
+- `npm run lint`: PASS.
+- `npm test`: PASS, 1,077 passed and 53 opt-in tests skipped.
+- Targeted Playwright editor/font run: PASS, 37 checks after one transient test
+  auth-stub sign-in failure was rerun successfully. No application assertion or
+  snapshot failed on the successful run.
+- No live tests were run. No document model, renderer, mapping, SQL, auth flow,
+  transcription, executor, gate, or export-pipeline behavior changed.
+
+### Refreshed snapshots — PENDING owner approval
+
+- New: `top-bar-light-win32.png`, `top-bar-dark-win32.png`,
+  `caption-captions-inspector-light-win32.png`, and
+  `caption-captions-inspector-dark-win32.png`.
+- Refreshed for the header/panel layout: light and dark `caption-templates`,
+  `caption-styles`, `caption-fonts`, `caption-presets`, `caption-display`,
+  `caption-transitions`, and `caption-position` inspector baselines.
+- Refreshed font defect evidence:
+  `caption-sinhala-font-contact-sheet-light-win32.png` and
+  `caption-sinhala-font-contact-sheet-dark-win32.png`.
+- These baselines are not marked approved. The Stage 2D Fonts, contact-sheet,
+  and Templates review remains open until the owner approves these refreshed
+  images.
 
 ## Later stages
 
