@@ -63,7 +63,7 @@ did not change.
 
 ## Stage 2A: expanded Unicode template catalog
 
-Status: **IMPLEMENTED; inspector snapshots APPROVED; readability approval PENDING (owner action)**.
+Status: **DONE; inspector and expanded readability snapshots APPROVED (owner, 2026-10-24)**.
 
 Feature commit: `991d129`.
 
@@ -101,14 +101,14 @@ The owner approved these regenerated inspector baselines on 2026-10-24:
 - `caption-templates-inspector-light-win32.png`
 - `caption-templates-inspector-dark-win32.png`
 
-The following regenerated readability baselines remain **PENDING (owner action)**:
+The owner approved the following expanded readability baselines on 2026-10-24:
 
 - `caption-template-readability-light-win32.png`
 - `caption-template-readability-dark-win32.png`
 
 The readability baselines include the original six and all twelve new
-templates on each of the four representative frame types. No visual approval
-is inferred from the passing screenshot regression test.
+templates on each of the four representative frame types. Their approval was
+reconfirmed through the Stage 2C review below.
 
 ## Stage 2B: style engine upgrades
 
@@ -201,7 +201,7 @@ The owner approved the grouped Styles inspector layout and the refreshed
 
 ## Stage 2C: advanced templates built on the style engine
 
-Status: **IMPLEMENTED; refreshed visual baselines PENDING (owner action)**.
+Status: **DONE; refreshed visual baselines APPROVED (owner, 2026-10-24)**.
 
 Feature commit: `9899265`.
 
@@ -231,14 +231,21 @@ Feature commit: `9899265`.
 
 ### Snapshot approval
 
-The following refreshed baselines are **PENDING (owner action)**:
+The owner approved the following refreshed baselines on 2026-10-24, subject to
+the Soft Editorial adjustment completed in commit `4a78400`:
 
 - `caption-templates-inspector-light-win32.png`
 - `caption-templates-inspector-dark-win32.png`
 - `caption-template-readability-light-win32.png`
 - `caption-template-readability-dark-win32.png`
 
-No owner approval is inferred from the passing screenshot regression tests.
+- Soft Editorial's outline increased from 0.11 em to 0.16 em without changing
+  its colors or soft treatment. All six variants retain that width, and shared
+  renderer parity still passes.
+- Only the Soft Editorial rows changed in the two readability baselines; the
+  Templates inspector baselines did not require regeneration.
+- The final light and dark readability sheets pass after regeneration, so the
+  conditional owner approval is recorded as satisfied.
 
 ## Later stages
 
