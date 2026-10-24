@@ -1163,6 +1163,10 @@
 }
 .cd-template-grid {
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  max-height: min(64vh, 720px);
+  padding-right: var(--sp-1);
+  overflow-y: auto;
+  scrollbar-color: var(--accent) var(--surface-2);
 }
 .cd-template-card {
   display: grid;

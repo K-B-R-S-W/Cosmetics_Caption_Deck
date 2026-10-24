@@ -16,7 +16,19 @@ export type CaptionTemplateId =
   | "green-spoken"
   | "orange-red"
   | "cyan-boxed"
-  | "gold-block";
+  | "gold-block"
+  | "soft-shadow"
+  | "bold-impact"
+  | "classic-subtitle"
+  | "news-strip"
+  | "beauty-pastel"
+  | "highlighter"
+  | "karaoke-pop"
+  | "minimal-lower-third"
+  | "big-centered-emphasis"
+  | "mono-dark-box"
+  | "sunrise-gold"
+  | "spoken-teal";
 
 export type BuiltinCaptionTemplate = ProjectStyleConfiguration & Readonly<{
   id: CaptionTemplateId;
@@ -37,6 +49,14 @@ export const PROPOSED_TEMPLATE_COLORS = Object.freeze({
   red: "#FF4F45",
   cyan: "#22D3EE",
   gold: "#F5C542",
+  yellow: "#FFD84D",
+  darkRed: "#751F28",
+  softPink: "#F4C7D4",
+  deepBrown: "#28191B",
+  pink: "#FF5D9E",
+  nearBlack: "#151515",
+  warmWhite: "#F7F3EA",
+  teal: "#20C7B0",
 });
 
 function makeStyle(
@@ -205,6 +225,243 @@ export const BUILTIN_CAPTION_TEMPLATES: readonly BuiltinCaptionTemplate[] = deep
     position: { ...DEFAULT_CAPTION_POSITION, y: 0.8 },
     grouping: 4,
     transition: { effect: "fade", entranceDurationMs: 360, speed: 1 },
+  },
+  {
+    ...base,
+    id: "soft-shadow",
+    name: "CaptionDeck Soft Shadow",
+    description: "White text with a soft shadow and no outline.",
+    style: makeStyle({
+      fontFamily: "noto-sans-sinhala",
+      fillColor: PROPOSED_TEMPLATE_COLORS.white,
+      outlineWidthEm: 0,
+      shadowColor: "rgba(0,0,0,0.72)",
+      shadowBlurEm: 0.28,
+      shadowOffsetYEm: 0.08,
+    }),
+    highlight: makeHighlight({ enabled: false }),
+    position: { ...DEFAULT_CAPTION_POSITION, y: 0.77 },
+    grouping: 4,
+    transition: { effect: "fade", entranceDurationMs: 400, speed: 1 },
+  },
+  {
+    ...base,
+    id: "bold-impact",
+    name: "CaptionDeck Bold Impact",
+    description: "Heavy yellow text with a thick black outline.",
+    style: makeStyle({
+      fontFamily: "noto-sans-sinhala",
+      fontSize: 0.064,
+      fontWeight: 700,
+      fillColor: PROPOSED_TEMPLATE_COLORS.yellow,
+      outlineColor: PROPOSED_TEMPLATE_COLORS.black,
+      outlineWidthEm: 0.24,
+      shadowBlurEm: 0,
+    }),
+    highlight: makeHighlight({ enabled: false }),
+    position: { ...DEFAULT_CAPTION_POSITION, y: 0.72 },
+    grouping: 3,
+    transition: { effect: "pop", entranceDurationMs: 360, speed: 1.1 },
+  },
+  {
+    ...base,
+    id: "classic-subtitle",
+    name: "CaptionDeck Classic Subtitle",
+    description: "White text on a translucent black box.",
+    style: makeStyle({
+      fontFamily: "noto-sans-sinhala",
+      fillColor: PROPOSED_TEMPLATE_COLORS.white,
+      outlineWidthEm: 0,
+      background: {
+        mode: "box",
+        color: PROPOSED_TEMPLATE_COLORS.black,
+        opacity: 0.72,
+        paddingEm: 0.34,
+        radiusEm: 0.08,
+      },
+    }),
+    highlight: makeHighlight({ enabled: false }),
+    position: { ...DEFAULT_CAPTION_POSITION, y: 0.82 },
+    grouping: 5,
+    transition: { effect: "none", entranceDurationMs: 600, speed: 1 },
+  },
+  {
+    ...base,
+    id: "news-strip",
+    name: "CaptionDeck News Strip",
+    description: "White text on a dark red lower bar.",
+    style: makeStyle({
+      fontFamily: "noto-sans-sinhala",
+      fillColor: PROPOSED_TEMPLATE_COLORS.white,
+      outlineWidthEm: 0,
+      background: {
+        mode: "box",
+        color: PROPOSED_TEMPLATE_COLORS.darkRed,
+        opacity: 0.96,
+        paddingEm: 0.42,
+        radiusEm: 0,
+      },
+      maxLineWidth: 0.94,
+    }),
+    highlight: makeHighlight({ enabled: false }),
+    position: { ...DEFAULT_CAPTION_POSITION, y: 0.83 },
+    grouping: 5,
+    transition: { effect: "slide-up", entranceDurationMs: 420, speed: 1 },
+  },
+  {
+    ...base,
+    id: "beauty-pastel",
+    name: "CaptionDeck Beauty Pastel",
+    description: "Dark text on a soft pink rounded box.",
+    style: makeStyle({
+      fontFamily: "noto-sans-sinhala",
+      fillColor: PROPOSED_TEMPLATE_COLORS.deepBrown,
+      outlineWidthEm: 0,
+      shadowBlurEm: 0,
+      background: {
+        mode: "pill",
+        color: PROPOSED_TEMPLATE_COLORS.softPink,
+        opacity: 0.96,
+        paddingEm: 0.44,
+        radiusEm: 0.38,
+      },
+    }),
+    highlight: makeHighlight({ enabled: false }),
+    position: { ...DEFAULT_CAPTION_POSITION, y: 0.75 },
+    grouping: 4,
+    transition: { effect: "soft-rise", entranceDurationMs: 480, speed: 0.9 },
+  },
+  {
+    ...base,
+    id: "highlighter",
+    name: "CaptionDeck Highlighter",
+    description: "White text with a yellow active-word box and dark type.",
+    style: makeStyle({ fontFamily: "noto-sans-sinhala" }),
+    highlight: makeHighlight({
+      enabled: true,
+      activeWordTextColor: PROPOSED_TEMPLATE_COLORS.deepBrown,
+      activeWordBox: {
+        enabled: true,
+        fillColor: PROPOSED_TEMPLATE_COLORS.yellow,
+        textColor: PROPOSED_TEMPLATE_COLORS.deepBrown,
+        opacity: 0.96,
+        paddingEm: 0.22,
+        radiusEm: 0.12,
+      },
+    }),
+    position: { ...DEFAULT_CAPTION_POSITION, y: 0.74 },
+    grouping: 3,
+    transition: { effect: "fade", entranceDurationMs: 360, speed: 1 },
+  },
+  {
+    ...base,
+    id: "karaoke-pop",
+    name: "CaptionDeck Karaoke Pop",
+    description: "White text with a pink active word and a pop entrance.",
+    style: makeStyle({ fontFamily: "noto-sans-sinhala" }),
+    highlight: makeHighlight({
+      enabled: true,
+      activeWordTextColor: PROPOSED_TEMPLATE_COLORS.pink,
+    }),
+    position: { ...DEFAULT_CAPTION_POSITION, y: 0.72 },
+    grouping: 3,
+    transition: { effect: "pop", entranceDurationMs: 360, speed: 1.15 },
+  },
+  {
+    ...base,
+    id: "minimal-lower-third",
+    name: "CaptionDeck Minimal Lower Third",
+    description: "Small white text on a thin dark lower bar.",
+    style: makeStyle({
+      fontFamily: "noto-sans-sinhala",
+      fontSize: 0.044,
+      fontWeight: 400,
+      fillColor: PROPOSED_TEMPLATE_COLORS.white,
+      outlineWidthEm: 0,
+      shadowBlurEm: 0,
+      background: {
+        mode: "box",
+        color: PROPOSED_TEMPLATE_COLORS.nearBlack,
+        opacity: 0.84,
+        paddingEm: 0.24,
+        radiusEm: 0.04,
+      },
+      maxLineWidth: 0.82,
+    }),
+    highlight: makeHighlight({ enabled: false }),
+    position: { ...DEFAULT_CAPTION_POSITION, y: 0.86 },
+    grouping: 5,
+    transition: { effect: "soft-rise", entranceDurationMs: 420, speed: 1 },
+  },
+  {
+    ...base,
+    id: "big-centered-emphasis",
+    name: "CaptionDeck Big Centered Emphasis",
+    description: "Large centered copy with short two-word grouping.",
+    style: makeStyle({
+      fontFamily: "noto-sans-sinhala",
+      fontSize: 0.075,
+      fontWeight: 700,
+      maxLineWidth: 0.78,
+    }),
+    highlight: makeHighlight({ enabled: false }),
+    position: { ...DEFAULT_CAPTION_POSITION, y: 0.5 },
+    grouping: 2,
+    transition: { effect: "pop", entranceDurationMs: 400, speed: 1 },
+  },
+  {
+    ...base,
+    id: "mono-dark-box",
+    name: "CaptionDeck Mono Dark Box",
+    description: "Light text on a near-black rectangular box.",
+    style: makeStyle({
+      fontFamily: "inter",
+      fontWeight: 400,
+      fillColor: PROPOSED_TEMPLATE_COLORS.warmWhite,
+      outlineWidthEm: 0,
+      shadowBlurEm: 0,
+      background: {
+        mode: "box",
+        color: PROPOSED_TEMPLATE_COLORS.nearBlack,
+        opacity: 0.94,
+        paddingEm: 0.4,
+        radiusEm: 0.08,
+      },
+    }),
+    highlight: makeHighlight({ enabled: false }),
+    position: { ...DEFAULT_CAPTION_POSITION, y: 0.76 },
+    grouping: 4,
+    transition: { effect: "none", entranceDurationMs: 600, speed: 1 },
+  },
+  {
+    ...base,
+    id: "sunrise-gold",
+    name: "CaptionDeck Sunrise Gold",
+    description: "Gold text with a dark outline and a soft-rise entrance.",
+    style: makeStyle({
+      fontFamily: "noto-sans-sinhala",
+      fillColor: PROPOSED_TEMPLATE_COLORS.gold,
+      outlineColor: PROPOSED_TEMPLATE_COLORS.deepBrown,
+      outlineWidthEm: 0.19,
+    }),
+    highlight: makeHighlight({ enabled: false }),
+    position: { ...DEFAULT_CAPTION_POSITION, y: 0.7 },
+    grouping: 4,
+    transition: { effect: "soft-rise", entranceDurationMs: 500, speed: 0.9 },
+  },
+  {
+    ...base,
+    id: "spoken-teal",
+    name: "CaptionDeck Spoken Teal",
+    description: "White copy with a teal active word.",
+    style: makeStyle({ fontFamily: "noto-sans-sinhala" }),
+    highlight: makeHighlight({
+      enabled: true,
+      activeWordTextColor: PROPOSED_TEMPLATE_COLORS.teal,
+    }),
+    position: { ...DEFAULT_CAPTION_POSITION, y: 0.76 },
+    grouping: 3,
+    transition: { effect: "fade", entranceDurationMs: 380, speed: 1 },
   },
 ]);
 

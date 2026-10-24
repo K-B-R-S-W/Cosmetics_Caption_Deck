@@ -83,9 +83,10 @@ test("Unicode SRT preview replaces captions only after confirmation and undoes o
   await page.goto(EDITOR_URL);
   await page.waitForSelector('.cd-editor-root[data-font-status="loaded"]');
   await page.locator("input.cd-hidden-file-input").setInputFiles("tests/fixtures/sample.mp4");
-  await expect(page.getByRole("button", { name: "Import Unicode SRT" })).toBeEnabled();
+  await expect(page.getByRole("radio", { name: "Unicode" })).toBeChecked();
+  await expect(page.getByRole("button", { name: "Import SRT" })).toBeEnabled();
 
-  await page.getByLabel("Choose Unicode SRT file").setInputFiles({
+  await page.getByLabel("Choose SRT file").setInputFiles({
     name: "unicode.srt",
     mimeType: "application/x-subrip",
     buffer: Buffer.from(
@@ -418,6 +419,22 @@ for (const theme of ["light", "dark"] as const) {
     }
   });
 }
+
+test("the expanded template catalog scrolls to every built-in template", async ({ page }) => {
+  await page.goto(EDITOR_URL);
+  await page.waitForSelector('.cd-editor-root[data-font-status="loaded"]');
+  await page.getByRole("tab", { name: "Styles" }).click();
+
+  const grid = page.locator(".cd-template-grid");
+  await expect(grid.locator(".cd-template-card")).toHaveCount(18);
+  expect(await grid.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true);
+
+  const lastTemplate = page.getByRole("button", {
+    name: "Apply CaptionDeck Spoken Teal template",
+  });
+  await lastTemplate.scrollIntoViewIfNeeded();
+  await expect(lastTemplate).toBeVisible();
+});
 
 test("shell actions make no Supabase or Gemini requests", async ({ page }) => {
   const forbiddenRequests: string[] = [];

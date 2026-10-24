@@ -27,7 +27,12 @@ function context() {
   } as unknown as CanvasRenderingContext2D;
 }
 
-function render(templateIndex: number, text: string, time: number) {
+function render(
+  templateIndex: number,
+  text: string,
+  time: number,
+  dimensions: readonly [number, number],
+) {
   let sequence = 0;
   const cues = fromTranscriptionResult([{ s: 0, e: 3, t: text }], () => `template-${++sequence}`);
   const document = applyStyleConfiguration(
@@ -39,13 +44,13 @@ function render(templateIndex: number, text: string, time: number) {
   const result = paintFrame(
     target,
     {} as CanvasImageSource,
-    1_080,
-    1_920,
+    dimensions[0],
+    dimensions[1],
     time,
     captions,
     { ...document.globalStyle, placement: document.position },
-    1_080,
-    1_920,
+    dimensions[0],
+    dimensions[1],
   );
   return { target, result };
 }
@@ -58,12 +63,13 @@ describe("CaptionDeck template preview/export parity", () => {
   ];
 
   it.each(BUILTIN_CAPTION_TEMPLATES.map((template, index) => [template.name, index] as const))(
-    "keeps %s identical for Sinhala, English and mixed text at three times",
+    "keeps %s identical at three ratios for Sinhala, English and mixed text at three times",
     (_name, index) => {
-      for (const text of samples) {
-        for (const time of [0.1, 1.2, 2.4]) {
-          const preview = render(index, text, time);
-          const exported = render(index, text, time);
+      for (const dimensions of [[1_080, 1_920], [1_080, 1_080], [1_920, 1_080]] as const) {
+        for (const text of samples) {
+          for (const time of [0.1, 1.2, 2.4]) {
+            const preview = render(index, text, time, dimensions);
+            const exported = render(index, text, time, dimensions);
           expect(vi.mocked(exported.target.fillText).mock.calls)
             .toEqual(vi.mocked(preview.target.fillText).mock.calls);
           expect(vi.mocked(exported.target.strokeText).mock.calls)
@@ -74,7 +80,8 @@ describe("CaptionDeck template preview/export parity", () => {
             .toEqual(vi.mocked(preview.target.translate).mock.calls);
           expect(vi.mocked(exported.target.scale).mock.calls)
             .toEqual(vi.mocked(preview.target.scale).mock.calls);
-          expect(exported.result).toEqual(preview.result);
+            expect(exported.result).toEqual(preview.result);
+          }
         }
       }
     },

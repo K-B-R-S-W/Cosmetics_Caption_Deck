@@ -10,7 +10,7 @@ import {
   TemplatePreviewCanvas,
   type TemplatePreviewFrame,
 } from "./StyleInspector";
-import { ensureFontsLoaded } from "@/lib/fonts/fontLoader";
+import { ensureRenderingFontsLoaded } from "@/lib/fonts/fontLoader";
 
 const REVIEW_FRAMES: readonly {
   id: TemplatePreviewFrame;
@@ -26,7 +26,7 @@ export function TemplateReadabilityGallery() {
   const [fontStatus, setFontStatus] = useState<"loading" | "loaded" | "error">("loading");
   useEffect(() => {
     let active = true;
-    void ensureFontsLoaded()
+    void ensureRenderingFontsLoaded("unicode")
       .then(() => { if (active) setFontStatus("loaded"); })
       .catch(() => { if (active) setFontStatus("error"); });
     return () => { active = false; };
@@ -49,6 +49,7 @@ export function TemplateReadabilityGallery() {
                   <TemplatePreviewCanvas
                     configuration={template}
                     frame={frame.id}
+                    fontReadinessKey={fontStatus}
                     sampleText={CAPTION_TEMPLATE_SAMPLE}
                     label={`${template.name} on ${frame.label}: ${CAPTION_TEMPLATE_SAMPLE}`}
                   />
