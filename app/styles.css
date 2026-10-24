@@ -765,6 +765,23 @@
   border-radius: var(--r-sm);
   background: var(--surface-1);
 }
+.cd-srt-source-mode label span,
+.cd-srt-source-mode label small,
+.cd-legacy-mode-control button span,
+.cd-legacy-mode-control button small {
+  display: block;
+  white-space: nowrap;
+}
+.cd-srt-source-mode label small,
+.cd-legacy-mode-control button small {
+  color: var(--text-tertiary);
+  font-size: var(--fs-caption);
+  font-weight: 400;
+}
+.cd-srt-source-mode label:has(input:checked) small,
+.cd-legacy-mode-control button[aria-pressed="true"] small {
+  color: var(--text-secondary);
+}
 .cd-srt-adjustments,
 .cd-srt-cue-preview {
   margin: 0;
@@ -853,6 +870,11 @@
   background: var(--surface-1);
   font: inherit;
   cursor: pointer;
+}
+.cd-legacy-mode-control button {
+  display: grid;
+  place-items: center;
+  gap: 1px;
 }
 .cd-legacy-mode-control button[aria-pressed="true"],
 .cd-legacy-paste-token[aria-pressed="true"] {

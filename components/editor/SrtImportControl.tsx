@@ -129,10 +129,12 @@ export function SrtImportControl({
           <input
             type="radio"
             name="srt-source-mode"
+            aria-label="Legacy FM, FM Abhaya"
             checked={sourceMode === "legacy-fm"}
             onChange={() => setSourceMode("legacy-fm")}
           />
-          Legacy / FM Abhaya
+          <span>Legacy FM</span>
+          <small>FM Abhaya</small>
         </label>
       </fieldset>
       <input
