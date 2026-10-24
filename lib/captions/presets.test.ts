@@ -19,6 +19,7 @@ import {
   BUILTIN_CAPTION_TEMPLATES,
   configurationFromTemplate,
   getBuiltinCaptionTemplate,
+  recolorConfiguration,
 } from "./templates";
 
 function editedDocumentFixture(kind: "edited" | "merged" | "split" | "imported" | "boundary") {
@@ -77,7 +78,16 @@ describe("ProjectStylePreset", () => {
 
   it("migrates the supported version-zero position shape", () => {
     const preset = validPreset();
-    const { sinhalaRendering: _sinhalaRendering, ...legacyStyle } = preset.style;
+    const {
+      sinhalaRendering: _sinhalaRendering,
+      textFill: _textFill,
+      sinhalaFillColor: _sinhalaFillColor,
+      englishFillColor: _englishFillColor,
+      firstWordAccentColor: _firstWordAccentColor,
+      shadowPreset: _shadowPreset,
+      glow: _glow,
+      ...legacyStyle
+    } = preset.style;
     const legacy = {
       ...preset,
       version: 0,
@@ -88,7 +98,7 @@ describe("ProjectStylePreset", () => {
     expect(parsed).toMatchObject({
       ok: true,
       preset: {
-        version: 2,
+        version: 3,
         position: {
           x: 0.25,
           y: 0.8,
@@ -101,17 +111,56 @@ describe("ProjectStylePreset", () => {
 
   it("migrates version-one presets to Unicode Sinhala rendering", () => {
     const preset = validPreset();
-    const { sinhalaRendering: _sinhalaRendering, ...legacyStyle } = preset.style;
+    const {
+      sinhalaRendering: _sinhalaRendering,
+      textFill: _textFill,
+      sinhalaFillColor: _sinhalaFillColor,
+      englishFillColor: _englishFillColor,
+      firstWordAccentColor: _firstWordAccentColor,
+      shadowPreset: _shadowPreset,
+      glow: _glow,
+      ...legacyStyle
+    } = preset.style;
     const parsed = parseProjectStylePreset({ ...preset, version: 1, style: legacyStyle });
 
     expect(parsed).toMatchObject({
       ok: true,
-      preset: { version: 2, style: { sinhalaRendering: "unicode" } },
+      preset: { version: 3, style: { sinhalaRendering: "unicode" } },
+    });
+  });
+
+  it("migrates version-two presets to the style engine", () => {
+    const preset = validPreset();
+    const {
+      textFill: _textFill,
+      sinhalaFillColor: _sinhalaFillColor,
+      englishFillColor: _englishFillColor,
+      firstWordAccentColor: _firstWordAccentColor,
+      shadowPreset: _shadowPreset,
+      glow: _glow,
+      ...legacyStyle
+    } = preset.style;
+    const parsed = parseProjectStylePreset({ ...preset, version: 2, style: legacyStyle });
+
+    expect(parsed).toMatchObject({
+      ok: true,
+      preset: {
+        version: 3,
+        style: {
+          textFill: {
+            mode: "solid",
+            stops: [legacyStyle.fillColor, legacyStyle.fillColor],
+            angleDeg: 0,
+          },
+          shadowPreset: "default",
+          glow: { blurEm: 0, strength: 0 },
+        },
+      },
     });
   });
 
   it.each([
-    [{ ...validPreset(), version: 3 }, "PRESET_VERSION_UNSUPPORTED"],
+    [{ ...validPreset(), version: 4 }, "PRESET_VERSION_UNSUPPORTED"],
     [{ ...validPreset(), version: -1 }, "PRESET_VERSION_UNSUPPORTED"],
     [{ ...validPreset(), name: "   " }, "PRESET_NAME_INVALID"],
     [{ ...validPreset(), name: "x".repeat(61) }, "PRESET_NAME_INVALID"],
@@ -291,7 +340,7 @@ describe("ProjectStylePreset", () => {
 });
 
 describe("built-in CaptionDeck templates", () => {
-  it("contains exactly the 18 immutable, proposed-color Unicode templates", () => {
+  it("contains exactly the 30 immutable, proposed-color Unicode templates", () => {
     expect(BUILTIN_CAPTION_TEMPLATES.map((template) => template.id)).toEqual([
       "default",
       "clean-white",
@@ -311,6 +360,18 @@ describe("built-in CaptionDeck templates", () => {
       "mono-dark-box",
       "sunrise-gold",
       "spoken-teal",
+      "radiant-gold",
+      "silver-edge",
+      "ember-word-block",
+      "cyan-halo-box",
+      "lime-pulse",
+      "clean-bold",
+      "soft-editorial",
+      "mint-aura",
+      "crimson-gold-pop",
+      "midnight-neon",
+      "cream-classic",
+      "sunlit-marker",
     ]);
     for (const template of BUILTIN_CAPTION_TEMPLATES) {
       expect(template.colorApproval).toBe("proposed");
@@ -318,7 +379,7 @@ describe("built-in CaptionDeck templates", () => {
       expect(Object.isFrozen(template)).toBe(true);
       expect(Object.isFrozen(template.style.background)).toBe(true);
       expect(parseProjectStylePreset({
-        version: 2,
+        version: 3,
         name: template.name,
         style: template.style,
         highlight: template.highlight,
@@ -335,5 +396,67 @@ describe("built-in CaptionDeck templates", () => {
     const result = applyStyleConfiguration(createProjectDocument(), template);
     (result.globalStyle.background as { opacity: number }).opacity = 0.1;
     expect(template).toEqual(before);
+  });
+
+  it("exposes six immutable color variants per template", () => {
+    for (const template of BUILTIN_CAPTION_TEMPLATES) {
+      expect(template.colorVariants).toHaveLength(6);
+      expect(Object.isFrozen(template.colorRoles)).toBe(true);
+      expect(Object.isFrozen(template.colorVariants)).toBe(true);
+      expect(new Set(template.colorVariants.map((variant) => variant.id)).size).toBe(6);
+      for (const variant of template.colorVariants) {
+        expect(Object.isFrozen(variant)).toBe(true);
+        expect(Object.isFrozen(variant.roles)).toBe(true);
+      }
+    }
+  });
+
+  it("builds every Stage 2C template from gradient, glow, accent, and word-block settings", () => {
+    const stage2cTemplates = BUILTIN_CAPTION_TEMPLATES.slice(18);
+    expect(stage2cTemplates).toHaveLength(12);
+    for (const template of stage2cTemplates) {
+      expect(template.style.textFill.mode, template.name).toBe("linear-gradient");
+      expect(template.style.glow.strength, template.name).toBeGreaterThan(0);
+      expect(template.style.firstWordAccentColor, template.name).not.toBeNull();
+      expect(template.highlight.activeWordBox.enabled, template.name).toBe(true);
+      expect(template.colorVariants, template.name).toHaveLength(6);
+      expect(template.position, template.name).toBeDefined();
+      expect(template.grouping, template.name).not.toBeNull();
+      expect(template.transition, template.name).toBeDefined();
+    }
+  });
+
+  it("keeps all six Soft Editorial variants on the approved readability outline", () => {
+    const template = getBuiltinCaptionTemplate("soft-editorial");
+    expect(template.style.outlineWidthEm).toBe(0.16);
+    for (const variant of template.colorVariants) {
+      const recolored = recolorConfiguration(template, variant.roles);
+      expect(recolored.style.outlineWidthEm, variant.name).toBe(0.16);
+      expect(recolored.style.textFill.mode, variant.name).toBe("linear-gradient");
+      expect(recolored.style.glow.strength, variant.name).toBe(template.style.glow.strength);
+    }
+  });
+
+  it("recolors only the defined roles and resets to the template originals", () => {
+    const template = getBuiltinCaptionTemplate("gold-block");
+    const variant = template.colorVariants[1];
+    const recolored = recolorConfiguration(template, variant.roles);
+
+    expect(recolored.style).toMatchObject({
+      fillColor: variant.roles.text,
+      firstWordAccentColor: variant.roles.accent,
+      outlineColor: variant.roles.outline,
+      glow: { color: variant.roles.glow },
+      background: { color: variant.roles.box },
+    });
+    expect(recolored.highlight.activeWordTextColor).toBe(variant.roles.highlight);
+    expect(recolored.style.fontFamily).toBe(template.style.fontFamily);
+    expect(recolored.style.fontSize).toBe(template.style.fontSize);
+    expect(recolored.style.background.mode).toBe(template.style.background.mode);
+
+    const reset = recolorConfiguration(recolored, template.colorRoles);
+    expect(reset.style.fillColor).toBe(template.colorRoles.text);
+    expect(reset.style.textFill.stops.at(-1)).toBe(template.colorRoles.textSecond);
+    expect(reset.highlight.activeWordTextColor).toBe(template.colorRoles.highlight);
   });
 });

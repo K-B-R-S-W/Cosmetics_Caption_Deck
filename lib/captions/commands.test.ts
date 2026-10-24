@@ -846,4 +846,77 @@ describe("caption command history", () => {
     expect(captionEditorReducer(changed, { type: "undo" }).present.globalStyle.fontSize)
       .toBe(state().present.globalStyle.fontSize);
   });
+
+  it("coalesces nested style-engine slider patches into one undo step", () => {
+    const initial = state();
+    const changed = reduce(
+      initial,
+      {
+        type: "setGlobalStylePatch",
+        patch: { glow: { color: "#ffffff", blurEm: 0.2, strength: 0.3 } },
+        property: "glow",
+        interactionId: "glow-drag",
+      },
+      {
+        type: "setGlobalStylePatch",
+        patch: { glow: { color: "#ffffff", blurEm: 0.5, strength: 0.8 } },
+        property: "glow",
+        interactionId: "glow-drag",
+      },
+    );
+
+    expect(changed.past).toHaveLength(1);
+    expect(changed.present.globalStyle.glow).toMatchObject({ blurEm: 0.5, strength: 0.8 });
+    expect(captionEditorReducer(changed, { type: "undo" }).present).toEqual(initial.present);
+  });
+
+  it("applies and undoes a per-cue gradient override without changing other cues", () => {
+    const initial = state([
+      cue("cue-1", 0, 1_000, "First"),
+      cue("cue-2", 1_000, 2_000, "Second"),
+    ]);
+    const changed = captionEditorReducer(initial, {
+      type: "setCueStylePatch",
+      cueId: "cue-1",
+      patch: {
+        textFill: { mode: "linear-gradient", stops: ["#111111", "#eeeeee"], angleDeg: 45 },
+        firstWordAccentColor: "#abcdef",
+      },
+    });
+
+    expect(changed.past).toEqual([initial.present]);
+    expect(changed.present.cues[0].styleOverride).toMatchObject({
+      firstWordAccentColor: "#abcdef",
+      textFill: { mode: "linear-gradient", angleDeg: 45 },
+    });
+    expect(changed.present.cues[1]).toEqual(initial.present.cues[1]);
+    expect(captionEditorReducer(changed, { type: "undo" }).present).toEqual(initial.present);
+  });
+
+  it("recolors the project as one undoable step while respecting per-cue overrides", () => {
+    const initialDocument = createProjectDocument({
+      cues: [{ ...cue("cue-1", 0, 1_000, "First"), styleOverride: { fillColor: "#999999" } }],
+    });
+    const initial = createCaptionEditorState(initialDocument);
+    const style = {
+      ...initialDocument.globalStyle,
+      fillColor: "#123456",
+      textFill: { mode: "linear-gradient" as const, stops: ["#123456", "#abcdef"] as const, angleDeg: 90 },
+    };
+    const highlight = {
+      ...DEFAULT_HIGHLIGHT_SETTINGS,
+      activeWordTextColor: "#fedcba",
+    };
+    const changed = captionEditorReducer(initial, {
+      type: "applyTemplateColors",
+      style,
+      highlight,
+    });
+
+    expect(changed.past).toEqual([initial.present]);
+    expect(changed.present.globalStyle).toEqual(style);
+    expect(changed.present.highlight).toEqual(highlight);
+    expect(changed.present.cues[0].styleOverride).toEqual({ fillColor: "#999999" });
+    expect(captionEditorReducer(changed, { type: "undo" }).present).toEqual(initial.present);
+  });
 });

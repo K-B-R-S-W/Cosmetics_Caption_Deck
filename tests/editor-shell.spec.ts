@@ -390,6 +390,7 @@ test("tabs use focus-follows-selection keyboard navigation", async ({
 
 for (const theme of ["light", "dark"] as const) {
   test(`caption style inspector sub-tabs visual ${theme}`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
     await page.addInitScript((selectedTheme) => {
       localStorage.setItem("captiondeck-theme", selectedTheme);
     }, theme);
@@ -406,6 +407,10 @@ for (const theme of ["light", "dark"] as const) {
     const sectionControl = page.getByRole("radiogroup", { name: "Caption style section" });
     for (const section of ["Templates", "Styles", "Fonts", "Presets"] as const) {
       if (section !== "Templates") await sectionControl.getByText(section, { exact: true }).click();
+      if (section === "Templates") {
+        await page.getByRole("button", { name: "Apply CaptionDeck Sunlit Marker template" })
+          .scrollIntoViewIfNeeded();
+      }
       if (section === "Fonts") {
         await page.getByLabel("Sinhala rendering").selectOption("fm-abhaya");
         await expect(page.getByText("FM Abhaya loaded from the bundled verified file."))
@@ -420,17 +425,42 @@ for (const theme of ["light", "dark"] as const) {
   });
 }
 
+test("Styles sections support keyboard collapse and gate background details", async ({ page }) => {
+  await page.goto(EDITOR_URL);
+  await page.waitForSelector('.cd-editor-root[data-font-status="loaded"]');
+  await page.getByRole("tab", { name: "Styles" }).click();
+  await page.getByRole("radiogroup", { name: "Caption style section" })
+    .getByText("Styles", { exact: true }).click();
+
+  const textSection = page.getByRole("button", { name: "Text" });
+  await textSection.focus();
+  await page.keyboard.press("Enter");
+  await expect(textSection).toHaveAttribute("aria-expanded", "false");
+  await expect(page.getByLabel("Size: 0.055")).toBeHidden();
+  await textSection.press("Enter");
+  await expect(textSection).toHaveAttribute("aria-expanded", "true");
+  await expect(page.getByLabel("Size: 0.055")).toBeVisible();
+
+  const backgroundSection = page.getByRole("button", { name: "Background" });
+  await backgroundSection.click();
+  await expect(page.getByLabel("Background color")).toBeDisabled();
+  await expect(page.getByLabel("Background opacity: 0.65")).toBeDisabled();
+  await page.getByRole("combobox", { name: "Background" }).selectOption("box");
+  await expect(page.getByLabel("Background color")).toBeEnabled();
+  await expect(page.getByLabel("Background opacity: 0.65")).toBeEnabled();
+});
+
 test("the expanded template catalog scrolls to every built-in template", async ({ page }) => {
   await page.goto(EDITOR_URL);
   await page.waitForSelector('.cd-editor-root[data-font-status="loaded"]');
   await page.getByRole("tab", { name: "Styles" }).click();
 
   const grid = page.locator(".cd-template-grid");
-  await expect(grid.locator(".cd-template-card")).toHaveCount(18);
+  await expect(grid.locator(".cd-template-card")).toHaveCount(30);
   expect(await grid.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true);
 
   const lastTemplate = page.getByRole("button", {
-    name: "Apply CaptionDeck Spoken Teal template",
+    name: "Apply CaptionDeck Sunlit Marker template",
   });
   await lastTemplate.scrollIntoViewIfNeeded();
   await expect(lastTemplate).toBeVisible();

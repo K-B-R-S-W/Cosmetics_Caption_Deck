@@ -16,7 +16,7 @@ import {
   type CaptionTransition,
 } from "./transitions";
 
-export const PROJECT_STYLE_PRESET_VERSION = 2 as const;
+export const PROJECT_STYLE_PRESET_VERSION = 3 as const;
 export const PROJECT_STYLE_PRESET_NAME_MAX_LENGTH = 60;
 
 export type ProjectStyleConfiguration = Readonly<{
@@ -28,7 +28,7 @@ export type ProjectStyleConfiguration = Readonly<{
 }>;
 
 export type ProjectStylePreset = ProjectStyleConfiguration & Readonly<{
-  version: 2;
+  version: 3;
   name: string;
 }>;
 
@@ -41,7 +41,17 @@ type LegacyProjectStylePresetV0 = Omit<ProjectStylePreset, "version" | "position
 type LegacyProjectStylePresetV1 = Omit<ProjectStylePreset, "version" | "style"> &
   Readonly<{
     version: 1;
-    style: Omit<CaptionGlobalStyle, "sinhalaRendering">;
+    style: Omit<CaptionGlobalStyle,
+      "sinhalaRendering" | "textFill" | "sinhalaFillColor" |
+      "englishFillColor" | "firstWordAccentColor" | "shadowPreset" | "glow">;
+  }>;
+
+type LegacyProjectStylePresetV2 = Omit<ProjectStylePreset, "version" | "style"> &
+  Readonly<{
+    version: 2;
+    style: Omit<CaptionGlobalStyle,
+      "textFill" | "sinhalaFillColor" | "englishFillColor" |
+      "firstWordAccentColor" | "shadowPreset" | "glow">;
   }>;
 
 export type PresetValidationErrorCode =
@@ -84,8 +94,15 @@ const TOP_LEVEL_KEYS = [
   "transition",
 ] as const;
 const STYLE_KEYS = Object.keys(DEFAULT_GLOBAL_STYLE).sort();
-const STYLE_KEYS_V1 = STYLE_KEYS.filter((key) => key !== "sinhalaRendering");
+const STYLE_ENGINE_KEYS = [
+  "textFill", "sinhalaFillColor", "englishFillColor", "firstWordAccentColor",
+  "shadowPreset", "glow",
+];
+const STYLE_KEYS_V2 = STYLE_KEYS.filter((key) => !STYLE_ENGINE_KEYS.includes(key));
+const STYLE_KEYS_V1 = STYLE_KEYS_V2.filter((key) => key !== "sinhalaRendering");
 const BACKGROUND_KEYS = ["mode", "color", "opacity", "paddingEm", "radiusEm"];
+const TEXT_FILL_KEYS = ["mode", "stops", "angleDeg"];
+const GLOW_KEYS = ["color", "blurEm", "strength"];
 const HIGHLIGHT_KEYS = ["enabled", "activeWordTextColor", "activeWordBox"];
 const ACTIVE_WORD_BOX_KEYS = [
   "enabled",
@@ -154,21 +171,39 @@ export function validateProjectStylePresetName(name: unknown):
 function normalizeStyle(
   input: unknown,
   notices: PresetFallbackNotice[],
-  version: 0 | 1 | 2,
+  version: 0 | 1 | 2 | 3,
 ): CaptionGlobalStyle | null {
   if (!isRecord(input) || !hasExactKeys(
     input,
-    version < PROJECT_STYLE_PRESET_VERSION ? STYLE_KEYS_V1 : STYLE_KEYS,
+    version === PROJECT_STYLE_PRESET_VERSION
+      ? STYLE_KEYS
+      : version === 2 ? STYLE_KEYS_V2 : STYLE_KEYS_V1,
   )) return null;
   if (!isRecord(input.background) || !hasExactKeys(input.background, BACKGROUND_KEYS)) {
     return null;
   }
 
   const style = structuredClone(input) as Record<string, unknown>;
-  if (version < PROJECT_STYLE_PRESET_VERSION) {
+  if (version < 2) {
     style.sinhalaRendering = "unicode";
   }
+  if (version < PROJECT_STYLE_PRESET_VERSION) {
+    style.textFill = {
+      mode: "solid",
+      stops: [style.fillColor, style.fillColor],
+      angleDeg: 0,
+    };
+    style.sinhalaFillColor = null;
+    style.englishFillColor = null;
+    style.firstWordAccentColor = null;
+    style.shadowPreset = "default";
+    style.glow = { color: "#ffffff", blurEm: 0, strength: 0 };
+  }
+  if (!isRecord(style.textFill) || !hasExactKeys(style.textFill, TEXT_FILL_KEYS) ||
+    !isRecord(style.glow) || !hasExactKeys(style.glow, GLOW_KEYS)) return null;
   const background = style.background as Record<string, unknown>;
+  const textFill = style.textFill as Record<string, unknown>;
+  const glow = style.glow as Record<string, unknown>;
   if (
     typeof style.fontFamily !== "string" ||
     !CAPTION_FONT_FAMILIES.includes(style.fontFamily as never)
@@ -225,6 +260,15 @@ function normalizeStyle(
     !finiteBetween(style.shadowOffsetXEm, -5, 5) ||
     !finiteBetween(style.shadowOffsetYEm, -5, 5) ||
     !finiteBetween(style.maxLineWidth, 0.05, 1) ||
+    !["solid", "linear-gradient"].includes(String(textFill.mode)) ||
+    !Array.isArray(textFill.stops) ||
+    ![2, 3].includes(textFill.stops.length) ||
+    !textFill.stops.every(isColor) ||
+    !finiteBetween(textFill.angleDeg, 0, 360) ||
+    !["none", "soft", "default", "strong", "darker", "wide-blur", "custom"].includes(String(style.shadowPreset)) ||
+    !isColor(glow.color) ||
+    !finiteBetween(glow.blurEm, 0, 1) ||
+    !finiteBetween(glow.strength, 0, 1) ||
     !finiteBetween(background.opacity, 0, 1) ||
     !finiteBetween(background.paddingEm, 0, 5) ||
     !finiteBetween(background.radiusEm, 0, 5) ||
@@ -233,7 +277,9 @@ function normalizeStyle(
     !isColor(style.fillColor) ||
     !isColor(style.outlineColor) ||
     !isColor(style.shadowColor) ||
-    !isColor(background.color)
+    !isColor(background.color) ||
+    ![style.sinhalaFillColor, style.englishFillColor, style.firstWordAccentColor]
+      .every((color) => color === null || isColor(color))
   ) {
     return null;
   }
@@ -301,7 +347,7 @@ export function parseProjectStylePreset(input: unknown): ParseProjectStylePreset
   if (typeof input.version !== "number" || !Number.isInteger(input.version)) {
     return invalid("PRESET_VERSION_REQUIRED", "The preset document needs a numeric version.");
   }
-  if (![0, 1, PROJECT_STYLE_PRESET_VERSION].includes(input.version)) {
+  if (![0, 1, 2, PROJECT_STYLE_PRESET_VERSION].includes(input.version)) {
     return invalid(
       "PRESET_VERSION_UNSUPPORTED",
       input.version > PROJECT_STYLE_PRESET_VERSION
@@ -414,4 +460,4 @@ export function configurationFromPreset(
   };
 }
 
-export type { LegacyProjectStylePresetV0, LegacyProjectStylePresetV1 };
+export type { LegacyProjectStylePresetV0, LegacyProjectStylePresetV1, LegacyProjectStylePresetV2 };

@@ -65,12 +65,22 @@ export interface RenderStyle {
   lineHeight?: number;
   alignment?: "left" | "center" | "right";
   fillColor?: string;
+  textFill?: {
+    mode: "solid" | "linear-gradient";
+    stops: readonly [string, string] | readonly [string, string, string];
+    angleDeg: number;
+  };
+  sinhalaFillColor?: string | null;
+  englishFillColor?: string | null;
+  firstWordAccentColor?: string | null;
   outlineColor?: string;
   outlineWidthEm?: number;
   shadowColor?: string;
   shadowBlurEm?: number;
   shadowOffsetXEm?: number;
   shadowOffsetYEm?: number;
+  shadowPreset?: "none" | "soft" | "default" | "strong" | "darker" | "wide-blur" | "custom";
+  glow?: { color: string; blurEm: number; strength: number };
   background?: {
     mode: "none" | "box" | "pill";
     color: string;
@@ -86,6 +96,7 @@ export type PreparedRun = Readonly<{
   family: "Inter" | "Noto Sans Sinhala" | "FMAbhaya";
   width: number;
   clusters: readonly Readonly<{ text: string; width: number }>[];
+  script: "sinhala" | "latin";
 }>;
 
 type PreparedWord = Readonly<{
@@ -153,12 +164,22 @@ function resolved(style: RenderStyle) {
     lineHeight: style.lineHeight ?? 1.35,
     alignment: style.alignment ?? "center",
     fillColor: style.fillColor ?? style.fc,
+    textFill: style.textFill ?? {
+      mode: "solid" as const,
+      stops: [style.fillColor ?? style.fc, style.fillColor ?? style.fc] as const,
+      angleDeg: 0,
+    },
+    sinhalaFillColor: style.sinhalaFillColor ?? null,
+    englishFillColor: style.englishFillColor ?? null,
+    firstWordAccentColor: style.firstWordAccentColor ?? null,
     outlineColor: style.outlineColor ?? style.sc,
     outlineWidthEm: style.outlineWidthEm ?? style.sw,
     shadowColor: style.shadowColor ?? "rgba(0,0,0,0.55)",
     shadowBlurEm: style.shadowBlurEm ?? 0.15,
     shadowOffsetXEm: style.shadowOffsetXEm ?? 0,
     shadowOffsetYEm: style.shadowOffsetYEm ?? 0,
+    shadowPreset: style.shadowPreset ?? "default",
+    glow: style.glow ?? { color: "#ffffff", blurEm: 0, strength: 0 },
     background: style.background ?? {
       mode: style.pill ? "pill" as const : "none" as const,
       color: "black",
@@ -206,6 +227,7 @@ function prepareRun(
   family: PreparedRun["family"],
   fontSizePx: number,
   style: ReturnType<typeof resolved>,
+  script: PreparedRun["script"],
 ): PreparedRun {
   ctx.font = fontString(style, family, fontSizePx);
   // FM key sequences are the drawing representation of one or more original
@@ -222,6 +244,7 @@ function prepareRun(
     clusters,
     width: clusters.reduce((sum, cluster) => sum + cluster.width, 0) +
       Math.max(0, clusters.length - 1) * fontSizePx * style.letterSpacingEm,
+    script,
   };
 }
 
@@ -238,18 +261,20 @@ function prepareRuns(
       run.family,
       fontSizePx,
       style,
+      isSinhala(run.unicodeText) ? "sinhala" : "latin",
     ));
   }
-  const runs: Array<{ text: string; family: PreparedRun["family"] }> = [];
+  const runs: Array<{ text: string; family: PreparedRun["family"]; script: PreparedRun["script"] }> = [];
   for (const cluster of graphemes(text)) {
     const last = runs.at(-1);
+    const script = isSinhala(cluster) ? "sinhala" as const : "latin" as const;
     const family = /^\s+$/u.test(cluster) && last
       ? last.family
       : isSinhala(cluster) || style.fontFamily === "noto-sans-sinhala"
         ? "Noto Sans Sinhala"
         : "Inter";
-    if (last?.family === family) last.text += cluster;
-    else runs.push({ text: cluster, family });
+    if (last?.family === family && last.script === script) last.text += cluster;
+    else runs.push({ text: cluster, family, script });
   }
   return runs.map((run) => prepareRun(
     ctx,
@@ -257,6 +282,7 @@ function prepareRuns(
     run.family,
     fontSizePx,
     style,
+    run.script,
   ));
 }
 
@@ -392,14 +418,42 @@ function drawRun(
   y: number,
   fontSizePx: number,
   style: ReturnType<typeof resolved>,
+  stroke = true,
 ) {
   ctx.font = fontString(style, run.family, fontSizePx);
   let cursor = x;
   for (const cluster of run.clusters) {
-    if (style.outlineWidthEm > 0) ctx.strokeText(cluster.text, cursor, y);
+    if (stroke && style.outlineWidthEm > 0) ctx.strokeText(cluster.text, cursor, y);
     ctx.fillText(cluster.text, cursor, y);
     cursor += cluster.width + fontSizePx * style.letterSpacingEm;
   }
+}
+
+function lineGradient(
+  ctx: CanvasRenderingContext2D,
+  style: ReturnType<typeof resolved>,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+): string | CanvasGradient {
+  if (style.textFill.mode !== "linear-gradient" ||
+    typeof ctx.createLinearGradient !== "function") return style.fillColor;
+  const radians = style.textFill.angleDeg * Math.PI / 180;
+  const half = Math.abs(Math.cos(radians)) * width / 2 +
+    Math.abs(Math.sin(radians)) * height / 2;
+  const centerX = x + width / 2;
+  const centerY = y;
+  const gradient = ctx.createLinearGradient(
+    centerX - Math.cos(radians) * half,
+    centerY - Math.sin(radians) * half,
+    centerX + Math.cos(radians) * half,
+    centerY + Math.sin(radians) * half,
+  );
+  style.textFill.stops.forEach((color, index) => {
+    gradient.addColorStop(index / (style.textFill.stops.length - 1), color);
+  });
+  return gradient;
 }
 
 export function paintFrame(
@@ -459,7 +513,10 @@ export function paintFrame(
     backgroundPaddingX: padX,
     backgroundPaddingY: padY,
     outlineWidth: layout.fontSizePx * style.outlineWidthEm,
-    shadowBlur: layout.fontSizePx * style.shadowBlurEm,
+    shadowBlur: layout.fontSizePx * Math.max(
+      style.shadowBlurEm,
+      style.glow.blurEm * style.glow.strength,
+    ),
     shadowOffsetX: layout.fontSizePx * style.shadowOffsetXEm,
     shadowOffsetY: layout.fontSizePx * style.shadowOffsetYEm,
   }, styleInput.lay === "over"
@@ -538,6 +595,7 @@ export function paintFrame(
         ? left + widest - line.width
         : left;
     const y = y0 + layout.lineHeightPx * index + layout.lineHeightPx / 2;
+    const gradient = lineGradient(ctx, style, x, y, line.width, layout.lineHeightPx);
     for (const word of line.words) {
       x += word.leadingSpaceWidth;
       const active = word.tokenIndex === activeWordIndex;
@@ -561,12 +619,31 @@ export function paintFrame(
         ctx.fill();
         ctx.restore();
       }
-      ctx.fillStyle = active
+      const activeColor = active
         ? highlightBox?.enabled
           ? highlightBox.textColor
           : activeCaption.highlight?.activeWordTextColor ?? style.fillColor
-        : style.fillColor;
+        : null;
+      if (style.glow.strength > 0 && style.glow.blurEm > 0) {
+        ctx.save();
+        ctx.globalAlpha *= style.glow.strength;
+        ctx.shadowColor = style.glow.color;
+        ctx.shadowBlur = layout.fontSizePx * style.glow.blurEm;
+        ctx.shadowOffsetX = 0;
+        ctx.shadowOffsetY = 0;
+        ctx.fillStyle = style.glow.color;
+        let glowX = x;
+        for (const run of word.runs) {
+          drawRun(ctx, run, glowX, y, layout.fontSizePx, style, false);
+          glowX += run.width;
+        }
+        ctx.restore();
+      }
       for (const run of word.runs) {
+        ctx.fillStyle = activeColor ??
+          (word.tokenIndex === 0 ? style.firstWordAccentColor : null) ??
+          (run.script === "sinhala" ? style.sinhalaFillColor : style.englishFillColor) ??
+          gradient;
         drawRun(ctx, run, x, y, layout.fontSizePx, style);
         x += run.width;
       }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/Button";
 import { ModalDialog } from "@/components/ui/ModalDialog";
@@ -8,17 +8,21 @@ import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import {
   BUILTIN_CAPTION_TEMPLATES,
   CAPTION_TEMPLATE_SAMPLE,
+  DEFAULT_GLOBAL_STYLE,
   canonicalStructuralEqual,
   configurationFromPreset,
   configurationFromTemplate,
   createProjectStylePreset,
+  recolorConfiguration,
   resolveCaptionStyle,
+  styleWithShadowPreset,
   type BuiltinCaptionTemplate,
   type CaptionCommand,
   type CaptionGlobalStyle,
   type ProjectDocument,
   type ProjectStyleConfiguration,
   type StyleConfigurationOutcome,
+  type TemplateColorRoles,
 } from "@/lib/captions";
 import {
   CAPTION_PRESET_ERROR_MESSAGES,
@@ -83,12 +87,14 @@ function paintPreviewSource(
 }
 
 export function TemplatePreviewCanvas({
+  animateWords = false,
   configuration,
   frame = "product-shelf",
   fontReadinessKey,
   label,
   sampleText = CAPTION_TEMPLATE_SAMPLE,
 }: Readonly<{
+  animateWords?: boolean;
   configuration: ProjectStyleConfiguration;
   frame?: TemplatePreviewFrame;
   fontReadinessKey?: string | number;
@@ -106,10 +112,12 @@ export function TemplatePreviewCanvas({
     const sourceContext = source.getContext("2d");
     if (!sourceContext) return;
     paintPreviewSource(sourceContext, source.width, source.height, frame);
+    const cueDurationSeconds = 3;
+    const loopPauseMs = 900;
     const words = sampleText.split(/\s+/u);
-    paintFrame(context, source, canvas.width, canvas.height, 1.1, [{
+    const caption = {
       s: 0,
-      e: 3,
+      e: cueDurationSeconds,
       t: sampleText,
       style: {
         ...configuration.style,
@@ -120,11 +128,39 @@ export function TemplatePreviewCanvas({
       transition: configuration.transition,
       words: words.map((text, index) => ({
         text,
-        start: index * (3 / words.length),
-        end: (index + 1) * (3 / words.length),
+        start: index * (cueDurationSeconds / words.length),
+        end: (index + 1) * (cueDurationSeconds / words.length),
       })),
-    }], configuration.style, canvas.width, canvas.height);
-  }, [configuration, fontReadinessKey, frame, sampleText]);
+    };
+    const draw = (timeSeconds: number) => paintFrame(
+      context,
+      source,
+      canvas.width,
+      canvas.height,
+      timeSeconds,
+      [caption],
+      configuration.style,
+      canvas.width,
+      canvas.height,
+    );
+    const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+    if (!animateWords || reducedMotion) {
+      draw(1.1);
+      return;
+    }
+
+    const loopDurationMs = cueDurationSeconds * 1_000 + loopPauseMs;
+    let animationFrame = 0;
+    let startedAt: number | null = null;
+    const animate = (timestamp: number) => {
+      startedAt ??= timestamp;
+      const elapsed = (timestamp - startedAt) % loopDurationMs;
+      draw(Math.min(elapsed / 1_000, cueDurationSeconds - 0.001));
+      animationFrame = window.requestAnimationFrame(animate);
+    };
+    animationFrame = window.requestAnimationFrame(animate);
+    return () => window.cancelAnimationFrame(animationFrame);
+  }, [animateWords, configuration, fontReadinessKey, frame, sampleText]);
   return <canvas ref={canvasRef} width={560} height={180} className="cd-style-preview" aria-label={label} />;
 }
 
@@ -248,6 +284,15 @@ export function StyleInspector({
   };
   const slider = (property: keyof CaptionGlobalStyle, value: number) => {
     setProperty(property, value, interactionId.current);
+  };
+  const setStylePatch = (
+    patch: Partial<CaptionGlobalStyle>,
+    property?: keyof CaptionGlobalStyle,
+    interaction?: string,
+  ) => {
+    dispatch(effectiveScope === "selected" && selectedCue
+      ? { type: "setCueStylePatch", cueId: selectedCue.id, patch, property, interactionId: interaction }
+      : { type: "setGlobalStylePatch", patch, property, interactionId: interaction });
   };
   const sliderEvents = {
     onPointerDown: () => {
@@ -377,6 +422,11 @@ export function StyleInspector({
             template.id,
             effectiveTemplateApplyScope,
           )}
+          onApplyColors={(style, highlight) => dispatch({
+            type: "applyTemplateColors",
+            style,
+            highlight,
+          })}
         />
       )}
 
@@ -420,8 +470,11 @@ export function StyleInspector({
               captionStyle={style}
               setProperty={setProperty}
               slider={slider}
+              nestedSlider={(property, value) => setProperty(property, value, interactionId.current)}
               setBackground={(background) => setProperty("background", background, interactionId.current)}
               sliderEvents={sliderEvents}
+              setStylePatch={setStylePatch}
+              patchSlider={(patch, property) => setStylePatch(patch, property, interactionId.current)}
             />
           )}
           {effectiveScope === "selected" && selectedCue && (
@@ -494,6 +547,7 @@ function TemplatesPane({
   onApplyScopeChange,
   onClearOverridesChange,
   onApply,
+  onApplyColors,
 }: Readonly<{
   current: ProjectStyleConfiguration;
   selectedCue?: ProjectDocument["cues"][number];
@@ -504,7 +558,16 @@ function TemplatesPane({
   onApplyScopeChange: (scope: TemplateApplyScope) => void;
   onClearOverridesChange: (checked: boolean) => void;
   onApply: (template: BuiltinCaptionTemplate) => void;
+  onApplyColors: (style: CaptionGlobalStyle, highlight: ProjectStyleConfiguration["highlight"]) => void;
 }>) {
+  const [colorTemplateId, setColorTemplateId] = useState(BUILTIN_CAPTION_TEMPLATES[0].id);
+  const colorTemplate = BUILTIN_CAPTION_TEMPLATES.find((item) => item.id === colorTemplateId) ?? BUILTIN_CAPTION_TEMPLATES[0];
+  const [colorRoles, setColorRoles] = useState<TemplateColorRoles>(colorTemplate.colorRoles);
+  const applyRoles = (roles: TemplateColorRoles) => {
+    setColorRoles(roles);
+    const recolored = recolorConfiguration(current, roles);
+    onApplyColors(recolored.style, recolored.highlight);
+  };
   return <section className="cd-template-section" aria-labelledby="caption-templates-heading">
     <div>
       <h3 id="caption-templates-heading" className="cd-panel-heading">CaptionDeck templates</h3>
@@ -547,22 +610,51 @@ function TemplatesPane({
         const appliedState = selected
           ? matches ? "Applied" : "Applied, customized"
           : null;
-        return <button
-          key={template.id}
+        return <article key={template.id} className="cd-template-card">
+          <button
           type="button"
-          className="cd-template-card"
+          className="cd-template-apply"
           aria-pressed={selected}
           aria-label={`Apply ${template.name} template`}
-          onClick={() => onApply(template)}
+          onClick={() => {
+            setColorTemplateId(template.id);
+            setColorRoles(template.colorRoles);
+            onApply(template);
+          }}
         >
           <span className="cd-template-card-header"><strong>{template.name}</strong><span aria-hidden="true">{selected ? "✓" : ""}</span></span>
-          <TemplatePreviewCanvas configuration={template} sampleText={sampleText} label={`${template.name} preview: ${sampleText}`} />
+          <TemplatePreviewCanvas animateWords configuration={template} sampleText={sampleText} label={`${template.name} preview: ${sampleText}`} />
           <span className="cd-template-description">{template.description}</span>
           <span className="cd-template-proposed">Proposed colors</span>
           {appliedState && <span className="cd-template-proposed">{appliedState}</span>}
-        </button>;
+          </button>
+          <div className="cd-template-variants" role="group" aria-label={`${template.name} color variants`}>
+            {template.colorVariants.map((variant) => <button
+              key={variant.id}
+              type="button"
+              className="cd-template-variant"
+              aria-label={`Apply ${variant.name} colors to ${template.name}`}
+              title={variant.name}
+              onClick={() => {
+                setColorTemplateId(template.id);
+                applyRoles(variant.roles);
+              }}
+            ><input className="cd-template-swatch" type="color" value={variant.roles.accent} aria-hidden="true" tabIndex={-1} readOnly /></button>)}
+          </div>
+        </article>;
       })}
     </div>
+    <fieldset className="cd-template-color-editor">
+      <legend>Template colors: {colorTemplate.name}</legend>
+      <p className="cd-panel-desc">Recolor the current project without changing timing, layout, grouping, or transitions.</p>
+      {(Object.keys(colorRoles) as Array<keyof TemplateColorRoles>).map((role) => <Color
+        key={role}
+        label={role === "textSecond" ? "Text second color" : role}
+        value={colorRoles[role]}
+        onChange={(value) => applyRoles({ ...colorRoles, [role]: value })}
+      />)}
+      <Button size="sm" variant="secondary" onClick={() => applyRoles(colorTemplate.colorRoles)}>Reset template colors</Button>
+    </fieldset>
   </section>;
 }
 
@@ -673,41 +765,123 @@ function FontsPane({
   </>;
 }
 
-function StylesPane({ captionStyle, setProperty, slider, setBackground, sliderEvents }: Readonly<{
+function StylesPane({ captionStyle, setProperty, slider, nestedSlider, setBackground, sliderEvents, setStylePatch, patchSlider }: Readonly<{
   captionStyle: CaptionGlobalStyle;
   setProperty: <K extends keyof CaptionGlobalStyle>(property: K, value: CaptionGlobalStyle[K], interaction?: string) => void;
   slider: (property: keyof CaptionGlobalStyle, value: number) => void;
+  nestedSlider: <K extends "textFill" | "glow">(property: K, value: CaptionGlobalStyle[K]) => void;
   setBackground: (background: CaptionGlobalStyle["background"]) => void;
   sliderEvents: { onPointerDown: () => void; onPointerUp: () => void };
+  setStylePatch: (patch: Partial<CaptionGlobalStyle>) => void;
+  patchSlider: (patch: Partial<CaptionGlobalStyle>, property: keyof CaptionGlobalStyle) => void;
 }>) {
+  const outlineCustomized = captionStyle.outlineColor !== DEFAULT_GLOBAL_STYLE.outlineColor ||
+    captionStyle.outlineWidthEm !== DEFAULT_GLOBAL_STYLE.outlineWidthEm;
+  const shadowCustomized = captionStyle.shadowPreset !== DEFAULT_GLOBAL_STYLE.shadowPreset ||
+    captionStyle.shadowColor !== DEFAULT_GLOBAL_STYLE.shadowColor ||
+    captionStyle.shadowBlurEm !== DEFAULT_GLOBAL_STYLE.shadowBlurEm ||
+    captionStyle.shadowOffsetXEm !== DEFAULT_GLOBAL_STYLE.shadowOffsetXEm ||
+    captionStyle.shadowOffsetYEm !== DEFAULT_GLOBAL_STYLE.shadowOffsetYEm;
+  const glowCustomized = captionStyle.glow.color !== DEFAULT_GLOBAL_STYLE.glow.color ||
+    captionStyle.glow.blurEm !== DEFAULT_GLOBAL_STYLE.glow.blurEm ||
+    captionStyle.glow.strength !== DEFAULT_GLOBAL_STYLE.glow.strength;
+  const backgroundCustomized = captionStyle.background.mode !== DEFAULT_GLOBAL_STYLE.background.mode ||
+    captionStyle.background.color !== DEFAULT_GLOBAL_STYLE.background.color ||
+    captionStyle.background.opacity !== DEFAULT_GLOBAL_STYLE.background.opacity ||
+    captionStyle.background.paddingEm !== DEFAULT_GLOBAL_STYLE.background.paddingEm ||
+    captionStyle.background.radiusEm !== DEFAULT_GLOBAL_STYLE.background.radiusEm;
   return <>
-    <Range label="Size" value={captionStyle.fontSize} min={0.025} max={0.12} step={0.005} onChange={(v) => slider("fontSize", v)} events={sliderEvents} />
-    <Range label="Letter spacing" value={captionStyle.letterSpacingEm} min={-0.05} max={0.2} step={0.01} onChange={(v) => slider("letterSpacingEm", v)} events={sliderEvents} />
-    <Range label="Line height" value={captionStyle.lineHeight} min={0.9} max={2} step={0.05} onChange={(v) => slider("lineHeight", v)} events={sliderEvents} />
-    <Range label="Maximum line width" value={captionStyle.maxLineWidth} min={0.4} max={0.95} step={0.05} onChange={(v) => slider("maxLineWidth", v)} events={sliderEvents} />
-    <Select label="Alignment" value={captionStyle.alignment} values={["left", "center", "right"]} onChange={(v) => setProperty("alignment", v as CaptionGlobalStyle["alignment"])} />
-    <Color label="Fill" value={captionStyle.fillColor} onChange={(v) => setProperty("fillColor", v)} />
-    <Color label="Outline" value={captionStyle.outlineColor} onChange={(v) => setProperty("outlineColor", v)} />
-    <Range label="Outline width" value={captionStyle.outlineWidthEm} min={0} max={0.3} step={0.01} onChange={(v) => slider("outlineWidthEm", v)} events={sliderEvents} />
-    <Color label="Shadow" value={captionStyle.shadowColor} onChange={(v) => setProperty("shadowColor", v)} />
-    <Range label="Shadow blur" value={captionStyle.shadowBlurEm} min={0} max={0.5} step={0.01} onChange={(v) => slider("shadowBlurEm", v)} events={sliderEvents} />
-    <Range label="Shadow X offset" value={captionStyle.shadowOffsetXEm} min={-0.5} max={0.5} step={0.01} onChange={(v) => slider("shadowOffsetXEm", v)} events={sliderEvents} />
-    <Range label="Shadow Y offset" value={captionStyle.shadowOffsetYEm} min={-0.5} max={0.5} step={0.01} onChange={(v) => slider("shadowOffsetYEm", v)} events={sliderEvents} />
-    <Select label="Background" value={captionStyle.background.mode} values={["none", "box", "pill"]} onChange={(mode) => setProperty("background", { ...captionStyle.background, mode: mode as "none" | "box" | "pill" })} />
-    <Color label="Background color" value={captionStyle.background.color} onChange={(color) => setProperty("background", { ...captionStyle.background, color })} />
-    <Range label="Background opacity" value={captionStyle.background.opacity} min={0} max={1} step={0.05} onChange={(opacity) => setBackground({ ...captionStyle.background, opacity })} events={sliderEvents} />
-    <Range label="Background padding" value={captionStyle.background.paddingEm} min={0} max={1} step={0.05} onChange={(paddingEm) => setBackground({ ...captionStyle.background, paddingEm })} events={sliderEvents} />
-    <Range label="Background radius" value={captionStyle.background.radiusEm} min={0} max={1} step={0.05} onChange={(radiusEm) => setBackground({ ...captionStyle.background, radiusEm })} events={sliderEvents} />
+    <StyleControlSection title="Text" defaultOpen>
+      <Range label="Size" value={captionStyle.fontSize} min={0.025} max={0.12} step={0.005} onChange={(v) => slider("fontSize", v)} events={sliderEvents} />
+      <Range label="Letter spacing" value={captionStyle.letterSpacingEm} min={-0.05} max={0.2} step={0.01} onChange={(v) => slider("letterSpacingEm", v)} events={sliderEvents} />
+      <Range label="Line height" value={captionStyle.lineHeight} min={0.9} max={2} step={0.05} onChange={(v) => slider("lineHeight", v)} events={sliderEvents} />
+      <Range label="Maximum line width" value={captionStyle.maxLineWidth} min={0.4} max={0.95} step={0.05} onChange={(v) => slider("maxLineWidth", v)} events={sliderEvents} />
+      <Select label="Alignment" value={captionStyle.alignment} values={["left", "center", "right"]} onChange={(v) => setProperty("alignment", v as CaptionGlobalStyle["alignment"])} />
+    </StyleControlSection>
+    <StyleControlSection title="Fill and color" defaultOpen>
+      <Select label="Fill mode" value={captionStyle.textFill.mode} values={["solid", "linear-gradient"]} onChange={(mode) => setProperty("textFill", { ...captionStyle.textFill, mode: mode as CaptionGlobalStyle["textFill"]["mode"] })} />
+      <Color label="Fill" value={captionStyle.fillColor} onChange={(v) => {
+        setStylePatch({ fillColor: v, fc: v, textFill: { ...captionStyle.textFill, stops: captionStyle.textFill.stops.length === 3 ? [v, captionStyle.textFill.stops[1], captionStyle.textFill.stops[2]] : [v, captionStyle.textFill.stops[1]] } });
+      }} />
+      {captionStyle.textFill.mode === "linear-gradient" && <>
+        <Color label="Gradient second color" value={captionStyle.textFill.stops[1]} onChange={(v) => setProperty("textFill", { ...captionStyle.textFill, stops: captionStyle.textFill.stops.length === 3 ? [captionStyle.textFill.stops[0], v, captionStyle.textFill.stops[2]] : [captionStyle.textFill.stops[0], v] })} />
+        <label className="cd-checkbox-label"><input type="checkbox" checked={captionStyle.textFill.stops.length === 3} onChange={(event) => setProperty("textFill", { ...captionStyle.textFill, stops: event.target.checked ? [captionStyle.textFill.stops[0], captionStyle.textFill.stops[1], captionStyle.textFill.stops.at(-1) ?? captionStyle.fillColor] : [captionStyle.textFill.stops[0], captionStyle.textFill.stops.at(-1) ?? captionStyle.fillColor] })} /><span>Use a third gradient color</span></label>
+        {captionStyle.textFill.stops.length === 3 && <Color label="Gradient third color" value={captionStyle.textFill.stops[2]} onChange={(v) => setProperty("textFill", { ...captionStyle.textFill, stops: [captionStyle.textFill.stops[0], captionStyle.textFill.stops[1], v] })} />}
+        <Range label="Gradient angle" value={captionStyle.textFill.angleDeg} min={0} max={360} step={1} onChange={(angleDeg) => nestedSlider("textFill", { ...captionStyle.textFill, angleDeg })} events={sliderEvents} />
+      </>}
+      <OptionalColor label="Separate Sinhala color" value={captionStyle.sinhalaFillColor} fallback={captionStyle.fillColor} onChange={(v) => setProperty("sinhalaFillColor", v)} />
+      <OptionalColor label="Separate English color" value={captionStyle.englishFillColor} fallback={captionStyle.fillColor} onChange={(v) => setProperty("englishFillColor", v)} />
+      <OptionalColor label="First-word accent" value={captionStyle.firstWordAccentColor} fallback={captionStyle.fillColor} onChange={(v) => setProperty("firstWordAccentColor", v)} />
+    </StyleControlSection>
+    <StyleControlSection title="Outline" defaultOpen={outlineCustomized}>
+      <Color label="Outline" value={captionStyle.outlineColor} onChange={(v) => setProperty("outlineColor", v)} />
+      <Range label="Outline width" value={captionStyle.outlineWidthEm} min={0} max={0.3} step={0.01} onChange={(v) => slider("outlineWidthEm", v)} events={sliderEvents} />
+    </StyleControlSection>
+    <StyleControlSection title="Shadow" defaultOpen={shadowCustomized}>
+      <Select label="Shadow preset" value={captionStyle.shadowPreset} values={["none", "soft", "default", "strong", "darker", "wide-blur", "custom"]} onChange={(preset) => setStylePatch(preset === "custom" ? { shadowPreset: "custom" } : styleWithShadowPreset(captionStyle, preset as Exclude<CaptionGlobalStyle["shadowPreset"], "custom">))} />
+      <Color label="Shadow" value={captionStyle.shadowColor} onChange={(v) => setStylePatch({ shadowColor: v, shadowPreset: "custom" })} />
+      <Range label="Shadow blur" value={captionStyle.shadowBlurEm} min={0} max={0.5} step={0.01} onChange={(shadowBlurEm) => patchSlider({ shadowBlurEm, shadowPreset: "custom" }, "shadowBlurEm")} events={sliderEvents} />
+      <Range label="Shadow X offset" value={captionStyle.shadowOffsetXEm} min={-0.5} max={0.5} step={0.01} onChange={(shadowOffsetXEm) => patchSlider({ shadowOffsetXEm, shadowPreset: "custom" }, "shadowOffsetXEm")} events={sliderEvents} />
+      <Range label="Shadow Y offset" value={captionStyle.shadowOffsetYEm} min={-0.5} max={0.5} step={0.01} onChange={(shadowOffsetYEm) => patchSlider({ shadowOffsetYEm, shadowPreset: "custom" }, "shadowOffsetYEm")} events={sliderEvents} />
+    </StyleControlSection>
+    <StyleControlSection title="Glow" defaultOpen={glowCustomized}>
+      <Color label="Glow" value={captionStyle.glow.color} onChange={(color) => setProperty("glow", { ...captionStyle.glow, color })} />
+      <Range label="Glow blur" value={captionStyle.glow.blurEm} min={0} max={1} step={0.01} onChange={(blurEm) => nestedSlider("glow", { ...captionStyle.glow, blurEm })} events={sliderEvents} />
+      <Range label="Glow strength" value={captionStyle.glow.strength} min={0} max={1} step={0.05} onChange={(strength) => nestedSlider("glow", { ...captionStyle.glow, strength })} events={sliderEvents} />
+    </StyleControlSection>
+    <StyleControlSection title="Background" defaultOpen={backgroundCustomized}>
+      <Select label="Background" value={captionStyle.background.mode} values={["none", "box", "pill"]} onChange={(mode) => setProperty("background", { ...captionStyle.background, mode: mode as "none" | "box" | "pill" })} />
+      {captionStyle.background.mode === "none" && <p className="cd-style-section-helper">Choose Box or Pill to edit background color and spacing.</p>}
+      <Color disabled={captionStyle.background.mode === "none"} label="Background color" value={captionStyle.background.color} onChange={(color) => setProperty("background", { ...captionStyle.background, color })} />
+      <Range disabled={captionStyle.background.mode === "none"} label="Background opacity" value={captionStyle.background.opacity} min={0} max={1} step={0.05} onChange={(opacity) => setBackground({ ...captionStyle.background, opacity })} events={sliderEvents} />
+      <Range disabled={captionStyle.background.mode === "none"} label="Background padding" value={captionStyle.background.paddingEm} min={0} max={1} step={0.05} onChange={(paddingEm) => setBackground({ ...captionStyle.background, paddingEm })} events={sliderEvents} />
+      <Range disabled={captionStyle.background.mode === "none"} label="Background radius" value={captionStyle.background.radiusEm} min={0} max={1} step={0.05} onChange={(radiusEm) => setBackground({ ...captionStyle.background, radiusEm })} events={sliderEvents} />
+    </StyleControlSection>
   </>;
 }
 
-function Range({ label, value, min, max, step, onChange, events }: Readonly<{ label: string; value: number; min: number; max: number; step: number; onChange: (value: number) => void; events: { onPointerDown: () => void; onPointerUp: () => void } }>) {
-  return <label className="cd-control-group"><span className="cd-control-label">{label}: {value}</span><input className="cd-panel-range" type="range" value={value} min={min} max={max} step={step} onChange={(event) => onChange(Number(event.target.value))} {...events} /></label>;
+function StyleControlSection({ title, defaultOpen, children }: Readonly<{
+  title: string;
+  defaultOpen: boolean;
+  children: React.ReactNode;
+}>) {
+  const [open, setOpen] = useState(defaultOpen);
+  const contentId = useId();
+  return <section className="cd-style-control-section" aria-labelledby={`${contentId}-heading`}>
+    <h3 className="cd-style-control-section-heading" id={`${contentId}-heading`}>
+      <button
+        type="button"
+        className="cd-style-control-section-toggle"
+        aria-expanded={open}
+        aria-controls={contentId}
+        onClick={() => setOpen((current) => !current)}
+      >
+        <span>{title}</span>
+        <span aria-hidden="true">{open ? "−" : "+"}</span>
+      </button>
+    </h3>
+    <div id={contentId} className="cd-style-control-section-content" hidden={!open}>
+      {children}
+    </div>
+  </section>;
 }
 
-function Color({ label, value, onChange }: Readonly<{ label: string; value: string; onChange: (value: string) => void }>) {
+function OptionalColor({ label, value, fallback, onChange }: Readonly<{
+  label: string;
+  value: string | null;
+  fallback: string;
+  onChange: (value: string | null) => void;
+}>) {
+  return <div className="cd-control-group"><label className="cd-checkbox-label"><input type="checkbox" checked={value !== null} onChange={(event) => onChange(event.target.checked ? fallback : null)} /><span>{label}</span></label>{value !== null && <Color label={`${label} value`} value={value} onChange={onChange} />}</div>;
+}
+
+function Range({ label, value, min, max, step, onChange, events, disabled = false }: Readonly<{ label: string; value: number; min: number; max: number; step: number; onChange: (value: number) => void; events: { onPointerDown: () => void; onPointerUp: () => void }; disabled?: boolean }>) {
+  return <label className="cd-control-group"><span className="cd-control-label">{label}: {value}</span><input className="cd-panel-range" type="range" value={value} min={min} max={max} step={step} disabled={disabled} onChange={(event) => onChange(Number(event.target.value))} {...events} /></label>;
+}
+
+function Color({ label, value, onChange, disabled = false }: Readonly<{ label: string; value: string; onChange: (value: string) => void; disabled?: boolean }>) {
   const safeValue = /^#[0-9a-f]{6}$/iu.test(value) ? value : ["#", "000000"].join("");
-  return <label className="cd-control-group"><span className="cd-control-label">{label}</span><input className="cd-style-color" type="color" value={safeValue} onChange={(event) => onChange(event.target.value)} /></label>;
+  return <label className="cd-control-group"><span className="cd-control-label">{label}</span><input className="cd-style-color" type="color" value={safeValue} disabled={disabled} onChange={(event) => onChange(event.target.value)} /></label>;
 }
 
 function Select({ label, value, values, onChange }: Readonly<{ label: string; value: string; values: readonly string[]; onChange: (value: string) => void }>) {

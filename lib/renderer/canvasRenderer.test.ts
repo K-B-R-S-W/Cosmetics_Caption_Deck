@@ -101,7 +101,7 @@ describe("caption style renderer", () => {
       fontFamily: "noto-sans-sinhala",
     });
     expect(layout.lines.flatMap((line) => line.runs).map((run) => run.family))
-      .toEqual(["Noto Sans Sinhala"]);
+      .toEqual(["Noto Sans Sinhala", "Noto Sans Sinhala"]);
   });
 
   it("applies every resolved paint property through the shared frame path", () => {

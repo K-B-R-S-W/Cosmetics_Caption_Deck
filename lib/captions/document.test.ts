@@ -378,6 +378,75 @@ describe("caption project document", () => {
     expect(resolveCaptionPosition(migrated, migrated.cues[0])).toEqual(migrated.position);
   });
 
+  it("migrates version 8 documents to the style engine without losing grouping", () => {
+    const current = createProjectDocument({ cues: [cue()], wordGrouping: 3 });
+    const {
+      textFill: _textFill,
+      sinhalaFillColor: _sinhalaFillColor,
+      englishFillColor: _englishFillColor,
+      firstWordAccentColor: _firstWordAccentColor,
+      shadowPreset: _shadowPreset,
+      glow: _glow,
+      ...legacyStyle
+    } = current.globalStyle;
+    const migrated = migrateProjectDocument({
+      ...current,
+      version: 8,
+      globalStyle: legacyStyle,
+    });
+
+    expect(migrated.version).toBe(9);
+    expect(migrated.wordGrouping).toBe(3);
+    expect(migrated.globalStyle).toMatchObject({
+      textFill: {
+        mode: "solid",
+        stops: [legacyStyle.fillColor, legacyStyle.fillColor],
+        angleDeg: 0,
+      },
+      sinhalaFillColor: null,
+      englishFillColor: null,
+      firstWordAccentColor: null,
+      shadowPreset: "default",
+      glow: { blurEm: 0, strength: 0 },
+    });
+    expect(validateDocument(migrated, 3_000)).toEqual({ valid: true, errors: [] });
+  });
+
+  it("resolves nested per-cue style-engine overrides without mutating global style", () => {
+    const document = createProjectDocument({
+      cues: [cue({
+        styleOverride: {
+          textFill: { mode: "linear-gradient", stops: ["#111111", "#eeeeee"], angleDeg: 90 },
+          glow: { color: "#abcdef", blurEm: 0.4, strength: 0.7 },
+          englishFillColor: "#123456",
+        },
+      })],
+    });
+    const resolved = resolveCaptionStyle(document, document.cues[0]);
+
+    expect(resolved.textFill).toEqual({
+      mode: "linear-gradient",
+      stops: ["#111111", "#eeeeee"],
+      angleDeg: 90,
+    });
+    expect(resolved.glow).toEqual({ color: "#abcdef", blurEm: 0.4, strength: 0.7 });
+    expect(document.globalStyle).toEqual(DEFAULT_GLOBAL_STYLE);
+  });
+
+  it.each([
+    { textFill: { ...DEFAULT_GLOBAL_STYLE.textFill, angleDeg: 361 } },
+    { textFill: { ...DEFAULT_GLOBAL_STYLE.textFill, stops: ["bad", "#ffffff"] } },
+    { glow: { ...DEFAULT_GLOBAL_STYLE.glow, strength: 1.01 } },
+    { shadowPreset: "unknown" },
+  ])("rejects invalid style-engine data", (patch) => {
+    const document = createProjectDocument({
+      globalStyle: { ...DEFAULT_GLOBAL_STYLE, ...patch } as typeof DEFAULT_GLOBAL_STYLE,
+    });
+    expect(validateDocument(document, 3_000).errors).toContainEqual({
+      code: "STYLE_SETTING_INVALID",
+    });
+  });
+
   it("rejects unsupported global and per-cue Sinhala rendering modes", () => {
     const document = createProjectDocument({
       globalStyle: { ...DEFAULT_GLOBAL_STYLE, sinhalaRendering: "bad" as "unicode" },
