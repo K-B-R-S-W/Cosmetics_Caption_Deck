@@ -249,7 +249,7 @@ the Soft Editorial adjustment completed in commit `4a78400`:
 
 ## Stage 2D: English and Unicode Sinhala fonts
 
-Status: **IMPLEMENTED AND AUTOMATED CHECKS PASS; owner visual approval PENDING**.
+Status: **DONE; owner visual approval recorded 2026-10-24**.
 
 Feature commit: `ffc53af`.
 
@@ -345,22 +345,22 @@ contact sheet remains the owner gate for visual fallback or shaping defects.
 - Targeted Playwright: PASS, four visual checks (Fonts inspector and Sinhala
   contact sheet in light and dark). The production CSP suite also treats the
   development-only contact-sheet route as a 404.
-- PENDING (owner action): approve
+- APPROVED (owner, 2026-10-24):
   `caption-fonts-inspector-light-win32.png`,
   `caption-fonts-inspector-dark-win32.png`,
   `caption-sinhala-font-contact-sheet-light-win32.png`, and
   `caption-sinhala-font-contact-sheet-dark-win32.png`.
-- PENDING (owner action): inspect the eight shaping strings in every contact
-  sheet row, especially AF Sigiri and AFSandarenu's `ඵලදායී`, and Atlas-Chirani
-  line-box overflow. A failed font must be hidden with its reason before Stage
-  2D visual approval.
+- APPROVED (owner, 2026-10-24): the refreshed Sinhala contact sheet, including
+  Atlas-Chirani's decorative rendering. AF Sigiri and AFSandarenu are recorded
+  as known-defect fonts and remain hidden from the picker.
 - The Templates inspector baselines were also refreshed because the v10 model
   now gives legacy single-Noto template configurations an explicit Inter
-  English run. They are PENDING owner approval with the Stage 2D font visuals.
+  English run. The owner approved them with the Stage 2D font visuals on
+  2026-10-24.
 
 ## Stage 2F: editor-shell polish and font defect fixes
 
-Status: **IMPLEMENTED AND AUTOMATED CHECKS PASS; refreshed visual approval PENDING**.
+Status: **DONE; owner visual approval recorded 2026-10-24**.
 
 Feature commit: `cc4ed1a`.
 
@@ -402,7 +402,7 @@ Feature commit: `cc4ed1a`.
 - No live tests were run. No document model, renderer, mapping, SQL, auth flow,
   transcription, executor, gate, or export-pipeline behavior changed.
 
-### Refreshed snapshots — PENDING owner approval
+### Refreshed snapshots — APPROVED (owner, 2026-10-24)
 
 - New: `top-bar-light-win32.png`, `top-bar-dark-win32.png`,
   `caption-captions-inspector-light-win32.png`, and
@@ -413,9 +413,9 @@ Feature commit: `cc4ed1a`.
 - Refreshed font defect evidence:
   `caption-sinhala-font-contact-sheet-light-win32.png` and
   `caption-sinhala-font-contact-sheet-dark-win32.png`.
-- These baselines are not marked approved. The Stage 2D Fonts, contact-sheet,
-  and Templates review remains open until the owner approves these refreshed
-  images.
+- The owner approved the light and dark top bar, Captions, Styles, Templates,
+  Display, Transitions, Position, Presets and Fonts inspector baselines, plus
+  the refreshed Sinhala font contact sheet, on 2026-10-24.
 
 ## Later stages
 
