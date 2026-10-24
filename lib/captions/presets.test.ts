@@ -160,6 +160,7 @@ describe("ProjectStylePreset", () => {
       ...cues[0],
       styleOverride: { fillColor: "#123456" },
       transitionOverride: { effect: "fade" as const, entranceDurationMs: 300, speed: 1 },
+      positionOverride: { x: 0.25, y: 0.4, clampToFrame: true, snapToSafeZone: false },
     };
     const document = createProjectDocument({ cues: [cue] });
     const configuration = getBuiltinCaptionTemplate("gold-block");
@@ -167,9 +168,12 @@ describe("ProjectStylePreset", () => {
     expect(applyStyleConfiguration(document, configuration).cues[0]).toMatchObject({
       styleOverride: cue.styleOverride,
       transitionOverride: cue.transitionOverride,
+      positionOverride: cue.positionOverride,
     });
     expect(applyStyleConfiguration(document, configuration, true).cues[0])
       .not.toHaveProperty("styleOverride");
+    expect(applyStyleConfiguration(document, configuration, true).cues[0])
+      .not.toHaveProperty("positionOverride");
   });
 
   it("applies a template or preset as one exact undo step", () => {

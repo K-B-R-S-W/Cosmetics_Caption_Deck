@@ -64,6 +64,7 @@ export function TopBar({
             variant="ghost"
             size="sm"
             aria-label="Undo"
+            title="Undo (Ctrl/Cmd+Z)"
             disabled={!canUndo}
             onClick={onUndo}
           >
@@ -86,6 +87,7 @@ export function TopBar({
             variant="ghost"
             size="sm"
             aria-label="Redo"
+            title="Redo (Ctrl+Y or Ctrl/Cmd+Shift+Z)"
             disabled={!canRedo}
             onClick={onRedo}
           >

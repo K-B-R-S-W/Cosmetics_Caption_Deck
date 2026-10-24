@@ -244,6 +244,80 @@ test("position presets and sliders expose live values and keyboard control", asy
   await expect(page.getByText("51%")).toBeVisible();
   await expect(page.getByLabel("Keep the complete caption inside the frame"))
     .toBeChecked();
+
+  await page.getByRole("button", { name: /Caption 1:/ }).click();
+  await page.getByLabel("Position scope").getByText("Selected caption").click();
+  await page.getByRole("button", { name: "Center" }).click();
+  await expect(page.getByText("This caption has a position override.")).toBeVisible();
+  await page.getByRole("button", { name: "Reset to global" }).click();
+  await expect(page.getByText("This caption has a position override.")).toHaveCount(0);
+});
+
+test("timeline ruler seeks accessibly and wheel zoom remains pointer anchored", async ({ page }) => {
+  await page.goto(EDITOR_URL);
+  await page.waitForSelector('.cd-editor-root[data-font-status="loaded"]');
+  await page.locator("input.cd-hidden-file-input").setInputFiles("tests/fixtures/sample.mp4");
+  const viewport = page.locator(".cd-timeline-viewport");
+  const ruler = page.getByRole("slider", { name: "Timeline seek" });
+  await ruler.click({ position: { x: 120, y: 10 } });
+  await expect(ruler).not.toHaveAttribute("aria-valuenow", "0");
+  await ruler.focus();
+  const beforeKeyboard = Number(await ruler.getAttribute("aria-valuenow"));
+  await ruler.press("ArrowRight");
+  await expect(ruler).toHaveAttribute("aria-valuenow", String(beforeKeyboard + 100));
+
+  await viewport.evaluate((element) => { element.scrollLeft = 160; });
+  const bounds = await viewport.boundingBox();
+  if (!bounds) throw new Error("Timeline viewport bounds unavailable");
+  const pointerX = Math.min(240, bounds.width / 2);
+  const before = await viewport.evaluate((element, x) => ({
+    scrollLeft: element.scrollLeft,
+    zoom: Number((element.closest(".cd-timeline-shell")?.querySelector(".cd-timeline-zoom")?.textContent ?? "100").replace("%", "")) / 100,
+    x,
+  }), pointerX);
+  await page.mouse.move(bounds.x + pointerX, bounds.y + 40);
+  await page.mouse.wheel(0, -100);
+  await expect(page.locator(".cd-timeline-zoom")).not.toHaveText("100%");
+  const after = await viewport.evaluate((element, x) => ({
+    scrollLeft: element.scrollLeft,
+    zoom: Number((element.closest(".cd-timeline-shell")?.querySelector(".cd-timeline-zoom")?.textContent ?? "100").replace("%", "")) / 100,
+    x,
+  }), pointerX);
+  const beforeTime = (before.scrollLeft + before.x) / (48 * before.zoom);
+  const afterTime = (after.scrollLeft + after.x) / (48 * after.zoom);
+  expect(Math.abs(beforeTime - afterTime)).toBeLessThan(0.05);
+
+  const wave = page.getByRole("img", { name: /Audio waveform with/ });
+  await expect(wave).toHaveAttribute("data-pixels-per-ms", String(48 * after.zoom / 1_000));
+  const beforePan = await viewport.evaluate((element) => element.scrollLeft);
+  await page.keyboard.down("Shift");
+  await page.mouse.wheel(0, 80);
+  await page.keyboard.up("Shift");
+  expect(await viewport.evaluate((element) => element.scrollLeft)).toBeGreaterThan(beforePan);
+  await page.getByRole("button", { name: "Zoom in timeline" }).click();
+  await expect(page.locator(".cd-timeline-zoom")).not.toHaveText(`${Math.round(after.zoom * 100)}%`);
+  const zoomAfterButton = await page.locator(".cd-timeline-zoom").textContent();
+  await page.getByRole("button", { name: "Zoom out timeline" }).click();
+  await expect(page.locator(".cd-timeline-zoom")).not.toHaveText(zoomAfterButton ?? "");
+});
+
+test("video-stage drag commits to the selected caption position scope", async ({ page }) => {
+  await page.goto(EDITOR_URL);
+  await page.waitForSelector('.cd-editor-root[data-font-status="loaded"]');
+  await page.locator("input.cd-hidden-file-input").setInputFiles("tests/fixtures/sample.mp4");
+  await page.getByRole("button", { name: /Caption 1:/ }).click();
+  await page.getByRole("tab", { name: "Position" }).click();
+  await page.getByLabel("Position scope").getByText("Selected caption").click();
+  const canvas = page.locator(".cd-video-canvas");
+  const bounds = await canvas.boundingBox();
+  if (!bounds) throw new Error("Caption preview bounds unavailable");
+  await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(bounds.x + bounds.width * 0.35, bounds.y + bounds.height * 0.4);
+  await page.mouse.up();
+  await expect(page.getByText("This caption has a position override.")).toBeVisible();
+  await page.getByRole("button", { name: "Undo" }).first().click();
+  await expect(page.getByText("This caption has a position override.")).toHaveCount(0);
 });
 
 test("caption cards and status preserve their Unicode symbols", async ({

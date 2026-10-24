@@ -5,7 +5,7 @@ import {
   type CaptionTransition,
 } from "./transitions";
 
-export const PROJECT_DOCUMENT_VERSION = 7 as const;
+export const PROJECT_DOCUMENT_VERSION = 8 as const;
 export const MINIMUM_CUE_DURATION_MS = 300;
 
 export type { CaptionTransition } from "./transitions";
@@ -28,6 +28,7 @@ export type CaptionCue = {
   styleOverrideId?: string;
   styleOverride?: Partial<CaptionGlobalStyle>;
   transitionOverride?: CaptionTransition;
+  positionOverride?: CaptionPosition;
   legacyImportSource?: Readonly<{
     fontId: "fm-abhaya";
     mappingVersion: number;
@@ -124,7 +125,7 @@ export const DEFAULT_CAPTION_POSITION: CaptionPosition = {
 };
 
 export type ProjectDocument = {
-  version: 7;
+  version: 8;
   cues: CaptionCue[];
   globalStyle: CaptionGlobalStyle;
   position: CaptionPosition;
@@ -170,7 +171,11 @@ export const DEFAULT_GLOBAL_STYLE: CaptionGlobalStyle = {
   maxLineWidth: 0.9,
 };
 
-export type LegacyProjectDocumentV6 = Omit<ProjectDocument, "version" | "globalStyle"> & {
+export type LegacyProjectDocumentV7 = Omit<ProjectDocument, "version"> & {
+  version: 7;
+};
+
+export type LegacyProjectDocumentV6 = Omit<LegacyProjectDocumentV7, "version" | "globalStyle"> & {
   version: 6;
   globalStyle: Omit<CaptionGlobalStyle, "sinhalaRendering">;
 };
@@ -200,7 +205,7 @@ export type LegacyProjectDocumentV1 = Omit<LegacyProjectDocumentV2, "version" | 
 export function migrateProjectDocument(
   input: ProjectDocument | LegacyProjectDocumentV3 | LegacyProjectDocumentV2 |
     LegacyProjectDocumentV1 | LegacyProjectDocumentV4 | LegacyProjectDocumentV5 |
-    LegacyProjectDocumentV6,
+    LegacyProjectDocumentV6 | LegacyProjectDocumentV7,
 ): ProjectDocument {
   if (input.version === PROJECT_DOCUMENT_VERSION) return input;
   const globalStyle = input.version === 1
@@ -265,6 +270,13 @@ export function resolveCaptionTransition(
   cue: CaptionCue | undefined,
 ): CaptionTransition {
   return cue?.transitionOverride ?? document.transition;
+}
+
+export function resolveCaptionPosition(
+  document: ProjectDocument,
+  cue: CaptionCue | undefined,
+): CaptionPosition {
+  return cue?.positionOverride ?? document.position;
 }
 
 export function createProjectDocument(
@@ -380,11 +392,13 @@ export function toRenderCaptions(
     e: cue.endMs / 1_000,
     t: cue.text,
     ...(document ? {
+      cueId: cue.id,
+      hasPositionOverride: Boolean(cue.positionOverride),
       style: {
         ...resolveCaptionStyle(document, cue),
         ...(options.forceUnicodeRendering ? { sinhalaRendering: "unicode" as const } : {}),
-        yPosition: document.position.y,
-        placement: document.position,
+        yPosition: resolveCaptionPosition(document, cue).y,
+        placement: resolveCaptionPosition(document, cue),
       },
       words: cue.words.map((word) => ({
         text: word.text,
@@ -428,6 +442,15 @@ export type DocumentValidationResult =
   | Readonly<{ valid: true; errors: readonly [] }>
   | Readonly<{ valid: false; errors: readonly DocumentValidationError[] }>;
 
+function isValidCaptionPosition(position: CaptionPosition): boolean {
+  return Number.isFinite(position.x) &&
+    Number.isFinite(position.y) &&
+    position.x >= 0 &&
+    position.x <= 1 &&
+    position.y >= 0 &&
+    position.y <= 1;
+}
+
 export function validateDocument(
   document: ProjectDocument,
   videoDurationMs: number,
@@ -436,14 +459,7 @@ export function validateDocument(
   const cueIds = new Set<string>();
   const wordIds = new Set<string>();
 
-  if (
-    !Number.isFinite(document.position.x) ||
-    !Number.isFinite(document.position.y) ||
-    document.position.x < 0 ||
-    document.position.x > 1 ||
-    document.position.y < 0 ||
-    document.position.y > 1
-  ) {
+  if (!isValidCaptionPosition(document.position)) {
     errors.push({ code: "POSITION_OUT_OF_RANGE" });
   }
   const highlight = document.highlight;
@@ -468,6 +484,9 @@ export function validateDocument(
   for (const cue of document.cues) {
     if (cue.transitionOverride && !isCaptionTransition(cue.transitionOverride)) {
       errors.push({ code: "TRANSITION_SETTING_INVALID", cueId: cue.id });
+    }
+    if (cue.positionOverride && !isValidCaptionPosition(cue.positionOverride)) {
+      errors.push({ code: "POSITION_OUT_OF_RANGE", cueId: cue.id });
     }
     if (
       cue.styleOverride?.sinhalaRendering !== undefined &&

@@ -209,7 +209,7 @@ describe("StyleInspector", () => {
   it("applies a template as one command and clears overrides only when requested", () => {
     const dispatch = vi.fn();
     render(<StyleInspector document={documentWithSelection()} dispatch={dispatch} />);
-    fireEvent.click(screen.getByLabelText("Also clear per-cue overrides"));
+    fireEvent.click(screen.getByLabelText("Also clear per-cue style, transition, and position overrides"));
     fireEvent.click(screen.getByRole("button", { name: /Apply CaptionDeck Gold Block template/u }));
     expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({
       type: "applyStyleConfiguration",
@@ -274,7 +274,7 @@ describe("StyleInspector", () => {
     fireEvent.click(selectedScope);
     expect(selectedScope).toBeChecked();
     expect(screen.getByText(/changes only this caption's style and transition/u)).toBeVisible();
-    expect(screen.queryByLabelText("Also clear per-cue overrides")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Also clear per-cue style, transition, and position overrides")).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /Apply CaptionDeck Clean template/u }));
     expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({

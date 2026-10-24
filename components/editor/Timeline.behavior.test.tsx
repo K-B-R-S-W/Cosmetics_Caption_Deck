@@ -166,4 +166,80 @@ describe("Timeline interactions", () => {
       "Waveform unavailable. Caption editing still works.",
     )).toBeInTheDocument();
   });
+
+  it("seeks by clicking, dragging, and using the accessible ruler keyboard", () => {
+    Object.defineProperty(HTMLElement.prototype, "scrollTo", { value: vi.fn(), configurable: true });
+    const { props, container } = renderTimeline({ currentTimeMs: 500 });
+    const viewport = container.querySelector(".cd-timeline-viewport") as HTMLDivElement;
+    const ruler = screen.getByRole("slider", { name: "Timeline seek" });
+    Object.defineProperty(viewport, "scrollLeft", { value: 48, writable: true });
+    vi.spyOn(viewport, "getBoundingClientRect").mockReturnValue({
+      left: 100, right: 500, width: 400, top: 0, bottom: 72, height: 72,
+      x: 100, y: 0, toJSON: () => ({}),
+    });
+    Object.defineProperty(ruler, "setPointerCapture", { value: vi.fn() });
+    Object.defineProperty(ruler, "hasPointerCapture", { value: vi.fn(() => true) });
+
+    fireEvent.pointerDown(ruler, { clientX: 100, pointerId: 1 });
+    fireEvent.pointerMove(ruler, { clientX: 124, pointerId: 1 });
+    fireEvent.keyDown(ruler, { key: "ArrowRight" });
+    fireEvent.keyDown(ruler, { key: "ArrowLeft", shiftKey: true });
+
+    expect(props.onSeek).toHaveBeenNthCalledWith(1, 1_000);
+    expect(props.onSeek).toHaveBeenNthCalledWith(2, 1_500);
+    expect(props.onSeek).toHaveBeenNthCalledWith(3, 600);
+    expect(props.onSeek).toHaveBeenNthCalledWith(4, 0);
+    expect(ruler).toHaveAttribute("aria-valuetext", "0:01");
+  });
+
+  it("zooms with the wheel and pans with Shift+wheel", () => {
+    const { props, container } = renderTimeline({ durationMs: 60_000 });
+    const viewport = container.querySelector(".cd-timeline-viewport") as HTMLDivElement;
+    Object.defineProperty(viewport, "clientWidth", { value: 600 });
+    Object.defineProperty(viewport, "scrollLeft", { value: 300, writable: true });
+    vi.spyOn(viewport, "getBoundingClientRect").mockReturnValue({
+      left: 0, right: 600, width: 600, top: 0, bottom: 72, height: 72,
+      x: 0, y: 0, toJSON: () => ({}),
+    });
+
+    fireEvent.wheel(viewport, { deltaY: -100, clientX: 200 });
+    expect(props.onZoomChange).toHaveBeenCalledWith(1.1);
+
+    fireEvent.wheel(viewport, { deltaY: 80, shiftKey: true });
+    expect(viewport.scrollLeft).toBe(380);
+    fireEvent.wheel(viewport, { deltaX: 40, deltaY: 0 });
+    expect(viewport.scrollLeft).toBe(420);
+  });
+
+  it("ignores wheel zoom while a cue drag is active", () => {
+    const { props, container } = renderTimeline({ selectedCueId: "b" });
+    fireEvent.pointerDown(screen.getByRole("button", { name: /Caption 2:/ }), {
+      clientX: 100,
+    });
+    fireEvent.wheel(container.querySelector(".cd-timeline-viewport")!, {
+      deltaY: -100,
+      clientX: 100,
+    });
+    expect(props.onZoomChange).not.toHaveBeenCalled();
+    fireEvent.keyDown(window, { key: "Escape" });
+  });
+
+  it("documents undo and redo shortcuts and exposes button tooltips", () => {
+    Object.defineProperty(HTMLDialogElement.prototype, "showModal", {
+      value() { this.setAttribute("open", ""); }, configurable: true,
+    });
+    Object.defineProperty(HTMLDialogElement.prototype, "close", {
+      value() { this.removeAttribute("open"); }, configurable: true,
+    });
+    renderTimeline({ canUndo: true, canRedo: true });
+    expect(screen.getByRole("button", { name: "Undo" })).toHaveAttribute(
+      "title", "Undo (Ctrl/Cmd+Z)",
+    );
+    expect(screen.getByRole("button", { name: "Redo" })).toHaveAttribute(
+      "title", "Redo (Ctrl+Y or Ctrl/Cmd+Shift+Z)",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Shortcuts" }));
+    expect(screen.getByText("Ctrl/Cmd + Z")).toBeInTheDocument();
+    expect(screen.getByText("Ctrl + Y or Ctrl/Cmd + Shift + Z")).toBeInTheDocument();
+  });
 });

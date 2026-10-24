@@ -2,6 +2,7 @@
 
 import React, {
   useEffect,
+  useCallback,
   useMemo,
   useRef,
   useState,
@@ -76,6 +77,40 @@ export function isAutoScrollAllowed(
   idleMs = TIMELINE_AUTO_SCROLL_IDLE_MS,
 ): boolean {
   return now - lastManualScrollAt >= idleMs;
+}
+
+export type PointerAnchoredZoom = Readonly<{
+  zoom: number;
+  scrollLeft: number;
+}>;
+
+export function calculatePointerAnchoredZoom(input: Readonly<{
+  zoom: number;
+  deltaY: number;
+  pointerX: number;
+  scrollLeft: number;
+  viewportWidth: number;
+  durationMs: number;
+}>): PointerAnchoredZoom {
+  const notchCount = -input.deltaY / 100;
+  const zoom = Math.min(
+    TIMELINE_MAX_ZOOM,
+    Math.max(TIMELINE_MIN_ZOOM, input.zoom * (1.1 ** notchCount)),
+  );
+  const oldPixelsPerMs = timelinePixelsPerSecond(input.zoom) / 1_000;
+  const newPixelsPerMs = timelinePixelsPerSecond(zoom) / 1_000;
+  const anchorTimeMs = (input.scrollLeft + input.pointerX) / oldPixelsPerMs;
+  const maximumScroll = Math.max(
+    0,
+    input.durationMs * newPixelsPerMs - input.viewportWidth,
+  );
+  return {
+    zoom,
+    scrollLeft: Math.min(
+      maximumScroll,
+      Math.max(0, anchorTimeMs * newPixelsPerMs - input.pointerX),
+    ),
+  };
 }
 
 type TimelineProps = Readonly<{
@@ -247,6 +282,7 @@ export function Timeline({
   const contentRef = useRef<HTMLDivElement>(null);
   const playheadRef = useRef<HTMLButtonElement>(null);
   const lastManualScrollAt = useRef(Number.NEGATIVE_INFINITY);
+  const pendingZoomScrollLeft = useRef<number | null>(null);
   const [focusedCueId, setFocusedCueId] = useState<string | null>(null);
   const [viewportState, setViewportState] = useState({ scrollLeft: 0, width: 0 });
   const [helpOpen, setHelpOpen] = useState(false);
@@ -363,6 +399,13 @@ export function Timeline({
   }, [effectiveDurationMs, pixelsPerMs]);
 
   useEffect(() => {
+    const viewport = viewportRef.current;
+    if (!viewport || pendingZoomScrollLeft.current === null) return;
+    viewport.scrollLeft = pendingZoomScrollLeft.current;
+    pendingZoomScrollLeft.current = null;
+  }, [zoom]);
+
+  useEffect(() => {
     playheadRef.current?.style.setProperty(
       "--cd-playhead-left",
       `${Math.max(0, Math.min(effectiveDurationMs, currentTimeMs)) * pixelsPerMs}px`,
@@ -418,13 +461,48 @@ export function Timeline({
     });
   }
 
-  function seekFromPointer(clientX: number) {
+  const seekFromPointer = useCallback((clientX: number) => {
     const viewport = viewportRef.current;
     if (!viewport || durationMs <= 0) return;
     const bounds = viewport.getBoundingClientRect();
     const timeMs = (clientX - bounds.left + viewport.scrollLeft) / pixelsPerMs;
     onSeek(Math.max(0, Math.min(durationMs, timeMs)));
-  }
+  }, [durationMs, onSeek, pixelsPerMs]);
+
+  useEffect(() => {
+    const viewport = viewportRef.current;
+    if (!viewport) return;
+    const handleWheel = (event: WheelEvent) => {
+      if (drag) return;
+      lastManualScrollAt.current = Date.now();
+      const horizontalPan = !event.ctrlKey &&
+        (event.shiftKey || Math.abs(event.deltaX) > Math.abs(event.deltaY));
+      if (horizontalPan) {
+        event.preventDefault();
+        viewport.scrollLeft += event.shiftKey
+          ? event.deltaX || event.deltaY
+          : event.deltaX;
+        return;
+      }
+      if (event.deltaY === 0) return;
+      event.preventDefault();
+      const bounds = viewport.getBoundingClientRect();
+      const result = calculatePointerAnchoredZoom({
+        zoom,
+        deltaY: event.deltaY,
+        pointerX: Math.min(bounds.width, Math.max(0, event.clientX - bounds.left)),
+        scrollLeft: viewport.scrollLeft,
+        viewportWidth: viewport.clientWidth,
+        durationMs: effectiveDurationMs,
+      });
+      if (result.zoom !== zoom) {
+        pendingZoomScrollLeft.current = result.scrollLeft;
+        onZoomChange(result.zoom);
+      }
+    };
+    viewport.addEventListener("wheel", handleWheel, { passive: false });
+    return () => viewport.removeEventListener("wheel", handleWheel);
+  }, [drag, effectiveDurationMs, onZoomChange, zoom]);
 
   return (
     <section className="cd-timeline-shell" aria-label="Caption timeline">
@@ -433,10 +511,10 @@ export function Timeline({
           {cues.length} captions · {(durationMs / 1_000).toFixed(1)}s
         </span>
         <div className="cd-timeline-toolbar-actions">
-          <Button size="sm" variant="secondary" onClick={onUndo} disabled={!canUndo}>
+          <Button size="sm" variant="secondary" onClick={onUndo} disabled={!canUndo} title="Undo (Ctrl/Cmd+Z)">
             Undo
           </Button>
-          <Button size="sm" variant="secondary" onClick={onRedo} disabled={!canRedo}>
+          <Button size="sm" variant="secondary" onClick={onRedo} disabled={!canRedo} title="Redo (Ctrl+Y or Ctrl/Cmd+Shift+Z)">
             Redo
           </Button>
           <Button
@@ -502,14 +580,39 @@ export function Timeline({
         ref={viewportRef}
         className="cd-timeline-viewport"
         tabIndex={0}
-        onWheel={() => { lastManualScrollAt.current = Date.now(); }}
         onPointerDown={() => { lastManualScrollAt.current = Date.now(); }}
         onKeyDown={() => { lastManualScrollAt.current = Date.now(); }}
         data-manual-scroll-idle-ms={TIMELINE_AUTO_SCROLL_IDLE_MS}
         data-waveform-status={waveformStatus}
       >
         <div ref={contentRef} className="cd-timeline-content">
-          <div className="cd-timeline-ruler" aria-hidden="true">
+          <div
+            className="cd-timeline-ruler"
+            role="slider"
+            tabIndex={durationMs > 0 ? 0 : -1}
+            aria-label="Timeline seek"
+            aria-valuemin={0}
+            aria-valuemax={durationMs}
+            aria-valuenow={Math.max(0, Math.min(durationMs, currentTimeMs))}
+            aria-valuetext={formatTimelineTime(currentTimeMs)}
+            aria-disabled={durationMs <= 0}
+            onPointerDown={(event) => {
+              if (durationMs <= 0) return;
+              event.currentTarget.setPointerCapture(event.pointerId);
+              seekFromPointer(event.clientX);
+            }}
+            onPointerMove={(event) => {
+              if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+                seekFromPointer(event.clientX);
+              }
+            }}
+            onKeyDown={(event) => {
+              if (durationMs <= 0 || (event.key !== "ArrowLeft" && event.key !== "ArrowRight")) return;
+              event.preventDefault();
+              const direction = event.key === "ArrowLeft" ? -1 : 1;
+              onSeek(Math.max(0, Math.min(durationMs, currentTimeMs + direction * (event.shiftKey ? 1_000 : 100))));
+            }}
+          >
             {ticks.map((tick) => (
               <span
                 key={tick}
@@ -597,6 +700,8 @@ export function Timeline({
           <div><dt>D</dt><dd>Duplicate</dd></div>
           <div><dt>Delete</dt><dd>Delete selected caption</dd></div>
           <div><dt>Escape</dt><dd>Cancel drag</dd></div>
+          <div><dt>Ctrl/Cmd + Z</dt><dd>Undo</dd></div>
+          <div><dt>Ctrl + Y or Ctrl/Cmd + Shift + Z</dt><dd>Redo</dd></div>
         </dl>
       </ModalDialog>
     </section>
