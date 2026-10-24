@@ -259,6 +259,7 @@ describe("StyleInspector", () => {
       type: "setGlobalStyleProperty",
       property: "textFill",
     }));
+    fireEvent.click(screen.getByRole("button", { name: "Shadow" }));
     fireEvent.change(screen.getByLabelText("Shadow preset"), {
       target: { value: "wide-blur" },
     });
@@ -269,7 +270,56 @@ describe("StyleInspector", () => {
     expect(screen.getByLabelText("Separate Sinhala color")).toBeVisible();
     expect(screen.getByLabelText("Separate English color")).toBeVisible();
     expect(screen.getByLabelText("First-word accent")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Glow" }));
     expect(screen.getByLabelText(/Glow strength/u)).toBeVisible();
+  });
+
+  it("groups Styles controls in ordered accessible collapsible sections", () => {
+    render(<StyleInspector document={documentWithSelection()} dispatch={vi.fn()} />);
+    fireEvent.click(screen.getByRole("radio", { name: "Styles" }));
+    const sections = ["Text", "Fill and color", "Outline", "Shadow", "Glow", "Background"];
+    const toggles = sections.map((name) => screen.getByRole("button", { name }));
+
+    expect(toggles.map((toggle) => toggle.textContent?.replace(/[−+]/gu, "").trim()))
+      .toEqual(sections);
+    expect(toggles.map((toggle) => toggle.getAttribute("aria-expanded")))
+      .toEqual(["true", "true", "false", "false", "false", "false"]);
+    for (const toggle of toggles) expect(toggle).toHaveAttribute("aria-controls");
+  });
+
+  it("collapses and expands a focused section while preserving its controls", () => {
+    render(<StyleInspector document={documentWithSelection()} dispatch={vi.fn()} />);
+    fireEvent.click(screen.getByRole("radio", { name: "Styles" }));
+    const textToggle = screen.getByRole("button", { name: "Text" });
+    textToggle.focus();
+    expect(textToggle).toHaveFocus();
+    fireEvent.click(textToggle);
+    expect(textToggle).toHaveAttribute("aria-expanded", "false");
+    expect(screen.getByLabelText(/Size:/u)).not.toBeVisible();
+    fireEvent.click(textToggle);
+    expect(textToggle).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByLabelText(/Size:/u)).toBeVisible();
+  });
+
+  it("disables background detail controls until a background mode is selected", () => {
+    render(<ReducerHarness />);
+    fireEvent.click(screen.getByRole("radio", { name: "Styles" }));
+    fireEvent.click(screen.getByRole("button", { name: "Background" }));
+
+    expect(screen.getByText("Choose Box or Pill to edit background color and spacing."))
+      .toBeVisible();
+    for (const label of [
+      "Background color", "Background opacity: 0.65", "Background padding: 0.45",
+      "Background radius: 0.25",
+    ]) {
+      expect(screen.getByLabelText(label)).toBeDisabled();
+    }
+
+    fireEvent.change(screen.getByLabelText("Background"), { target: { value: "box" } });
+    expect(screen.queryByText("Choose Box or Pill to edit background color and spacing."))
+      .not.toBeInTheDocument();
+    expect(screen.getByLabelText("Background color")).toBeEnabled();
+    expect(screen.getByLabelText("Background opacity: 0.65")).toBeEnabled();
   });
 
   it("applies a template as one command and clears overrides only when requested", () => {
