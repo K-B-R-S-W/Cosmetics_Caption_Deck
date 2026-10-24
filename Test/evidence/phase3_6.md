@@ -429,7 +429,7 @@ approval**; no previously approved snapshot is reopened.
 
 ## Stage 2E: remaining legacy-font owner-QA pool
 
-Status: **IMPLEMENTED; owner font approvals PENDING**.
+Status: **IMPLEMENTED AND ENABLED; per-font owner reviews and refreshed Fonts snapshots PENDING**.
 
 Feature commit: `fb56f93`.
 
@@ -453,17 +453,30 @@ The Playwright review harness renders the ten current Sinhala golden sentences
 for each distinct binary across seven sheets under
 `Test/evidence/phase3_6-legacy-font-qa/`. Chromium loaded 120 of 123 binaries.
 It rejected `s_sar_1.ttf`, `v-__0010.ttf`, and `v-__0011.ttf`; those rows are
-visibly labeled as browser-load failures and show fallback text. No Stage 2E
-font is copied to `public/`, registered in an application inventory, or exposed
-in a picker. All 123 remain **ready for owner QA**, not enabled.
+visibly labeled as browser-load failures and show fallback text.
 
-Detailed coverage, aliases, exclusions and the owner-review list are in
-`Test/evidence/phase3_6_legacy_font_qa.md`. The owner must approve usable fonts
-by name before any later enablement change.
+Stage 2E-2 feature commit `d024394` enables the 120 Chromium-loadable distinct
+binaries as local, on-demand assets. The exact added binary size is 12,004,324
+bytes. The three rejected binaries remain hidden. Stable document font IDs are
+additive; every new entry is `owner-pending` and visibly tagged `Needs review`,
+with the seven owner-flagged entries also tagged `Likely incompatible`.
+Startup remains Inter and Noto Sans Sinhala only. The selected legacy font is
+loaded for preview/export, mapping-v8 coverage is checked per font, and missing
+keys remain visible through the explicit Noto fallback and export confirmation.
+Chromium loaded and drew golden sentence 1 in all 120 enabled fonts. The largest
+binary, `TharuDigitalMahasen.ttf` (273,072 bytes), cold-loaded locally in 19.9 ms.
+
+Detailed coverage, aliases, exclusions, enablement results, and the owner-review
+list are in `Test/evidence/phase3_6_legacy_font_qa.md`. The refreshed light/dark
+Fonts-inspector baselines and all per-font approvals remain PENDING owner action.
 
 Verification on 2026-10-24: typecheck and lint passed; Vitest passed 1,083
 tests with 53 opt-in tests skipped; the dedicated Playwright contact-sheet test
 passed 1/1. No live tests ran.
+
+Stage 2E-2 verification on 2026-10-25: typecheck and lint passed; Vitest passed
+1,091 tests with 53 opt-in tests skipped; the new enabled-font Chromium checks
+passed 2/2; and the refreshed Fonts-inspector checks passed 2/2. No live tests ran.
 
 ## Later stages
 
