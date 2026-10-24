@@ -63,7 +63,7 @@ did not change.
 
 ## Stage 2A: expanded Unicode template catalog
 
-Status: **IMPLEMENTED; visual approval PENDING (owner action)**.
+Status: **IMPLEMENTED; inspector snapshots APPROVED; readability approval PENDING (owner action)**.
 
 Feature commit: `991d129`.
 
@@ -96,10 +96,13 @@ Feature commit: `991d129`.
 
 ### Snapshot approval
 
-The following regenerated baselines are **PENDING (owner action)**:
+The owner approved these regenerated inspector baselines on 2026-10-24:
 
 - `caption-templates-inspector-light-win32.png`
 - `caption-templates-inspector-dark-win32.png`
+
+The following regenerated readability baselines remain **PENDING (owner action)**:
+
 - `caption-template-readability-light-win32.png`
 - `caption-template-readability-dark-win32.png`
 
@@ -109,7 +112,7 @@ is inferred from the passing screenshot regression test.
 
 ## Stage 2B: style engine upgrades
 
-Status: **IMPLEMENTED; refreshed visual baselines PENDING (owner action)**.
+Status: **DONE; refreshed visual baselines APPROVED (owner, 2026-10-24)**.
 
 Feature commit: `aa760b1`.
 
@@ -160,7 +163,7 @@ Feature commit: `aa760b1`.
 
 ### Snapshot approval
 
-The following regenerated baselines are **PENDING (owner action)**:
+The owner approved the following regenerated baselines on 2026-10-24:
 
 - `caption-templates-inspector-light-win32.png`
 - `caption-templates-inspector-dark-win32.png`
@@ -169,7 +172,7 @@ The following regenerated baselines are **PENDING (owner action)**:
 
 ### Styles inspector layout follow-up
 
-Status: **IMPLEMENTED; refreshed visual baselines PENDING (owner action)**.
+Status: **DONE; grouped layout and refreshed visual baselines APPROVED (owner, 2026-10-24)**.
 
 Feature commit: `2dbafac`.
 
@@ -192,9 +195,9 @@ Feature commit: `2dbafac`.
   and 53 opt-in tests skipped. Targeted Playwright: PASS, three checks (one
   keyboard/background behavior test and two theme snapshots).
 
-The refreshed `caption-styles-inspector-light-win32.png` and
-`caption-styles-inspector-dark-win32.png` baselines are **PENDING (owner
-action)**. No approval is inferred from the passing visual regression tests.
+The owner approved the grouped Styles inspector layout and the refreshed
+`caption-styles-inspector-light-win32.png` and
+`caption-styles-inspector-dark-win32.png` baselines on 2026-10-24.
 
 ## Later stages
 
