@@ -9,7 +9,12 @@ for (const theme of ["light", "dark"] as const) {
     await page.locator('.cd-template-review-page[data-font-status="loaded"]').waitFor();
     await expect(page.locator(".cd-template-review-page")).toHaveScreenshot(
       `caption-template-readability-${theme}.png`,
-      { animations: "disabled", caret: "hide", maxDiffPixelRatio: 0.002 },
+      {
+        animations: "disabled",
+        caret: "hide",
+        maxDiffPixelRatio: 0.002,
+        timeout: 15_000,
+      },
     );
   });
 }

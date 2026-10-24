@@ -426,6 +426,17 @@ describe("built-in CaptionDeck templates", () => {
     }
   });
 
+  it("keeps all six Soft Editorial variants on the approved readability outline", () => {
+    const template = getBuiltinCaptionTemplate("soft-editorial");
+    expect(template.style.outlineWidthEm).toBe(0.16);
+    for (const variant of template.colorVariants) {
+      const recolored = recolorConfiguration(template, variant.roles);
+      expect(recolored.style.outlineWidthEm, variant.name).toBe(0.16);
+      expect(recolored.style.textFill.mode, variant.name).toBe("linear-gradient");
+      expect(recolored.style.glow.strength, variant.name).toBe(template.style.glow.strength);
+    }
+  });
+
   it("recolors only the defined roles and resets to the template originals", () => {
     const template = getBuiltinCaptionTemplate("gold-block");
     const variant = template.colorVariants[1];
