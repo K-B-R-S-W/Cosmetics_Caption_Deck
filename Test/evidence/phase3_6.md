@@ -360,7 +360,7 @@ contact sheet remains the owner gate for visual fallback or shaping defects.
 
 ## Stage 2F: editor-shell polish and font defect fixes
 
-Status: **DONE; owner visual approval recorded 2026-10-24**.
+Status: **DONE; owner visual approval recorded 2026-10-24; label follow-up snapshots PENDING**.
 
 Feature commit: `cc4ed1a`.
 
@@ -416,6 +416,16 @@ Feature commit: `cc4ed1a`.
 - The owner approved the light and dark top bar, Captions, Styles, Templates,
   Display, Transitions, Position, Presets and Fonts inspector baselines, plus
   the refreshed Sinhala font contact sheet, on 2026-10-24.
+
+### Legacy source-label follow-up
+
+Commit `1cee226` shortens both visible legacy source choices to `Legacy FM`,
+with `FM Abhaya` displayed as smaller secondary text. The accessible SRT label
+remains explicit (`Legacy FM, FM Abhaya`). Typecheck, lint, 1,077 offline tests,
+and the two affected browser snapshots pass. The refreshed
+`caption-captions-inspector-light-win32.png` and
+`caption-captions-inspector-dark-win32.png` baselines are **PENDING owner
+approval**; no previously approved snapshot is reopened.
 
 ## Later stages
 
