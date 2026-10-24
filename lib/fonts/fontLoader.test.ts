@@ -8,6 +8,7 @@ import {
   loadCaptionFont,
   resetFontLoadCacheForTests,
 } from "./fontLoader";
+import { LEGACY_FONT_INVENTORY } from "./fontInventory";
 
 const add = vi.fn();
 let shouldFail = false;
@@ -80,6 +81,24 @@ describe("bundled FontFace loading", () => {
     expect(add.mock.calls.map(([face]) => (face as FakeFontFace).source)).toEqual([
       'url("/fonts/english/montserrat/montserrat-variable.woff2")',
       'url("/fonts/sinhala/gemunu-libre/gemunu-libre-variable.woff2")',
+    ]);
+  });
+
+  it("loads only the selected legacy binary plus the two fallback families", async () => {
+    const selected = LEGACY_FONT_INVENTORY.find((font) => font.category === "legacy-4u")!;
+    const faces = await ensureRenderingFontsLoaded("fm-abhaya", {
+      englishFontFamily: "inter",
+      sinhalaFontFamily: selected.id,
+    });
+    expect(faces.map((face) => face.id)).toEqual([
+      "inter",
+      "noto-sans-sinhala",
+      selected.id,
+    ]);
+    expect(add.mock.calls.map(([face]) => (face as FakeFontFace).source)).toEqual([
+      'url("/fonts/Inter-Variable.ttf")',
+      'url("/fonts/NotoSansSinhala-Variable.ttf")',
+      `url("${selected.assetPath}")`,
     ]);
   });
 

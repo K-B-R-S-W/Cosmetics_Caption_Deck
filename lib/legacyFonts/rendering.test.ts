@@ -8,6 +8,7 @@ import {
   warningCharacters,
 } from "./rendering";
 import { uni2fm } from "./converter";
+import { LEGACY_FONT_INVENTORY } from "@/lib/fonts/fontInventory";
 
 describe("FMAbhaya renderer preparation", () => {
   it("splits a converted result without changing its run semantics", () => {
@@ -37,6 +38,37 @@ describe("FMAbhaya renderer preparation", () => {
       family: "Noto Sans Sinhala",
       warnings: [{ code: "MISSING_FONT_KEY" }],
     }]);
+  });
+
+  it("uses the selected legacy family and reports its missing keys without dropping text", () => {
+    const selected = LEGACY_FONT_INVENTORY.slice(1).find((font) =>
+      !font.availableLegacyKeys?.includes("®"))!;
+    expect(selected).toBeTruthy();
+    const prepared = prepareLegacyRenderRuns("ඣ A", selected.id);
+    expect(prepared.runs).toContainEqual(expect.objectContaining({
+      unicodeText: "ඣ ",
+      drawingText: "ඣ ",
+      encoding: "unicode",
+      family: "Noto Sans Sinhala",
+      warnings: [expect.objectContaining({ code: "MISSING_FONT_KEY", key: "®" })],
+    }));
+    expect(prepared.runs).toContainEqual(expect.objectContaining({
+      unicodeText: "A",
+      drawingText: "A",
+      family: "Inter",
+    }));
+    expect(warningCharacters("ඣ A", prepared.warnings)).toEqual(["ඣ"]);
+  });
+
+  it("draws supported text with the selected legacy font family", () => {
+    const selected = LEGACY_FONT_INVENTORY.slice(1).find((font) =>
+      font.availableLegacyKeys?.includes("l"))!;
+    const prepared = prepareLegacyRenderRuns("ක", selected.id);
+    expect(prepared.runs).toEqual([expect.objectContaining({
+      drawingText: "l",
+      encoding: "fm",
+      family: selected.family,
+    })]);
   });
 
   it("keeps a normalized ZWJ ksha run in FM rendering with its informational warning", () => {

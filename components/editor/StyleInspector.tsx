@@ -38,9 +38,13 @@ import {
 } from "@/lib/captions/presetClient";
 import {
   ENGLISH_FONT_INVENTORY,
+  LEGACY_FONT_INVENTORY,
   SINHALA_FONT_INVENTORY,
   getFontInventoryEntry,
   isEnglishFontId,
+  isLegacyFontId,
+  isUnicodeSinhalaFontId,
+  resolveLegacyFontId,
   type FontInventoryEntry,
 } from "@/lib/fonts/fontInventory";
 import { loadCaptionFont } from "@/lib/fonts/fontLoader";
@@ -743,18 +747,32 @@ function FontsPane({
     ? captionStyle.fontFamily
     : "inter";
   const englishFont = getFontInventoryEntry(englishFontId);
-  const sinhalaFont = getFontInventoryEntry(captionStyle.sinhalaFontFamily);
+  const selectedSinhalaFontId = usesLegacySinhala
+    ? resolveLegacyFontId(captionStyle.sinhalaFontFamily)
+    : isUnicodeSinhalaFontId(captionStyle.sinhalaFontFamily)
+      ? captionStyle.sinhalaFontFamily
+      : "noto-sans-sinhala";
+  const sinhalaFont = getFontInventoryEntry(selectedSinhalaFontId);
+  const fallbackSinhalaFont = getFontInventoryEntry("noto-sans-sinhala");
+  const fontSelectionWarning = usesLegacySinhala
+    ? !isLegacyFontId(captionStyle.sinhalaFontFamily) && captionStyle.sinhalaFontFamily !== "noto-sans-sinhala"
+      ? "The saved legacy font is hidden or unavailable. CaptionDeck is using FM Abhaya until you choose another font."
+      : null
+    : !isUnicodeSinhalaFontId(captionStyle.sinhalaFontFamily)
+      ? "The saved Sinhala font is hidden or unavailable. CaptionDeck is using Noto Sans Sinhala until you choose another font."
+      : null;
   const availableWeights = englishFont.weights
-    .filter((weight) => sinhalaFont.weights.includes(weight))
+    .filter((weight) => (usesLegacySinhala ? fallbackSinhalaFont : sinhalaFont).weights.includes(weight))
     .sort();
   return <>
-    <label className="cd-control-group"><span className="cd-control-label">Sinhala rendering</span><select className="cd-control-select" value={captionStyle.sinhalaRendering} onChange={(event) => setProperty("sinhalaRendering", event.target.value as CaptionGlobalStyle["sinhalaRendering"])}><option value="unicode">Unicode Noto Sans Sinhala</option><option value="fm-abhaya">FM Abhaya</option></select></label>
-    <p className="cd-panel-desc">FM Abhaya is for matching legacy-font layouts. Caption text remains Unicode.</p>
+    <label className="cd-control-group"><span className="cd-control-label">Sinhala rendering</span><select className="cd-control-select" value={captionStyle.sinhalaRendering} onChange={(event) => setProperty("sinhalaRendering", event.target.value as CaptionGlobalStyle["sinhalaRendering"])}><option value="unicode">Unicode fonts</option><option value="fm-abhaya">Legacy FM-key fonts</option></select></label>
+    <p className="cd-panel-desc">Legacy fonts are for matching FM-key layouts. Caption text remains Unicode.</p>
+    {fontSelectionWarning && <p className="cd-preset-notice" role="alert">{fontSelectionWarning}</p>}
     {captionStyle.sinhalaRendering === "fm-abhaya" && (
       <p className="cd-panel-desc" role="status" aria-live="polite">
-        {legacyFontStatus === "loading" && "Loading FM Abhaya…"}
-        {legacyFontStatus === "loaded" && "FM Abhaya loaded from the bundled verified file."}
-        {legacyFontStatus === "error" && "FM Abhaya could not load. This project is using Unicode Noto Sans Sinhala instead."}
+        {legacyFontStatus === "loading" && `Loading ${sinhalaFont.name}…`}
+        {legacyFontStatus === "loaded" && `${sinhalaFont.name} loaded from its bundled local file.`}
+        {legacyFontStatus === "error" && `${sinhalaFont.name} could not load. This project is using Unicode Noto Sans Sinhala instead.`}
       </p>
     )}
     {!usesLegacySinhala && legacyFontStatus === "loading" && (
@@ -767,14 +785,14 @@ function FontsPane({
     )}
     {legacyWarningCharacters.length > 0 && (
       <p className="cd-preset-notice" role="alert">
-        {legacyWarningCharacters.length} characters cannot be drawn in FM Abhaya: {legacyWarningCharacters.join(" ")}. They use Unicode Noto Sans Sinhala.
+        {legacyWarningCharacters.length} characters cannot be drawn in {sinhalaFont.name}: {legacyWarningCharacters.join(" ")}. They use Unicode Noto Sans Sinhala.
       </p>
     )}
     {usesLegacySinhala ? (
       <div className="cd-control-group" role="group" aria-label="Effective font families">
         <span className="cd-control-label">Effective fonts</span>
         <p className="cd-panel-desc">
-          Sinhala: FM Abhaya (legacy keys), Latin and digits: {englishFont.name}, fallback: {sinhalaFont.name} for characters FM Abhaya cannot draw
+          Sinhala: {sinhalaFont.name} (legacy keys), Latin and digits: {englishFont.name}, fallback: {fallbackSinhalaFont.name} for characters {sinhalaFont.name} cannot draw
         </p>
       </div>
     ) : (
@@ -794,10 +812,10 @@ function FontsPane({
       />
       <FontPicker
         label="Sinhala font"
-        fonts={[...SINHALA_FONT_INVENTORY, getFontInventoryEntry("fm-abhaya")]}
-        value={usesLegacySinhala ? "fm-abhaya" : captionStyle.sinhalaFontFamily}
-        onChange={(font) => font.id === "fm-abhaya"
-          ? setProperty("sinhalaRendering", "fm-abhaya")
+        fonts={[...SINHALA_FONT_INVENTORY, ...LEGACY_FONT_INVENTORY]}
+        value={selectedSinhalaFontId}
+        onChange={(font) => isLegacyFontId(font.id)
+          ? setStylePatch({ sinhalaRendering: "fm-abhaya", sinhalaFontFamily: font.id })
           : setStylePatch({
             sinhalaRendering: "unicode",
             sinhalaFontFamily: font.id,
@@ -815,10 +833,10 @@ function FontsPane({
     )}
     {usesLegacySinhala && (
       <p className="cd-panel-desc">
-        FM Abhaya is available only at Regular 400. The selected weight applies to Inter and the Noto Sans Sinhala fallback.
+        {sinhalaFont.name} is available only at Regular 400. The selected weight applies to {englishFont.name} and the Noto Sans Sinhala fallback.
       </p>
     )}
-    <label className="cd-checkbox-label"><input type="checkbox" checked={false} disabled /><span>{usesLegacySinhala ? "Italic unavailable for FM Abhaya, Inter, and Noto Sans Sinhala bundled files" : "Italic unavailable in the bundled files"}</span></label>
+    <label className="cd-checkbox-label"><input type="checkbox" checked={false} disabled /><span>{usesLegacySinhala ? `Italic unavailable for ${sinhalaFont.name}, ${englishFont.name}, and Noto Sans Sinhala bundled files` : "Italic unavailable in the bundled files"}</span></label>
     <p className="cd-panel-desc">All fonts are bundled locally. Remote fonts are not supported.</p>
   </>;
 }
@@ -839,7 +857,9 @@ function FontPicker({
   const normalizedQuery = query.trim().toLocaleLowerCase();
   const filtered = fonts.filter((font) =>
     font.verificationStatus !== "hidden-known-defect" &&
-    font.name.toLocaleLowerCase().includes(normalizedQuery));
+    [font.name, font.sourceFileName, ...(font.aliases ?? [])]
+      .filter((value): value is string => Boolean(value))
+      .some((value) => value.toLocaleLowerCase().includes(normalizedQuery)));
   const categories = [...new Set(filtered.map((font) => font.category))];
   return <fieldset className="cd-font-picker">
     <legend>{label}</legend>
@@ -900,6 +920,7 @@ function FontChoice({ checked, font, name, onChange }: Readonly<{
     }).catch(() => undefined);
   }, [font]);
   useEffect(() => {
+    if (font.encoding === "fm" && !checked) return;
     const element = labelRef.current;
     if (!element || typeof IntersectionObserver === "undefined") return;
     const observer = new IntersectionObserver((entries) => {
@@ -910,13 +931,21 @@ function FontChoice({ checked, font, name, onChange }: Readonly<{
     });
     observer.observe(element);
     return () => observer.disconnect();
-  }, [load]);
-  return <label className="cd-font-choice" onMouseEnter={load}>
+  }, [checked, font.encoding, load]);
+  return <label
+    className="cd-font-choice"
+    title={font.encoding === "fm" ? font.sourceFileName : undefined}
+    onMouseEnter={font.encoding === "fm" ? undefined : load}
+  >
     <input type="radio" name={name} value={font.id} checked={checked} onChange={onChange} onFocus={load} />
     <span ref={labelRef} className="cd-font-choice-name">{font.name}</span>
     <span className="cd-font-choice-meta">
       {font.decorative && <small className="cd-font-tag">Decorative</small>}
-      {font.knownIssue && <small className="cd-font-tag">Needs review</small>}
+      {font.reviewStatus === "owner-pending" && <small className="cd-font-tag">Needs review</small>}
+      {font.ownerQuickCheck === "likely-incompatible" && (
+        <small className="cd-font-tag" title="Owner quick-check found fewer than 80% of the expected Latin-1 FM keys.">Likely incompatible</small>
+      )}
+      {font.knownIssue && <small className="cd-font-tag">Known issue</small>}
       <small className="cd-font-weight-chip">{font.weights.join(" / ")}</small>
     </span>
   </label>;
@@ -930,7 +959,10 @@ function fontCategoryLabel(category: string): string {
     serif: "Serif",
     "fun-pop": "Fun and pop",
     "unicode-sinhala": "Unicode Sinhala",
-    "legacy-sinhala": "Legacy (FM Abhaya)",
+    "legacy-sinhala": "Legacy fonts – reviewed",
+    "legacy-fm": "Legacy fonts – FM fonts",
+    "legacy-4u": "Legacy fonts – 4u fonts",
+    "legacy-other": "Legacy fonts – Other legacy",
   } as Record<string, string>)[category] ?? category;
 }
 

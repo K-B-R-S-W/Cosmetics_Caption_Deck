@@ -1,6 +1,8 @@
 import {
   FONT_INVENTORY,
   getFontInventoryEntry,
+  isUnicodeSinhalaFontId,
+  resolveLegacyFontId,
   type CaptionFontId,
 } from "./fontInventory";
 import { invalidateCaptionLayoutCacheForFontReadiness } from "../renderer/canvasRenderer";
@@ -73,8 +75,16 @@ export async function ensureRenderingFontsLoaded(
   if (typeof document === "undefined") return [];
   const ids: CaptionFontId[] = [
     selection.englishFontFamily ?? "inter",
-    selection.sinhalaFontFamily ?? "noto-sans-sinhala",
-    ...(sinhalaRendering === "fm-abhaya" ? ["fm-abhaya"] : []),
+    ...(sinhalaRendering === "fm-abhaya"
+      ? [
+          "noto-sans-sinhala",
+          resolveLegacyFontId(selection.sinhalaFontFamily),
+        ]
+      : [
+          isUnicodeSinhalaFontId(selection.sinhalaFontFamily)
+            ? selection.sinhalaFontFamily
+            : "noto-sans-sinhala",
+        ]),
   ];
   const faces = await Promise.all([...new Set(ids)].map(loadCaptionFont));
   await document.fonts.ready;

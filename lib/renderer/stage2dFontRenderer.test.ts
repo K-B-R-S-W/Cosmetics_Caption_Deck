@@ -1,7 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { DEFAULT_GLOBAL_STYLE } from "@/lib/captions/document";
-import { ENGLISH_FONT_INVENTORY, SINHALA_FONT_INVENTORY } from "@/lib/fonts/fontInventory";
+import {
+  ENGLISH_FONT_INVENTORY,
+  LEGACY_FONT_INVENTORY,
+  SINHALA_FONT_INVENTORY,
+} from "@/lib/fonts/fontInventory";
 import { clearCaptionLayoutCacheForTests, paintFrame } from "./canvasRenderer";
 
 function context() {
@@ -14,7 +18,7 @@ function context() {
   } as unknown as CanvasRenderingContext2D;
 }
 
-function trace(englishFont: string, sinhalaFont: string, text: string, time: number, width: number, height: number) {
+function trace(englishFont: string, sinhalaFont: string, text: string, time: number, width: number, height: number, legacy = false) {
   clearCaptionLayoutCacheForTests();
   const target = context();
   const result = paintFrame(
@@ -28,6 +32,7 @@ function trace(englishFont: string, sinhalaFont: string, text: string, time: num
       ...DEFAULT_GLOBAL_STYLE,
       fontFamily: englishFont,
       sinhalaFontFamily: sinhalaFont,
+      sinhalaRendering: legacy ? "fm-abhaya" : "unicode",
       placement: { x: 0.5, y: 0.82, clampToFrame: true, snapToSafeZone: false },
     },
     width,
@@ -52,6 +57,25 @@ describe("Stage 2D font shared-renderer parity", () => {
             const sinhala = font.encoding === "unicode" ? font.id : "noto-sans-sinhala";
             const preview = trace(english, sinhala, text, time, width, height);
             const exported = trace(english, sinhala, text, time, width, height);
+            expect(exported).toEqual(preview);
+          }
+        }
+      }
+    }
+  });
+
+  it("keeps representative FM, 4u, and Other legacy fonts on the shared preview/export path", () => {
+    const representatives = [
+      LEGACY_FONT_INVENTORY.find((font) => font.id === "fm-abhaya")!,
+      LEGACY_FONT_INVENTORY.find((font) => font.category === "legacy-4u")!,
+      LEGACY_FONT_INVENTORY.find((font) => font.category === "legacy-other")!,
+    ];
+    for (const font of representatives) {
+      for (const [width, height] of [[1_080, 1_920], [1_080, 1_080], [1_920, 1_080]] as const) {
+        for (const text of ["අද අපි බලමු", "Hello 123", "අද skincare බලමු"]) {
+          for (const time of [0.1, 1.2, 2.4]) {
+            const preview = trace("inter", font.id, text, time, width, height, true);
+            const exported = trace("inter", font.id, text, time, width, height, true);
             expect(exported).toEqual(preview);
           }
         }

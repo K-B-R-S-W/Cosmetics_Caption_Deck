@@ -4,14 +4,15 @@ import {
   type CaptionTransition,
 } from "@/lib/captions/transitions";
 import {
-  FM_ABHAYA_HASH,
   prepareLegacyRenderRuns,
 } from "@/lib/legacyFonts/rendering";
 import { LEGACY_MAPPING_VERSION } from "@/lib/legacyFonts/mappingData";
 import {
   fontFamilyName,
   isEnglishFontId,
-  isSinhalaFontId,
+  isUnicodeSinhalaFontId,
+  getFontInventoryEntry,
+  resolveLegacyFontId,
   supportedWeight,
   type CaptionFontWeight,
 } from "@/lib/fonts/fontInventory";
@@ -163,18 +164,26 @@ function isSinhala(value: string): boolean {
 
 function resolved(style: RenderStyle) {
   const englishFontId = isEnglishFontId(style.fontFamily) ? style.fontFamily : "inter";
-  const sinhalaFontId = isSinhalaFontId(style.sinhalaFontFamily)
-    ? style.sinhalaFontFamily
-    : "noto-sans-sinhala";
+  const sinhalaRendering = style.sinhalaRendering ?? "unicode";
+  const sinhalaFontId = sinhalaRendering === "fm-abhaya"
+    ? resolveLegacyFontId(style.sinhalaFontFamily)
+    : isUnicodeSinhalaFontId(style.sinhalaFontFamily)
+      ? style.sinhalaFontFamily
+      : "noto-sans-sinhala";
+  const legacyEntry = sinhalaRendering === "fm-abhaya"
+    ? getFontInventoryEntry(sinhalaFontId)
+    : null;
   const requestedWeight = (style.fontWeight ?? (style.bold ? 700 : 400)) as CaptionFontWeight;
   return {
     fontFamily: englishFontId,
     sinhalaFontFamily: sinhalaFontId,
     englishFamilyName: fontFamilyName(englishFontId),
     sinhalaFamilyName: fontFamilyName(sinhalaFontId),
+    fallbackSinhalaFamilyName: fontFamilyName("noto-sans-sinhala"),
+    legacyFontHash: legacyEntry?.sha256 ?? null,
     englishFontWeight: supportedWeight(englishFontId, requestedWeight),
     sinhalaFontWeight: supportedWeight(sinhalaFontId, requestedWeight),
-    sinhalaRendering: style.sinhalaRendering ?? "unicode",
+    sinhalaRendering,
     fontSize: style.fontSize ?? style.fs,
     fontWeight: style.fontWeight ?? (style.bold ? 700 : 400),
     italic: style.italic ?? false,
@@ -210,7 +219,7 @@ function resolved(style: RenderStyle) {
 }
 
 function fontString(style: ReturnType<typeof resolved>, family: string, fontSizePx: number) {
-  const legacy = family === "FMAbhaya";
+  const legacy = style.sinhalaRendering === "fm-abhaya" && family === style.sinhalaFamilyName;
   const weight = legacy
     ? 400
     : family === style.sinhalaFamilyName
@@ -226,7 +235,7 @@ function fontsAreReadyForLayoutCache(
   if (typeof document === "undefined") return true;
   if (typeof document.fonts?.check !== "function") return false;
   const families = style.sinhalaRendering === "fm-abhaya"
-    ? ["FMAbhaya", style.englishFamilyName, style.sinhalaFamilyName]
+    ? [style.sinhalaFamilyName, style.englishFamilyName, style.fallbackSinhalaFamilyName]
     : [style.englishFamilyName, style.sinhalaFamilyName];
   return [...new Set(families)].every((family) =>
     document.fonts.check(fontString(style, family, fontSizePx)));
@@ -257,7 +266,9 @@ function prepareRun(
   // FM key sequences are the drawing representation of one or more original
   // Unicode graphemes. Keep them atomic so overlay marks are never spaced or
   // wrapped away from their base.
-  const pieces = family === "FMAbhaya" ? [text] : graphemes(text);
+  const pieces = style.sinhalaRendering === "fm-abhaya" && family === style.sinhalaFamilyName
+    ? [text]
+    : graphemes(text);
   const clusters = pieces.map((cluster) => ({
     text: cluster,
     width: ctx.measureText(cluster).width,
@@ -279,13 +290,13 @@ function prepareRuns(
   style: ReturnType<typeof resolved>,
 ): PreparedRun[] {
   if (style.sinhalaRendering === "fm-abhaya") {
-    return prepareLegacyRenderRuns(text).runs.map((run) => prepareRun(
+    return prepareLegacyRenderRuns(text, style.sinhalaFontFamily).runs.map((run) => prepareRun(
       ctx,
       run.drawingText,
-      run.family === "FMAbhaya"
+      run.encoding === "fm"
         ? run.family
         : isSinhala(run.unicodeText)
-          ? style.sinhalaFamilyName
+          ? style.fallbackSinhalaFamilyName
           : style.englishFamilyName,
       fontSizePx,
       style,
@@ -328,7 +339,7 @@ export function prepareCaptionLayout(
     text,
     canvasW,
     style,
-    style.sinhalaRendering === "fm-abhaya" ? FM_ABHAYA_HASH : null,
+    style.legacyFontHash,
     LEGACY_MAPPING_VERSION,
     fontReadinessEpoch,
   ]);

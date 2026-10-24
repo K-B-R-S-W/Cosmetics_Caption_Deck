@@ -6,8 +6,10 @@ import { describe, expect, it } from "vitest";
 import {
   ENGLISH_FONT_INVENTORY,
   FONT_INVENTORY,
+  LEGACY_FONT_INVENTORY,
   SINHALA_FONT_INVENTORY,
 } from "./fontInventory";
+import legacyCatalog from "@/data/fonts/legacy-font-bundled-inventory.json";
 
 describe("bundled font inventory", () => {
   it("records every enabled binary by hash and keeps assets local", () => {
@@ -33,6 +35,50 @@ describe("bundled font inventory", () => {
       .toEqual(["inter", "noto-sans-sinhala"]);
     expect(FONT_INVENTORY.filter((font) => font.loadPolicy === "on-selection").length)
       .toBe(FONT_INVENTORY.length - 2);
+  });
+
+  it("enables exactly the 120 browser-loadable legacy binaries once", () => {
+    expect(legacyCatalog.counts).toEqual({
+      enabledDistinctBinaries: 120,
+      hiddenBrowserRejected: 3,
+      enabledBytes: 12_004_324,
+    });
+    expect(LEGACY_FONT_INVENTORY).toHaveLength(121);
+    expect(LEGACY_FONT_INVENTORY[0]).toMatchObject({
+      id: "fm-abhaya",
+      reviewStatus: "approved",
+    });
+    expect(LEGACY_FONT_INVENTORY.slice(1).every((font) =>
+      font.reviewStatus === "owner-pending" && font.loadPolicy === "on-selection"))
+      .toBe(true);
+    expect(new Set(legacyCatalog.enabled.map((font) => font.sha256)).size).toBe(120);
+    expect(legacyCatalog.hidden.map((font) => font.sourcePath).sort()).toEqual([
+      "Test/Fonts/Legacy-other/s_sar_1.ttf",
+      "Test/Fonts/Legacy-other/v-__0010.ttf",
+      "Test/Fonts/Legacy-other/v-__0011.ttf",
+    ]);
+    expect(FONT_INVENTORY.some((font) =>
+      legacyCatalog.hidden.some((hidden) => hidden.sha256 === font.sha256)))
+      .toBe(false);
+  });
+
+  it("keeps all aliases and the seven owner-flagged compatibility warnings", () => {
+    for (const font of LEGACY_FONT_INVENTORY.slice(1)) {
+      expect(font.aliases?.length).toBeGreaterThan(0);
+      expect(font.sourceFileName).toBeTruthy();
+      expect(font.availableLegacyKeys).toBeDefined();
+    }
+    expect(LEGACY_FONT_INVENTORY
+      .filter((font) => font.ownerQuickCheck === "likely-incompatible")
+      .map((font) => font.name)).toEqual([
+        "Aloka",
+        "HSomananda",
+        "Wije4squarebold",
+        "Wije5squarethinletters",
+        "Wije6samethicknesstallround",
+        "Wije7samethintall",
+        "Wije8stylisticthicktall",
+      ]);
   });
 
   it("records the two owner-confirmed shaping defects without removing their binaries", () => {

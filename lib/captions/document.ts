@@ -6,6 +6,7 @@ import {
 } from "./transitions";
 import {
   ENGLISH_FONT_INVENTORY,
+  LEGACY_FONT_INVENTORY,
   SINHALA_FONT_INVENTORY,
   isEnglishFontId,
   isSinhalaFontId,
@@ -49,7 +50,10 @@ export const CAPTION_FONT_FAMILIES = [
   ...ENGLISH_FONT_INVENTORY.map((font) => font.id),
   "noto-sans-sinhala",
 ];
-export const CAPTION_SINHALA_FONT_FAMILIES = SINHALA_FONT_INVENTORY.map((font) => font.id);
+export const CAPTION_SINHALA_FONT_FAMILIES = [
+  ...SINHALA_FONT_INVENTORY.map((font) => font.id),
+  ...LEGACY_FONT_INVENTORY.map((font) => font.id),
+];
 export type CaptionFontFamily = CaptionFontId;
 export const CAPTION_FONT_WEIGHTS = [400, 700] as const;
 export type CaptionFontWeight = typeof CAPTION_FONT_WEIGHTS[number];

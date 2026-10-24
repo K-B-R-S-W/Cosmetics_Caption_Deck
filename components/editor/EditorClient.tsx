@@ -175,7 +175,10 @@ export function EditorClient({
     if (!usesLegacyRendering) return [];
     return [...new Set(captionDocument.cues.flatMap((cue) => {
       if (resolveCaptionStyle(captionDocument, cue).sinhalaRendering !== "fm-abhaya") return [];
-      const prepared = prepareLegacyRenderRuns(cue.text);
+      const prepared = prepareLegacyRenderRuns(
+        cue.text,
+        resolveCaptionStyle(captionDocument, cue).sinhalaFontFamily,
+      );
       return warningCharacters(cue.text, prepared.warnings);
     }))];
   }, [captionDocument, usesLegacyRendering]);
@@ -738,7 +741,7 @@ export function EditorClient({
       {legacyWarningCharacters.length > 0 && (
         <div className="cd-export-notice cd-export-warning" role="status" aria-live="polite">
           <span className="cd-notice-text">
-            FM Abhaya fallback: {legacyWarningCharacters.join(" ")} will use Unicode Noto Sans Sinhala.
+            Legacy-font fallback: {legacyWarningCharacters.join(" ")} will use Unicode Noto Sans Sinhala.
           </span>
         </div>
       )}
@@ -1128,6 +1131,7 @@ export function EditorClient({
       <LegacyExportConfirmation
         isOpen={legacyExportConfirmOpen}
         characters={legacyWarningCharacters}
+        fontName="the selected legacy font"
         onCancel={() => setLegacyExportConfirmOpen(false)}
         onConfirm={() => {
           setLegacyExportConfirmOpen(false);
