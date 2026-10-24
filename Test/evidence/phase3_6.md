@@ -247,9 +247,119 @@ the Soft Editorial adjustment completed in commit `4a78400`:
 - The final light and dark readability sheets pass after regeneration, so the
   conditional owner approval is recorded as satisfied.
 
+## Stage 2D: English and Unicode Sinhala fonts
+
+Status: **IMPLEMENTED AND AUTOMATED CHECKS PASS; owner visual approval PENDING**.
+
+Feature commit: `ffc53af`.
+
+### Catalog, loading, and model
+
+- The English picker contains Inter plus all 41 requested English families,
+  grouped as Clean sans, Bold and condensed display, Script and handwriting,
+  Serif, and Fun and pop. The Unicode Sinhala picker contains Noto Sans
+  Sinhala plus 30 Stage 2D families: the 28 families represented by the 29
+  owner binaries, Noto Serif Sinhala, and Gemunu Libre. Nirmala UI is absent.
+- Document version 10 and style-preset version 4 add a separate
+  `sinhalaFontFamily`, with strict migrations from document v9 and preset v3.
+  English defaults to Inter and Sinhala defaults to Noto Sans Sinhala. Global
+  and selected-cue changes continue through the reducer and remain undoable.
+- Picker search, categories, native radio keyboard behavior, font-name
+  previews, actual available weights, and load/failure status are exposed in
+  the existing non-modal Fonts pane. Missing weights and italic are never
+  synthesized. FM Abhaya remains Regular 400 and keeps its reviewed behavior.
+- Only Inter and Noto Sans Sinhala are on the startup load path. Other families
+  load when selected or when a visible picker row needs its typeface; export
+  waits only for the families referenced by the document. Font load failure is
+  visible and blocks export instead of silently producing an unchecked file.
+- `data/fonts/stage2d-font-inventory.json` records each asset path, SHA-256,
+  byte size, verified weights, package/source URL, version, and license record.
+  Fontsource packages are pinned in the evidence to version 5.3.0. The copied
+  owner-binary hash set exactly matches the 29 unchanged source files under
+  `Test/Fonts/UnicodeSinhala/`.
+- Stage 2D adds 1,371,772 bytes of English assets and 6,805,068 bytes of
+  Sinhala assets, 8,176,840 bytes total. These are static deploy assets, not a
+  startup JavaScript bundle increase.
+- WARNA is the largest added family at 1,374,584 bytes. Its first fresh-browser
+  FontFace load in Headless Chrome 153 on Windows measured 86.7 ms; an immediate
+  repeat with the OS file cache warm measured 38.0 ms. These local figures are
+  evidence, not a claim about Vercel cold-network latency.
+- The 88 files in `Test/Fonts/Legacy-other/` remain outside the enabled picker.
+  They belong to Stage 2E owner QA and no FM key data is persisted by Stage 2D.
+
+### Per-font checks (2026-10-24)
+
+The static test found every code point needed by the eight required shaping
+samples in all 29 owner TTF cmaps (ZWJ is a shaping control, not a visible
+glyph). The real-browser sheet loaded every picker family. All 31 Sinhala
+picker entries changed rendered ink for every required consonant/sign pair.
+This automated ink check detects a missing visible mark; it does not approve
+the quality or placement of shaping.
+
+| Font | Browser load | Required cmap / package coverage | Visible-ink check | Review note |
+|---|---|---|---|---|
+| Noto Sans Sinhala | PASS | bundled core | PASS | visual review pending |
+| Noto Serif Sinhala | PASS | Fontsource 5.3.0 | PASS | visual review pending |
+| Gemunu Libre | PASS | Fontsource 5.3.0 | PASS | visual review pending |
+| Abhaya Libre | PASS | PASS | PASS | visual review pending |
+| AdBhashitha | PASS | PASS | PASS | visual review pending |
+| AF Sigiri | PASS | PASS | PASS | contextual `ඵලදායී` long-ී review pending |
+| AFSandarenu | PASS | PASS | PASS | contextual `ඵලදායී` long-ී review pending |
+| Atlas-Chirani | PASS | PASS | PASS | decorative; swash/line-box review pending |
+| Maname | PASS | PASS | PASS | visual review pending |
+| UN-Abhaya | PASS | PASS | PASS | Regular 400 and Bold 700 |
+| UN-Alakamanda | PASS | PASS | PASS | visual review pending |
+| UN-Arundathee | PASS | PASS | PASS | visual review pending |
+| UN-Basuru | PASS | PASS | PASS | visual review pending |
+| UN-Bindumathi | PASS | PASS | PASS | visual review pending |
+| UN-Davasa | PASS | PASS | PASS | visual review pending |
+| UN-Derana | PASS | PASS | PASS | visual review pending |
+| UN-Dharanee | PASS | PASS | PASS | visual review pending |
+| UN-Disapamok | PASS | PASS | PASS | visual review pending |
+| UN-Ganganee | PASS | PASS | PASS | visual review pending |
+| UN-Gemunu | PASS | PASS | PASS | visual review pending |
+| UN-Gurulugomi | PASS | PASS | PASS | visual review pending |
+| UN-Imanee | PASS | PASS | PASS | visual review pending |
+| UN-Indeevaree | PASS | PASS | PASS | visual review pending |
+| UN-Isiwara | PASS | PASS | PASS | visual review pending |
+| UN-Malithi | PASS | PASS | PASS | visual review pending |
+| UN-Rajantha | PASS | PASS | PASS | visual review pending |
+| UN-Rashmi | PASS | PASS | PASS | visual review pending |
+| UN-Samantha | PASS | PASS | PASS | visual review pending |
+| UN-Sandhyanee | PASS | PASS | PASS | visual review pending |
+| WARNA | PASS | PASS | PASS | largest added family; visual review pending |
+| Yaldevi Colombo | PASS | PASS | PASS | visual review pending |
+
+The English package faces all loaded in the browser and render
+`Hello Skincare 123`. Mixed Sinhala/English rendering is split by script in the
+shared renderer; no automated cmap or load fallback candidate was found. The
+contact sheet remains the owner gate for visual fallback or shaping defects.
+
+### Verification and pending owner review
+
+- `npm run typecheck`: PASS.
+- `npm run lint`: PASS.
+- `npm test`: PASS, 1,074 passed and 53 opt-in tests skipped.
+- Shared-renderer preview/export parity passes for every picker family at 9:16,
+  1:1, and 16:9 with Sinhala, English, and mixed text at three cue times.
+- Targeted Playwright: PASS, four visual checks (Fonts inspector and Sinhala
+  contact sheet in light and dark). The production CSP suite also treats the
+  development-only contact-sheet route as a 404.
+- PENDING (owner action): approve
+  `caption-fonts-inspector-light-win32.png`,
+  `caption-fonts-inspector-dark-win32.png`,
+  `caption-sinhala-font-contact-sheet-light-win32.png`, and
+  `caption-sinhala-font-contact-sheet-dark-win32.png`.
+- PENDING (owner action): inspect the eight shaping strings in every contact
+  sheet row, especially AF Sigiri and AFSandarenu's `ඵලදායී`, and Atlas-Chirani
+  line-box overflow. A failed font must be hidden with its reason before Stage
+  2D visual approval.
+- The Templates inspector baselines were also refreshed because the v10 model
+  now gives legacy single-Noto template configurations an explicit Inter
+  English run. They are PENDING owner approval with the Stage 2D font visuals.
+
 ## Later stages
 
-- Stage 2D (English and Unicode Sinhala fonts): **NOT STARTED**.
 - Stage 2E (remaining legacy-font QA): **NOT STARTED**.
 - Stage 3 (more transitions): **NOT STARTED**.
 - Stage 4a-4d (voice sweep and timing): **NOT STARTED**.

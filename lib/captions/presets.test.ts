@@ -98,7 +98,7 @@ describe("ProjectStylePreset", () => {
     expect(parsed).toMatchObject({
       ok: true,
       preset: {
-        version: 3,
+        version: 4,
         position: {
           x: 0.25,
           y: 0.8,
@@ -125,7 +125,7 @@ describe("ProjectStylePreset", () => {
 
     expect(parsed).toMatchObject({
       ok: true,
-      preset: { version: 3, style: { sinhalaRendering: "unicode" } },
+      preset: { version: 4, style: { sinhalaRendering: "unicode" } },
     });
   });
 
@@ -145,7 +145,7 @@ describe("ProjectStylePreset", () => {
     expect(parsed).toMatchObject({
       ok: true,
       preset: {
-        version: 3,
+        version: 4,
         style: {
           textFill: {
             mode: "solid",
@@ -159,8 +159,22 @@ describe("ProjectStylePreset", () => {
     });
   });
 
+  it("migrates version-three presets to separate Sinhala font selection", () => {
+    const preset = validPreset();
+    const { sinhalaFontFamily: _sinhalaFontFamily, ...legacyStyle } = preset.style;
+    const parsed = parseProjectStylePreset({ ...preset, version: 3, style: legacyStyle });
+
+    expect(parsed).toMatchObject({
+      ok: true,
+      preset: {
+        version: 4,
+        style: { sinhalaFontFamily: "noto-sans-sinhala" },
+      },
+    });
+  });
+
   it.each([
-    [{ ...validPreset(), version: 4 }, "PRESET_VERSION_UNSUPPORTED"],
+    [{ ...validPreset(), version: 5 }, "PRESET_VERSION_UNSUPPORTED"],
     [{ ...validPreset(), version: -1 }, "PRESET_VERSION_UNSUPPORTED"],
     [{ ...validPreset(), name: "   " }, "PRESET_NAME_INVALID"],
     [{ ...validPreset(), name: "x".repeat(61) }, "PRESET_NAME_INVALID"],
@@ -379,7 +393,7 @@ describe("built-in CaptionDeck templates", () => {
       expect(Object.isFrozen(template)).toBe(true);
       expect(Object.isFrozen(template.style.background)).toBe(true);
       expect(parseProjectStylePreset({
-        version: 3,
+        version: 4,
         name: template.name,
         style: template.style,
         highlight: template.highlight,

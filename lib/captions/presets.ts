@@ -1,5 +1,6 @@
 import {
   CAPTION_FONT_FAMILIES,
+  CAPTION_SINHALA_FONT_FAMILIES,
   CAPTION_FONT_WEIGHTS,
   DEFAULT_CAPTION_POSITION,
   DEFAULT_GLOBAL_STYLE,
@@ -16,7 +17,7 @@ import {
   type CaptionTransition,
 } from "./transitions";
 
-export const PROJECT_STYLE_PRESET_VERSION = 3 as const;
+export const PROJECT_STYLE_PRESET_VERSION = 4 as const;
 export const PROJECT_STYLE_PRESET_NAME_MAX_LENGTH = 60;
 
 export type ProjectStyleConfiguration = Readonly<{
@@ -28,7 +29,7 @@ export type ProjectStyleConfiguration = Readonly<{
 }>;
 
 export type ProjectStylePreset = ProjectStyleConfiguration & Readonly<{
-  version: 3;
+  version: 4;
   name: string;
 }>;
 
@@ -52,6 +53,12 @@ type LegacyProjectStylePresetV2 = Omit<ProjectStylePreset, "version" | "style"> 
     style: Omit<CaptionGlobalStyle,
       "textFill" | "sinhalaFillColor" | "englishFillColor" |
       "firstWordAccentColor" | "shadowPreset" | "glow">;
+  }>;
+
+type LegacyProjectStylePresetV3 = Omit<ProjectStylePreset, "version" | "style"> &
+  Readonly<{
+    version: 3;
+    style: Omit<CaptionGlobalStyle, "sinhalaFontFamily">;
   }>;
 
 export type PresetValidationErrorCode =
@@ -94,6 +101,7 @@ const TOP_LEVEL_KEYS = [
   "transition",
 ] as const;
 const STYLE_KEYS = Object.keys(DEFAULT_GLOBAL_STYLE).sort();
+const STYLE_KEYS_V3 = STYLE_KEYS.filter((key) => key !== "sinhalaFontFamily");
 const STYLE_ENGINE_KEYS = [
   "textFill", "sinhalaFillColor", "englishFillColor", "firstWordAccentColor",
   "shadowPreset", "glow",
@@ -171,13 +179,13 @@ export function validateProjectStylePresetName(name: unknown):
 function normalizeStyle(
   input: unknown,
   notices: PresetFallbackNotice[],
-  version: 0 | 1 | 2 | 3,
+  version: 0 | 1 | 2 | 3 | 4,
 ): CaptionGlobalStyle | null {
   if (!isRecord(input) || !hasExactKeys(
     input,
     version === PROJECT_STYLE_PRESET_VERSION
       ? STYLE_KEYS
-      : version === 2 ? STYLE_KEYS_V2 : STYLE_KEYS_V1,
+      : version === 3 ? STYLE_KEYS_V3 : version === 2 ? STYLE_KEYS_V2 : STYLE_KEYS_V1,
   )) return null;
   if (!isRecord(input.background) || !hasExactKeys(input.background, BACKGROUND_KEYS)) {
     return null;
@@ -188,6 +196,11 @@ function normalizeStyle(
     style.sinhalaRendering = "unicode";
   }
   if (version < PROJECT_STYLE_PRESET_VERSION) {
+    if (version === 3) {
+      style.sinhalaFontFamily = "noto-sans-sinhala";
+    }
+  }
+  if (version < 3) {
     style.textFill = {
       mode: "solid",
       stops: [style.fillColor, style.fillColor],
@@ -198,6 +211,7 @@ function normalizeStyle(
     style.firstWordAccentColor = null;
     style.shadowPreset = "default";
     style.glow = { color: "#ffffff", blurEm: 0, strength: 0 };
+    style.sinhalaFontFamily = "noto-sans-sinhala";
   }
   if (!isRecord(style.textFill) || !hasExactKeys(style.textFill, TEXT_FILL_KEYS) ||
     !isRecord(style.glow) || !hasExactKeys(style.glow, GLOW_KEYS)) return null;
@@ -212,6 +226,16 @@ function normalizeStyle(
     notices.push({
       code: "FONT_FALLBACK_APPLIED",
       message: "An unavailable font was replaced with bundled Inter; Sinhala runs use bundled Noto Sans Sinhala.",
+    });
+  }
+  if (
+    typeof style.sinhalaFontFamily !== "string" ||
+    !CAPTION_SINHALA_FONT_FAMILIES.includes(style.sinhalaFontFamily)
+  ) {
+    style.sinhalaFontFamily = "noto-sans-sinhala";
+    notices.push({
+      code: "FONT_FALLBACK_APPLIED",
+      message: "An unavailable Sinhala font was replaced with bundled Noto Sans Sinhala.",
     });
   }
   if (!CAPTION_FONT_WEIGHTS.includes(style.fontWeight as never)) {
@@ -347,7 +371,7 @@ export function parseProjectStylePreset(input: unknown): ParseProjectStylePreset
   if (typeof input.version !== "number" || !Number.isInteger(input.version)) {
     return invalid("PRESET_VERSION_REQUIRED", "The preset document needs a numeric version.");
   }
-  if (![0, 1, 2, PROJECT_STYLE_PRESET_VERSION].includes(input.version)) {
+  if (![0, 1, 2, 3, PROJECT_STYLE_PRESET_VERSION].includes(input.version)) {
     return invalid(
       "PRESET_VERSION_UNSUPPORTED",
       input.version > PROJECT_STYLE_PRESET_VERSION
@@ -363,7 +387,7 @@ export function parseProjectStylePreset(input: unknown): ParseProjectStylePreset
   const name = nameResult.name;
 
   const notices: PresetFallbackNotice[] = [];
-  const style = normalizeStyle(input.style, notices, input.version as 0 | 1 | 2);
+  const style = normalizeStyle(input.style, notices, input.version as 0 | 1 | 2 | 3 | 4);
   const highlight = normalizeHighlight(input.highlight);
   const position = normalizePosition(input.position, input.version === 0 ? 0 : 1);
   const transition = normalizeTransition(input.transition, notices);
@@ -460,4 +484,9 @@ export function configurationFromPreset(
   };
 }
 
-export type { LegacyProjectStylePresetV0, LegacyProjectStylePresetV1, LegacyProjectStylePresetV2 };
+export type {
+  LegacyProjectStylePresetV0,
+  LegacyProjectStylePresetV1,
+  LegacyProjectStylePresetV2,
+  LegacyProjectStylePresetV3,
+};

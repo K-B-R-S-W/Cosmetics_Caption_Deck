@@ -67,9 +67,14 @@ export async function exportCaptionedMp4({
 }: ExportOptions): Promise<ExportResult> {
   // Ensure bundled local fonts are fully loaded before rendering frames
   await ensureFontsLoaded();
-  const usesLegacyRendering = style.sinhalaRendering === "fm-abhaya" ||
-    captions.some((caption) => caption.style?.sinhalaRendering === "fm-abhaya");
-  if (usesLegacyRendering) await ensureRenderingFontsLoaded("fm-abhaya");
+  const renderStyles = [style, ...captions.map((caption) => caption.style).filter(Boolean)];
+  await Promise.all(renderStyles.map((renderStyle) => ensureRenderingFontsLoaded(
+    renderStyle?.sinhalaRendering ?? "unicode",
+    {
+      englishFontFamily: renderStyle?.fontFamily,
+      sinhalaFontFamily: renderStyle?.sinhalaFontFamily,
+    },
+  )));
 
   const input = new Input({
     source: new BlobSource(videoFile),

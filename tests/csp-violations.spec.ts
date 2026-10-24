@@ -148,6 +148,7 @@ test("enforced production policy has no violations across core routes, 404, logi
     "/dev/modal-probe",
     "/dev/error-probe",
     "/dev/template-readability",
+    "/dev/font-review",
   ] as const) {
     currentRoute = route;
     const response = await page.goto(route);

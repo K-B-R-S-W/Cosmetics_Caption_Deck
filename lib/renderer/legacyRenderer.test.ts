@@ -145,15 +145,15 @@ describe("FMAbhaya shared renderer", () => {
     expect(vi.mocked(target.measureText).mock.calls.length).toBeGreaterThan(measurementCount);
   });
 
-  it("keeps Unicode layout caching unchanged when browser fonts are unavailable", () => {
+  it("does not cache Unicode layout while a selected browser font is unavailable", () => {
     vi.stubGlobal("document", { fonts: { check: vi.fn(() => false) } });
     const target = context();
     const unicodeStyle = { ...fmStyle, sinhalaRendering: "unicode" as const };
     const first = prepareCaptionLayout(target, "සිංහල English", 1_000, unicodeStyle);
     const measurementCount = vi.mocked(target.measureText).mock.calls.length;
     const second = prepareCaptionLayout(target, "සිංහල English", 1_000, unicodeStyle);
-    expect(second).toBe(first);
-    expect(vi.mocked(target.measureText)).toHaveBeenCalledTimes(measurementCount);
+    expect(second).not.toBe(first);
+    expect(vi.mocked(target.measureText).mock.calls.length).toBeGreaterThan(measurementCount);
   });
 
   it("lays out the reviewed mixed FM sample without wide gaps or overlap", () => {

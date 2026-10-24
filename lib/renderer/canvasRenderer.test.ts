@@ -94,14 +94,37 @@ describe("caption style renderer", () => {
     expect(vi.mocked(context.measureText)).toHaveBeenCalledTimes(firstCount);
   });
 
-  it("uses the selected Noto family for Latin while retaining Sinhala coverage", () => {
+  it("maps the legacy single Noto setting to separate default script fonts", () => {
     clearCaptionLayoutCacheForTests();
     const layout = prepareCaptionLayout(rendererContext(), "සිංහල English", 1_000, {
       ...style,
       fontFamily: "noto-sans-sinhala",
     });
-    expect(layout.lines.flatMap((line) => line.runs).map((run) => run.family))
-      .toEqual(["Noto Sans Sinhala", "Noto Sans Sinhala"]);
+    expect([...new Set(layout.lines.flatMap((line) => line.runs).map((run) => run.family))])
+      .toEqual(["Noto Sans Sinhala", "Inter"]);
+  });
+
+  it("uses independently selected English and Sinhala families without synthetic weight", () => {
+    clearCaptionLayoutCacheForTests();
+    const target = rendererContext();
+    const assignedFonts: string[] = [];
+    Object.defineProperty(target, "font", {
+      configurable: true,
+      get: () => assignedFonts.at(-1) ?? "",
+      set: (value: string) => { assignedFonts.push(value); },
+    });
+    const layout = prepareCaptionLayout(target, "සිංහල English", 1_000, {
+      ...style,
+      fontFamily: "bebas-neue",
+      sinhalaFontFamily: "gemunu-libre",
+      fontWeight: 700,
+    });
+    expect([...new Set(layout.lines.flatMap((line) => line.runs).map((run) => run.family))])
+      .toEqual(["CaptionDeck Gemunu Libre", "CaptionDeck Bebas Neue"]);
+    expect(assignedFonts.some((font) => font.startsWith("400 ") && font.includes("CaptionDeck Bebas Neue")))
+      .toBe(true);
+    expect(assignedFonts.some((font) => font.startsWith("700 ") && font.includes("CaptionDeck Gemunu Libre")))
+      .toBe(true);
   });
 
   it("applies every resolved paint property through the shared frame path", () => {

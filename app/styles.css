@@ -908,6 +908,118 @@
   line-height: 1.5;
   margin: 0;
 }
+
+.cd-font-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-3);
+  align-items: start;
+}
+
+.cd-font-picker {
+  min-width: 0;
+  margin: 0;
+  padding: var(--sp-3);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--r-sm);
+}
+
+.cd-font-picker legend {
+  padding-inline: var(--sp-1);
+  color: var(--text-primary);
+  font-size: var(--fs-body);
+  font-weight: 600;
+}
+
+.cd-font-picker-options {
+  max-height: 17rem;
+  overflow-y: auto;
+  padding-right: var(--sp-1);
+  scrollbar-color: var(--border-strong) var(--surface-2);
+}
+
+.cd-font-picker-options h4 {
+  margin: var(--sp-3) 0 var(--sp-1);
+  color: var(--text-secondary);
+  font-size: var(--fs-caption);
+  font-weight: 600;
+}
+
+.cd-font-choice {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: 2.25rem;
+  padding: var(--sp-1) var(--sp-2);
+  border-radius: var(--r-sm);
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.cd-font-choice:hover,
+.cd-font-choice:focus-within {
+  background: var(--surface-2);
+}
+
+.cd-font-choice small {
+  color: var(--text-secondary);
+  font-family: var(--font-ui);
+  font-size: var(--fs-caption);
+}
+
+.cd-font-review-page {
+  min-height: 100vh;
+  padding: var(--sp-6);
+  color: var(--text-primary);
+  background: var(--surface-1);
+}
+
+.cd-font-review-list {
+  display: grid;
+  gap: var(--sp-3);
+  margin-top: var(--sp-5);
+}
+
+.cd-font-review-row {
+  display: grid;
+  grid-template-columns: minmax(12rem, 0.28fr) minmax(0, 1fr);
+  gap: var(--sp-4);
+  padding: var(--sp-4);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+}
+
+.cd-font-review-meta,
+.cd-font-review-samples {
+  display: grid;
+  gap: var(--sp-1);
+}
+
+.cd-font-review-meta span {
+  color: var(--text-secondary);
+  font-size: var(--fs-caption);
+}
+
+.cd-font-review-samples p {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: 1.5rem;
+  line-height: 1.65;
+}
+
+@media (max-width: 720px) {
+  .cd-font-review-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 720px) {
+  .cd-font-picker-grid {
+    grid-template-columns: 1fr;
+  }
+}
 .cd-panel-range {
   width: 100%;
   cursor: pointer;

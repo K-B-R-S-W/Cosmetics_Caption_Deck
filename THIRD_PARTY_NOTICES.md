@@ -22,3 +22,16 @@ the owner-stated team permission confirmed on 2026-10-03. The complete
 permission record and scope are retained at
 `Test/evidence/font-licensing/2026-10-03-team-permission.md`. A changed binary
 requires a new permission and coverage record.
+
+## Stage 2D English and Unicode Sinhala fonts
+
+CaptionDeck bundles 41 English families plus Noto Serif Sinhala and Gemunu
+Libre from Fontsource 5.3.0. Each package's unmodified SIL Open Font License
+1.1 text is retained under
+`Test/evidence/font-licensing/fontsource-5.3.0/`. Exact package versions,
+source pages, asset paths, weights, sizes, and SHA-256 hashes are recorded in
+`data/fonts/stage2d-font-inventory.json`.
+
+The 29 Unicode Sinhala binaries copied from `Test/Fonts/UnicodeSinhala/` are
+covered by the owner-stated permission dated 2026-10-24 at
+`Test/evidence/font-licensing/2026-10-24-unicode-sinhala-permission.md`.
