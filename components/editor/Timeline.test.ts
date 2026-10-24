@@ -3,7 +3,11 @@ import { describe, expect, it } from "vitest";
 import type { CaptionCue } from "@/lib/captions";
 import {
   isAutoScrollAllowed,
+  calculatePointerAnchoredZoom,
   layoutTimelineCues,
+  TIMELINE_MAX_ZOOM,
+  TIMELINE_MIN_ZOOM,
+  timelinePixelsPerSecond,
   timelineTickIntervalSeconds,
   timelineTicks,
 } from "./Timeline";
@@ -48,5 +52,38 @@ describe("timeline layout", () => {
   it("yields auto-scroll until the manual-scroll idle expires", () => {
     expect(isAutoScrollAllowed(2_000, 1_000)).toBe(false);
     expect(isAutoScrollAllowed(2_500, 1_000)).toBe(true);
+  });
+
+  it("keeps the time under the pointer anchored while wheel zooming", () => {
+    const result = calculatePointerAnchoredZoom({
+      zoom: 1,
+      deltaY: -100,
+      pointerX: 200,
+      scrollLeft: 400,
+      viewportWidth: 600,
+      durationMs: 60_000,
+    });
+    expect(result.zoom).toBeCloseTo(1.1);
+    expect((result.scrollLeft + 200) / timelinePixelsPerSecond(result.zoom))
+      .toBeCloseTo((400 + 200) / timelinePixelsPerSecond(1));
+  });
+
+  it("clamps wheel zoom and resulting scroll bounds", () => {
+    expect(calculatePointerAnchoredZoom({
+      zoom: TIMELINE_MAX_ZOOM,
+      deltaY: -10_000,
+      pointerX: 500,
+      scrollLeft: 99_999,
+      viewportWidth: 500,
+      durationMs: 1_000,
+    })).toEqual({ zoom: TIMELINE_MAX_ZOOM, scrollLeft: 0 });
+    expect(calculatePointerAnchoredZoom({
+      zoom: TIMELINE_MIN_ZOOM,
+      deltaY: 10_000,
+      pointerX: 0,
+      scrollLeft: 0,
+      viewportWidth: 500,
+      durationMs: 60_000,
+    }).zoom).toBe(TIMELINE_MIN_ZOOM);
   });
 });

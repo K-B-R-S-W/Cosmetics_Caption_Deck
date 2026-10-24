@@ -4,12 +4,14 @@ import {
   DEFAULT_GLOBAL_STYLE,
   DEFAULT_CAPTION_POSITION,
   DEFAULT_HIGHLIGHT_SETTINGS,
+  PROJECT_DOCUMENT_VERSION,
   createProjectDocument,
   fromTranscriptionResult,
   hasApproximateTiming,
   migrateProjectDocument,
   recalculateApproximateWords,
   resolveCaptionStyle,
+  resolveCaptionPosition,
   toRenderCaptions,
   validateDocument,
   type CaptionCue,
@@ -119,6 +121,21 @@ describe("caption project document", () => {
     expect(rendered[0].style?.sinhalaRendering).toBe("unicode");
     expect(document.globalStyle.sinhalaRendering).toBe("fm-abhaya");
     expect(document.cues[0].text).toBe("hello world");
+  });
+
+  it("resolves a per-cue position override for both preview and export", () => {
+    const positionOverride = {
+      x: 0.2,
+      y: 0.3,
+      clampToFrame: false,
+      snapToSafeZone: true,
+    };
+    const overriddenCue = cue({ positionOverride });
+    const document = createProjectDocument({ cues: [overriddenCue] });
+
+    expect(resolveCaptionPosition(document, overriddenCue)).toEqual(positionOverride);
+    expect(toRenderCaptions(document)[0].style?.placement).toEqual(positionOverride);
+    expect(toRenderCaptions(document)[0].hasPositionOverride).toBe(true);
   });
 
   it("assigns unique stable cue and word IDs", () => {
@@ -271,7 +288,7 @@ describe("caption project document", () => {
       },
     };
     const migrated = migrateProjectDocument(legacy);
-    expect(migrated.version).toBe(7);
+    expect(migrated.version).toBe(PROJECT_DOCUMENT_VERSION);
     expect(migrated.globalStyle.sinhalaRendering).toBe("unicode");
     expect(migrated.cues).toEqual(legacy.cues);
     expect(migrated.globalStyle).toMatchObject({
@@ -308,7 +325,7 @@ describe("caption project document", () => {
     const versionThree = { ...withoutHighlight, version: 3 as const };
 
     const migrated = migrateProjectDocument(versionThree);
-    expect(migrated.version).toBe(7);
+    expect(migrated.version).toBe(PROJECT_DOCUMENT_VERSION);
     expect(migrated.highlight).toEqual(DEFAULT_HIGHLIGHT_SETTINGS);
     expect(validateDocument(migrated, 3_000).valid).toBe(true);
   });
@@ -319,7 +336,7 @@ describe("caption project document", () => {
     const versionFour = { ...withoutTransition, version: 4 as const };
 
     const migrated = migrateProjectDocument(versionFour);
-    expect(migrated.version).toBe(7);
+    expect(migrated.version).toBe(PROJECT_DOCUMENT_VERSION);
     expect(migrated.transition).toEqual(DEFAULT_CAPTION_TRANSITION);
     expect(validateDocument(migrated, 3_000).valid).toBe(true);
   });
@@ -330,7 +347,7 @@ describe("caption project document", () => {
     const versionFive = { ...withoutGrouping, version: 5 as const };
 
     const migrated = migrateProjectDocument(versionFive);
-    expect(migrated.version).toBe(7);
+    expect(migrated.version).toBe(PROJECT_DOCUMENT_VERSION);
     expect(migrated.wordGrouping).toBeNull();
     expect(validateDocument(migrated, 3_000).valid).toBe(true);
   });
@@ -346,9 +363,19 @@ describe("caption project document", () => {
     const legacy = { ...current, version: 6 as const, globalStyle: legacyStyle };
 
     const migrated = migrateProjectDocument(legacy);
-    expect(migrated.version).toBe(7);
+    expect(migrated.version).toBe(PROJECT_DOCUMENT_VERSION);
     expect(migrated.globalStyle.sinhalaRendering).toBe("unicode");
     expect(validateDocument(migrated, 3_000).valid).toBe(true);
+  });
+
+  it("migrates version 7 documents with global position resolution unchanged", () => {
+    const current = createProjectDocument({ cues: [cue()] });
+    const legacy = { ...current, version: 7 as const };
+    const migrated = migrateProjectDocument(legacy);
+
+    expect(migrated.version).toBe(PROJECT_DOCUMENT_VERSION);
+    expect(migrated.cues[0].positionOverride).toBeUndefined();
+    expect(resolveCaptionPosition(migrated, migrated.cues[0])).toEqual(migrated.position);
   });
 
   it("rejects unsupported global and per-cue Sinhala rendering modes", () => {
@@ -371,6 +398,19 @@ describe("caption project document", () => {
     });
     expect(validateDocument(document, 3_000).errors).toContainEqual({
       code: "POSITION_OUT_OF_RANGE",
+    });
+  });
+
+  it("rejects a non-normalized per-cue position override", () => {
+    const invalidCue = cue({
+      positionOverride: { ...DEFAULT_CAPTION_POSITION, y: -0.01 },
+    });
+    expect(validateDocument(
+      createProjectDocument({ cues: [invalidCue] }),
+      3_000,
+    ).errors).toContainEqual({
+      code: "POSITION_OUT_OF_RANGE",
+      cueId: invalidCue.id,
     });
   });
 

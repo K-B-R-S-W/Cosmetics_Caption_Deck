@@ -393,6 +393,7 @@ export function applyStyleConfiguration(
             styleOverrideId: _styleOverrideId,
             styleOverride: _styleOverride,
             transitionOverride: _transitionOverride,
+            positionOverride: _positionOverride,
             ...withoutOverrides
           } = cue;
           return withoutOverrides;

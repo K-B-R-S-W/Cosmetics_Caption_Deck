@@ -168,6 +168,8 @@ export type CaptionCommand =
       requestId?: string;
     }>
   | Readonly<{ type: "setPosition"; position: CaptionPosition }>
+  | Readonly<{ type: "setCuePosition"; cueId: string; position: CaptionPosition }>
+  | Readonly<{ type: "resetCuePosition"; cueId: string }>
   | Readonly<{ type: "setSafeZone"; safeZone: boolean }>
   | Readonly<{ type: "selectCue"; cueId: string | null }>
   | Readonly<{ type: "setTimelineZoom"; timelineZoom: number }>
@@ -910,6 +912,27 @@ export function captionEditorReducer(
         state,
         { ...state.present, position: { ...command.position } },
       );
+    case "setCuePosition": {
+      const cue = state.present.cues.find((item) => item.id === command.cueId);
+      if (!cue) return reject(state, "CUE_NOT_FOUND");
+      return commit(state, {
+        ...state.present,
+        cues: state.present.cues.map((item) => item.id === cue.id
+          ? { ...item, positionOverride: { ...command.position } }
+          : item),
+      });
+    }
+    case "resetCuePosition": {
+      const cue = state.present.cues.find((item) => item.id === command.cueId);
+      if (!cue) return reject(state, "CUE_NOT_FOUND");
+      if (!cue.positionOverride) return { ...state, notice: null };
+      return commit(state, {
+        ...state.present,
+        cues: state.present.cues.map((item) => item.id === cue.id
+          ? { ...item, positionOverride: undefined }
+          : item),
+      });
+    }
     case "setSafeZone":
       return commit(
         state,

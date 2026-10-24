@@ -533,7 +533,13 @@
   color: var(--text-tertiary);
   font-size: var(--fs-caption);
   font-variant-numeric: tabular-nums;
-  pointer-events: none;
+  pointer-events: auto;
+  cursor: crosshair;
+  touch-action: none;
+}
+.cd-timeline-ruler:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
 }
 .cd-timeline-tick {
   position: absolute;

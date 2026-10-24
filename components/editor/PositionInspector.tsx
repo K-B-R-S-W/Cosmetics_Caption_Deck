@@ -2,11 +2,22 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import { Button } from "@/components/ui/Button";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import type { CaptionCommand } from "@/lib/captions/commands";
-import type { CaptionPosition } from "@/lib/captions/document";
+import {
+  DEFAULT_CAPTION_POSITION,
+  resolveCaptionPosition,
+  type CaptionPosition,
+  type ProjectDocument,
+} from "@/lib/captions/document";
+
+export type PositionScope = "global" | "selected";
 
 type PositionInspectorProps = Readonly<{
-  position: CaptionPosition;
+  document: ProjectDocument;
+  scope: PositionScope;
+  onScopeChange: (scope: PositionScope) => void;
   dispatch: (command: CaptionCommand) => void;
 }>;
 
@@ -16,15 +27,30 @@ const PRESETS = [
   { label: "Bottom", x: 0.5, y: 0.72 },
 ] as const;
 
-export function PositionInspector({ position, dispatch }: PositionInspectorProps) {
-  const [draftCoordinates, setDraftCoordinates] = useState<Pick<
-    CaptionPosition,
-    "x" | "y"
-  > | null>(null);
+export function PositionInspector({
+  document,
+  scope,
+  onScopeChange,
+  dispatch,
+}: PositionInspectorProps) {
+  const selectedCue = document.cues.find((cue) => cue.id === document.selectedCueId);
+  const selectedAvailable = Boolean(selectedCue);
+  const effectiveScope = scope === "selected" && selectedCue ? "selected" : "global";
+  const position = effectiveScope === "selected"
+    ? resolveCaptionPosition(document, selectedCue)
+    : document.position;
+  const [draftCoordinates, setDraftCoordinates] = useState<(
+    Pick<CaptionPosition, "x" | "y"> & Readonly<{
+      scope: PositionScope;
+      cueId: string | null;
+    }>
+  ) | null>(null);
   const markerRef = useRef<HTMLSpanElement>(null);
-  const current = draftCoordinates
-    ? { ...position, ...draftCoordinates }
-    : position;
+  const activeDraft = draftCoordinates?.scope === effectiveScope &&
+      draftCoordinates.cueId === (selectedCue?.id ?? null)
+    ? draftCoordinates
+    : null;
+  const current = activeDraft ? { ...position, x: activeDraft.x, y: activeDraft.y } : position;
 
   useEffect(() => {
     markerRef.current?.style.setProperty("--position-x", `${current.x * 100}%`);
@@ -32,18 +58,24 @@ export function PositionInspector({ position, dispatch }: PositionInspectorProps
   }, [current.x, current.y]);
 
   const commit = (next = current) => {
-    if (next.x !== position.x || next.y !== position.y ||
+    if (
+      next.x !== position.x || next.y !== position.y ||
       next.clampToFrame !== position.clampToFrame ||
-      next.snapToSafeZone !== position.snapToSafeZone) {
-      dispatch({ type: "setPosition", position: next });
+      next.snapToSafeZone !== position.snapToSafeZone
+    ) {
+      dispatch(effectiveScope === "selected" && selectedCue
+        ? { type: "setCuePosition", cueId: selectedCue.id, position: next }
+        : { type: "setPosition", position: next });
     }
     setDraftCoordinates(null);
   };
 
   const setCoordinate = (axis: "x" | "y", percent: number) => {
-    setDraftCoordinates((draft) => ({
-      x: draft?.x ?? position.x,
-      y: draft?.y ?? position.y,
+    setDraftCoordinates(() => ({
+      x: activeDraft?.x ?? position.x,
+      y: activeDraft?.y ?? position.y,
+      scope: effectiveScope,
+      cueId: selectedCue?.id ?? null,
       [axis]: percent / 100,
     }));
   };
@@ -53,11 +85,26 @@ export function PositionInspector({ position, dispatch }: PositionInspectorProps
       <p className="cd-panel-desc">
         Place captions with normalized coordinates that match every output size.
       </p>
+      <SegmentedControl
+        options={[
+          { value: "global", label: "Global" },
+          { value: "selected", label: "Selected caption", disabled: !selectedAvailable },
+        ]}
+        value={effectiveScope}
+        onChange={(nextScope) => {
+          setDraftCoordinates(null);
+          onScopeChange(nextScope);
+        }}
+        name="position-scope"
+        size="sm"
+        ariaLabel="Position scope"
+      />
+      {effectiveScope === "selected" && selectedCue?.positionOverride && (
+        <p className="cd-panel-desc" role="status">This caption has a position override.</p>
+      )}
       <div className="cd-position-preview" aria-label="Caption placement preview">
         <span className="cd-position-safe-preview" aria-hidden="true" />
-        <span ref={markerRef} className="cd-position-preview-caption">
-          Caption
-        </span>
+        <span ref={markerRef} className="cd-position-preview-caption">Caption</span>
       </div>
       <fieldset className="cd-position-presets">
         <legend>Placement preset</legend>
@@ -66,10 +113,7 @@ export function PositionInspector({ position, dispatch }: PositionInspectorProps
             key={preset.label}
             type="button"
             className="cd-position-preset"
-            onClick={() => {
-              const next = { ...position, x: preset.x, y: preset.y };
-              commit(next);
-            }}
+            onClick={() => commit({ ...position, x: preset.x, y: preset.y })}
           >
             {preset.label}
           </button>
@@ -79,9 +123,7 @@ export function PositionInspector({ position, dispatch }: PositionInspectorProps
         <div className="cd-control-group" key={axis}>
           <label className="cd-control-label" htmlFor={`caption-position-${axis}`}>
             {axis.toUpperCase()} position
-            <output htmlFor={`caption-position-${axis}`}>
-              {Math.round(current[axis] * 100)}%
-            </output>
+            <output htmlFor={`caption-position-${axis}`}>{Math.round(current[axis] * 100)}%</output>
           </label>
           <input
             id={`caption-position-${axis}`}
@@ -101,10 +143,7 @@ export function PositionInspector({ position, dispatch }: PositionInspectorProps
         <input
           type="checkbox"
           checked={position.clampToFrame}
-          onChange={(event) => {
-            const next = { ...position, clampToFrame: event.target.checked };
-            commit(next);
-          }}
+          onChange={(event) => commit({ ...position, clampToFrame: event.target.checked })}
         />
         Keep the complete caption inside the frame
       </label>
@@ -112,13 +151,23 @@ export function PositionInspector({ position, dispatch }: PositionInspectorProps
         <input
           type="checkbox"
           checked={position.snapToSafeZone}
-          onChange={(event) => {
-            const next = { ...position, snapToSafeZone: event.target.checked };
-            commit(next);
-          }}
+          onChange={(event) => commit({ ...position, snapToSafeZone: event.target.checked })}
         />
         Snap near safe-zone boundaries
       </label>
+      <Button
+        size="sm"
+        variant="secondary"
+        onClick={() => {
+          if (effectiveScope === "selected" && selectedCue) {
+            dispatch({ type: "resetCuePosition", cueId: selectedCue.id });
+          } else {
+            dispatch({ type: "setPosition", position: { ...DEFAULT_CAPTION_POSITION } });
+          }
+        }}
+      >
+        {effectiveScope === "selected" ? "Reset to global" : "Reset global position"}
+      </Button>
     </div>
   );
 }

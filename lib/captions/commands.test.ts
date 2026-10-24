@@ -46,6 +46,22 @@ function reduce(
 }
 
 describe("caption command history", () => {
+  it("sets and resets a selected cue position as undoable edits", () => {
+    const initial = state();
+    const position = { x: 0.2, y: 0.4, clampToFrame: false, snapToSafeZone: true };
+    const positioned = reduce(initial, {
+      type: "setCuePosition",
+      cueId: "cue-1",
+      position,
+    });
+    expect(positioned.present.cues[0].positionOverride).toEqual(position);
+    expect(captionEditorReducer(positioned, { type: "undo" }).present).toEqual(initial.present);
+
+    const reset = reduce(positioned, { type: "resetCuePosition", cueId: "cue-1" });
+    expect(reset.present.cues[0].positionOverride).toBeUndefined();
+    expect(captionEditorReducer(reset, { type: "undo" }).present.cues[0].positionOverride)
+      .toEqual(position);
+  });
   it("undoes and redoes exact text and timing with stable IDs", () => {
     const initial = state();
     const edited = reduce(initial, {

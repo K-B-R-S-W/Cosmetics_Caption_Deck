@@ -10,6 +10,8 @@ import {
 import { LEGACY_MAPPING_VERSION } from "@/lib/legacyFonts/mappingData";
 
 export interface RenderCaption {
+  cueId?: string;
+  hasPositionOverride?: boolean;
   s: number;
   e: number;
   t: string;

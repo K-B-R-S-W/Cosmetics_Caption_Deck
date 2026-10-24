@@ -481,7 +481,7 @@ function ClearOverrides({ checked, onChange }: Readonly<{
   checked: boolean;
   onChange: (checked: boolean) => void;
 }>) {
-  return <label className="cd-checkbox-label"><input type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} /><span>Also clear per-cue overrides</span></label>;
+  return <label className="cd-checkbox-label"><input type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} /><span>Also clear per-cue style, transition, and position overrides</span></label>;
 }
 
 function TemplatesPane({

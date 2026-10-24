@@ -21,7 +21,10 @@ import {
   getCaptionExportBlock,
 } from "@/lib/captions/textLimits";
 import { StyleInspector } from "@/components/editor/StyleInspector";
-import { PositionInspector } from "@/components/editor/PositionInspector";
+import {
+  PositionInspector,
+  type PositionScope,
+} from "@/components/editor/PositionInspector";
 import {
   DisplayInspector,
   visibleCueHasApproximateTiming,
@@ -79,6 +82,7 @@ import {
   fromTranscriptionResult,
   getHistoryShortcut,
   resolveCaptionStyle,
+  resolveCaptionPosition,
   toRenderCaptions,
   type CaptionCommand,
   type RegroupMode,
@@ -124,6 +128,7 @@ export function EditorClient({ projectId }: { projectId?: string }) {
   const [activeTab, setActiveTab] = useState<string>("captions");
   const [isInspectorOpen, setIsInspectorOpen] = useState(true);
   const [reducedMotionPreview, setReducedMotionPreview] = useState(false);
+  const [positionScope, setPositionScope] = useState<PositionScope>("global");
   const [isExporting, setIsExporting] = useState(false);
   const [removeAllOpen, setRemoveAllOpen] = useState(false);
   const [legacyExportConfirmOpen, setLegacyExportConfirmOpen] = useState(false);
@@ -150,6 +155,12 @@ export function EditorClient({ projectId }: { projectId?: string }) {
     createCaptionEditorState,
   );
   const captionDocument = captionState.present;
+  const selectedCue = captionDocument.cues.find(
+    (cue) => cue.id === captionDocument.selectedCueId,
+  );
+  const editablePosition = positionScope === "selected" && selectedCue
+    ? resolveCaptionPosition(captionDocument, selectedCue)
+    : captionDocument.position;
   const usesLegacyRendering = captionDocument.globalStyle.sinhalaRendering === "fm-abhaya" ||
     captionDocument.cues.some((cue) =>
       resolveCaptionStyle(captionDocument, cue).sinhalaRendering === "fm-abhaya"
@@ -753,10 +764,17 @@ export function EditorClient({ projectId }: { projectId?: string }) {
             videoRef={videoRef}
             captions={captions}
             captionStyle={style}
-            captionPosition={captionDocument.position}
+            captionPosition={editablePosition}
+            positionScope={positionScope}
+            selectedCueId={captionDocument.selectedCueId}
             onPositionCommit={(position) => dispatchCaption({
-              type: "setPosition",
-              position,
+              ...(positionScope === "selected" && captionDocument.selectedCueId
+                ? {
+                  type: "setCuePosition" as const,
+                  cueId: captionDocument.selectedCueId,
+                  position,
+                }
+                : { type: "setPosition" as const, position }),
             })}
             showSafeZone={showSafeZone}
             onFileSelect={handleFileSelect}
@@ -1033,7 +1051,9 @@ export function EditorClient({ projectId }: { projectId?: string }) {
 
                 {activeTab === "position" && (
                   <PositionInspector
-                    position={captionDocument.position}
+                    document={captionDocument}
+                    scope={positionScope}
+                    onScopeChange={setPositionScope}
                     dispatch={dispatchCaption}
                   />
                 )}

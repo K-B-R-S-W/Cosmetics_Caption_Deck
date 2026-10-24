@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState, useCallback } from "react";
 import type { CaptionPosition } from "@/lib/captions/document";
+import type { PositionScope } from "./PositionInspector";
 import {
   paintFrame,
   paintSafeZone,
@@ -19,6 +20,8 @@ export interface VideoStageProps {
   captions: RenderCaption[];
   captionStyle: RenderStyle;
   captionPosition: CaptionPosition;
+  positionScope?: PositionScope;
+  selectedCueId?: string | null;
   onPositionCommit?: (position: CaptionPosition) => void;
   showSafeZone?: boolean;
   onFileSelect?: (file: File) => void;
@@ -34,6 +37,8 @@ export function VideoStage({
   captions,
   captionStyle,
   captionPosition,
+  positionScope = "global",
+  selectedCueId = null,
   onPositionCommit,
   showSafeZone = false,
   onFileSelect,
@@ -62,13 +67,26 @@ export function VideoStage({
       canvas.width = videoElement.videoWidth;
       canvas.height = videoElement.videoHeight;
 
+      const previewCaptions = dragPosition
+        ? captions.map((caption) => {
+          const affected = positionScope === "selected"
+            ? caption.cueId === selectedCueId
+            : !caption.hasPositionOverride;
+          return affected
+            ? {
+              ...caption,
+              style: { ...captionStyle, ...caption.style, placement: dragPosition },
+            }
+            : caption;
+        })
+        : captions;
       const result = paintFrame(
         ctx,
         videoElement,
         canvas.width,
         canvas.height,
         videoElement.currentTime,
-        captions,
+        previewCaptions,
         {
           ...captionStyle,
           placement: dragPosition ?? captionPosition,
@@ -92,7 +110,7 @@ export function VideoStage({
       ctx.fillStyle = "black";
       ctx.fillRect(0, 0, canvas.width, canvas.height);
     }
-  }, [videoRef, captions, captionStyle, captionPosition, dragPosition, showSafeZone, reducedMotionPreview]);
+  }, [videoRef, captions, captionStyle, captionPosition, dragPosition, positionScope, selectedCueId, showSafeZone, reducedMotionPreview]);
 
   useEffect(() => {
     let animId: number;

@@ -93,6 +93,7 @@ export function WaveformCanvas({
       className="cd-timeline-waveform"
       role="img"
       aria-label={`Audio waveform with ${silenceRegions.length} silence regions`}
+      data-pixels-per-ms={pixelsPerMs}
     />
   );
 }
