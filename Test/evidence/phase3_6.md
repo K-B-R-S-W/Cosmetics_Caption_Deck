@@ -199,9 +199,49 @@ The owner approved the grouped Styles inspector layout and the refreshed
 `caption-styles-inspector-light-win32.png` and
 `caption-styles-inspector-dark-win32.png` baselines on 2026-10-24.
 
+## Stage 2C: advanced templates built on the style engine
+
+Status: **IMPLEMENTED; refreshed visual baselines PENDING (owner action)**.
+
+Feature commit: `9899265`.
+
+- Twelve original Unicode-only templates extend the frozen catalog from 18 to
+  30: CaptionDeck Radiant Gold, Silver Edge, Ember Block, Cyan Halo, Lime
+  Pulse, Clean Bold, Soft Editorial, Mint Aura, Crimson Spark, Midnight Neon,
+  Cream Classic, and Sunlit Marker.
+- Every Stage 2C entry defines a linear gradient, non-zero glow, first-word
+  accent, active-word block, position, grouping, transition, and six immutable
+  color variants. Their footage colors remain labeled `Proposed colors`.
+- Applying a Stage 2C template uses the existing one-step template command.
+  The grouped Styles inspector resolves its Text, Fill and color, Outline,
+  Shadow, Glow, and Background values; component coverage checks the complete
+  Midnight Neon configuration through those sections.
+- Template cards animate the sample words by advancing timestamps through the
+  shared `paintFrame` renderer, loop after a 900 ms pause, and render a stable
+  frame when `prefers-reduced-motion: reduce` is active. No separate card
+  drawing path was added.
+- Shared-renderer preview/export parity covers all 30 templates at 9:16, 1:1,
+  and 16:9 with Sinhala, English, and mixed text at three cue times. The
+  readability gallery covers all templates over bright, dark, skin-tone, and
+  product-shelf frames.
+- `npm run typecheck` and `npm run lint`: PASS. `npm test`: PASS, 1,061 passed
+  and 53 opt-in tests skipped. Targeted Playwright: PASS, five checks (two
+  Templates inspector snapshots, catalog count/scroll, and two readability
+  galleries).
+
+### Snapshot approval
+
+The following refreshed baselines are **PENDING (owner action)**:
+
+- `caption-templates-inspector-light-win32.png`
+- `caption-templates-inspector-dark-win32.png`
+- `caption-template-readability-light-win32.png`
+- `caption-template-readability-dark-win32.png`
+
+No owner approval is inferred from the passing screenshot regression tests.
+
 ## Later stages
 
-- Stage 2C (templates built on the style engine): **NOT STARTED**.
 - Stage 2D (English and Unicode Sinhala fonts): **NOT STARTED**.
 - Stage 2E (remaining legacy-font QA): **NOT STARTED**.
 - Stage 3 (more transitions): **NOT STARTED**.
