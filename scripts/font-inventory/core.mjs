@@ -4,7 +4,7 @@ import path from "node:path";
 
 export const INVENTORY_SCHEMA_VERSION = 1;
 export const LICENSE_RECORD =
-  "team permission confirmed 2026-10-03, covering FM fonts and the 4u fonts pack (owner-stated)";
+  "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)";
 export const LICENSE_CONFIRMATION_PATH =
   "Test/evidence/font-licensing/2026-10-03-team-permission.md";
 

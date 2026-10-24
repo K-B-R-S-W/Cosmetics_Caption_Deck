@@ -5,7 +5,7 @@
   "mappingSource": "Test/fm_font_test.html",
   "coverageMeaning": "Presence means that the key maps to a non-zero cmap glyph. It is not visual approval.",
   "licensing": {
-    "record": "team permission confirmed 2026-10-03, covering FM fonts and the 4u fonts pack (owner-stated)",
+    "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
     "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md",
     "writtenConfirmationPresent": true
   },

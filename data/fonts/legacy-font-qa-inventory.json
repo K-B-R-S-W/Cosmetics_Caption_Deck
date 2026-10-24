@@ -1,0 +1,4582 @@
+{
+  "schemaVersion": 1,
+  "generatedBy": "scripts/font-inventory/stage2e-qa.mjs",
+  "sourceRoot": "Test/Fonts",
+  "mappingSource": "lib/legacyFonts/mappingData.ts",
+  "mappingVersion": 8,
+  "coverageMeaning": "Cmap presence for every unique code point emitted by the current FM mapping. Presence is not visual approval and does not prove that the glyph is compatible.",
+  "selectionRule": "Every hidden-pending-qa legacy font plus every Legacy-other file; excluded decorative or incomplete binaries stay excluded.",
+  "counts": {
+    "allFilesScanned": 174,
+    "allDistinctHashes": 165,
+    "legacyFilesScanned": 145,
+    "qaPaths": 130,
+    "qaDistinctHashes": 123,
+    "sheetCount": 7,
+    "requiredMappingKeys": 126
+  },
+  "requiredMappingKeys": [
+    {
+      "key": "!",
+      "codePoint": "U+0021"
+    },
+    {
+      "key": "#",
+      "codePoint": "U+0023"
+    },
+    {
+      "key": "%",
+      "codePoint": "U+0025"
+    },
+    {
+      "key": "*",
+      "codePoint": "U+002A"
+    },
+    {
+      "key": "+",
+      "codePoint": "U+002B"
+    },
+    {
+      "key": ",",
+      "codePoint": "U+002C"
+    },
+    {
+      "key": ".",
+      "codePoint": "U+002E"
+    },
+    {
+      "key": "/",
+      "codePoint": "U+002F"
+    },
+    {
+      "key": ":",
+      "codePoint": "U+003A"
+    },
+    {
+      "key": ";",
+      "codePoint": "U+003B"
+    },
+    {
+      "key": "<",
+      "codePoint": "U+003C"
+    },
+    {
+      "key": "=",
+      "codePoint": "U+003D"
+    },
+    {
+      "key": ">",
+      "codePoint": "U+003E"
+    },
+    {
+      "key": "?",
+      "codePoint": "U+003F"
+    },
+    {
+      "key": "B",
+      "codePoint": "U+0042"
+    },
+    {
+      "key": "D",
+      "codePoint": "U+0044"
+    },
+    {
+      "key": "E",
+      "codePoint": "U+0045"
+    },
+    {
+      "key": "G",
+      "codePoint": "U+0047"
+    },
+    {
+      "key": "H",
+      "codePoint": "U+0048"
+    },
+    {
+      "key": "I",
+      "codePoint": "U+0049"
+    },
+    {
+      "key": "K",
+      "codePoint": "U+004B"
+    },
+    {
+      "key": "L",
+      "codePoint": "U+004C"
+    },
+    {
+      "key": "M",
+      "codePoint": "U+004D"
+    },
+    {
+      "key": "N",
+      "codePoint": "U+004E"
+    },
+    {
+      "key": "O",
+      "codePoint": "U+004F"
+    },
+    {
+      "key": "P",
+      "codePoint": "U+0050"
+    },
+    {
+      "key": "Q",
+      "codePoint": "U+0051"
+    },
+    {
+      "key": "R",
+      "codePoint": "U+0052"
+    },
+    {
+      "key": "S",
+      "codePoint": "U+0053"
+    },
+    {
+      "key": "T",
+      "codePoint": "U+0054"
+    },
+    {
+      "key": "U",
+      "codePoint": "U+0055"
+    },
+    {
+      "key": "V",
+      "codePoint": "U+0056"
+    },
+    {
+      "key": "W",
+      "codePoint": "U+0057"
+    },
+    {
+      "key": "X",
+      "codePoint": "U+0058"
+    },
+    {
+      "key": "Y",
+      "codePoint": "U+0059"
+    },
+    {
+      "key": "[",
+      "codePoint": "U+005B"
+    },
+    {
+      "key": "`",
+      "codePoint": "U+0060"
+    },
+    {
+      "key": "a",
+      "codePoint": "U+0061"
+    },
+    {
+      "key": "b",
+      "codePoint": "U+0062"
+    },
+    {
+      "key": "c",
+      "codePoint": "U+0063"
+    },
+    {
+      "key": "d",
+      "codePoint": "U+0064"
+    },
+    {
+      "key": "e",
+      "codePoint": "U+0065"
+    },
+    {
+      "key": "f",
+      "codePoint": "U+0066"
+    },
+    {
+      "key": "g",
+      "codePoint": "U+0067"
+    },
+    {
+      "key": "h",
+      "codePoint": "U+0068"
+    },
+    {
+      "key": "i",
+      "codePoint": "U+0069"
+    },
+    {
+      "key": "j",
+      "codePoint": "U+006A"
+    },
+    {
+      "key": "k",
+      "codePoint": "U+006B"
+    },
+    {
+      "key": "l",
+      "codePoint": "U+006C"
+    },
+    {
+      "key": "m",
+      "codePoint": "U+006D"
+    },
+    {
+      "key": "n",
+      "codePoint": "U+006E"
+    },
+    {
+      "key": "o",
+      "codePoint": "U+006F"
+    },
+    {
+      "key": "p",
+      "codePoint": "U+0070"
+    },
+    {
+      "key": "q",
+      "codePoint": "U+0071"
+    },
+    {
+      "key": "r",
+      "codePoint": "U+0072"
+    },
+    {
+      "key": "s",
+      "codePoint": "U+0073"
+    },
+    {
+      "key": "t",
+      "codePoint": "U+0074"
+    },
+    {
+      "key": "u",
+      "codePoint": "U+0075"
+    },
+    {
+      "key": "v",
+      "codePoint": "U+0076"
+    },
+    {
+      "key": "w",
+      "codePoint": "U+0077"
+    },
+    {
+      "key": "x",
+      "codePoint": "U+0078"
+    },
+    {
+      "key": "y",
+      "codePoint": "U+0079"
+    },
+    {
+      "key": "{",
+      "codePoint": "U+007B"
+    },
+    {
+      "key": "|",
+      "codePoint": "U+007C"
+    },
+    {
+      "key": "~",
+      "codePoint": "U+007E"
+    },
+    {
+      "key": "¢",
+      "codePoint": "U+00A2"
+    },
+    {
+      "key": "£",
+      "codePoint": "U+00A3"
+    },
+    {
+      "key": "¥",
+      "codePoint": "U+00A5"
+    },
+    {
+      "key": "§",
+      "codePoint": "U+00A7"
+    },
+    {
+      "key": "¨",
+      "codePoint": "U+00A8"
+    },
+    {
+      "key": "ª",
+      "codePoint": "U+00AA"
+    },
+    {
+      "key": "®",
+      "codePoint": "U+00AE"
+    },
+    {
+      "key": "¯",
+      "codePoint": "U+00AF"
+    },
+    {
+      "key": "°",
+      "codePoint": "U+00B0"
+    },
+    {
+      "key": "´",
+      "codePoint": "U+00B4"
+    },
+    {
+      "key": "¾",
+      "codePoint": "U+00BE"
+    },
+    {
+      "key": "¿",
+      "codePoint": "U+00BF"
+    },
+    {
+      "key": "À",
+      "codePoint": "U+00C0"
+    },
+    {
+      "key": "Á",
+      "codePoint": "U+00C1"
+    },
+    {
+      "key": "Å",
+      "codePoint": "U+00C5"
+    },
+    {
+      "key": "Æ",
+      "codePoint": "U+00C6"
+    },
+    {
+      "key": "Ç",
+      "codePoint": "U+00C7"
+    },
+    {
+      "key": "È",
+      "codePoint": "U+00C8"
+    },
+    {
+      "key": "É",
+      "codePoint": "U+00C9"
+    },
+    {
+      "key": "Ì",
+      "codePoint": "U+00CC"
+    },
+    {
+      "key": "Í",
+      "codePoint": "U+00CD"
+    },
+    {
+      "key": "Î",
+      "codePoint": "U+00CE"
+    },
+    {
+      "key": "Ï",
+      "codePoint": "U+00CF"
+    },
+    {
+      "key": "Ð",
+      "codePoint": "U+00D0"
+    },
+    {
+      "key": "Ñ",
+      "codePoint": "U+00D1"
+    },
+    {
+      "key": "Ò",
+      "codePoint": "U+00D2"
+    },
+    {
+      "key": "Ó",
+      "codePoint": "U+00D3"
+    },
+    {
+      "key": "Ô",
+      "codePoint": "U+00D4"
+    },
+    {
+      "key": "Õ",
+      "codePoint": "U+00D5"
+    },
+    {
+      "key": "Ö",
+      "codePoint": "U+00D6"
+    },
+    {
+      "key": "Ù",
+      "codePoint": "U+00D9"
+    },
+    {
+      "key": "Ú",
+      "codePoint": "U+00DA"
+    },
+    {
+      "key": "Ü",
+      "codePoint": "U+00DC"
+    },
+    {
+      "key": "Ý",
+      "codePoint": "U+00DD"
+    },
+    {
+      "key": "ß",
+      "codePoint": "U+00DF"
+    },
+    {
+      "key": "à",
+      "codePoint": "U+00E0"
+    },
+    {
+      "key": "á",
+      "codePoint": "U+00E1"
+    },
+    {
+      "key": "â",
+      "codePoint": "U+00E2"
+    },
+    {
+      "key": "ã",
+      "codePoint": "U+00E3"
+    },
+    {
+      "key": "ä",
+      "codePoint": "U+00E4"
+    },
+    {
+      "key": "ç",
+      "codePoint": "U+00E7"
+    },
+    {
+      "key": "é",
+      "codePoint": "U+00E9"
+    },
+    {
+      "key": "ê",
+      "codePoint": "U+00EA"
+    },
+    {
+      "key": "ë",
+      "codePoint": "U+00EB"
+    },
+    {
+      "key": "ì",
+      "codePoint": "U+00EC"
+    },
+    {
+      "key": "î",
+      "codePoint": "U+00EE"
+    },
+    {
+      "key": "ï",
+      "codePoint": "U+00EF"
+    },
+    {
+      "key": "ñ",
+      "codePoint": "U+00F1"
+    },
+    {
+      "key": "ò",
+      "codePoint": "U+00F2"
+    },
+    {
+      "key": "ó",
+      "codePoint": "U+00F3"
+    },
+    {
+      "key": "ô",
+      "codePoint": "U+00F4"
+    },
+    {
+      "key": "õ",
+      "codePoint": "U+00F5"
+    },
+    {
+      "key": "ö",
+      "codePoint": "U+00F6"
+    },
+    {
+      "key": "÷",
+      "codePoint": "U+00F7"
+    },
+    {
+      "key": "ù",
+      "codePoint": "U+00F9"
+    },
+    {
+      "key": "ú",
+      "codePoint": "U+00FA"
+    },
+    {
+      "key": "û",
+      "codePoint": "U+00FB"
+    },
+    {
+      "key": "ü",
+      "codePoint": "U+00FC"
+    },
+    {
+      "key": "ÿ",
+      "codePoint": "U+00FF"
+    },
+    {
+      "key": "Œ",
+      "codePoint": "U+0152"
+    },
+    {
+      "key": "‚",
+      "codePoint": "U+201A"
+    }
+  ],
+  "duplicateHashes": [
+    {
+      "sha256": "16081267bc081715431b0302a4cf65aaf3e5d4a4f457a266cda746526cdd660e",
+      "paths": [
+        "Test/Fonts/FM-Fonts/FM-Derana.TTF",
+        "Test/Fonts/FM-Fonts/FM-DeranaX.TTF"
+      ]
+    },
+    {
+      "sha256": "633bf71f760c5d70e7bf3608e1b2ecb0997fe80db07abff51f133e4dd10b9214",
+      "paths": [
+        "Test/Fonts/FM-Fonts/FM-Ganganee.TTF",
+        "Test/Fonts/FM-Fonts/FM-Gangani.TTF"
+      ]
+    },
+    {
+      "sha256": "70afbe6a1c926111f4ffcf97350dc862f5ef1c5e0392be4de188422fa894380d",
+      "paths": [
+        "Test/Fonts/FM-Fonts/FM-Bindu-x.TTF",
+        "Test/Fonts/FM-Fonts/FM-Bindumathi.TTF",
+        "Test/Fonts/FM-Fonts/FMBindumathi.TTF"
+      ]
+    },
+    {
+      "sha256": "84ef1150b4bd2063a6f3f804be2e45417914d37a4ee02b0b8c73863478c72afb",
+      "paths": [
+        "Test/Fonts/FM-Fonts/FM-Abbaya.TTF",
+        "Test/Fonts/FM-Fonts/FM-Abhaya-x.TTF",
+        "Test/Fonts/FM-Fonts/FM-Abhaya.TTF"
+      ]
+    },
+    {
+      "sha256": "97846e47ff297a60c8b3f9aeb2d753d8d04df92620f9a0b15f1db86f8c14fa66",
+      "paths": [
+        "Test/Fonts/FM-Fonts/FM-Gemunu.TTF",
+        "Test/Fonts/FM-Fonts/fm-gemun.ttf"
+      ]
+    },
+    {
+      "sha256": "add3f68ad07e1507c0185f26c6a77429d15aa2f2ee21433e9f4c938f963e2baa",
+      "paths": [
+        "Test/Fonts/FM-Fonts/FM-Samantha.TTF",
+        "Test/Fonts/FM-Fonts/FM-saman.ttf"
+      ]
+    },
+    {
+      "sha256": "edee44a5245032cee992702e0ea19054a97bcb1bd9b752157e480e3e07e30597",
+      "paths": [
+        "Test/Fonts/Legacy-other/TharuDigitalMaya.ttf",
+        "Test/Fonts/Legacy-other/tharu_digital_maya.ttf"
+      ]
+    }
+  ],
+  "excluded": [
+    {
+      "path": "Test/Fonts/4u-Fonts pack/4u-Ananda UltraBold.ttf",
+      "sha256": "f26b18a99338f6c5c5884556fc7f92a304664fc767cecd3ea04a375a82189388"
+    },
+    {
+      "path": "Test/Fonts/4u-Fonts pack/4u-Anurada.ttf",
+      "sha256": "b8327a69f6dda606010793c73f0a11edb74d6b37b53ac0e170b556467b68d2d9"
+    },
+    {
+      "path": "Test/Fonts/4u-Fonts pack/4u-Araliya-Spot     .ttf",
+      "sha256": "7415c7d0f87de59751f602f863603a1240f85f8bf87186e9e77295ad283d4178"
+    },
+    {
+      "path": "Test/Fonts/4u-Fonts pack/4u-Araliya. Shatter.ttf",
+      "sha256": "fd00349a120c6aa1229511d39e42454ab0388795c809a954d6f011b943ba77c0"
+    },
+    {
+      "path": "Test/Fonts/4u-Fonts pack/4u-Araliya. Warp.ttf",
+      "sha256": "1bd47f68c3a670015455e10aa4895f688083188779c2020caa45e6ca0098f6c2"
+    },
+    {
+      "path": "Test/Fonts/4u-Fonts pack/4u-Gayani.ttf",
+      "sha256": "f4bdf9d2ad24ef7f4d2ee77d5e30d4ad71150c99b276be4428b32970a5bff0d7"
+    },
+    {
+      "path": "Test/Fonts/4u-Fonts pack/4u-ice..ttf",
+      "sha256": "e457a0c80c674c36e02b096291ec71d251897068c51108a512a4ed6436cac6c0"
+    },
+    {
+      "path": "Test/Fonts/4u-Fonts pack/4u-Madu. Cactus.ttf",
+      "sha256": "2e9da55dbedd3d05ea53145e39a5adcf303639d2b592dd511b01cdd9eb52cc9f"
+    },
+    {
+      "path": "Test/Fonts/4u-Fonts pack/4u-MANEL.ttf",
+      "sha256": "fcf39f6be876206f70477b5869e6272f572163ebdd2b776001caf4bbc28578f9"
+    },
+    {
+      "path": "Test/Fonts/4u-Fonts pack/4u-Nadeesha.ttf",
+      "sha256": "e0cb09e1960efb8dad74c69c74a193e63703a1ec90109697374a3a7201728a53"
+    }
+  ],
+  "fonts": [
+    {
+      "displayName": "Ajantha",
+      "canonicalPath": "Test/Fonts/4u-Fonts pack/4u-Ajantha  .ttf",
+      "aliases": [
+        "Test/Fonts/4u-Fonts pack/4u-Ajantha  .ttf"
+      ],
+      "sha256": "c2ffdc02a9b3a3c3b71f37ab61e8b740aee731c2da68c49bc58fff76d218b83a",
+      "sizeBytes": 83180,
+      "embeddedNames": {
+        "family": "4u-Ajantha",
+        "style": null
+      },
+      "encoding": {
+        "value": "4u",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 126,
+        "required": 126,
+        "percent": 100,
+        "missingKeys": []
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "Amantha",
+      "canonicalPath": "Test/Fonts/4u-Fonts pack/4u-Amantha  .ttf",
+      "aliases": [
+        "Test/Fonts/4u-Fonts pack/4u-Amantha  .ttf"
+      ],
+      "sha256": "24eb17e72d41f593218c374a696cf442c481502966f8ee2554475eea1a5e9cce",
+      "sizeBytes": 95660,
+      "embeddedNames": {
+        "family": "4u-Amantha",
+        "style": null
+      },
+      "encoding": {
+        "value": "4u",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 126,
+        "required": 126,
+        "percent": 100,
+        "missingKeys": []
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "Araliya",
+      "canonicalPath": "Test/Fonts/4u-Fonts pack/4u-Araliya..ttf",
+      "aliases": [
+        "Test/Fonts/4u-Fonts pack/4u-Araliya..ttf"
+      ],
+      "sha256": "af6f41d3dbf8fca7c78b3976b3d8089ea7a27f59586bb16df2ea21071e3e2841",
+      "sizeBytes": 94436,
+      "embeddedNames": {
+        "family": "4u-Araliya.",
+        "style": "Plain."
+      },
+      "encoding": {
+        "value": "4u",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 126,
+        "required": 126,
+        "percent": 100,
+        "missingKeys": []
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "Arjun",
+      "canonicalPath": "Test/Fonts/4u-Fonts pack/4u-Arjun.ttf",
+      "aliases": [
+        "Test/Fonts/4u-Fonts pack/4u-Arjun.ttf"
+      ],
+      "sha256": "51bd1ec327e2e0c2ea2b906d9a6837c9c9da0092715e791056cec40400d473cc",
+      "sizeBytes": 107488,
+      "embeddedNames": {
+        "family": "4u-Arjun",
+        "style": "x"
+      },
+      "encoding": {
+        "value": "4u",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 126,
+        "required": 126,
+        "percent": 100,
+        "missingKeys": []
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "Asiri",
+      "canonicalPath": "Test/Fonts/4u-Fonts pack/4u-Asiri  .ttf",
+      "aliases": [
+        "Test/Fonts/4u-Fonts pack/4u-Asiri  .ttf"
+      ],
+      "sha256": "cc8bb526381f010e6a536cff7465504c16aa6ae347583531d11e7474ebf0060e",
+      "sizeBytes": 74264,
+      "embeddedNames": {
+        "family": "4u-Asiri",
+        "style": null
+      },
+      "encoding": {
+        "value": "4u",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 126,
+        "required": 126,
+        "percent": 100,
+        "missingKeys": []
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "Basuru",
+      "canonicalPath": "Test/Fonts/4u-Fonts pack/4u-Basuru.ttf",
+      "aliases": [
+        "Test/Fonts/4u-Fonts pack/4u-Basuru.ttf"
+      ],
+      "sha256": "d48f4224913c067e1a17d90d0dccbd9355780b237a5bd00515e16657a9e28f8b",
+      "sizeBytes": 74484,
+      "embeddedNames": {
+        "family": "4u-Basuru",
+        "style": "x"
+      },
+      "encoding": {
+        "value": "4u",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 126,
+        "required": 126,
+        "percent": 100,
+        "missingKeys": []
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "Bindumathi",
+      "canonicalPath": "Test/Fonts/4u-Fonts pack/4u-Bindumathi.ttf",
+      "aliases": [
+        "Test/Fonts/4u-Fonts pack/4u-Bindumathi.ttf"
+      ],
+      "sha256": "283a22adda5392a5620a832e1b172f6f7ebc13aa0c91b7ffe68208783aff160f",
+      "sizeBytes": 90684,
+      "embeddedNames": {
+        "family": "4u-Bindumathi",
+        "style": "x"
+      },
+      "encoding": {
+        "value": "4u",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 126,
+        "required": 126,
+        "percent": 100,
+        "missingKeys": []
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "Chami",
+      "canonicalPath": "Test/Fonts/4u-Fonts pack/4u-Chami..ttf",
+      "aliases": [
+        "Test/Fonts/4u-Fonts pack/4u-Chami..ttf"
+      ],
+      "sha256": "1d089cd59ef3ccdc93619472c27eeb8f55a08dfd981dc730e1470af3298165f0",
+      "sizeBytes": 84416,
+      "embeddedNames": {
+        "family": "4u-Chami.",
+        "style": "Plain."
+      },
+      "encoding": {
+        "value": "4u",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 126,
+        "required": 126,
+        "percent": 100,
+        "missingKeys": []
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "Derana",
+      "canonicalPath": "Test/Fonts/4u-Fonts pack/4u-Derana.ttf",
+      "aliases": [
+        "Test/Fonts/4u-Fonts pack/4u-Derana.ttf"
+      ],
+      "sha256": "98b6b4b38cd9cc59be406c0c82eaa534696cd5a2c14da93b6e04bbc86d8062e9",
+      "sizeBytes": 81040,
+      "embeddedNames": {
+        "family": "4u-Derana",
+        "style": "x"
+      },
+      "encoding": {
+        "value": "4u",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 126,
+        "required": 126,
+        "percent": 100,
+        "missingKeys": []
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "Dilini",
+      "canonicalPath": "Test/Fonts/4u-Fonts pack/4u-Dilini     .ttf",
+      "aliases": [
+        "Test/Fonts/4u-Fonts pack/4u-Dilini     .ttf"
+      ],
+      "sha256": "31f50d5019c75316f980355f314cb7e7736f69748d4e71425619aab3f823e2e0",
+      "sizeBytes": 104648,
+      "embeddedNames": {
+        "family": "4u-Dilini",
+        "style": "Plain."
+      },
+      "encoding": {
+        "value": "4u",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 126,
+        "required": 126,
+        "percent": 100,
+        "missingKeys": []
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "Emanee",
+      "canonicalPath": "Test/Fonts/4u-Fonts pack/4u-Emanee.ttf",
+      "aliases": [
+        "Test/Fonts/4u-Fonts pack/4u-Emanee.ttf"
+      ],
+      "sha256": "7e95c7d8661fb2ef3cf33ea6be06639c0d612460a3e76084d2bb15e7b2b307cd",
+      "sizeBytes": 84656,
+      "embeddedNames": {
+        "family": "4u-Emanee",
+        "style": "x"
+      },
+      "encoding": {
+        "value": "4u",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 126,
+        "required": 126,
+        "percent": 100,
+        "missingKeys": []
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "Ganganee",
+      "canonicalPath": "Test/Fonts/4u-Fonts pack/4u-Ganganee.ttf",
+      "aliases": [
+        "Test/Fonts/4u-Fonts pack/4u-Ganganee.ttf"
+      ],
+      "sha256": "230c5e18198b377ebdeb575986658d441f4a55756cc6e835bb2684974dd6d1cf",
+      "sizeBytes": 78116,
+      "embeddedNames": {
+        "family": "4u-Ganganee",
+        "style": "x"
+      },
+      "encoding": {
+        "value": "4u",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 126,
+        "required": 126,
+        "percent": 100,
+        "missingKeys": []
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "Gemunu",
+      "canonicalPath": "Test/Fonts/4u-Fonts pack/4u-Gemunu.ttf",
+      "aliases": [
+        "Test/Fonts/4u-Fonts pack/4u-Gemunu.ttf"
+      ],
+      "sha256": "9254eda6d0cb723363f92e9b6ec3722a836be6d7571a83dc43b82c2fd85b1506",
+      "sizeBytes": 69428,
+      "embeddedNames": {
+        "family": "4u-Gemunu",
+        "style": "x"
+      },
+      "encoding": {
+        "value": "4u",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 126,
+        "required": 126,
+        "percent": 100,
+        "missingKeys": []
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "Indumathi",
+      "canonicalPath": "Test/Fonts/4u-Fonts pack/4u-Indumathi  .ttf",
+      "aliases": [
+        "Test/Fonts/4u-Fonts pack/4u-Indumathi  .ttf"
+      ],
+      "sha256": "bc44049c3209cce99ce7efcf329af7bd1fccbca010c31e746e5c94de47aee56c",
+      "sizeBytes": 90464,
+      "embeddedNames": {
+        "family": "4u-Indumathi",
+        "style": null
+      },
+      "encoding": {
+        "value": "4u",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 126,
+        "required": 126,
+        "percent": 100,
+        "missingKeys": []
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "Madu",
+      "canonicalPath": "Test/Fonts/4u-Fonts pack/4u-Madu   .ttf",
+      "aliases": [
+        "Test/Fonts/4u-Fonts pack/4u-Madu   .ttf"
+      ],
+      "sha256": "a76972f0ce77686cfc4d46d6ea6449a611bf399f024e42e89fb901f98d3710f0",
+      "sizeBytes": 69208,
+      "embeddedNames": {
+        "family": "4u-Madu",
+        "style": null
+      },
+      "encoding": {
+        "value": "4u",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 126,
+        "required": 126,
+        "percent": 100,
+        "missingKeys": []
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "Malithi",
+      "canonicalPath": "Test/Fonts/4u-Fonts pack/4u-Malith  .ttf",
+      "aliases": [
+        "Test/Fonts/4u-Fonts pack/4u-Malith  .ttf"
+      ],
+      "sha256": "b48da1db1219ba610414a1a69a76a95cbc70fb822dae53644aed326a91b8220d",
+      "sizeBytes": 87716,
+      "embeddedNames": {
+        "family": "4u-Malith",
+        "style": null
+      },
+      "encoding": {
+        "value": "4u",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 126,
+        "required": 126,
+        "percent": 100,
+        "missingKeys": []
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "Nilakshi",
+      "canonicalPath": "Test/Fonts/4u-Fonts pack/4u-Nilakshi.ttf",
+      "aliases": [
+        "Test/Fonts/4u-Fonts pack/4u-Nilakshi.ttf"
+      ],
+      "sha256": "ca00bd78658c473b7deb08ab7f98c34bd99c0cf99abd63e1d341a7a2dc3349dc",
+      "sizeBytes": 74372,
+      "embeddedNames": {
+        "family": "4u-Nilakshi",
+        "style": "x"
+      },
+      "encoding": {
+        "value": "4u",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 126,
+        "required": 126,
+        "percent": 100,
+        "missingKeys": []
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "Nisansala",
+      "canonicalPath": "Test/Fonts/4u-Fonts pack/4u-Nisansala..ttf",
+      "aliases": [
+        "Test/Fonts/4u-Fonts pack/4u-Nisansala..ttf"
+      ],
+      "sha256": "dd04e69b73897a67057cd88a80f5d3048bb59f2bd6ee57a85192d464111f4a15",
+      "sizeBytes": 98220,
+      "embeddedNames": {
+        "family": "4u-Nisansala.",
+        "style": "Plain."
+      },
+      "encoding": {
+        "value": "4u",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 126,
+        "required": 126,
+        "percent": 100,
+        "missingKeys": []
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "Raja",
+      "canonicalPath": "Test/Fonts/4u-Fonts pack/4u-Raja   .ttf",
+      "aliases": [
+        "Test/Fonts/4u-Fonts pack/4u-Raja   .ttf"
+      ],
+      "sha256": "20e34dfc8a6aec607203f4377543a442575a65aad5361337f6e9caa1138400f2",
+      "sizeBytes": 107276,
+      "embeddedNames": {
+        "family": "4u-Raja",
+        "style": null
+      },
+      "encoding": {
+        "value": "4u",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 126,
+        "required": 126,
+        "percent": 100,
+        "missingKeys": []
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "Rajantha",
+      "canonicalPath": "Test/Fonts/4u-Fonts pack/4u-Rajantha.ttf",
+      "aliases": [
+        "Test/Fonts/4u-Fonts pack/4u-Rajantha.ttf"
+      ],
+      "sha256": "2690c521c242c98e384a05546d3172263fdb2e91c5bd71f6cf839cfb3c563241",
+      "sizeBytes": 83404,
+      "embeddedNames": {
+        "family": "4u-Rajantha",
+        "style": "x"
+      },
+      "encoding": {
+        "value": "4u",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 126,
+        "required": 126,
+        "percent": 100,
+        "missingKeys": []
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "Ranee",
+      "canonicalPath": "Test/Fonts/4u-Fonts pack/4u-Ranee  .ttf",
+      "aliases": [
+        "Test/Fonts/4u-Fonts pack/4u-Ranee  .ttf"
+      ],
+      "sha256": "c96f55f425ac80128b6ad4abadf952629d8e90b71446ad871d3d982dfe48c6f5",
+      "sizeBytes": 80820,
+      "embeddedNames": {
+        "family": "4u-Ranee",
+        "style": null
+      },
+      "encoding": {
+        "value": "4u",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 126,
+        "required": 126,
+        "percent": 100,
+        "missingKeys": []
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "Ridhma",
+      "canonicalPath": "Test/Fonts/4u-Fonts pack/4u-Ridhma..ttf",
+      "aliases": [
+        "Test/Fonts/4u-Fonts pack/4u-Ridhma..ttf"
+      ],
+      "sha256": "89a2af4f383547b5db78a5b06e81ddcb9f674466e8da2fd3072e4d4037ab4735",
+      "sizeBytes": 80592,
+      "embeddedNames": {
+        "family": "4u-Ridhma.",
+        "style": "Plain."
+      },
+      "encoding": {
+        "value": "4u",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 126,
+        "required": 126,
+        "percent": 100,
+        "missingKeys": []
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "Samantha",
+      "canonicalPath": "Test/Fonts/4u-Fonts pack/4u-Samantha.ttf",
+      "aliases": [
+        "Test/Fonts/4u-Fonts pack/4u-Samantha.ttf"
+      ],
+      "sha256": "3c8b881b2d4e4b7a12e44aaa188ad10513980b8a8145aa7e3356f807c23cb2db",
+      "sizeBytes": 95856,
+      "embeddedNames": {
+        "family": "4u-Samantha",
+        "style": "x"
+      },
+      "encoding": {
+        "value": "4u",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 126,
+        "required": 126,
+        "percent": 100,
+        "missingKeys": []
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "Sasika",
+      "canonicalPath": "Test/Fonts/4u-Fonts pack/4u-Sasika   .ttf",
+      "aliases": [
+        "Test/Fonts/4u-Fonts pack/4u-Sasika   .ttf"
+      ],
+      "sha256": "db0a13d937f82990f36a80b0f3f400b085db7d0bc195c486518891a7de57ac60",
+      "sizeBytes": 77900,
+      "embeddedNames": {
+        "family": "4u-Sasika",
+        "style": null
+      },
+      "encoding": {
+        "value": "4u",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 126,
+        "required": 126,
+        "percent": 100,
+        "missingKeys": []
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "Sawana",
+      "canonicalPath": "Test/Fonts/4u-Fonts pack/4u-Sawana.ttf",
+      "aliases": [
+        "Test/Fonts/4u-Fonts pack/4u-Sawana.ttf"
+      ],
+      "sha256": "f92b6b9ec71905c7bd56ddd8c155906c48db3453618f525ad3f4df43b170638e",
+      "sizeBytes": 94540,
+      "embeddedNames": {
+        "family": "4u-Sawana",
+        "style": "x"
+      },
+      "encoding": {
+        "value": "4u",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 126,
+        "required": 126,
+        "percent": 100,
+        "missingKeys": []
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "Aba Bold",
+      "canonicalPath": "Test/Fonts/FM-Fonts/FM-Aba-Bold.TTF",
+      "aliases": [
+        "Test/Fonts/FM-Fonts/FM-Aba-Bold.TTF"
+      ],
+      "sha256": "f378e402fadd5407860f685ee159f9a5549ef74ca9b7aabb6f3f7f62f3b6a8fb",
+      "sizeBytes": 86940,
+      "embeddedNames": {
+        "family": "FMAbabld",
+        "style": "Bold"
+      },
+      "encoding": {
+        "value": "fm",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 126,
+        "required": 126,
+        "percent": 100,
+        "missingKeys": []
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "Arjun",
+      "canonicalPath": "Test/Fonts/FM-Fonts/FM-Arjunn.TTF",
+      "aliases": [
+        "Test/Fonts/FM-Fonts/FM-Arjunn.TTF"
+      ],
+      "sha256": "87ef5ab56391157fb7c59c3cc5e4b5e7e4a5146c37f1a328cf0944d9a2de7dea",
+      "sizeBytes": 107536,
+      "embeddedNames": {
+        "family": "FMArjunn",
+        "style": "x"
+      },
+      "encoding": {
+        "value": "fm",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 126,
+        "required": 126,
+        "percent": 100,
+        "missingKeys": []
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "Basuru",
+      "canonicalPath": "Test/Fonts/FM-Fonts/FM-Basuru.TTF",
+      "aliases": [
+        "Test/Fonts/FM-Fonts/FM-Basuru.TTF"
+      ],
+      "sha256": "f1d62cec972f31bbda2aa3fe6fb29ffb8ae63cd433221989622dc41ade4c73a5",
+      "sizeBytes": 74316,
+      "embeddedNames": {
+        "family": "FMBasuru",
+        "style": "x"
+      },
+      "encoding": {
+        "value": "fm",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 126,
+        "required": 126,
+        "percent": 100,
+        "missingKeys": []
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "Bindumathi",
+      "canonicalPath": "Test/Fonts/FM-Fonts/FM-Bindu-x.TTF",
+      "aliases": [
+        "Test/Fonts/FM-Fonts/FM-Bindu-x.TTF",
+        "Test/Fonts/FM-Fonts/FM-Bindumathi.TTF",
+        "Test/Fonts/FM-Fonts/FMBindumathi.TTF"
+      ],
+      "sha256": "70afbe6a1c926111f4ffcf97350dc862f5ef1c5e0392be4de188422fa894380d",
+      "sizeBytes": 90644,
+      "embeddedNames": {
+        "family": "FMBindumathi",
+        "style": "x"
+      },
+      "encoding": {
+        "value": "fm",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 126,
+        "required": 126,
+        "percent": 100,
+        "missingKeys": []
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "Derana",
+      "canonicalPath": "Test/Fonts/FM-Fonts/FM-Derana.TTF",
+      "aliases": [
+        "Test/Fonts/FM-Fonts/FM-Derana.TTF",
+        "Test/Fonts/FM-Fonts/FM-DeranaX.TTF"
+      ],
+      "sha256": "16081267bc081715431b0302a4cf65aaf3e5d4a4f457a266cda746526cdd660e",
+      "sizeBytes": 80856,
+      "embeddedNames": {
+        "family": "FMDerana",
+        "style": "x"
+      },
+      "encoding": {
+        "value": "fm",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 126,
+        "required": 126,
+        "percent": 100,
+        "missingKeys": []
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "Eb",
+      "canonicalPath": "Test/Fonts/FM-Fonts/FM-eb.TTF",
+      "aliases": [
+        "Test/Fonts/FM-Fonts/FM-eb.TTF"
+      ],
+      "sha256": "893b2c4a0d52ad896b7ef3d1c651c6dcf19c61044b2cd25411c18957607ede32",
+      "sizeBytes": 84588,
+      "embeddedNames": {
+        "family": "FMEconbld",
+        "style": "Bold"
+      },
+      "encoding": {
+        "value": "fm",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 126,
+        "required": 126,
+        "percent": 100,
+        "missingKeys": []
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "Emanee",
+      "canonicalPath": "Test/Fonts/FM-Fonts/FM-Emanee.TTF",
+      "aliases": [
+        "Test/Fonts/FM-Fonts/FM-Emanee.TTF"
+      ],
+      "sha256": "a50f785e9073c34ab4f17029118d315370e57bfcecfc0b695bbd11a164c0483c",
+      "sizeBytes": 84436,
+      "embeddedNames": {
+        "family": "FMEmanee",
+        "style": "x"
+      },
+      "encoding": {
+        "value": "fm",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 126,
+        "required": 126,
+        "percent": 100,
+        "missingKeys": []
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "Ganganee",
+      "canonicalPath": "Test/Fonts/FM-Fonts/FM-Ganganee.TTF",
+      "aliases": [
+        "Test/Fonts/FM-Fonts/FM-Ganganee.TTF",
+        "Test/Fonts/FM-Fonts/FM-Gangani.TTF"
+      ],
+      "sha256": "633bf71f760c5d70e7bf3608e1b2ecb0997fe80db07abff51f133e4dd10b9214",
+      "sizeBytes": 77936,
+      "embeddedNames": {
+        "family": "FMGanganee",
+        "style": "x"
+      },
+      "encoding": {
+        "value": "fm",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 126,
+        "required": 126,
+        "percent": 100,
+        "missingKeys": []
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "Gemunu",
+      "canonicalPath": "Test/Fonts/FM-Fonts/fm-gemun.ttf",
+      "aliases": [
+        "Test/Fonts/FM-Fonts/fm-gemun.ttf",
+        "Test/Fonts/FM-Fonts/FM-Gemunu.TTF"
+      ],
+      "sha256": "97846e47ff297a60c8b3f9aeb2d753d8d04df92620f9a0b15f1db86f8c14fa66",
+      "sizeBytes": 69120,
+      "embeddedNames": {
+        "family": "FMGemunu",
+        "style": "x"
+      },
+      "encoding": {
+        "value": "fm",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 126,
+        "required": 126,
+        "percent": 100,
+        "missingKeys": []
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "Rajantha",
+      "canonicalPath": "Test/Fonts/FM-Fonts/FM-Rajantha.TTF",
+      "aliases": [
+        "Test/Fonts/FM-Fonts/FM-Rajantha.TTF"
+      ],
+      "sha256": "8e0f10f8f691ee57a1558bbe76f6f535b8119c6854e2a83b19a865f392e396c6",
+      "sizeBytes": 83268,
+      "embeddedNames": {
+        "family": "FMRajantha",
+        "style": "x"
+      },
+      "encoding": {
+        "value": "fm",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 126,
+        "required": 126,
+        "percent": 100,
+        "missingKeys": []
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "Samantha",
+      "canonicalPath": "Test/Fonts/FM-Fonts/FM-saman.ttf",
+      "aliases": [
+        "Test/Fonts/FM-Fonts/FM-saman.ttf",
+        "Test/Fonts/FM-Fonts/FM-Samantha.TTF"
+      ],
+      "sha256": "add3f68ad07e1507c0185f26c6a77429d15aa2f2ee21433e9f4c938f963e2baa",
+      "sizeBytes": 95812,
+      "embeddedNames": {
+        "family": "FMSamantha",
+        "style": "x"
+      },
+      "encoding": {
+        "value": "fm",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 126,
+        "required": 126,
+        "percent": 100,
+        "missingKeys": []
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "Aloka",
+      "canonicalPath": "Test/Fonts/Legacy-other/Aloka.ttf",
+      "aliases": [
+        "Test/Fonts/Legacy-other/Aloka.ttf"
+      ],
+      "sha256": "f9aeba41f52f91d7d972ea438022bc8e883956630aee10d3af40c1e0a9fa00b0",
+      "sizeBytes": 124012,
+      "embeddedNames": {
+        "family": "Aloka",
+        "style": "Handwriting"
+      },
+      "encoding": {
+        "value": "unknown",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "likely-incompatible",
+      "coverage": {
+        "present": 109,
+        "required": 126,
+        "percent": 86.5,
+        "missingKeys": [
+          "~",
+          "¢",
+          "£",
+          "¯",
+          "°",
+          "Á",
+          "Î",
+          "Ï",
+          "Ð",
+          "Ù",
+          "Ú",
+          "Ý",
+          "ç",
+          "û",
+          "ü",
+          "Œ",
+          "‚"
+        ]
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "Aragalaya",
+      "canonicalPath": "Test/Fonts/Legacy-other/Aragalaya.ttf",
+      "aliases": [
+        "Test/Fonts/Legacy-other/Aragalaya.ttf"
+      ],
+      "sha256": "f6bb29453d4307297560ac4f6bf4ac0196dc7058a02e4af86493bc6bbfaa1665",
+      "sizeBytes": 30784,
+      "embeddedNames": {
+        "family": "Aragalaya",
+        "style": "vagmee"
+      },
+      "encoding": {
+        "value": "unknown",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 117,
+        "required": 126,
+        "percent": 92.9,
+        "missingKeys": [
+          "#",
+          "~",
+          "¢",
+          "£",
+          "ª",
+          "°",
+          "Õ",
+          "Œ",
+          "‚"
+        ]
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "Cc Oldpress",
+      "canonicalPath": "Test/Fonts/Legacy-other/cc_oldpress.ttf",
+      "aliases": [
+        "Test/Fonts/Legacy-other/cc_oldpress.ttf"
+      ],
+      "sha256": "68890c5ce40ddcf68ce0ebc1647cb569075de78c7614354a2f53c5bfd10877e1",
+      "sizeBytes": 66356,
+      "embeddedNames": {
+        "family": "CC_OldPress",
+        "style": "Regular"
+      },
+      "encoding": {
+        "value": "unknown",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 124,
+        "required": 126,
+        "percent": 98.4,
+        "missingKeys": [
+          "Œ",
+          "‚"
+        ]
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "Ccanupama",
+      "canonicalPath": "Test/Fonts/Legacy-other/ccanupama.ttf",
+      "aliases": [
+        "Test/Fonts/Legacy-other/ccanupama.ttf"
+      ],
+      "sha256": "3cd78118e2ae1386079980eeefa6cd20313e86ed04144b9ec9e9b1e7ab0b0d2f",
+      "sizeBytes": 39408,
+      "embeddedNames": {
+        "family": "CCAnupama",
+        "style": "Regular"
+      },
+      "encoding": {
+        "value": "unknown",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 118,
+        "required": 126,
+        "percent": 93.7,
+        "missingKeys": [
+          "¯",
+          "°",
+          "Ì",
+          "Ù",
+          "û",
+          "ü",
+          "Œ",
+          "‚"
+        ]
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "CCMottaTypeOne",
+      "canonicalPath": "Test/Fonts/Legacy-other/CCMottaTypeOne.ttf",
+      "aliases": [
+        "Test/Fonts/Legacy-other/CCMottaTypeOne.ttf"
+      ],
+      "sha256": "db7858bfb9a6557cda7c1a74b259b828e439dccdd573d8fcaddd81e4d0183f6e",
+      "sizeBytes": 48228,
+      "embeddedNames": {
+        "family": "CCMottaTypeOne",
+        "style": "Regular"
+      },
+      "encoding": {
+        "value": "unknown",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 124,
+        "required": 126,
+        "percent": 98.4,
+        "missingKeys": [
+          "Œ",
+          "‚"
+        ]
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "CCRustic",
+      "canonicalPath": "Test/Fonts/Legacy-other/CCRustic.ttf",
+      "aliases": [
+        "Test/Fonts/Legacy-other/CCRustic.ttf"
+      ],
+      "sha256": "35e0633ad27d98055922b200a82f1b8ce9d80309c26ca6d581a84b37e32ce649",
+      "sizeBytes": 69508,
+      "embeddedNames": {
+        "family": "CCRustic",
+        "style": "Regular"
+      },
+      "encoding": {
+        "value": "unknown",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 112,
+        "required": 126,
+        "percent": 88.9,
+        "missingKeys": [
+          "¢",
+          "£",
+          "ª",
+          "®",
+          "¯",
+          "°",
+          "Æ",
+          "Ì",
+          "Ï",
+          "Ù",
+          "Ú",
+          "Ý",
+          "Œ",
+          "‚"
+        ]
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "CCWelikala",
+      "canonicalPath": "Test/Fonts/Legacy-other/CCWelikala.ttf",
+      "aliases": [
+        "Test/Fonts/Legacy-other/CCWelikala.ttf"
+      ],
+      "sha256": "f4bf3366fc815736a312134d9789d843abd6ead68ae60ae1806250cd36a65533",
+      "sizeBytes": 260780,
+      "embeddedNames": {
+        "family": "CCWelikala",
+        "style": "Regular"
+      },
+      "encoding": {
+        "value": "unknown",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 118,
+        "required": 126,
+        "percent": 93.7,
+        "missingKeys": [
+          "¯",
+          "°",
+          "Ì",
+          "Ï",
+          "û",
+          "ü",
+          "Œ",
+          "‚"
+        ]
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "Cpw Arana",
+      "canonicalPath": "Test/Fonts/Legacy-other/cpw_arana.ttf",
+      "aliases": [
+        "Test/Fonts/Legacy-other/cpw_arana.ttf"
+      ],
+      "sha256": "4e6d6c437100c203a02e4cbd7ce1b548fa855ceeff27afe9f71a7aef22aa4e83",
+      "sizeBytes": 127312,
+      "embeddedNames": {
+        "family": "CPW_Arana",
+        "style": "Handwriting"
+      },
+      "encoding": {
+        "value": "unknown",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 117,
+        "required": 126,
+        "percent": 92.9,
+        "missingKeys": [
+          "ª",
+          "¯",
+          "°",
+          "Î",
+          "Ï",
+          "Ð",
+          "Ù",
+          "Œ",
+          "‚"
+        ]
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "Fontoshan",
+      "canonicalPath": "Test/Fonts/Legacy-other/fontoshan.ttf",
+      "aliases": [
+        "Test/Fonts/Legacy-other/fontoshan.ttf"
+      ],
+      "sha256": "3ac01573c9d18d5cb7278fbaff515aeaae10b18b4230426045aa5185ec7c16b3",
+      "sizeBytes": 66124,
+      "embeddedNames": {
+        "family": "Fontoshan Sinhala Handwrite",
+        "style": "Light"
+      },
+      "encoding": {
+        "value": "unknown",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 125,
+        "required": 126,
+        "percent": 99.2,
+        "missingKeys": [
+          "‚"
+        ]
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "HSomananda",
+      "canonicalPath": "Test/Fonts/Legacy-other/HSomananda.ttf",
+      "aliases": [
+        "Test/Fonts/Legacy-other/HSomananda.ttf"
+      ],
+      "sha256": "827ce4b01d22b872c0e5b6803325463d50247f8e1f640e92b766132e96edeb47",
+      "sizeBytes": 116744,
+      "embeddedNames": {
+        "family": "H.Somananda",
+        "style": "Thero"
+      },
+      "encoding": {
+        "value": "unknown",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "likely-incompatible",
+      "coverage": {
+        "present": 91,
+        "required": 126,
+        "percent": 72.2,
+        "missingKeys": [
+          "#",
+          "*",
+          "+",
+          ":",
+          "R",
+          "{",
+          "~",
+          "¢",
+          "£",
+          "¥",
+          "ª",
+          "®",
+          "¯",
+          "°",
+          "Á",
+          "Æ",
+          "È",
+          "Ì",
+          "Î",
+          "Ï",
+          "Ð",
+          "Ò",
+          "Ó",
+          "Ù",
+          "Ú",
+          "Ý",
+          "ç",
+          "é",
+          "ò",
+          "ö",
+          "÷",
+          "û",
+          "ü",
+          "Œ",
+          "‚"
+        ]
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "Kaviya",
+      "canonicalPath": "Test/Fonts/Legacy-other/kaviya.ttf",
+      "aliases": [
+        "Test/Fonts/Legacy-other/kaviya.ttf"
+      ],
+      "sha256": "d251bcab8178b506906a767c172879e716e7278b2a121c552e6cfd178a5fe61e",
+      "sizeBytes": 53856,
+      "embeddedNames": {
+        "family": "PWN kaviya",
+        "style": "Regular"
+      },
+      "encoding": {
+        "value": "unknown",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 124,
+        "required": 126,
+        "percent": 98.4,
+        "missingKeys": [
+          "Œ",
+          "‚"
+        ]
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "Keko Niruthi",
+      "canonicalPath": "Test/Fonts/Legacy-other/keko-niruthi.ttf",
+      "aliases": [
+        "Test/Fonts/Legacy-other/keko-niruthi.ttf"
+      ],
+      "sha256": "7c35a6651c557c23fa4ce2cd44af228cf7c8d26ab2cb6d2dc64fe268085a4731",
+      "sizeBytes": 241348,
+      "embeddedNames": {
+        "family": "keko Niruthi 2021",
+        "style": "x"
+      },
+      "encoding": {
+        "value": "unknown",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 126,
+        "required": 126,
+        "percent": 100,
+        "missingKeys": []
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "Mihiravi",
+      "canonicalPath": "Test/Fonts/Legacy-other/Mihiravi.ttf",
+      "aliases": [
+        "Test/Fonts/Legacy-other/Mihiravi.ttf"
+      ],
+      "sha256": "5f77e18573c060f010b463e8ae912c276245bcd4cfb44a16e16076939a2f2165",
+      "sizeBytes": 174612,
+      "embeddedNames": {
+        "family": "Mihiravi_ArtofC",
+        "style": "Semi_Bold"
+      },
+      "encoding": {
+        "value": "unknown",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 114,
+        "required": 126,
+        "percent": 90.5,
+        "missingKeys": [
+          "¯",
+          "°",
+          "Ì",
+          "Î",
+          "Ï",
+          "Ð",
+          "Ù",
+          "Ú",
+          "Ý",
+          "ü",
+          "Œ",
+          "‚"
+        ]
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "Pawana",
+      "canonicalPath": "Test/Fonts/Legacy-other/pawana.ttf",
+      "aliases": [
+        "Test/Fonts/Legacy-other/pawana.ttf"
+      ],
+      "sha256": "91555d1445210a8206684508acf959c10d10fbc9d1b32b62b2716652434583d0",
+      "sizeBytes": 65112,
+      "embeddedNames": {
+        "family": "PWN pawana",
+        "style": "Regular"
+      },
+      "encoding": {
+        "value": "unknown",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 115,
+        "required": 126,
+        "percent": 91.3,
+        "missingKeys": [
+          "[",
+          "|",
+          "¯",
+          "°",
+          "Ì",
+          "Ï",
+          "Ù",
+          "û",
+          "ü",
+          "Œ",
+          "‚"
+        ]
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "PradeepW",
+      "canonicalPath": "Test/Fonts/Legacy-other/PradeepW.ttf",
+      "aliases": [
+        "Test/Fonts/Legacy-other/PradeepW.ttf"
+      ],
+      "sha256": "f365ad84935d2fcb490ab6c534663fa12cb3271472f7d89497da8f4801cf63dd",
+      "sizeBytes": 67948,
+      "embeddedNames": {
+        "family": "Wijerathne",
+        "style": "Handwiriting"
+      },
+      "encoding": {
+        "value": "unknown",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 125,
+        "required": 126,
+        "percent": 99.2,
+        "missingKeys": [
+          "Ï"
+        ]
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "S Sar 1",
+      "canonicalPath": "Test/Fonts/Legacy-other/s_sar_1.ttf",
+      "aliases": [
+        "Test/Fonts/Legacy-other/s_sar_1.ttf"
+      ],
+      "sha256": "081b4e84f68ae3bee19dd9de2897ba14481094a19178a639c69c91791004e43c",
+      "sizeBytes": 107544,
+      "embeddedNames": {
+        "family": "SA-Sarala.",
+        "style": "Plain."
+      },
+      "encoding": {
+        "value": "unknown",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 126,
+        "required": 126,
+        "percent": 100,
+        "missingKeys": []
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "Sinhala Digital",
+      "canonicalPath": "Test/Fonts/Legacy-other/Sinhala-Digital.ttf",
+      "aliases": [
+        "Test/Fonts/Legacy-other/Sinhala-Digital.ttf"
+      ],
+      "sha256": "7ea48a16d298f9666eef9780afa8f221f6138c5eb397c15cf68efffaeb4b832c",
+      "sizeBytes": 64748,
+      "embeddedNames": {
+        "family": "Sinhala Digital",
+        "style": "Regular"
+      },
+      "encoding": {
+        "value": "unknown",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 126,
+        "required": 126,
+        "percent": 100,
+        "missingKeys": []
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "Su Sewandi",
+      "canonicalPath": "Test/Fonts/Legacy-other/su_sewandi.ttf",
+      "aliases": [
+        "Test/Fonts/Legacy-other/su_sewandi.ttf"
+      ],
+      "sha256": "11b99bdcf54ea8c815d0d9edc461f6534c6fcabf116d7822613fca058c2abe50",
+      "sizeBytes": 66772,
+      "embeddedNames": {
+        "family": "Su_Sewandi",
+        "style": "Normal"
+      },
+      "encoding": {
+        "value": "unknown",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 126,
+        "required": 126,
+        "percent": 100,
+        "missingKeys": []
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "Su Shakthi",
+      "canonicalPath": "Test/Fonts/Legacy-other/su_shakthi.ttf",
+      "aliases": [
+        "Test/Fonts/Legacy-other/su_shakthi.ttf"
+      ],
+      "sha256": "2e91c9237e74b3e9d0b81b3d139d4cda7687d3761aa11a25e899fa96c40f9272",
+      "sizeBytes": 89416,
+      "embeddedNames": {
+        "family": "Su_SHAKTHI",
+        "style": "Normal"
+      },
+      "encoding": {
+        "value": "unknown",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 126,
+        "required": 126,
+        "percent": 100,
+        "missingKeys": []
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "Su Vijaya0",
+      "canonicalPath": "Test/Fonts/Legacy-other/su_vijaya0.ttf",
+      "aliases": [
+        "Test/Fonts/Legacy-other/su_vijaya0.ttf"
+      ],
+      "sha256": "de753d434e079442ec394eb5360172e94672337d1e39ee848cbe2841f272a648",
+      "sizeBytes": 67260,
+      "embeddedNames": {
+        "family": "Su_VIJAYA0",
+        "style": "Normal"
+      },
+      "encoding": {
+        "value": "unknown",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 123,
+        "required": 126,
+        "percent": 97.6,
+        "missingKeys": [
+          "®",
+          "Ì",
+          "Ï"
+        ]
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "T009",
+      "canonicalPath": "Test/Fonts/Legacy-other/t009.ttf",
+      "aliases": [
+        "Test/Fonts/Legacy-other/t009.ttf"
+      ],
+      "sha256": "62e4b5396df1f882bcdf649e3d4fe230f38965d84de98e7999a16be86a615cd5",
+      "sizeBytes": 66596,
+      "embeddedNames": {
+        "family": "A-KELANI",
+        "style": "Plain."
+      },
+      "encoding": {
+        "value": "unknown",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 126,
+        "required": 126,
+        "percent": 100,
+        "missingKeys": []
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "Tharu Digital Mahee",
+      "canonicalPath": "Test/Fonts/Legacy-other/tharu_digital_mahee.ttf",
+      "aliases": [
+        "Test/Fonts/Legacy-other/tharu_digital_mahee.ttf"
+      ],
+      "sha256": "504f89a20123e66f9f7b1b6ea41ede9fc0d5f098715482c57f519e49d9001ab7",
+      "sizeBytes": 124616,
+      "embeddedNames": {
+        "family": "THARU DIGITAL MAHEE",
+        "style": "x"
+      },
+      "encoding": {
+        "value": "unknown",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 126,
+        "required": 126,
+        "percent": 100,
+        "missingKeys": []
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "Tharu Digital Malee",
+      "canonicalPath": "Test/Fonts/Legacy-other/tharu_digital_malee.ttf",
+      "aliases": [
+        "Test/Fonts/Legacy-other/tharu_digital_malee.ttf"
+      ],
+      "sha256": "2b97b14542ac9efa61d383c5c69233623225534f5c009c4e524dd1ffa729bc6e",
+      "sizeBytes": 136348,
+      "embeddedNames": {
+        "family": "THARU DIGITAL MALEE",
+        "style": "x"
+      },
+      "encoding": {
+        "value": "unknown",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 126,
+        "required": 126,
+        "percent": 100,
+        "missingKeys": []
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "Tharu Digital Maya",
+      "canonicalPath": "Test/Fonts/Legacy-other/tharu_digital_maya.ttf",
+      "aliases": [
+        "Test/Fonts/Legacy-other/tharu_digital_maya.ttf",
+        "Test/Fonts/Legacy-other/TharuDigitalMaya.ttf"
+      ],
+      "sha256": "edee44a5245032cee992702e0ea19054a97bcb1bd9b752157e480e3e07e30597",
+      "sizeBytes": 216324,
+      "embeddedNames": {
+        "family": "THARU DIGITAL MAYA",
+        "style": "Regular"
+      },
+      "encoding": {
+        "value": "unknown",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 126,
+        "required": 126,
+        "percent": 100,
+        "missingKeys": []
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "Tharu Digital Nidahasa",
+      "canonicalPath": "Test/Fonts/Legacy-other/tharu_digital_nidahasa.ttf",
+      "aliases": [
+        "Test/Fonts/Legacy-other/tharu_digital_nidahasa.ttf"
+      ],
+      "sha256": "183b22ef10e736c3b5b36282267a63d2cb091eebb0ebe70d9a99e15c70df7a7c",
+      "sizeBytes": 178908,
+      "embeddedNames": {
+        "family": "THARU DIGITAL NIDAHASA",
+        "style": "Regular"
+      },
+      "encoding": {
+        "value": "unknown",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 126,
+        "required": 126,
+        "percent": 100,
+        "missingKeys": []
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "Tharu Digital Run",
+      "canonicalPath": "Test/Fonts/Legacy-other/tharu_digital_run.ttf",
+      "aliases": [
+        "Test/Fonts/Legacy-other/tharu_digital_run.ttf"
+      ],
+      "sha256": "dc819d5fa43724b1f5d5cb9230e82b0815fe307f7272f78afc7a5cdfe5deadfb",
+      "sizeBytes": 123136,
+      "embeddedNames": {
+        "family": "THARU DIGITAL RAN",
+        "style": "Regular"
+      },
+      "encoding": {
+        "value": "unknown",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 125,
+        "required": 126,
+        "percent": 99.2,
+        "missingKeys": [
+          "Œ"
+        ]
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "Tharu Digital Rusiru",
+      "canonicalPath": "Test/Fonts/Legacy-other/tharu_digital_rusiru.ttf",
+      "aliases": [
+        "Test/Fonts/Legacy-other/tharu_digital_rusiru.ttf"
+      ],
+      "sha256": "d78b2e4f0a071e30876496e8263691b2be694ab0f263a0b52fa93f11f833cc82",
+      "sizeBytes": 185360,
+      "embeddedNames": {
+        "family": "THARU DIGITAL RUSIRU",
+        "style": "Regular"
+      },
+      "encoding": {
+        "value": "unknown",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 126,
+        "required": 126,
+        "percent": 100,
+        "missingKeys": []
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "Tharu Digital Sansala",
+      "canonicalPath": "Test/Fonts/Legacy-other/tharu_digital_sansala.ttf",
+      "aliases": [
+        "Test/Fonts/Legacy-other/tharu_digital_sansala.ttf"
+      ],
+      "sha256": "214cfdf7ddc5ea575a75e97b05a017fd1c6a3c8dd1843795199d83566252dd36",
+      "sizeBytes": 177988,
+      "embeddedNames": {
+        "family": "THARU DIGITAL SANSALA",
+        "style": "Regular"
+      },
+      "encoding": {
+        "value": "unknown",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 126,
+        "required": 126,
+        "percent": 100,
+        "missingKeys": []
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "Tharu",
+      "canonicalPath": "Test/Fonts/Legacy-other/tharu.ttf",
+      "aliases": [
+        "Test/Fonts/Legacy-other/tharu.ttf"
+      ],
+      "sha256": "cf4a6f16bd4be52f96c29a306be79d82779f7c6e87e6a487c552a938b28766a6",
+      "sizeBytes": 149208,
+      "embeddedNames": {
+        "family": "THARU DC Susum",
+        "style": "Regular"
+      },
+      "encoding": {
+        "value": "unknown",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 126,
+        "required": 126,
+        "percent": 100,
+        "missingKeys": []
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "TharuDigitalMahasen",
+      "canonicalPath": "Test/Fonts/Legacy-other/TharuDigitalMahasen.ttf",
+      "aliases": [
+        "Test/Fonts/Legacy-other/TharuDigitalMahasen.ttf"
+      ],
+      "sha256": "607cfcad57a03c031b95d36ebb4ea1beb889ac0a59a500d795029a59b398cc11",
+      "sizeBytes": 273072,
+      "embeddedNames": {
+        "family": "THARU DIGITAL MAHASEN",
+        "style": null
+      },
+      "encoding": {
+        "value": "unknown",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 126,
+        "required": 126,
+        "percent": 100,
+        "missingKeys": []
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "TharuDigitalNikini",
+      "canonicalPath": "Test/Fonts/Legacy-other/TharuDigitalNikini.ttf",
+      "aliases": [
+        "Test/Fonts/Legacy-other/TharuDigitalNikini.ttf"
+      ],
+      "sha256": "72c9b0560294121e135da04a3bf257db1a3f9d1ebd771f825e6a7bc8ebaa69ab",
+      "sizeBytes": 179632,
+      "embeddedNames": {
+        "family": "THARU DIGITAL NIKINI",
+        "style": "xx"
+      },
+      "encoding": {
+        "value": "unknown",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 126,
+        "required": 126,
+        "percent": 100,
+        "missingKeys": []
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "TharuDigitalSinhalaCooper",
+      "canonicalPath": "Test/Fonts/Legacy-other/TharuDigitalSinhalaCooper.ttf",
+      "aliases": [
+        "Test/Fonts/Legacy-other/TharuDigitalSinhalaCooper.ttf"
+      ],
+      "sha256": "453b63eacc0a961d5ecce870c448b10a67076da73b6c172c7a9c7280ca1596d2",
+      "sizeBytes": 149748,
+      "embeddedNames": {
+        "family": "THARU DIGITAL SINHALA COOPER",
+        "style": "Bold"
+      },
+      "encoding": {
+        "value": "unknown",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 126,
+        "required": 126,
+        "percent": 100,
+        "missingKeys": []
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "TharuDigitalSiyapatha",
+      "canonicalPath": "Test/Fonts/Legacy-other/TharuDigitalSiyapatha.ttf",
+      "aliases": [
+        "Test/Fonts/Legacy-other/TharuDigitalSiyapatha.ttf"
+      ],
+      "sha256": "acb3215d46fdc27092821fb4bd93f9c8c91f4725e09d708db19f26b9c5e19196",
+      "sizeBytes": 226592,
+      "embeddedNames": {
+        "family": "THARU DIGITAL SIYAPATHA",
+        "style": "Regular"
+      },
+      "encoding": {
+        "value": "unknown",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 126,
+        "required": 126,
+        "percent": 100,
+        "missingKeys": []
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "Ubin10s",
+      "canonicalPath": "Test/Fonts/Legacy-other/ubin10s.ttf",
+      "aliases": [
+        "Test/Fonts/Legacy-other/ubin10s.ttf"
+      ],
+      "sha256": "81fe02e578a2498e31a05b94f896a3258ab38f24e099623506a533c156ee37fc",
+      "sizeBytes": 73212,
+      "embeddedNames": {
+        "family": "Su_Vijaya2",
+        "style": "Regular"
+      },
+      "encoding": {
+        "value": "unknown",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 123,
+        "required": 126,
+        "percent": 97.6,
+        "missingKeys": [
+          "®",
+          "Ì",
+          "Ï"
+        ]
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "Ubin11s",
+      "canonicalPath": "Test/Fonts/Legacy-other/ubin11s.ttf",
+      "aliases": [
+        "Test/Fonts/Legacy-other/ubin11s.ttf"
+      ],
+      "sha256": "b43cda26319339b763743a7fdc9a1ef7b950696630300ab2a46ee570ae44879e",
+      "sizeBytes": 65168,
+      "embeddedNames": {
+        "family": "Su_Kanthi",
+        "style": "Regular"
+      },
+      "encoding": {
+        "value": "unknown",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 126,
+        "required": 126,
+        "percent": 100,
+        "missingKeys": []
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "Ubin12s",
+      "canonicalPath": "Test/Fonts/Legacy-other/ubin12s.ttf",
+      "aliases": [
+        "Test/Fonts/Legacy-other/ubin12s.ttf"
+      ],
+      "sha256": "dba936914218915cab2c8705d5521c91df66327a0b1b44223f56ac90a077a59c",
+      "sizeBytes": 68536,
+      "embeddedNames": {
+        "family": "Su_Nandana",
+        "style": "Regular"
+      },
+      "encoding": {
+        "value": "unknown",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 125,
+        "required": 126,
+        "percent": 99.2,
+        "missingKeys": [
+          "Ì"
+        ]
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "Ubin13s",
+      "canonicalPath": "Test/Fonts/Legacy-other/ubin13s.ttf",
+      "aliases": [
+        "Test/Fonts/Legacy-other/ubin13s.ttf"
+      ],
+      "sha256": "6648d5b6b4e1097b5a6d8e529a050e0a99d4ab350c06cda45c039778bc3ec356",
+      "sizeBytes": 70712,
+      "embeddedNames": {
+        "family": "Su_Kaushal",
+        "style": "Regular"
+      },
+      "encoding": {
+        "value": "unknown",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 123,
+        "required": 126,
+        "percent": 97.6,
+        "missingKeys": [
+          "®",
+          "Ì",
+          "Ï"
+        ]
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "Ubin14s",
+      "canonicalPath": "Test/Fonts/Legacy-other/ubin14s.ttf",
+      "aliases": [
+        "Test/Fonts/Legacy-other/ubin14s.ttf"
+      ],
+      "sha256": "786e12d724062ca9984832b360ef0ca64aae9149d0cdaf51d17971c41aa34652",
+      "sizeBytes": 74860,
+      "embeddedNames": {
+        "family": "Su_Madura",
+        "style": "Regular"
+      },
+      "encoding": {
+        "value": "unknown",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 125,
+        "required": 126,
+        "percent": 99.2,
+        "missingKeys": [
+          "®"
+        ]
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "Ubin15s",
+      "canonicalPath": "Test/Fonts/Legacy-other/ubin15s.ttf",
+      "aliases": [
+        "Test/Fonts/Legacy-other/ubin15s.ttf"
+      ],
+      "sha256": "eb87a0c974d369e17a0f492026ab5eef18cafb36c3fcb74f64f2c64740647a46",
+      "sizeBytes": 65000,
+      "embeddedNames": {
+        "family": "Su_Naga",
+        "style": "Regular"
+      },
+      "encoding": {
+        "value": "unknown",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 122,
+        "required": 126,
+        "percent": 96.8,
+        "missingKeys": [
+          "®",
+          "Ì",
+          "Ï",
+          "Ù"
+        ]
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "Ubin16s",
+      "canonicalPath": "Test/Fonts/Legacy-other/ubin16s.ttf",
+      "aliases": [
+        "Test/Fonts/Legacy-other/ubin16s.ttf"
+      ],
+      "sha256": "8e4097eed65201115d3b8ef2d322cf1ff3446837fad4281e45b4161e28b55269",
+      "sizeBytes": 79780,
+      "embeddedNames": {
+        "family": "Su_Nirmala",
+        "style": "Regular"
+      },
+      "encoding": {
+        "value": "unknown",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 124,
+        "required": 126,
+        "percent": 98.4,
+        "missingKeys": [
+          "®",
+          "Ï"
+        ]
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "Ubin17s",
+      "canonicalPath": "Test/Fonts/Legacy-other/ubin17s.ttf",
+      "aliases": [
+        "Test/Fonts/Legacy-other/ubin17s.ttf"
+      ],
+      "sha256": "8008cf23172eea9fab0db1b640e44b244b79c1f18e9011aedb1520c36d3e271a",
+      "sizeBytes": 72924,
+      "embeddedNames": {
+        "family": "Su_Piripun",
+        "style": "Regular"
+      },
+      "encoding": {
+        "value": "unknown",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 123,
+        "required": 126,
+        "percent": 97.6,
+        "missingKeys": [
+          "®",
+          "Ì",
+          "Ï"
+        ]
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "Ubin18s",
+      "canonicalPath": "Test/Fonts/Legacy-other/ubin18s.ttf",
+      "aliases": [
+        "Test/Fonts/Legacy-other/ubin18s.ttf"
+      ],
+      "sha256": "a5ba17f52de42b98bf3950e00eb49958fedb8289b68755023018d79730590819",
+      "sizeBytes": 67400,
+      "embeddedNames": {
+        "family": "Su_Palitha",
+        "style": "Regular"
+      },
+      "encoding": {
+        "value": "unknown",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 126,
+        "required": 126,
+        "percent": 100,
+        "missingKeys": []
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "Ubin20s",
+      "canonicalPath": "Test/Fonts/Legacy-other/ubin20s.ttf",
+      "aliases": [
+        "Test/Fonts/Legacy-other/ubin20s.ttf"
+      ],
+      "sha256": "90b1fe1bab60901ac72b46c257f3420de4e9cf34ed72527311227bbbb2b29c70",
+      "sizeBytes": 74096,
+      "embeddedNames": {
+        "family": "Su_Wathsala",
+        "style": "Regular"
+      },
+      "encoding": {
+        "value": "unknown",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 122,
+        "required": 126,
+        "percent": 96.8,
+        "missingKeys": [
+          "ª",
+          "®",
+          "Ì",
+          "Ï"
+        ]
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "Ubin21s",
+      "canonicalPath": "Test/Fonts/Legacy-other/ubin21s.ttf",
+      "aliases": [
+        "Test/Fonts/Legacy-other/ubin21s.ttf"
+      ],
+      "sha256": "959ea66de505aca4bc8089af5a60309a45e0484f067c0b31eacae26b8b452813",
+      "sizeBytes": 71368,
+      "embeddedNames": {
+        "family": "Su_Priyangi",
+        "style": "Regular"
+      },
+      "encoding": {
+        "value": "unknown",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 123,
+        "required": 126,
+        "percent": 97.6,
+        "missingKeys": [
+          "®",
+          "Ì",
+          "Ï"
+        ]
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "Ubin22s",
+      "canonicalPath": "Test/Fonts/Legacy-other/ubin22s.ttf",
+      "aliases": [
+        "Test/Fonts/Legacy-other/ubin22s.ttf"
+      ],
+      "sha256": "3714b2f26ac78bf797b36193da48aa013957ba040f4a84aa03fc3fbdf79d7c53",
+      "sizeBytes": 69580,
+      "embeddedNames": {
+        "family": "Su_Shakthi",
+        "style": "Regular"
+      },
+      "encoding": {
+        "value": "unknown",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 123,
+        "required": 126,
+        "percent": 97.6,
+        "missingKeys": [
+          "®",
+          "Ì",
+          "Ï"
+        ]
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "Ubin23s",
+      "canonicalPath": "Test/Fonts/Legacy-other/ubin23s.ttf",
+      "aliases": [
+        "Test/Fonts/Legacy-other/ubin23s.ttf"
+      ],
+      "sha256": "dc881c7711ed7a14fae03fef3795d543247ca2f4987f2d6c047b362b266d4d5f",
+      "sizeBytes": 72904,
+      "embeddedNames": {
+        "family": "Su_Sewandi",
+        "style": "Regular"
+      },
+      "encoding": {
+        "value": "unknown",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 122,
+        "required": 126,
+        "percent": 96.8,
+        "missingKeys": [
+          "®",
+          "Ì",
+          "Ï",
+          "‚"
+        ]
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "Ubin24s",
+      "canonicalPath": "Test/Fonts/Legacy-other/ubin24s.ttf",
+      "aliases": [
+        "Test/Fonts/Legacy-other/ubin24s.ttf"
+      ],
+      "sha256": "5ad1ccd3ad9bb69d2de6f10c496128517bd4278a92dd3d3d313ec2a5f802738b",
+      "sizeBytes": 142392,
+      "embeddedNames": {
+        "family": "Su_Sisila",
+        "style": "Regular"
+      },
+      "encoding": {
+        "value": "unknown",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 124,
+        "required": 126,
+        "percent": 98.4,
+        "missingKeys": [
+          "ä",
+          "‚"
+        ]
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "Ubin25s",
+      "canonicalPath": "Test/Fonts/Legacy-other/ubin25s.ttf",
+      "aliases": [
+        "Test/Fonts/Legacy-other/ubin25s.ttf"
+      ],
+      "sha256": "4da5cb50ab5a4060ae3be1a5c97eb3d9733a74f0c4918ecd555cb29b1aeeb4aa",
+      "sizeBytes": 86140,
+      "embeddedNames": {
+        "family": "Su_Thakshila",
+        "style": "Regular"
+      },
+      "encoding": {
+        "value": "unknown",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 125,
+        "required": 126,
+        "percent": 99.2,
+        "missingKeys": [
+          "®"
+        ]
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "Um1s",
+      "canonicalPath": "Test/Fonts/Legacy-other/um1s.ttf",
+      "aliases": [
+        "Test/Fonts/Legacy-other/um1s.ttf"
+      ],
+      "sha256": "db5bcaecc5c5a68168523c6f3fe5e8ac1cca38310c1fcdfae6abeee8264d1b23",
+      "sizeBytes": 68788,
+      "embeddedNames": {
+        "family": "Su_Anagi",
+        "style": "Regular"
+      },
+      "encoding": {
+        "value": "unknown",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 124,
+        "required": 126,
+        "percent": 98.4,
+        "missingKeys": [
+          "Ì",
+          "‚"
+        ]
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "Um2s",
+      "canonicalPath": "Test/Fonts/Legacy-other/um2s.ttf",
+      "aliases": [
+        "Test/Fonts/Legacy-other/um2s.ttf"
+      ],
+      "sha256": "657b143ef76a61c1c32f7329eb2e7570a2a4ff3ab8946571ce5486421c3b8360",
+      "sizeBytes": 70504,
+      "embeddedNames": {
+        "family": "Su_Anarga",
+        "style": "Regular"
+      },
+      "encoding": {
+        "value": "unknown",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 123,
+        "required": 126,
+        "percent": 97.6,
+        "missingKeys": [
+          "®",
+          "Ì",
+          "Ï"
+        ]
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "Um3s",
+      "canonicalPath": "Test/Fonts/Legacy-other/um3s.ttf",
+      "aliases": [
+        "Test/Fonts/Legacy-other/um3s.ttf"
+      ],
+      "sha256": "465ec14a9dbfd50913bf2be72fb088f2e7d67069de23bc5e0d456769cea4ab14",
+      "sizeBytes": 75024,
+      "embeddedNames": {
+        "family": "Su_Asha",
+        "style": "Regular"
+      },
+      "encoding": {
+        "value": "unknown",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 125,
+        "required": 126,
+        "percent": 99.2,
+        "missingKeys": [
+          "®"
+        ]
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "Um4s",
+      "canonicalPath": "Test/Fonts/Legacy-other/um4s.ttf",
+      "aliases": [
+        "Test/Fonts/Legacy-other/um4s.ttf"
+      ],
+      "sha256": "69cf2f5090c16f065bfd12e3c096c87fd1f6be639102861fa7b67a0f367f2343",
+      "sizeBytes": 77264,
+      "embeddedNames": {
+        "family": "Su_Asanka",
+        "style": "Regular"
+      },
+      "encoding": {
+        "value": "unknown",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 123,
+        "required": 126,
+        "percent": 97.6,
+        "missingKeys": [
+          "®",
+          "Ì",
+          "Ï"
+        ]
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "Um5s",
+      "canonicalPath": "Test/Fonts/Legacy-other/um5s.ttf",
+      "aliases": [
+        "Test/Fonts/Legacy-other/um5s.ttf"
+      ],
+      "sha256": "63f8859d9ecec3052a915f448ce843a686b8e9fafde1b083a73296449abd7c08",
+      "sizeBytes": 86912,
+      "embeddedNames": {
+        "family": "Su_Eesha",
+        "style": "Regular"
+      },
+      "encoding": {
+        "value": "unknown",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 126,
+        "required": 126,
+        "percent": 100,
+        "missingKeys": []
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "Um6s",
+      "canonicalPath": "Test/Fonts/Legacy-other/um6s.ttf",
+      "aliases": [
+        "Test/Fonts/Legacy-other/um6s.ttf"
+      ],
+      "sha256": "907a06c890e83818bc6b82258db87caed6bb3ebe374bf23cc82a6a241b0cdc82",
+      "sizeBytes": 93972,
+      "embeddedNames": {
+        "family": "Su_Opaya",
+        "style": "Regular"
+      },
+      "encoding": {
+        "value": "unknown",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 123,
+        "required": 126,
+        "percent": 97.6,
+        "missingKeys": [
+          "®",
+          "Ì",
+          "Ï"
+        ]
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "Um7s",
+      "canonicalPath": "Test/Fonts/Legacy-other/um7s.ttf",
+      "aliases": [
+        "Test/Fonts/Legacy-other/um7s.ttf"
+      ],
+      "sha256": "d557e360637cf4dc273077cbf9419209c9a3ba446faf6a7cbf605cbc8b3623ad",
+      "sizeBytes": 70740,
+      "embeddedNames": {
+        "family": "Su_Sathmina",
+        "style": "Regular"
+      },
+      "encoding": {
+        "value": "unknown",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 123,
+        "required": 126,
+        "percent": 97.6,
+        "missingKeys": [
+          "®",
+          "Ì",
+          "Ï"
+        ]
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "Um8s",
+      "canonicalPath": "Test/Fonts/Legacy-other/um8s.ttf",
+      "aliases": [
+        "Test/Fonts/Legacy-other/um8s.ttf"
+      ],
+      "sha256": "6447a5a170301196eeb0d8dad242217bcd39ddd7ca024f618dbeba892f563bbf",
+      "sizeBytes": 71332,
+      "embeddedNames": {
+        "family": "Su_Nisha",
+        "style": "Regular"
+      },
+      "encoding": {
+        "value": "unknown",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 123,
+        "required": 126,
+        "percent": 97.6,
+        "missingKeys": [
+          "®",
+          "Ì",
+          "Ï"
+        ]
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "Upul",
+      "canonicalPath": "Test/Fonts/Legacy-other/upul.ttf",
+      "aliases": [
+        "Test/Fonts/Legacy-other/upul.ttf"
+      ],
+      "sha256": "615da72f00ae3c365fe773293efcadd0dca4ef58e562b9bd2c8464d4bc8c81d9",
+      "sizeBytes": 89896,
+      "embeddedNames": {
+        "family": "AA-Anurada",
+        "style": "Normal"
+      },
+      "encoding": {
+        "value": "unknown",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 123,
+        "required": 126,
+        "percent": 97.6,
+        "missingKeys": [
+          "®",
+          "°",
+          "‚"
+        ]
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "V 001",
+      "canonicalPath": "Test/Fonts/Legacy-other/v-___001.ttf",
+      "aliases": [
+        "Test/Fonts/Legacy-other/v-___001.ttf"
+      ],
+      "sha256": "8d51f4432063cf8513373857cdd47640ab037d5ccb70013de5bf14f1db2773df",
+      "sizeBytes": 104648,
+      "embeddedNames": {
+        "family": "FS-Dilini-Ltb.",
+        "style": "Plain."
+      },
+      "encoding": {
+        "value": "unknown",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 126,
+        "required": 126,
+        "percent": 100,
+        "missingKeys": []
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "V 004",
+      "canonicalPath": "Test/Fonts/Legacy-other/v-___004.ttf",
+      "aliases": [
+        "Test/Fonts/Legacy-other/v-___004.ttf"
+      ],
+      "sha256": "c07352d7b8958ca8ed3ba393604697d409051cb91e48bd5d348663aab5ed15c1",
+      "sizeBytes": 94476,
+      "embeddedNames": {
+        "family": "FS-Manel-bold.",
+        "style": "Normal"
+      },
+      "encoding": {
+        "value": "unknown",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 122,
+        "required": 126,
+        "percent": 96.8,
+        "missingKeys": [
+          "®",
+          "¯",
+          "°",
+          "‚"
+        ]
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "V 006",
+      "canonicalPath": "Test/Fonts/Legacy-other/v-___006.ttf",
+      "aliases": [
+        "Test/Fonts/Legacy-other/v-___006.ttf"
+      ],
+      "sha256": "e047810f0607ffe29914608c6863f008b287c154fd07db576fa850480a56931e",
+      "sizeBytes": 244252,
+      "embeddedNames": {
+        "family": "FS-Araliya-Spot. Cow",
+        "style": "Plain."
+      },
+      "encoding": {
+        "value": "unknown",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 126,
+        "required": 126,
+        "percent": 100,
+        "missingKeys": []
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "V 008",
+      "canonicalPath": "Test/Fonts/Legacy-other/v-___008.ttf",
+      "aliases": [
+        "Test/Fonts/Legacy-other/v-___008.ttf"
+      ],
+      "sha256": "ce81d7bc2055112708bd6da52cb18c2c0bbffdfcea43ebfa21a5bfef7ec85108",
+      "sizeBytes": 160056,
+      "embeddedNames": {
+        "family": "FS-Sada.",
+        "style": "Plain."
+      },
+      "encoding": {
+        "value": "unknown",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 126,
+        "required": 126,
+        "percent": 100,
+        "missingKeys": []
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "V 009",
+      "canonicalPath": "Test/Fonts/Legacy-other/v-___009.ttf",
+      "aliases": [
+        "Test/Fonts/Legacy-other/v-___009.ttf"
+      ],
+      "sha256": "4ecc9773728a112cf77ab4b24277ace794213b1e747a8db9b3c03b720c28bafc",
+      "sizeBytes": 101248,
+      "embeddedNames": {
+        "family": "FS-Dilrukshi.",
+        "style": "Plain."
+      },
+      "encoding": {
+        "value": "unknown",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 126,
+        "required": 126,
+        "percent": 100,
+        "missingKeys": []
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "V 0010",
+      "canonicalPath": "Test/Fonts/Legacy-other/v-__0010.ttf",
+      "aliases": [
+        "Test/Fonts/Legacy-other/v-__0010.ttf"
+      ],
+      "sha256": "fc3c3c8021c5c0584390dc5a4b8acfc31bcabff38c6904e469e3604680fd5398",
+      "sizeBytes": 87480,
+      "embeddedNames": {
+        "family": "FS-Dilu",
+        "style": "Plain."
+      },
+      "encoding": {
+        "value": "unknown",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 126,
+        "required": 126,
+        "percent": 100,
+        "missingKeys": []
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "V 0011",
+      "canonicalPath": "Test/Fonts/Legacy-other/v-__0011.ttf",
+      "aliases": [
+        "Test/Fonts/Legacy-other/v-__0011.ttf"
+      ],
+      "sha256": "fd9c9c6a52d28306e05e6ddc03596f63413d09ebe5c2da6f665043780fb69b5e",
+      "sizeBytes": 89932,
+      "embeddedNames": {
+        "family": "Sisil",
+        "style": "Plain."
+      },
+      "encoding": {
+        "value": "unknown",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 126,
+        "required": 126,
+        "percent": 100,
+        "missingKeys": []
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "V 0012",
+      "canonicalPath": "Test/Fonts/Legacy-other/v-__0012.ttf",
+      "aliases": [
+        "Test/Fonts/Legacy-other/v-__0012.ttf"
+      ],
+      "sha256": "c6f15476fa93374a2c05b7b98f2b5ac3fea01199fe1faba820122d3ac098f3b6",
+      "sizeBytes": 187612,
+      "embeddedNames": {
+        "family": "FS-Madu.",
+        "style": "Normal"
+      },
+      "encoding": {
+        "value": "unknown",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 122,
+        "required": 126,
+        "percent": 96.8,
+        "missingKeys": [
+          "®",
+          "¯",
+          "°",
+          "‚"
+        ]
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "V 0013",
+      "canonicalPath": "Test/Fonts/Legacy-other/v-__0013.ttf",
+      "aliases": [
+        "Test/Fonts/Legacy-other/v-__0013.ttf"
+      ],
+      "sha256": "fc10142d35ee1b0a6de0892658cd2732405f425f4c08883b42c3a2d32e8a13b8",
+      "sizeBytes": 180252,
+      "embeddedNames": {
+        "family": "FS-Mali.",
+        "style": "Normal"
+      },
+      "encoding": {
+        "value": "unknown",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 122,
+        "required": 126,
+        "percent": 96.8,
+        "missingKeys": [
+          "®",
+          "¯",
+          "°",
+          "‚"
+        ]
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "V 0014",
+      "canonicalPath": "Test/Fonts/Legacy-other/v-__0014.ttf",
+      "aliases": [
+        "Test/Fonts/Legacy-other/v-__0014.ttf"
+      ],
+      "sha256": "35314d2ce98f3d345fa58096121043cfc4c6c9f5af35155a871c1c7ef28f7b63",
+      "sizeBytes": 113816,
+      "embeddedNames": {
+        "family": "FS-Satsa⁲a.",
+        "style": "Plain."
+      },
+      "encoding": {
+        "value": "unknown",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 126,
+        "required": 126,
+        "percent": 100,
+        "missingKeys": []
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "V 0015",
+      "canonicalPath": "Test/Fonts/Legacy-other/v-__0015.ttf",
+      "aliases": [
+        "Test/Fonts/Legacy-other/v-__0015.ttf"
+      ],
+      "sha256": "342b1df2697433aeb7b77c5018f531f98a6667646a06b62fedc139f2c5b8ee90",
+      "sizeBytes": 98220,
+      "embeddedNames": {
+        "family": "FS-Nisansala.",
+        "style": "Plain."
+      },
+      "encoding": {
+        "value": "unknown",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 126,
+        "required": 126,
+        "percent": 100,
+        "missingKeys": []
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "V 0016",
+      "canonicalPath": "Test/Fonts/Legacy-other/v-__0016.ttf",
+      "aliases": [
+        "Test/Fonts/Legacy-other/v-__0016.ttf"
+      ],
+      "sha256": "6de018540eb132b9f4aef2eee3ee67dc70f7e1c797300194d1b75ef8489c3949",
+      "sizeBytes": 177784,
+      "embeddedNames": {
+        "family": "FS- Pumi.",
+        "style": "Plain."
+      },
+      "encoding": {
+        "value": "unknown",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 126,
+        "required": 126,
+        "percent": 100,
+        "missingKeys": []
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "V 0018",
+      "canonicalPath": "Test/Fonts/Legacy-other/v-__0018.ttf",
+      "aliases": [
+        "Test/Fonts/Legacy-other/v-__0018.ttf"
+      ],
+      "sha256": "b12c134272e8771fb0797234175c099613ccdab74cc81b9a1150d2f4892d7990",
+      "sizeBytes": 74836,
+      "embeddedNames": {
+        "family": "FS-Minu",
+        "style": "Normal"
+      },
+      "encoding": {
+        "value": "unknown",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 122,
+        "required": 126,
+        "percent": 96.8,
+        "missingKeys": [
+          "®",
+          "¯",
+          "°",
+          "‚"
+        ]
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "V 0020",
+      "canonicalPath": "Test/Fonts/Legacy-other/v-__0020.ttf",
+      "aliases": [
+        "Test/Fonts/Legacy-other/v-__0020.ttf"
+      ],
+      "sha256": "03d90fad7bfbad9c1e6758dfd57a6c3f5134b4aabd7fe170f4c2e23f2b14d7cc",
+      "sizeBytes": 99188,
+      "embeddedNames": {
+        "family": "FS-Sumudu.",
+        "style": "Plain."
+      },
+      "encoding": {
+        "value": "unknown",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 126,
+        "required": 126,
+        "percent": 100,
+        "missingKeys": []
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "V 0021",
+      "canonicalPath": "Test/Fonts/Legacy-other/v-__0021.ttf",
+      "aliases": [
+        "Test/Fonts/Legacy-other/v-__0021.ttf"
+      ],
+      "sha256": "279e73b0621ee06403ce50df2552c75a6442d4a5d69f0406b5ab44d22bc210db",
+      "sizeBytes": 84416,
+      "embeddedNames": {
+        "family": "FS-Chami.",
+        "style": "Plain."
+      },
+      "encoding": {
+        "value": "unknown",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 126,
+        "required": 126,
+        "percent": 100,
+        "missingKeys": []
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "V 0022",
+      "canonicalPath": "Test/Fonts/Legacy-other/v-__0022.ttf",
+      "aliases": [
+        "Test/Fonts/Legacy-other/v-__0022.ttf"
+      ],
+      "sha256": "dc65187ebba23b502a544cad2f1551075a227f6654aeda30b9822ca6cfdc9f5b",
+      "sizeBytes": 94436,
+      "embeddedNames": {
+        "family": "FS-Araliya.",
+        "style": "Plain."
+      },
+      "encoding": {
+        "value": "unknown",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 126,
+        "required": 126,
+        "percent": 100,
+        "missingKeys": []
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "V 0023",
+      "canonicalPath": "Test/Fonts/Legacy-other/v-__0023.ttf",
+      "aliases": [
+        "Test/Fonts/Legacy-other/v-__0023.ttf"
+      ],
+      "sha256": "22be1f54a4419b67e1c245f6f5e515888b86744f6dbfaea19f41f25912d38fcc",
+      "sizeBytes": 80964,
+      "embeddedNames": {
+        "family": "FS-Ridhma.",
+        "style": "Plain."
+      },
+      "encoding": {
+        "value": "unknown",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 126,
+        "required": 126,
+        "percent": 100,
+        "missingKeys": []
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "V 0030",
+      "canonicalPath": "Test/Fonts/Legacy-other/v-__0030.ttf",
+      "aliases": [
+        "Test/Fonts/Legacy-other/v-__0030.ttf"
+      ],
+      "sha256": "21797973e2d6d74127cb816b9a85d14215851fea3368d90b8fa96be2ca907dd0",
+      "sizeBytes": 87996,
+      "embeddedNames": {
+        "family": "FS-Anurada",
+        "style": "Normal"
+      },
+      "encoding": {
+        "value": "unknown",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 122,
+        "required": 126,
+        "percent": 96.8,
+        "missingKeys": [
+          "®",
+          "¯",
+          "°",
+          "‚"
+        ]
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "V 0031",
+      "canonicalPath": "Test/Fonts/Legacy-other/v-__0031.ttf",
+      "aliases": [
+        "Test/Fonts/Legacy-other/v-__0031.ttf"
+      ],
+      "sha256": "bddf00b01f46e8fa09582c9452bd87f809333493bb73aafb24113347b1ae0012",
+      "sizeBytes": 85264,
+      "embeddedNames": {
+        "family": "FS-Manel",
+        "style": "Normal"
+      },
+      "encoding": {
+        "value": "unknown",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 122,
+        "required": 126,
+        "percent": 96.8,
+        "missingKeys": [
+          "®",
+          "¯",
+          "°",
+          "‚"
+        ]
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "V 0032",
+      "canonicalPath": "Test/Fonts/Legacy-other/v-__0032.ttf",
+      "aliases": [
+        "Test/Fonts/Legacy-other/v-__0032.ttf"
+      ],
+      "sha256": "a55e8bda8d7e26becd69aab8438f336ad3ac4025061690c6f1eebf6770f21b0a",
+      "sizeBytes": 83648,
+      "embeddedNames": {
+        "family": "FS-Nelum",
+        "style": "Normal"
+      },
+      "encoding": {
+        "value": "unknown",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 122,
+        "required": 126,
+        "percent": 96.8,
+        "missingKeys": [
+          "®",
+          "¯",
+          "°",
+          "‚"
+        ]
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "V 0033",
+      "canonicalPath": "Test/Fonts/Legacy-other/v-__0033.ttf",
+      "aliases": [
+        "Test/Fonts/Legacy-other/v-__0033.ttf"
+      ],
+      "sha256": "3e58c4da7bed915c17974674d95669adae9a866505f16ce60357edf660d591ed",
+      "sizeBytes": 95548,
+      "embeddedNames": {
+        "family": "FS-Anupama..",
+        "style": "Normal"
+      },
+      "encoding": {
+        "value": "unknown",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 117,
+        "required": 126,
+        "percent": 92.9,
+        "missingKeys": [
+          "®",
+          "¯",
+          "°",
+          "Ð",
+          "Ù",
+          "Ú",
+          "Ý",
+          "ü",
+          "‚"
+        ]
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "V 0034",
+      "canonicalPath": "Test/Fonts/Legacy-other/v-__0034.ttf",
+      "aliases": [
+        "Test/Fonts/Legacy-other/v-__0034.ttf"
+      ],
+      "sha256": "161237fed3f60c6d831b750216d03fdc4680921130fcfe36a68c9f8449c77501",
+      "sizeBytes": 87172,
+      "embeddedNames": {
+        "family": "FS-Manel..",
+        "style": "Normal"
+      },
+      "encoding": {
+        "value": "unknown",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 122,
+        "required": 126,
+        "percent": 96.8,
+        "missingKeys": [
+          "®",
+          "¯",
+          "°",
+          "‚"
+        ]
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "Wije1",
+      "canonicalPath": "Test/Fonts/Legacy-other/wije1.ttf",
+      "aliases": [
+        "Test/Fonts/Legacy-other/wije1.ttf"
+      ],
+      "sha256": "07c1255bc9399fd0658116b27534de2eb1210012f5c38d8baee4cadf789a4a23",
+      "sizeBytes": 113440,
+      "embeddedNames": {
+        "family": "Wije 1 Std. Letters",
+        "style": "Wije 1 Std. Letters."
+      },
+      "encoding": {
+        "value": "unknown",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 115,
+        "required": 126,
+        "percent": 91.3,
+        "missingKeys": [
+          "¾",
+          "¿",
+          "À",
+          "Á",
+          "È",
+          "Î",
+          "Ð",
+          "Ò",
+          "Ó",
+          "Ú",
+          "Ý"
+        ]
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "Wije3thinstd",
+      "canonicalPath": "Test/Fonts/Legacy-other/wije3thinstd.ttf",
+      "aliases": [
+        "Test/Fonts/Legacy-other/wije3thinstd.ttf"
+      ],
+      "sha256": "677fe545ae9fe87dc7881a0d86482d14c24267cc973688c7a0a5834e19a8921b",
+      "sizeBytes": 103116,
+      "embeddedNames": {
+        "family": "Wije 3 Thin Std.",
+        "style": "Plain"
+      },
+      "encoding": {
+        "value": "unknown",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 116,
+        "required": 126,
+        "percent": 92.1,
+        "missingKeys": [
+          "¾",
+          "À",
+          "Á",
+          "È",
+          "Î",
+          "Ð",
+          "Ò",
+          "Ó",
+          "Ú",
+          "Ý"
+        ]
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "Wije4squarebold",
+      "canonicalPath": "Test/Fonts/Legacy-other/wije4squarebold.ttf",
+      "aliases": [
+        "Test/Fonts/Legacy-other/wije4squarebold.ttf"
+      ],
+      "sha256": "330d71dddbf8666f03834095274ab411e2a6851b42e3cf5711bae343fbce10cc",
+      "sizeBytes": 55548,
+      "embeddedNames": {
+        "family": "Wije 4 Square Bold.",
+        "style": "Plain"
+      },
+      "encoding": {
+        "value": "unknown",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "likely-incompatible",
+      "coverage": {
+        "present": 111,
+        "required": 126,
+        "percent": 88.1,
+        "missingKeys": [
+          "¾",
+          "¿",
+          "À",
+          "Á",
+          "È",
+          "Í",
+          "Î",
+          "Ð",
+          "Ò",
+          "Ó",
+          "Ù",
+          "Ú",
+          "Ý",
+          "û",
+          "ü"
+        ]
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "Wije5squarethinletters",
+      "canonicalPath": "Test/Fonts/Legacy-other/wije5squarethinletters.ttf",
+      "aliases": [
+        "Test/Fonts/Legacy-other/wije5squarethinletters.ttf"
+      ],
+      "sha256": "f052ac7d86a4a8e52cba994fca9ddd16eab32296d95879563193ab684a67a743",
+      "sizeBytes": 62608,
+      "embeddedNames": {
+        "family": "Wije 5 Square Thin.",
+        "style": "PC"
+      },
+      "encoding": {
+        "value": "unknown",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "likely-incompatible",
+      "coverage": {
+        "present": 109,
+        "required": 126,
+        "percent": 86.5,
+        "missingKeys": [
+          "¾",
+          "¿",
+          "À",
+          "Á",
+          "È",
+          "Í",
+          "Î",
+          "Ð",
+          "Ò",
+          "Ó",
+          "Ù",
+          "Ú",
+          "Ý",
+          "÷",
+          "û",
+          "ü",
+          "Œ"
+        ]
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "Wije6samethicknesstallround",
+      "canonicalPath": "Test/Fonts/Legacy-other/wije6samethicknesstallround.ttf",
+      "aliases": [
+        "Test/Fonts/Legacy-other/wije6samethicknesstallround.ttf"
+      ],
+      "sha256": "856046d10bb113baed326dece24e7ca78fe1b8305b2c910d76381c12064134fe",
+      "sizeBytes": 103664,
+      "embeddedNames": {
+        "family": "Wije 6 Same Thick Tall Round",
+        "style": "Plain"
+      },
+      "encoding": {
+        "value": "unknown",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "likely-incompatible",
+      "coverage": {
+        "present": 111,
+        "required": 126,
+        "percent": 88.1,
+        "missingKeys": [
+          "¾",
+          "¿",
+          "À",
+          "Á",
+          "È",
+          "Î",
+          "Ð",
+          "Ò",
+          "Ó",
+          "Ù",
+          "Ú",
+          "Ý",
+          "û",
+          "ü",
+          "Œ"
+        ]
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "Wije7samethintall",
+      "canonicalPath": "Test/Fonts/Legacy-other/wije7samethintall.ttf",
+      "aliases": [
+        "Test/Fonts/Legacy-other/wije7samethintall.ttf"
+      ],
+      "sha256": "0a01309f12e55ce0146616ea0b998bd3f23636edaaa7cf79e1ef66f359346f9c",
+      "sizeBytes": 104356,
+      "embeddedNames": {
+        "family": "Wije 7 Same Thin Tall",
+        "style": "Plain"
+      },
+      "encoding": {
+        "value": "unknown",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "likely-incompatible",
+      "coverage": {
+        "present": 111,
+        "required": 126,
+        "percent": 88.1,
+        "missingKeys": [
+          "¾",
+          "¿",
+          "À",
+          "Á",
+          "È",
+          "Î",
+          "Ð",
+          "Ò",
+          "Ó",
+          "Ù",
+          "Ú",
+          "Ý",
+          "û",
+          "ü",
+          "Œ"
+        ]
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "Wije8stylisticthicktall",
+      "canonicalPath": "Test/Fonts/Legacy-other/wije8stylisticthicktall.ttf",
+      "aliases": [
+        "Test/Fonts/Legacy-other/wije8stylisticthicktall.ttf"
+      ],
+      "sha256": "e299bc237591d6520b9d1dad70b643f013cbd4bb87fd5453db860431332f921c",
+      "sizeBytes": 62112,
+      "embeddedNames": {
+        "family": "Wije 8 Stylistic Thick Tall",
+        "style": "Plain"
+      },
+      "encoding": {
+        "value": "unknown",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "likely-incompatible",
+      "coverage": {
+        "present": 109,
+        "required": 126,
+        "percent": 86.5,
+        "missingKeys": [
+          "¯",
+          "¾",
+          "À",
+          "Á",
+          "È",
+          "Ì",
+          "Î",
+          "Ï",
+          "Ð",
+          "Ò",
+          "Ó",
+          "Ú",
+          "Ý",
+          "û",
+          "ü",
+          "ÿ",
+          "Œ"
+        ]
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    },
+    {
+      "displayName": "Wijerathna Hodiya Bold",
+      "canonicalPath": "Test/Fonts/Legacy-other/Wijerathna_Hodiya_Bold.ttf",
+      "aliases": [
+        "Test/Fonts/Legacy-other/Wijerathna_Hodiya_Bold.ttf"
+      ],
+      "sha256": "74c7753083accaa99c09b055225f527111b424177f366e8e1ac2a8361de86233",
+      "sizeBytes": 78968,
+      "embeddedNames": {
+        "family": "Wijerathna_Bold",
+        "style": "Hodiya_Bold"
+      },
+      "encoding": {
+        "value": "unknown",
+        "confidence": "guess"
+      },
+      "releaseStatus": "ready-for-owner-qa",
+      "ownerQuickCheck": "not-flagged",
+      "coverage": {
+        "present": 124,
+        "required": 126,
+        "percent": 98.4,
+        "missingKeys": [
+          "Œ",
+          "‚"
+        ]
+      },
+      "licensing": {
+        "record": "team permission confirmed 2026-10-03, covering FM fonts, the 4u fonts pack, and Legacy-other (owner-stated)",
+        "writtenConfirmationPath": "Test/evidence/font-licensing/2026-10-03-team-permission.md"
+      }
+    }
+  ]
+}
