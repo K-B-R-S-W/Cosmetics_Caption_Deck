@@ -198,7 +198,7 @@ describe("StyleInspector", () => {
 
   it("shows all immutable CaptionDeck templates with proposed colors and the live sample", () => {
     render(<StyleInspector document={documentWithSelection()} dispatch={vi.fn()} />);
-    expect(screen.getAllByText("Proposed colors")).toHaveLength(6);
+    expect(screen.getAllByText("Proposed colors")).toHaveLength(18);
     expect(screen.getByRole("button", { name: /Apply CaptionDeck Clean template/u }))
       .toBeVisible();
     expect(screen.getAllByLabelText(/preview:/u)[0].getAttribute("aria-label"))
@@ -411,7 +411,7 @@ describe("StyleInspector", () => {
     document.documentElement.dataset.theme = theme;
     presetClient.listCaptionPresets.mockResolvedValue([savedPreset()]);
     const { container } = render(<StyleInspector document={documentWithSelection()} dispatch={vi.fn()} />);
-    expect(container.querySelectorAll(".cd-template-card")).toHaveLength(6);
+    expect(container.querySelectorAll(".cd-template-card")).toHaveLength(18);
     fireEvent.click(screen.getByRole("radio", { name: "Presets" }));
     expect(await screen.findByText("Saved look")).toBeVisible();
   });

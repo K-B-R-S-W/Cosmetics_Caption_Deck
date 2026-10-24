@@ -291,7 +291,7 @@ describe("ProjectStylePreset", () => {
 });
 
 describe("built-in CaptionDeck templates", () => {
-  it("contains only the six immutable, proposed-color Unicode templates", () => {
+  it("contains exactly the 18 immutable, proposed-color Unicode templates", () => {
     expect(BUILTIN_CAPTION_TEMPLATES.map((template) => template.id)).toEqual([
       "default",
       "clean-white",
@@ -299,6 +299,18 @@ describe("built-in CaptionDeck templates", () => {
       "orange-red",
       "cyan-boxed",
       "gold-block",
+      "soft-shadow",
+      "bold-impact",
+      "classic-subtitle",
+      "news-strip",
+      "beauty-pastel",
+      "highlighter",
+      "karaoke-pop",
+      "minimal-lower-third",
+      "big-centered-emphasis",
+      "mono-dark-box",
+      "sunrise-gold",
+      "spoken-teal",
     ]);
     for (const template of BUILTIN_CAPTION_TEMPLATES) {
       expect(template.colorApproval).toBe("proposed");

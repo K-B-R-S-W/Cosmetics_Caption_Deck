@@ -420,6 +420,22 @@ for (const theme of ["light", "dark"] as const) {
   });
 }
 
+test("the expanded template catalog scrolls to every built-in template", async ({ page }) => {
+  await page.goto(EDITOR_URL);
+  await page.waitForSelector('.cd-editor-root[data-font-status="loaded"]');
+  await page.getByRole("tab", { name: "Styles" }).click();
+
+  const grid = page.locator(".cd-template-grid");
+  await expect(grid.locator(".cd-template-card")).toHaveCount(18);
+  expect(await grid.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true);
+
+  const lastTemplate = page.getByRole("button", {
+    name: "Apply CaptionDeck Spoken Teal template",
+  });
+  await lastTemplate.scrollIntoViewIfNeeded();
+  await expect(lastTemplate).toBeVisible();
+});
+
 test("shell actions make no Supabase or Gemini requests", async ({ page }) => {
   const forbiddenRequests: string[] = [];
   page.on("request", (request) => {
