@@ -61,7 +61,7 @@ The Templates and Presets images changed only because the explicit clear option
 now says that position overrides are included. Timeline and waveform baselines
 did not change.
 
-## Stage 2: expanded Unicode template catalog
+## Stage 2A: expanded Unicode template catalog
 
 Status: **IMPLEMENTED; visual approval PENDING (owner action)**.
 
@@ -107,7 +107,70 @@ The readability baselines include the original six and all twelve new
 templates on each of the four representative frame types. No visual approval
 is inferred from the passing screenshot regression test.
 
+## Stage 2B: style engine upgrades
+
+Status: **IMPLEMENTED; refreshed visual baselines PENDING (owner action)**.
+
+Feature commit: `aa760b1`.
+
+### Implemented
+
+- Caption document version 9 and style-preset version 3 add a solid or
+  line-box linear-gradient fill with two or three stops and a 0-360 degree
+  angle, optional per-script colors, an optional first-word accent, glow, and
+  named shadow presets whose numeric values remain editable. Strict migrations
+  cover document versions 1-8 and preset versions 0-2. Version-8 word grouping
+  is preserved.
+- Global and selected-cue style patches use the reducer, remain undoable, and
+  coalesce a slider pointer interaction into one history step. Nested gradient
+  and glow overrides resolve without mutating the global style.
+- The shared preview/export renderer spans gradients across each line, draws
+  glow behind the fill, keeps outline/shadow/background unchanged, and applies
+  active-word text or box colors over gradients. Unicode and FM Abhaya paths
+  share the same implementation. First-word and per-script colors are applied
+  at prepared-run boundaries without splitting graphemes.
+- The existing Top, Center and Bottom buttons beside X/Y positioning were
+  retained and remain covered by `PositionInspector.test.tsx`; no duplicate
+  position controls were added.
+- Each of the 18 immutable templates now contains seven named color roles and
+  six immutable color variants. The Templates inspector can apply a variant,
+  edit a role, or reset to the template's original roles. Recoloring changes
+  only style/highlight colors as one undoable step; timing, layout, grouping,
+  transitions, and per-cue overrides remain unchanged.
+- A development-only real-browser benchmark measures the existing 200-code-
+  point, 100-grapheme, 50-run, two-line worst-case caption on a 1920x1080
+  canvas. It is not part of production routing.
+
+### Automated verification and measured cost (2026-10-24)
+
+- `npm run typecheck`: PASS.
+- `npm run lint`: PASS.
+- `npm test`: PASS, 1,043 passed and 53 opt-in tests skipped.
+- Shared-renderer parity covers Unicode and FM Abhaya at 9:16, 1:1 and 16:9,
+  with Sinhala, English and mixed text at three cue times.
+- Targeted inspector visual run: PASS, 2 passed (light and dark).
+- Browser benchmark: PASS in Headless Chrome 153 on Windows, 12 logical CPUs,
+  16 GiB reported device memory. Baseline cached draw p50/p95/max was
+  0.1/0.2/0.3 ms. Gradient-plus-glow cached draw p50/p95/max was
+  0.2/0.4/345.5 ms. Incremental glow cost p50/p95/max was
+  0.1/0.3/345.4 ms. The isolated maximum spikes occurred twice and are
+  reported rather than hidden; the existing p95 gates passed: incremental
+  cost <= 1.7 ms and total canvas work <= 13.3 ms at the 60 fps budget (and
+  therefore the 30 fps gates also pass).
+
+### Snapshot approval
+
+The following regenerated baselines are **PENDING (owner action)**:
+
+- `caption-templates-inspector-light-win32.png`
+- `caption-templates-inspector-dark-win32.png`
+- `caption-styles-inspector-light-win32.png`
+- `caption-styles-inspector-dark-win32.png`
+
 ## Later stages
 
+- Stage 2C (templates built on the style engine): **NOT STARTED**.
+- Stage 2D (English and Unicode Sinhala fonts): **NOT STARTED**.
+- Stage 2E (remaining legacy-font QA): **NOT STARTED**.
 - Stage 3 (more transitions): **NOT STARTED**.
 - Stage 4a-4d (voice sweep and timing): **NOT STARTED**.
