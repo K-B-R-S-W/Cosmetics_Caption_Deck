@@ -162,6 +162,24 @@ export type CaptionCommand =
       source?: StyleConfigurationSource;
     }>
   | Readonly<{
+      type: "setGlobalStylePatch";
+      patch: Partial<CaptionGlobalStyle>;
+      interactionId?: string;
+      property?: keyof CaptionGlobalStyle;
+    }>
+  | Readonly<{
+      type: "setCueStylePatch";
+      cueId: string;
+      patch: Partial<CaptionGlobalStyle>;
+      interactionId?: string;
+      property?: keyof CaptionGlobalStyle;
+    }>
+  | Readonly<{
+      type: "applyTemplateColors";
+      style: CaptionGlobalStyle;
+      highlight: CaptionHighlightSettings;
+    }>
+  | Readonly<{
       type: "applyCueStyleConfiguration";
       cueId: string;
       configuration: ProjectStyleConfiguration;
@@ -714,6 +732,42 @@ export function captionEditorReducer(
           : item),
       }, { coalesce, styleEdit });
     }
+    case "setGlobalStylePatch": {
+      const styleEdit = command.interactionId && command.property
+        ? { scope: "global" as const, property: command.property, interactionId: command.interactionId }
+        : undefined;
+      const coalesce = Boolean(styleEdit && state.lastStyleEdit &&
+        state.lastStyleEdit.scope === "global" &&
+        state.lastStyleEdit.property === styleEdit.property &&
+        state.lastStyleEdit.interactionId === styleEdit.interactionId);
+      return commit(state, {
+        ...state.present,
+        globalStyle: { ...state.present.globalStyle, ...command.patch },
+      }, { validate: false, coalesce, styleEdit });
+    }
+    case "setCueStylePatch": {
+      const cue = state.present.cues.find((item) => item.id === command.cueId);
+      if (!cue) return reject(state, "CUE_NOT_FOUND");
+      const styleEdit = command.interactionId && command.property
+        ? { scope: "cue" as const, cueId: cue.id, property: command.property, interactionId: command.interactionId }
+        : undefined;
+      const coalesce = Boolean(styleEdit && state.lastStyleEdit &&
+        state.lastStyleEdit.scope === "cue" && state.lastStyleEdit.cueId === cue.id &&
+        state.lastStyleEdit.property === styleEdit.property &&
+        state.lastStyleEdit.interactionId === styleEdit.interactionId);
+      return commit(state, {
+        ...state.present,
+        cues: state.present.cues.map((item) => item.id === cue.id
+          ? { ...item, styleOverride: { ...item.styleOverride, ...command.patch } }
+          : item),
+      }, { coalesce, styleEdit });
+    }
+    case "applyTemplateColors":
+      return commit(state, {
+        ...state.present,
+        globalStyle: structuredClone(command.style),
+        highlight: structuredClone(command.highlight),
+      }, { validate: false });
     case "resetCueStyleProperty": {
       const cue = state.present.cues.find((item) => item.id === command.cueId);
       if (!cue) return reject(state, "CUE_NOT_FOUND");

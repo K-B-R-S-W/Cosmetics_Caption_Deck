@@ -206,6 +206,72 @@ describe("StyleInspector", () => {
     expect(screen.queryByText(/cursive|FM|4u/iu)).not.toBeInTheDocument();
   });
 
+  it("offers six keyboard-accessible color variants per immutable template", () => {
+    const dispatch = vi.fn();
+    render(<StyleInspector document={documentWithSelection()} dispatch={dispatch} />);
+
+    const cleanVariants = screen.getByRole("group", {
+      name: "CaptionDeck Clean color variants",
+    });
+    expect(within(cleanVariants).getAllByRole("button")).toHaveLength(6);
+    const teal = within(cleanVariants).getByRole("button", {
+      name: "Apply Teal colors to CaptionDeck Clean",
+    });
+    teal.focus();
+    expect(teal).toHaveFocus();
+    fireEvent.click(teal);
+    expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({
+      type: "applyTemplateColors",
+      style: expect.objectContaining({ fillColor: "#FFFFFF" }),
+      highlight: expect.objectContaining({ activeWordTextColor: "#20C7B0" }),
+    }));
+  });
+
+  it("edits and resets template color roles as one recolor command", () => {
+    const dispatch = vi.fn();
+    render(<StyleInspector document={documentWithSelection()} dispatch={dispatch} />);
+    fireEvent.click(screen.getByRole("button", { name: /Apply CaptionDeck Gold Block template/u }));
+    fireEvent.change(screen.getByLabelText("Text second color"), {
+      target: { value: "#123456" },
+    });
+    expect(dispatch).toHaveBeenLastCalledWith(expect.objectContaining({
+      type: "applyTemplateColors",
+      style: expect.objectContaining({
+        textFill: expect.objectContaining({ stops: expect.arrayContaining(["#123456"]) }),
+      }),
+    }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Reset template colors" }));
+    expect(dispatch).toHaveBeenLastCalledWith(expect.objectContaining({
+      type: "applyTemplateColors",
+    }));
+  });
+
+  it("exposes gradient, glow, script colors, and editable shadow presets", () => {
+    const dispatch = vi.fn();
+    render(<StyleInspector document={documentWithSelection()} dispatch={dispatch} />);
+    fireEvent.click(screen.getByRole("radio", { name: "Styles" }));
+
+    fireEvent.change(screen.getByLabelText("Fill mode"), {
+      target: { value: "linear-gradient" },
+    });
+    expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({
+      type: "setGlobalStyleProperty",
+      property: "textFill",
+    }));
+    fireEvent.change(screen.getByLabelText("Shadow preset"), {
+      target: { value: "wide-blur" },
+    });
+    expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({
+      type: "setGlobalStylePatch",
+      patch: expect.objectContaining({ shadowPreset: "wide-blur" }),
+    }));
+    expect(screen.getByLabelText("Separate Sinhala color")).toBeVisible();
+    expect(screen.getByLabelText("Separate English color")).toBeVisible();
+    expect(screen.getByLabelText("First-word accent")).toBeVisible();
+    expect(screen.getByLabelText(/Glow strength/u)).toBeVisible();
+  });
+
   it("applies a template as one command and clears overrides only when requested", () => {
     const dispatch = vi.fn();
     render(<StyleInspector document={documentWithSelection()} dispatch={dispatch} />);
@@ -318,12 +384,11 @@ describe("StyleInspector", () => {
     render(<StyleInspector document={document} dispatch={dispatch} />);
     fireEvent.click(screen.getByRole("radio", { name: "Styles" }));
     fireEvent.click(screen.getByRole("radio", { name: "Selected cue" }));
-    fireEvent.change(screen.getByLabelText(/Fill/u), { target: { value: "#123456" } });
+    fireEvent.change(screen.getByLabelText("Fill", { exact: true }), { target: { value: "#123456" } });
     expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({
-      type: "setCueStyleProperty",
+      type: "setCueStylePatch",
       cueId: document.cues[0].id,
-      property: "fillColor",
-      value: "#123456",
+      patch: expect.objectContaining({ fillColor: "#123456" }),
     }));
     fireEvent.click(screen.getByRole("button", { name: "Reset selected cue to Global" }));
     expect(dispatch).toHaveBeenLastCalledWith({

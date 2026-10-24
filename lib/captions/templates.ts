@@ -35,6 +35,24 @@ export type BuiltinCaptionTemplate = ProjectStyleConfiguration & Readonly<{
   name: string;
   description: string;
   colorApproval: "proposed";
+  colorRoles: TemplateColorRoles;
+  colorVariants: readonly TemplateColorVariant[];
+}>;
+
+export type TemplateColorRoles = Readonly<{
+  text: string;
+  textSecond: string;
+  accent: string;
+  highlight: string;
+  glow: string;
+  outline: string;
+  box: string;
+}>;
+
+export type TemplateColorVariant = Readonly<{
+  id: string;
+  name: string;
+  roles: TemplateColorRoles;
 }>;
 
 /**
@@ -111,7 +129,8 @@ const base = {
   colorApproval: "proposed" as const,
 };
 
-export const BUILTIN_CAPTION_TEMPLATES: readonly BuiltinCaptionTemplate[] = deepFreeze([
+const TEMPLATE_CONFIGURATIONS: readonly Omit<BuiltinCaptionTemplate,
+  "colorRoles" | "colorVariants">[] = [
   {
     ...base,
     id: "default",
@@ -463,7 +482,80 @@ export const BUILTIN_CAPTION_TEMPLATES: readonly BuiltinCaptionTemplate[] = deep
     grouping: 3,
     transition: { effect: "fade", entranceDurationMs: 380, speed: 1 },
   },
-]);
+];
+
+const VARIANT_PALETTES = [
+  ["Copper", "#F8F2EA", "#DCAF86", "#BA8152", "#DCAF86", "#BA8152", "#241A14", "#241A14"],
+  ["Teal", "#FFFFFF", "#B8FFF4", "#20C7B0", "#20C7B0", "#20C7B0", "#102B2A", "#102B2A"],
+  ["Rose", "#FFFFFF", "#FFD1E2", "#FF5D9E", "#FF5D9E", "#FF5D9E", "#321823", "#321823"],
+  ["Gold", "#FFF6CE", "#F5C542", "#F5C542", "#FFD84D", "#F5C542", "#241B08", "#241B08"],
+  ["Cyan", "#FFFFFF", "#A5F3FC", "#22D3EE", "#22D3EE", "#22D3EE", "#10242A", "#10242A"],
+  ["Mono", "#FFFFFF", "#C9C9C9", "#E5E5E5", "#FFFFFF", "#FFFFFF", "#000000", "#151515"],
+] as const;
+
+function originalColorRoles(
+  template: Omit<BuiltinCaptionTemplate, "colorRoles" | "colorVariants">,
+): TemplateColorRoles {
+  return {
+    text: template.style.fillColor,
+    textSecond: template.style.textFill.stops.at(-1) ?? template.style.fillColor,
+    accent: template.style.firstWordAccentColor ?? template.style.fillColor,
+    highlight: template.highlight.activeWordTextColor,
+    glow: template.style.glow.color,
+    outline: template.style.outlineColor,
+    box: template.style.background.color,
+  };
+}
+
+function variantsFor(templateId: string): readonly TemplateColorVariant[] {
+  return VARIANT_PALETTES.map(([
+    name, text, textSecond, accent, highlight, glow, outline, box,
+  ], index) => ({
+    id: `${templateId}-${index + 1}`,
+    name,
+    roles: { text, textSecond, accent, highlight, glow, outline, box },
+  }));
+}
+
+export const BUILTIN_CAPTION_TEMPLATES: readonly BuiltinCaptionTemplate[] = deepFreeze(
+  TEMPLATE_CONFIGURATIONS.map((template) => ({
+    ...template,
+    colorRoles: originalColorRoles(template),
+    colorVariants: variantsFor(template.id),
+  })),
+);
+
+export function recolorConfiguration(
+  configuration: Pick<ProjectStyleConfiguration, "style" | "highlight">,
+  roles: TemplateColorRoles,
+): Pick<ProjectStyleConfiguration, "style" | "highlight"> {
+  return {
+    style: {
+      ...configuration.style,
+      fillColor: roles.text,
+      fc: roles.text,
+      textFill: {
+        ...configuration.style.textFill,
+        stops: configuration.style.textFill.stops.length === 3
+          ? [roles.text, roles.textSecond, roles.text]
+          : [roles.text, roles.textSecond],
+      },
+      firstWordAccentColor: roles.accent,
+      outlineColor: roles.outline,
+      sc: roles.outline,
+      glow: { ...configuration.style.glow, color: roles.glow },
+      background: { ...configuration.style.background, color: roles.box },
+    },
+    highlight: {
+      ...configuration.highlight,
+      activeWordTextColor: roles.highlight,
+      activeWordBox: {
+        ...configuration.highlight.activeWordBox,
+        fillColor: roles.highlight,
+      },
+    },
+  };
+}
 
 export function getBuiltinCaptionTemplate(
   id: CaptionTemplateId,

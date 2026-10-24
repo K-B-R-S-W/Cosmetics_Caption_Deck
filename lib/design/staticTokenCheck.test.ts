@@ -106,6 +106,15 @@ describe("Static Token Check", () => {
         continue;
       }
 
+      if (relPath.endsWith(path.join("lib", "renderer", "styleEngineBenchmark.ts"))) {
+        exemptionsApplied.push({
+          file: relPath,
+          reason: "Canvas benchmark fixture colors: serialized raster inputs, not UI chrome",
+          count: 1,
+        });
+        continue;
+      }
+
       const lines = fs.readFileSync(file, "utf-8").split("\n");
       lines.forEach((line, index) => {
         // Exemption 1: Serialized caption-output style data, not UI chrome.
@@ -114,9 +123,13 @@ describe("Static Token Check", () => {
           line.includes("sc:") ||
           (
             relPath.endsWith(path.join("lib", "captions", "document.ts")) &&
-            ["fillColor:", "outlineColor:", "shadowColor:", "color:"].some(
+            ["fillColor:", "outlineColor:", "shadowColor:", "color:", "stops:"].some(
               (property) => line.includes(property),
             )
+          ) ||
+          (
+            relPath.endsWith(path.join("lib", "captions", "presets.ts")) &&
+            line.includes("style.glow =")
           )
         ) {
           exemptionsApplied.push({
