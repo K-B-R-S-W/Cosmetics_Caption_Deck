@@ -97,7 +97,7 @@ incremental 30 fps budgets. No effect was omitted.
 
 ## Snapshot review
 
-The following refreshed files are **PENDING owner approval**:
+The owner **APPROVED** the following refreshed files on 2026-10-25:
 
 - `tests/editor-shell.spec.ts-snapshots/caption-transitions-inspector-light-win32.png`
 - `tests/editor-shell.spec.ts-snapshots/caption-transitions-inspector-dark-win32.png`
