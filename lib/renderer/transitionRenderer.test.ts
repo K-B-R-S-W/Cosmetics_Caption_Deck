@@ -124,7 +124,7 @@ describe("shared caption transition rendering", () => {
     "none", "soft-rise", "fade", "pop", "slide-up", "slide-down",
     "glide-left", "glide-right", "soft-zoom", "zoom-in", "zoom-out",
     "spring-pop", "float-in", "bounce", "drop-and-settle", "flash", "swing",
-    "blur-in", "glitch",
+    "blur-in", "glitch", "typewriter", "word-by-word", "compact-emphasis",
   ] as const)(
     "keeps preview and export draw operations identical for %s at three times",
     (effect) => {

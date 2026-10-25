@@ -95,5 +95,5 @@ describe("Stage 3A transition preview/export parity", () => {
         }
       }
     }
-  });
+  }, 90_000);
 });

@@ -10,10 +10,10 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("groups all transition cards and supports keyboard selection", async ({ page }) => {
-  for (const group of ["Fades", "Slides", "Zooms", "Playful"]) {
+  for (const group of ["Fades", "Slides", "Zooms", "Text reveal", "Playful"]) {
     await expect(page.getByRole("heading", { name: group })).toBeVisible();
   }
-  await expect(page.getByRole("button", { name: /caption entrance/u })).toHaveCount(19);
+  await expect(page.getByRole("button", { name: /caption entrance/u })).toHaveCount(22);
   const spring = page.getByRole("button", { name: "Spring pop caption entrance" });
   await spring.focus();
   await page.keyboard.press("Enter");
@@ -27,6 +27,14 @@ test("groups all transition cards and supports keyboard selection", async ({ pag
   await glitch.focus();
   await page.keyboard.press("Enter");
   await expect(glitch).toHaveAttribute("aria-pressed", "true");
+  const typewriter = page.getByRole("button", { name: "Typewriter caption entrance" });
+  await typewriter.focus();
+  await page.keyboard.press("Enter");
+  await expect(typewriter).toHaveAttribute("aria-pressed", "true");
+  const compact = page.getByRole("button", { name: "Compact emphasis caption entrance" });
+  await compact.focus();
+  await page.keyboard.press("Enter");
+  await expect(compact).toHaveAttribute("aria-pressed", "true");
 
   const speed = page.getByRole("slider", { name: /Animation speed/u });
   await speed.focus();

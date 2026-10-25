@@ -38,6 +38,9 @@ const EFFECT_LABELS: Record<CaptionTransitionEffect, string> = {
   swing: "Swing",
   "blur-in": "Blur in",
   glitch: "Glitch",
+  typewriter: "Typewriter",
+  "word-by-word": "Word by word",
+  "compact-emphasis": "Compact emphasis",
 };
 
 const EFFECT_GROUPS: ReadonlyArray<Readonly<{
@@ -47,7 +50,8 @@ const EFFECT_GROUPS: ReadonlyArray<Readonly<{
   { label: "Fades", effects: ["none", "fade", "flash", "blur-in"] },
   { label: "Slides", effects: ["soft-rise", "slide-up", "slide-down", "glide-left", "glide-right", "float-in", "drop-and-settle"] },
   { label: "Zooms", effects: ["pop", "soft-zoom", "zoom-in", "zoom-out", "spring-pop"] },
-  { label: "Playful", effects: ["bounce", "swing", "glitch"] },
+  { label: "Text reveal", effects: ["typewriter", "word-by-word"] },
+  { label: "Playful", effects: ["bounce", "swing", "glitch", "compact-emphasis"] },
 ];
 
 function subscribeCanvasFilterSupport(): () => void {
@@ -273,7 +277,13 @@ function TransitionCard({
       <canvas ref={canvasRef} width={220} height={100} aria-hidden="true" />
       <span>{label}</span>
       <span className="cd-transition-card-note" role="status">
-        {effect === "blur-in" && filterSupported === false ? "Fade fallback" : ""}
+        {effect === "blur-in" && filterSupported === false
+          ? "Fade fallback"
+          : effect === "typewriter" && captionStyle.sinhalaRendering === "fm-abhaya"
+            ? "Legacy words reveal whole"
+            : effect === "compact-emphasis"
+              ? "CaptionDeck definition"
+              : ""}
       </span>
       <span className="cd-transition-card-state" aria-hidden="true">
         {selected ? "✓" : ""}

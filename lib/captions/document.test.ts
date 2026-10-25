@@ -428,7 +428,7 @@ describe("caption project document", () => {
     expect(validateDocument(migrated, 3_000)).toEqual({ valid: true, errors: [] });
   });
 
-  it("migrates version 10 through 12 without changing transition data", () => {
+  it("migrates version 10 through 13 without changing transition data", () => {
     const current = createProjectDocument({ cues: [cue()] });
     const versionTen = {
       ...current,
@@ -440,13 +440,13 @@ describe("caption project document", () => {
       }],
     };
     const migrated = migrateProjectDocument(versionTen);
-    expect(migrated.version).toBe(12);
+    expect(migrated.version).toBe(13);
     expect(migrated.transition).toEqual(versionTen.transition);
     expect(migrated.cues[0].transitionOverride).toEqual(versionTen.cues[0].transitionOverride);
     expect(validateDocument(migrated, 3_000)).toEqual({ valid: true, errors: [] });
   });
 
-  it("migrates version 11 to 12 as an identity for existing transitions", () => {
+  it("migrates version 11 to 13 as an identity for existing transitions", () => {
     const current = createProjectDocument({ cues: [cue()] });
     const versionEleven = {
       ...current,
@@ -458,9 +458,27 @@ describe("caption project document", () => {
       }],
     };
     const migrated = migrateProjectDocument(versionEleven);
-    expect(migrated.version).toBe(12);
+    expect(migrated.version).toBe(13);
     expect(migrated.transition).toEqual(versionEleven.transition);
     expect(migrated.cues[0].transitionOverride).toEqual(versionEleven.cues[0].transitionOverride);
+    expect(validateDocument(migrated, 3_000)).toEqual({ valid: true, errors: [] });
+  });
+
+  it("migrates version 12 to 13 without changing transition data", () => {
+    const current = createProjectDocument({ cues: [cue()] });
+    const versionTwelve = {
+      ...current,
+      version: 12 as const,
+      transition: { effect: "glitch" as const, entranceDurationMs: 700, speed: 1.4 },
+      cues: [{
+        ...current.cues[0],
+        transitionOverride: { effect: "blur-in" as const, entranceDurationMs: 450, speed: 0.7 },
+      }],
+    };
+    const migrated = migrateProjectDocument(versionTwelve);
+    expect(migrated.version).toBe(13);
+    expect(migrated.transition).toEqual(versionTwelve.transition);
+    expect(migrated.cues[0].transitionOverride).toEqual(versionTwelve.cues[0].transitionOverride);
     expect(validateDocument(migrated, 3_000)).toEqual({ valid: true, errors: [] });
   });
 

@@ -5,6 +5,7 @@ import {
   DEFAULT_CAPTION_TRANSITION,
   TRANSITION_CONSTANTS,
   getCaptionTransitionProgress,
+  getWordRevealProgress,
 } from "./transitions";
 
 function at(
@@ -188,5 +189,60 @@ describe("caption transition progress", () => {
       transition: { ...DEFAULT_CAPTION_TRANSITION, effect: "pop" },
       reducedMotion: true,
     })).toMatchObject({ opacity: 1, scale: 1, progress: 1 });
+  });
+
+  it.each(["typewriter", "word-by-word"] as const)(
+    "reports monotonic reveal progress for %s at 0, 25, 50, 75, and 100 percent",
+    (effect) => {
+      const samples = [0, 0.25, 0.5, 0.75, 1].map((fraction) =>
+        at(effect, 1_000 + 600 * fraction));
+      const values = samples.map((sample) => sample.reveal.kind === "typewriter"
+        ? sample.reveal.fraction
+        : sample.reveal.kind === "word-by-word"
+          ? sample.reveal.progress
+          : 1);
+      expect(values).toEqual([0, 0.25, 0.5, 0.75, 1]);
+      expect(values).toEqual([...values].sort((left, right) => left - right));
+    },
+  );
+
+  it("derives per-word progress from entrance progress in reading order", () => {
+    expect([0, 1, 2, 3].map((index) => getWordRevealProgress(index, 4, 0.375)))
+      .toEqual([1, 0.5, 0, 0]);
+    expect([0, 1, 2].map((index) => getWordRevealProgress(index, 3, 1)))
+      .toEqual([1, 1, 1]);
+  });
+
+  it.each(["typewriter", "word-by-word", "compact-emphasis"] as const)(
+    "honors speed, cue cap, and reduced motion for %s",
+    (effect) => {
+      expect(at(effect, 1_150, 0.5, 300)).toMatchObject({
+        progress: 1,
+        reveal: { kind: "none" },
+        effectiveDurationMs: 150,
+      });
+      expect(at(effect, 1_300, 2).progress).toBe(1);
+      expect(at(effect, 1_300, 0.5).progress).toBeLessThan(1);
+      expect(getCaptionTransitionProgress({
+        cueStartMs: 1_000,
+        currentTimeMs: 1_000,
+        cueDurationMs: 300,
+        transition: { ...DEFAULT_CAPTION_TRANSITION, effect },
+        reducedMotion: true,
+      })).toMatchObject({ opacity: 1, scale: 1, reveal: { kind: "none" }, progress: 1 });
+    },
+  );
+
+  it("defines compact emphasis as a centered scale-down and opacity settle", () => {
+    expect(at("compact-emphasis", 1_000)).toMatchObject({
+      opacity: 0,
+      scale: TRANSITION_CONSTANTS.compactEmphasisInitialScale,
+      pivot: "center",
+    });
+    expect(at("compact-emphasis", 1_600)).toMatchObject({
+      opacity: 1,
+      scale: 1,
+      translation: { xEm: 0, yEm: 0 },
+    });
   });
 });

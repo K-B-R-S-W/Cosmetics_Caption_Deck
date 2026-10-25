@@ -31,5 +31,9 @@ describe("canonicalStructuralEqual", () => {
       { transition: { effect: "blur-in", entranceDurationMs: 600, speed: 1 } },
       { transition: { effect: "glitch", entranceDurationMs: 600, speed: 1 } },
     )).toBe(false);
+    expect(canonicalStructuralEqual(
+      { transition: { effect: "typewriter", entranceDurationMs: 600, speed: 1 } },
+      { transition: { speed: 1, entranceDurationMs: 600, effect: "typewriter" } },
+    )).toBe(true);
   });
 });

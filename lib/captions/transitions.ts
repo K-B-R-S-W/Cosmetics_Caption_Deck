@@ -18,6 +18,9 @@ export const CAPTION_TRANSITION_EFFECTS = [
   "swing",
   "blur-in",
   "glitch",
+  "typewriter",
+  "word-by-word",
+  "compact-emphasis",
 ] as const;
 
 export type CaptionTransitionEffect = typeof CAPTION_TRANSITION_EFFECTS[number];
@@ -65,6 +68,8 @@ export const TRANSITION_CONSTANTS = {
   // never drops below 0.35 opacity to reduce photosensitivity risk.
   glitchFlickerCount: 3,
   glitchMinimumOpacity: 0.35,
+  wordRevealRiseEm: 0.16,
+  compactEmphasisInitialScale: 1.18,
 } as const;
 
 export const DEFAULT_CAPTION_TRANSITION: CaptionTransition = {
@@ -80,9 +85,15 @@ export type CaptionTransitionProgress = Readonly<{
   rotationRad: number;
   pivot: "center" | "top-center";
   blurEm: number;
+  reveal: CaptionTransitionReveal;
   progress: number;
   effectiveDurationMs: number;
 }>;
+
+export type CaptionTransitionReveal =
+  | Readonly<{ kind: "none" }>
+  | Readonly<{ kind: "typewriter"; fraction: number }>
+  | Readonly<{ kind: "word-by-word"; progress: number }>;
 
 export const TRANSITION_EASING = {
   easeOutCubic(value: number): number {
@@ -242,7 +253,35 @@ export function getCaptionTransitionProgress(input: Readonly<{
         effectiveDurationMs,
       });
     }
+    case "typewriter":
+      return progress({
+        reveal: { kind: "typewriter", fraction: linear },
+        value: linear,
+        effectiveDurationMs,
+      });
+    case "word-by-word":
+      return progress({
+        reveal: { kind: "word-by-word", progress: linear },
+        value: linear,
+        effectiveDurationMs,
+      });
+    case "compact-emphasis":
+      return progress({
+        opacity: eased,
+        scale: interpolate(TRANSITION_CONSTANTS.compactEmphasisInitialScale, 1, eased),
+        value: eased,
+        effectiveDurationMs,
+      });
   }
+}
+
+export function getWordRevealProgress(
+  tokenIndex: number,
+  tokenCount: number,
+  entranceProgress: number,
+): number {
+  if (tokenCount <= 0) return 1;
+  return clamp(entranceProgress * tokenCount - tokenIndex, 0, 1);
 }
 
 export function getEffectiveTransitionDurationMs(
@@ -264,6 +303,7 @@ function progress(input: Readonly<{
   rotationRad?: number;
   pivot?: "center" | "top-center";
   blurEm?: number;
+  reveal?: CaptionTransitionReveal;
   value: number;
   effectiveDurationMs: number;
 }>): CaptionTransitionProgress {
@@ -274,6 +314,7 @@ function progress(input: Readonly<{
     rotationRad: input.rotationRad ?? 0,
     pivot: input.pivot ?? "center",
     blurEm: input.blurEm ?? 0,
+    reveal: input.reveal ?? { kind: "none" },
     progress: input.value,
     effectiveDurationMs: input.effectiveDurationMs,
   };

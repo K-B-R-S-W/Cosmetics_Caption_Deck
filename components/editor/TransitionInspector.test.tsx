@@ -28,7 +28,7 @@ function selectedDocument() {
 }
 
 describe("TransitionInspector", () => {
-  it("groups nineteen keyboard-operable cards with a non-color selected mark", () => {
+  it("groups twenty-two keyboard-operable cards with a non-color selected mark", () => {
     const dispatch = vi.fn();
     render(
       <TransitionInspector
@@ -40,8 +40,8 @@ describe("TransitionInspector", () => {
     );
     expect(screen.getByRole("group", { name: "Caption entrances" })).toBeVisible();
     const cards = screen.getAllByRole("button", { name: /caption entrance/u });
-    expect(cards).toHaveLength(19);
-    for (const group of ["Fades", "Slides", "Zooms", "Playful"]) {
+    expect(cards).toHaveLength(22);
+    for (const group of ["Fades", "Slides", "Zooms", "Text reveal", "Playful"]) {
       expect(screen.getByRole("heading", { name: group })).toBeVisible();
     }
     expect(screen.getByRole("button", { name: "None caption entrance, selected" }))
@@ -55,6 +55,29 @@ describe("TransitionInspector", () => {
       transition: { ...DEFAULT_CAPTION_TRANSITION, effect: "fade" },
       interactionId: undefined,
     });
+    expect(screen.getByRole("button", { name: "Typewriter caption entrance" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Word by word caption entrance" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Compact emphasis caption entrance" }))
+      .toHaveTextContent("CaptionDeck definition");
+  });
+
+  it("explains whole-word legacy reveal on the typewriter card", () => {
+    const document = selectedDocument();
+    document.globalStyle = {
+      ...document.globalStyle,
+      sinhalaRendering: "fm-abhaya",
+      sinhalaFontFamily: "fm-abhaya",
+    };
+    render(
+      <TransitionInspector
+        document={document}
+        dispatch={vi.fn()}
+        reducedMotionPreview={false}
+        onReducedMotionPreviewChange={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole("button", { name: "Typewriter caption entrance" }))
+      .toHaveTextContent("Legacy words reveal whole");
   });
 
   it("announces the plain-fade fallback when canvas filters are unavailable", () => {
