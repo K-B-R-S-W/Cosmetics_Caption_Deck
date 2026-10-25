@@ -4,8 +4,10 @@ import {
   CAPTION_FONT_WEIGHTS,
   DEFAULT_CAPTION_POSITION,
   DEFAULT_GLOBAL_STYLE,
+  DEFAULT_HIGHLIGHT_SETTINGS,
   type CaptionGlobalStyle,
   type CaptionHighlightSettings,
+  type LegacyCaptionHighlightSettings,
   type CaptionPosition,
   type ProjectDocument,
   type RegroupMode,
@@ -17,7 +19,7 @@ import {
   type CaptionTransition,
 } from "./transitions";
 
-export const PROJECT_STYLE_PRESET_VERSION = 4 as const;
+export const PROJECT_STYLE_PRESET_VERSION = 5 as const;
 export const PROJECT_STYLE_PRESET_NAME_MAX_LENGTH = 60;
 
 export type ProjectStyleConfiguration = Readonly<{
@@ -29,17 +31,20 @@ export type ProjectStyleConfiguration = Readonly<{
 }>;
 
 export type ProjectStylePreset = ProjectStyleConfiguration & Readonly<{
-  version: 4;
+  version: 5;
   name: string;
 }>;
 
-type LegacyProjectStylePresetV0 = Omit<ProjectStylePreset, "version" | "position"> &
+type LegacyProjectStylePresetV4 = Omit<ProjectStylePreset, "version" | "highlight"> &
+  Readonly<{ version: 4; highlight: LegacyCaptionHighlightSettings }>;
+
+type LegacyProjectStylePresetV0 = Omit<LegacyProjectStylePresetV4, "version" | "position"> &
   Readonly<{
     version: 0;
     position: Pick<CaptionPosition, "x" | "y">;
   }>;
 
-type LegacyProjectStylePresetV1 = Omit<ProjectStylePreset, "version" | "style"> &
+type LegacyProjectStylePresetV1 = Omit<LegacyProjectStylePresetV4, "version" | "style"> &
   Readonly<{
     version: 1;
     style: Omit<CaptionGlobalStyle,
@@ -47,7 +52,7 @@ type LegacyProjectStylePresetV1 = Omit<ProjectStylePreset, "version" | "style"> 
       "englishFillColor" | "firstWordAccentColor" | "shadowPreset" | "glow">;
   }>;
 
-type LegacyProjectStylePresetV2 = Omit<ProjectStylePreset, "version" | "style"> &
+type LegacyProjectStylePresetV2 = Omit<LegacyProjectStylePresetV4, "version" | "style"> &
   Readonly<{
     version: 2;
     style: Omit<CaptionGlobalStyle,
@@ -55,7 +60,7 @@ type LegacyProjectStylePresetV2 = Omit<ProjectStylePreset, "version" | "style"> 
       "firstWordAccentColor" | "shadowPreset" | "glow">;
   }>;
 
-type LegacyProjectStylePresetV3 = Omit<ProjectStylePreset, "version" | "style"> &
+type LegacyProjectStylePresetV3 = Omit<LegacyProjectStylePresetV4, "version" | "style"> &
   Readonly<{
     version: 3;
     style: Omit<CaptionGlobalStyle, "sinhalaFontFamily">;
@@ -111,7 +116,11 @@ const STYLE_KEYS_V1 = STYLE_KEYS_V2.filter((key) => key !== "sinhalaRendering");
 const BACKGROUND_KEYS = ["mode", "color", "opacity", "paddingEm", "radiusEm"];
 const TEXT_FILL_KEYS = ["mode", "stops", "angleDeg"];
 const GLOW_KEYS = ["color", "blurEm", "strength"];
-const HIGHLIGHT_KEYS = ["enabled", "activeWordTextColor", "activeWordBox"];
+const LEGACY_HIGHLIGHT_KEYS = ["enabled", "activeWordTextColor", "activeWordBox"];
+const HIGHLIGHT_KEYS = [
+  "mode", "activeWordTextColor", "activeWordBox", "sweptColor", "baseColor",
+  "direction", "keepFilled", "featherEm",
+];
 const ACTIVE_WORD_BOX_KEYS = [
   "enabled",
   "fillColor",
@@ -179,11 +188,11 @@ export function validateProjectStylePresetName(name: unknown):
 function normalizeStyle(
   input: unknown,
   notices: PresetFallbackNotice[],
-  version: 0 | 1 | 2 | 3 | 4,
+  version: 0 | 1 | 2 | 3 | 4 | 5,
 ): CaptionGlobalStyle | null {
   if (!isRecord(input) || !hasExactKeys(
     input,
-    version === PROJECT_STYLE_PRESET_VERSION
+    version >= 4
       ? STYLE_KEYS
       : version === 3 ? STYLE_KEYS_V3 : version === 2 ? STYLE_KEYS_V2 : STYLE_KEYS_V1,
   )) return null;
@@ -310,13 +319,18 @@ function normalizeStyle(
   return style as unknown as CaptionGlobalStyle;
 }
 
-function normalizeHighlight(input: unknown): CaptionHighlightSettings | null {
-  if (!isRecord(input) || !hasExactKeys(input, HIGHLIGHT_KEYS) ||
+function normalizeHighlight(
+  input: unknown,
+  version: 0 | 1 | 2 | 3 | 4 | 5,
+): CaptionHighlightSettings | null {
+  if (!isRecord(input) || !hasExactKeys(
+    input,
+    version === PROJECT_STYLE_PRESET_VERSION ? HIGHLIGHT_KEYS : LEGACY_HIGHLIGHT_KEYS,
+  ) ||
     !isRecord(input.activeWordBox) ||
     !hasExactKeys(input.activeWordBox, ACTIVE_WORD_BOX_KEYS)) return null;
   const box = input.activeWordBox;
   if (
-    typeof input.enabled !== "boolean" ||
     !isColor(input.activeWordTextColor) ||
     typeof box.enabled !== "boolean" ||
     !isColor(box.fillColor) ||
@@ -324,6 +338,23 @@ function normalizeHighlight(input: unknown): CaptionHighlightSettings | null {
     !finiteBetween(box.opacity, 0, 1) ||
     !finiteBetween(box.paddingEm, 0, 5) ||
     !finiteBetween(box.radiusEm, 0, 5)
+  ) return null;
+  if (version < PROJECT_STYLE_PRESET_VERSION) {
+    if (typeof input.enabled !== "boolean") return null;
+    return {
+      ...DEFAULT_HIGHLIGHT_SETTINGS,
+      mode: input.enabled ? "active-word" : "off",
+      activeWordTextColor: input.activeWordTextColor,
+      activeWordBox: structuredClone(input.activeWordBox) as CaptionHighlightSettings["activeWordBox"],
+    };
+  }
+  if (
+    !["off", "active-word", "sweep"].includes(String(input.mode)) ||
+    !isColor(input.sweptColor) ||
+    !(input.baseColor === null || isColor(input.baseColor)) ||
+    !["ltr", "rtl"].includes(String(input.direction)) ||
+    typeof input.keepFilled !== "boolean" ||
+    !finiteBetween(input.featherEm, 0, 1)
   ) return null;
   return structuredClone(input) as CaptionHighlightSettings;
 }
@@ -371,7 +402,7 @@ export function parseProjectStylePreset(input: unknown): ParseProjectStylePreset
   if (typeof input.version !== "number" || !Number.isInteger(input.version)) {
     return invalid("PRESET_VERSION_REQUIRED", "The preset document needs a numeric version.");
   }
-  if (![0, 1, 2, 3, PROJECT_STYLE_PRESET_VERSION].includes(input.version)) {
+  if (![0, 1, 2, 3, 4, PROJECT_STYLE_PRESET_VERSION].includes(input.version)) {
     return invalid(
       "PRESET_VERSION_UNSUPPORTED",
       input.version > PROJECT_STYLE_PRESET_VERSION
@@ -387,8 +418,9 @@ export function parseProjectStylePreset(input: unknown): ParseProjectStylePreset
   const name = nameResult.name;
 
   const notices: PresetFallbackNotice[] = [];
-  const style = normalizeStyle(input.style, notices, input.version as 0 | 1 | 2 | 3 | 4);
-  const highlight = normalizeHighlight(input.highlight);
+  const presetVersion = input.version as 0 | 1 | 2 | 3 | 4 | 5;
+  const style = normalizeStyle(input.style, notices, presetVersion);
+  const highlight = normalizeHighlight(input.highlight, presetVersion);
   const position = normalizePosition(input.position, input.version === 0 ? 0 : 1);
   const transition = normalizeTransition(input.transition, notices);
   let grouping = input.grouping;
@@ -489,4 +521,5 @@ export type {
   LegacyProjectStylePresetV1,
   LegacyProjectStylePresetV2,
   LegacyProjectStylePresetV3,
+  LegacyProjectStylePresetV4,
 };

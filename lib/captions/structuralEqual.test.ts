@@ -36,4 +36,15 @@ describe("canonicalStructuralEqual", () => {
       { transition: { speed: 1, entranceDurationMs: 600, effect: "typewriter" } },
     )).toBe(true);
   });
+
+  it("compares sweep settings structurally with numeric tolerance", () => {
+    expect(canonicalStructuralEqual(
+      { highlight: { mode: "sweep", direction: "ltr", featherEm: 0.2 } },
+      { highlight: { featherEm: 0.2 + 1e-8, direction: "ltr", mode: "sweep" } },
+    )).toBe(true);
+    expect(canonicalStructuralEqual(
+      { highlight: { mode: "sweep", direction: "ltr", featherEm: 0.2 } },
+      { highlight: { mode: "sweep", direction: "rtl", featherEm: 0.2 } },
+    )).toBe(false);
+  });
 });

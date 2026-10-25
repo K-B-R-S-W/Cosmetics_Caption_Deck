@@ -66,6 +66,14 @@ function validPreset() {
   return result.preset;
 }
 
+function asLegacyHighlight(highlight: ReturnType<typeof validPreset>["highlight"]) {
+  return {
+    enabled: highlight.mode === "active-word",
+    activeWordTextColor: highlight.activeWordTextColor,
+    activeWordBox: highlight.activeWordBox,
+  };
+}
+
 describe("ProjectStylePreset", () => {
   it("round-trips a strict versioned preset", () => {
     const preset = validPreset();
@@ -91,6 +99,7 @@ describe("ProjectStylePreset", () => {
     const legacy = {
       ...preset,
       version: 0,
+      highlight: asLegacyHighlight(preset.highlight),
       style: legacyStyle,
       position: { x: 0.25, y: 0.8 },
     };
@@ -98,7 +107,7 @@ describe("ProjectStylePreset", () => {
     expect(parsed).toMatchObject({
       ok: true,
       preset: {
-        version: 4,
+        version: 5,
         position: {
           x: 0.25,
           y: 0.8,
@@ -121,11 +130,12 @@ describe("ProjectStylePreset", () => {
       glow: _glow,
       ...legacyStyle
     } = preset.style;
-    const parsed = parseProjectStylePreset({ ...preset, version: 1, style: legacyStyle });
+    const parsed = parseProjectStylePreset({ ...preset, version: 1, style: legacyStyle,
+      highlight: asLegacyHighlight(preset.highlight) });
 
     expect(parsed).toMatchObject({
       ok: true,
-      preset: { version: 4, style: { sinhalaRendering: "unicode" } },
+      preset: { version: 5, style: { sinhalaRendering: "unicode" } },
     });
   });
 
@@ -140,12 +150,13 @@ describe("ProjectStylePreset", () => {
       glow: _glow,
       ...legacyStyle
     } = preset.style;
-    const parsed = parseProjectStylePreset({ ...preset, version: 2, style: legacyStyle });
+    const parsed = parseProjectStylePreset({ ...preset, version: 2, style: legacyStyle,
+      highlight: asLegacyHighlight(preset.highlight) });
 
     expect(parsed).toMatchObject({
       ok: true,
       preset: {
-        version: 4,
+        version: 5,
         style: {
           textFill: {
             mode: "solid",
@@ -162,19 +173,43 @@ describe("ProjectStylePreset", () => {
   it("migrates version-three presets to separate Sinhala font selection", () => {
     const preset = validPreset();
     const { sinhalaFontFamily: _sinhalaFontFamily, ...legacyStyle } = preset.style;
-    const parsed = parseProjectStylePreset({ ...preset, version: 3, style: legacyStyle });
+    const parsed = parseProjectStylePreset({ ...preset, version: 3, style: legacyStyle,
+      highlight: asLegacyHighlight(preset.highlight) });
 
     expect(parsed).toMatchObject({
       ok: true,
       preset: {
-        version: 4,
+        version: 5,
         style: { sinhalaFontFamily: "noto-sans-sinhala" },
       },
     });
   });
 
   it.each([
-    [{ ...validPreset(), version: 5 }, "PRESET_VERSION_UNSUPPORTED"],
+    [true, "active-word"],
+    [false, "off"],
+  ] as const)("migrates version-four enabled=%s highlight to %s", (enabled, mode) => {
+    const preset = validPreset();
+    const parsed = parseProjectStylePreset({
+      ...preset,
+      version: 4,
+      highlight: {
+        enabled,
+        activeWordTextColor: preset.highlight.activeWordTextColor,
+        activeWordBox: preset.highlight.activeWordBox,
+      },
+    });
+    expect(parsed).toMatchObject({
+      ok: true,
+      preset: {
+        version: 5,
+        highlight: { mode },
+      },
+    });
+  });
+
+  it.each([
+    [{ ...validPreset(), version: 6 }, "PRESET_VERSION_UNSUPPORTED"],
     [{ ...validPreset(), version: -1 }, "PRESET_VERSION_UNSUPPORTED"],
     [{ ...validPreset(), name: "   " }, "PRESET_NAME_INVALID"],
     [{ ...validPreset(), name: "x".repeat(61) }, "PRESET_NAME_INVALID"],
@@ -393,7 +428,7 @@ describe("built-in CaptionDeck templates", () => {
       expect(Object.isFrozen(template)).toBe(true);
       expect(Object.isFrozen(template.style.background)).toBe(true);
       expect(parseProjectStylePreset({
-        version: 4,
+        version: 5,
         name: template.name,
         style: template.style,
         highlight: template.highlight,
@@ -402,6 +437,23 @@ describe("built-in CaptionDeck templates", () => {
         transition: template.transition,
       }).ok).toBe(true);
     }
+  });
+
+  it("preserves every built-in template's pre-migration highlight appearance", () => {
+    const activeWordTemplates = new Set([
+      "default", "green-spoken", "orange-red", "gold-block", "highlighter",
+      "karaoke-pop", "spoken-teal", "radiant-gold", "silver-edge",
+      "ember-word-block", "cyan-halo-box", "lime-pulse", "clean-bold",
+      "soft-editorial", "mint-aura", "crimson-gold-pop", "midnight-neon",
+      "cream-classic", "sunlit-marker",
+    ]);
+    for (const template of BUILTIN_CAPTION_TEMPLATES) {
+      expect(template.highlight.mode).toBe(
+        activeWordTemplates.has(template.id) ? "active-word" : "off",
+      );
+    }
+    expect(BUILTIN_CAPTION_TEMPLATES.some((template) => template.highlight.mode === "sweep"))
+      .toBe(false);
   });
 
   it("cannot be modified by applying a cloned configuration", () => {

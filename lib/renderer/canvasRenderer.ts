@@ -67,7 +67,9 @@ export interface RenderWord {
 }
 
 export interface RenderHighlightSettings {
-  enabled: boolean;
+  mode?: "off" | "active-word" | "sweep";
+  /** Read-only compatibility for v13 parity fixtures. */
+  enabled?: boolean;
   activeWordTextColor: string;
   activeWordBox: {
     enabled: boolean;
@@ -77,6 +79,11 @@ export interface RenderHighlightSettings {
     paddingEm: number;
     radiusEm: number;
   };
+  sweptColor?: string;
+  baseColor?: string | null;
+  direction?: "ltr" | "rtl";
+  keepFilled?: boolean;
+  featherEm?: number;
 }
 
 export interface RenderStyle {
@@ -471,6 +478,66 @@ export function selectActiveWordIndex(
   return index < 0 ? null : index;
 }
 
+export function wordSweepProgress(
+  word: RenderWord,
+  currentTimeSec: number,
+): number {
+  if (!Number.isFinite(word.start) || !Number.isFinite(word.end)) return 0;
+  if (word.end <= word.start) return currentTimeSec >= word.end ? 1 : 0;
+  if (currentTimeSec <= word.start) return 0;
+  if (currentTimeSec >= word.end) return 1;
+  return (currentTimeSec - word.start) / (word.end - word.start);
+}
+
+function highlightMode(highlight: RenderHighlightSettings | undefined) {
+  return highlight?.mode ?? (highlight?.enabled ? "active-word" : "off");
+}
+
+function sweptWidthAtProgress(
+  word: PreparedWord,
+  progress: number,
+  direction: "ltr" | "rtl",
+  fontSizePx: number,
+  letterSpacingEm: number,
+  atomic: boolean,
+): number {
+  if (atomic) return progress >= 0.5 ? word.width : 0;
+  const widths = word.runs.flatMap((run) => run.clusters.map((cluster, index) =>
+    cluster.width + (index < run.clusters.length - 1 ? fontSizePx * letterSpacingEm : 0)));
+  const ordered = direction === "rtl" ? [...widths].reverse() : widths;
+  const target = word.width * progress;
+  let swept = 0;
+  for (const width of ordered) {
+    if (target + 1e-9 < swept + width / 2) break;
+    swept += width;
+  }
+  return Math.min(word.width, swept);
+}
+
+function sweepGradient(
+  ctx: CanvasRenderingContext2D,
+  color: string,
+  left: number,
+  right: number,
+  direction: "ltr" | "rtl",
+  featherPx: number,
+): string | CanvasGradient {
+  if (featherPx <= 0 || typeof ctx.createLinearGradient !== "function") return color;
+  const edge = direction === "ltr" ? right : left;
+  const start = direction === "ltr" ? Math.max(left, edge - featherPx) : edge;
+  const end = direction === "ltr" ? edge : Math.min(right, edge + featherPx);
+  if (end <= start) return color;
+  const gradient = ctx.createLinearGradient(start, 0, end, 0);
+  if (direction === "ltr") {
+    gradient.addColorStop(0, color);
+    gradient.addColorStop(1, "rgba(0,0,0,0)");
+  } else {
+    gradient.addColorStop(0, "rgba(0,0,0,0)");
+    gradient.addColorStop(1, color);
+  }
+  return gradient;
+}
+
 export function wrapText(ctx: CanvasRenderingContext2D, text: string, maxW: number): string[] {
   const fallback: RenderStyle = {
     lay: "over", fs: 1, fc: "white", sc: "black", sw: 0, bold: false,
@@ -637,10 +704,13 @@ export function paintFrame(
 
   const style = resolved(styleInput);
   const layout = prepareCaptionLayout(ctx, activeCaption.t, canvasW, styleInput);
-  const activeWordIndex = activeCaption.highlight?.enabled
+  const currentHighlightMode = highlightMode(activeCaption.highlight);
+  const activeWordIndex = currentHighlightMode === "active-word"
     ? selectActiveWordIndex(activeCaption.words, currentTimeSec)
     : null;
-  const highlightBox = activeCaption.highlight?.activeWordBox;
+  const highlightBox = currentHighlightMode === "active-word"
+    ? activeCaption.highlight?.activeWordBox
+    : undefined;
   const requestedY = styleInput.lay === "bar"
     ? canvasH - barHeight / 2
     : styleInput.lay === "above"
@@ -763,6 +833,12 @@ export function paintFrame(
   ctx.shadowBlur = layout.fontSizePx * style.shadowBlurEm;
   ctx.shadowOffsetX = layout.fontSizePx * style.shadowOffsetXEm;
   ctx.shadowOffsetY = layout.fontSizePx * style.shadowOffsetYEm;
+  const sweepProgresses = currentHighlightMode === "sweep" && activeCaption.words
+    ? activeCaption.words.map((word) => options.reducedMotion
+      ? 1
+      : wordSweepProgress(word, currentTimeSec))
+    : [];
+  const sweepInProgressIndex = sweepProgresses.findIndex((value) => value > 0 && value < 1);
   layout.lines.forEach((line, index) => {
     let x = style.alignment === "center"
       ? placement.centerX - line.width / 2
@@ -782,6 +858,10 @@ export function paintFrame(
       ctx.save();
       ctx.globalAlpha *= reveal.opacity;
       const active = word.tokenIndex === activeWordIndex;
+      const sweepProgress = sweepProgresses[word.tokenIndex] ?? 0;
+      const sweepSettings = activeCaption.highlight;
+      const fullySwept = currentHighlightMode === "sweep" && sweepProgress >= 1 &&
+        (options.reducedMotion || sweepSettings?.keepFilled !== false);
       if (active && highlightBox?.enabled) {
         ctx.save();
         ctx.shadowColor = "transparent";
@@ -807,6 +887,12 @@ export function paintFrame(
           ? highlightBox.textColor
           : activeCaption.highlight?.activeWordTextColor ?? style.fillColor
         : null;
+      const baseColor = currentHighlightMode === "sweep"
+        ? sweepSettings?.baseColor ?? null
+        : null;
+      const normalWordColor = fullySwept
+        ? sweepSettings?.sweptColor ?? style.fillColor
+        : activeColor ?? baseColor;
       if (style.glow.strength > 0 && style.glow.blurEm > 0) {
         ctx.save();
         ctx.globalAlpha *= style.glow.strength;
@@ -824,12 +910,60 @@ export function paintFrame(
       }
       let drawX = x;
       for (const [runIndex, run] of word.runs.entries()) {
-        ctx.fillStyle = activeColor ??
+        ctx.fillStyle = normalWordColor ??
           (word.tokenIndex === 0 ? style.firstWordAccentColor : null) ??
           (run.script === "sinhala" ? style.sinhalaFillColor : style.englishFillColor) ??
           gradient;
         drawRun(ctx, run, drawX, drawY, layout.fontSizePx, style, true, reveal.clusterCounts[runIndex]);
         drawX += run.width;
+      }
+      if (
+        currentHighlightMode === "sweep" &&
+        word.tokenIndex === sweepInProgressIndex &&
+        sweepProgress > 0 && sweepProgress < 1
+      ) {
+        const direction = sweepSettings?.direction ?? "ltr";
+        const atomic = style.sinhalaRendering === "fm-abhaya" &&
+          word.runs.some((run) => run.family === style.sinhalaFamilyName);
+        const sweptWidth = sweptWidthAtProgress(
+          word,
+          sweepProgress,
+          direction,
+          layout.fontSizePx,
+          style.letterSpacingEm,
+          atomic,
+        );
+        const visibleSweepWidth = Math.min(sweptWidth, reveal.visibleWidth);
+        if (visibleSweepWidth > 0 && typeof ctx.clip === "function") {
+          const clipLeft = direction === "rtl"
+            ? x + word.width - visibleSweepWidth
+            : x;
+          const clipRight = direction === "rtl"
+            ? x + word.width
+            : x + visibleSweepWidth;
+          ctx.save();
+          ctx.shadowColor = "transparent";
+          ctx.shadowBlur = 0;
+          ctx.shadowOffsetX = 0;
+          ctx.shadowOffsetY = 0;
+          ctx.beginPath();
+          ctx.rect(clipLeft, drawY - layout.lineHeightPx / 2, clipRight - clipLeft, layout.lineHeightPx);
+          ctx.clip();
+          ctx.fillStyle = sweepGradient(
+            ctx,
+            sweepSettings?.sweptColor ?? style.fillColor,
+            clipLeft,
+            clipRight,
+            direction,
+            (sweepSettings?.featherEm ?? 0) * layout.fontSizePx,
+          );
+          let sweepX = x;
+          for (const [runIndex, run] of word.runs.entries()) {
+            drawRun(ctx, run, sweepX, drawY, layout.fontSizePx, style, false, reveal.clusterCounts[runIndex]);
+            sweepX += run.width;
+          }
+          ctx.restore();
+        }
       }
       ctx.restore();
       x += word.width;

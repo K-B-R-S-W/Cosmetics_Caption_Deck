@@ -109,7 +109,7 @@ describe("Stage 2B shared style renderer", () => {
     (rendering) => {
       const output = render(rendering, "අද skincare", 2.8, [1_920, 1_080], {
         ...DEFAULT_HIGHLIGHT_SETTINGS,
-        enabled: false,
+        mode: "off",
       });
 
       expect(output.gradients).toHaveLength(1);

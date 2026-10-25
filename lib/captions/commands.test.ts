@@ -376,16 +376,30 @@ describe("caption command history", () => {
       type: "setHighlight",
       highlight: {
         ...initial.present.highlight,
+        mode: "sweep",
         activeWordTextColor: "#123456",
+        sweptColor: "#654321",
+        direction: "rtl",
+        featherEm: 0.25,
       },
     });
     const reset = captionEditorReducer(changed, { type: "resetHighlight" });
 
     expect(changed.present.highlight.activeWordTextColor).toBe("#123456");
+    expect(changed.present.highlight).toMatchObject({
+      mode: "sweep",
+      sweptColor: "#654321",
+      direction: "rtl",
+      featherEm: 0.25,
+    });
     expect(reset.present.highlight).toEqual(DEFAULT_HIGHLIGHT_SETTINGS);
     expect(reset.past).toHaveLength(2);
     expect(captionEditorReducer(changed, { type: "undo" }).present.highlight)
       .toEqual(initial.present.highlight);
+    expect(captionEditorReducer(
+      captionEditorReducer(changed, { type: "undo" }),
+      { type: "redo" },
+    ).present.highlight).toEqual(changed.present.highlight);
   });
 
   it("coalesces a highlight slider drag into one undo step", () => {

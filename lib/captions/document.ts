@@ -13,7 +13,7 @@ import {
   type CaptionFontId,
 } from "@/lib/fonts/fontInventory";
 
-export const PROJECT_DOCUMENT_VERSION = 13 as const;
+export const PROJECT_DOCUMENT_VERSION = 14 as const;
 export const MINIMUM_CUE_DURATION_MS = 300;
 
 export type { CaptionTransition } from "./transitions";
@@ -155,6 +155,17 @@ export type ActiveWordBoxStyle = Readonly<{
 }>;
 
 export type CaptionHighlightSettings = Readonly<{
+  mode: "off" | "active-word" | "sweep";
+  activeWordTextColor: string;
+  activeWordBox: ActiveWordBoxStyle;
+  sweptColor: string;
+  baseColor: string | null;
+  direction: "ltr" | "rtl";
+  keepFilled: boolean;
+  featherEm: number;
+}>;
+
+export type LegacyCaptionHighlightSettings = Readonly<{
   enabled: boolean;
   activeWordTextColor: string;
   activeWordBox: ActiveWordBoxStyle;
@@ -171,7 +182,7 @@ export const CAPTION_HIGHLIGHT_COLORS = {
 } as const;
 
 export const DEFAULT_HIGHLIGHT_SETTINGS: CaptionHighlightSettings = {
-  enabled: true,
+  mode: "active-word",
   activeWordTextColor: CAPTION_HIGHLIGHT_COLORS.copper,
   activeWordBox: {
     enabled: false,
@@ -181,6 +192,11 @@ export const DEFAULT_HIGHLIGHT_SETTINGS: CaptionHighlightSettings = {
     paddingEm: 0.25,
     radiusEm: 0.2,
   },
+  sweptColor: CAPTION_HIGHLIGHT_COLORS.copper,
+  baseColor: null,
+  direction: "ltr",
+  keepFilled: true,
+  featherEm: 0,
 };
 
 export const DEFAULT_CAPTION_POSITION: CaptionPosition = {
@@ -191,7 +207,7 @@ export const DEFAULT_CAPTION_POSITION: CaptionPosition = {
 };
 
 export type ProjectDocument = {
-  version: 13;
+  version: 14;
   cues: CaptionCue[];
   globalStyle: CaptionGlobalStyle;
   position: CaptionPosition;
@@ -254,15 +270,20 @@ export const DEFAULT_GLOBAL_STYLE: CaptionGlobalStyle = {
 
 type LegacyCaptionGlobalStyleV9 = Omit<CaptionGlobalStyle, "sinhalaFontFamily">;
 
-export type LegacyProjectDocumentV12 = Omit<ProjectDocument, "version"> & {
+export type LegacyProjectDocumentV13 = Omit<ProjectDocument, "version" | "highlight"> & {
+  version: 13;
+  highlight: LegacyCaptionHighlightSettings;
+};
+
+export type LegacyProjectDocumentV12 = Omit<LegacyProjectDocumentV13, "version"> & {
   version: 12;
 };
 
-export type LegacyProjectDocumentV10 = Omit<ProjectDocument, "version"> & {
+export type LegacyProjectDocumentV10 = Omit<LegacyProjectDocumentV13, "version"> & {
   version: 10;
 };
 
-export type LegacyProjectDocumentV11 = Omit<ProjectDocument, "version"> & {
+export type LegacyProjectDocumentV11 = Omit<LegacyProjectDocumentV13, "version"> & {
   version: 11;
 };
 
@@ -270,7 +291,7 @@ type LegacyCaptionCueV9 = Omit<CaptionCue, "styleOverride"> & {
   styleOverride?: Partial<LegacyCaptionGlobalStyleV9>;
 };
 
-export type LegacyProjectDocumentV9 = Omit<ProjectDocument,
+export type LegacyProjectDocumentV9 = Omit<LegacyProjectDocumentV13,
   "version" | "globalStyle" | "cues"> & {
   version: 9;
   globalStyle: LegacyCaptionGlobalStyleV9;
@@ -285,7 +306,7 @@ type LegacyCaptionCueV8 = Omit<CaptionCue, "styleOverride"> & {
   styleOverride?: Partial<LegacyCaptionGlobalStyleV8>;
 };
 
-export type LegacyProjectDocumentV8 = Omit<ProjectDocument,
+export type LegacyProjectDocumentV8 = Omit<LegacyProjectDocumentV13,
   "version" | "globalStyle" | "cues"> & {
   version: 8;
   globalStyle: LegacyCaptionGlobalStyleV8;
@@ -328,7 +349,7 @@ export function migrateProjectDocument(
     LegacyProjectDocumentV1 | LegacyProjectDocumentV4 | LegacyProjectDocumentV5 |
     LegacyProjectDocumentV6 | LegacyProjectDocumentV7 | LegacyProjectDocumentV8 |
     LegacyProjectDocumentV9 | LegacyProjectDocumentV10 | LegacyProjectDocumentV11 |
-    LegacyProjectDocumentV12,
+    LegacyProjectDocumentV12 | LegacyProjectDocumentV13,
 ): ProjectDocument {
   if (input.version === PROJECT_DOCUMENT_VERSION) return input;
   const legacyStyle = input.version === 1
@@ -336,7 +357,7 @@ export function migrateProjectDocument(
     : { sinhalaRendering: "unicode" as const, ...input.globalStyle };
   const globalStyle = migrateStage2dFonts(migrateStyleEngine(legacyStyle));
   const highlight = "highlight" in input
-    ? input.highlight
+    ? migrateHighlight(input.highlight)
     : DEFAULT_HIGHLIGHT_SETTINGS;
   const transition = "transition" in input
     ? input.transition
@@ -358,6 +379,23 @@ export function migrateProjectDocument(
     transition: { ...transition },
     wordGrouping: "wordGrouping" in input ? input.wordGrouping : null,
   };
+}
+
+function migrateHighlight(
+  highlight: CaptionHighlightSettings | LegacyCaptionHighlightSettings,
+): CaptionHighlightSettings {
+  return "mode" in highlight
+    ? {
+        ...DEFAULT_HIGHLIGHT_SETTINGS,
+        ...highlight,
+        activeWordBox: { ...highlight.activeWordBox },
+      }
+    : {
+        ...DEFAULT_HIGHLIGHT_SETTINGS,
+        mode: highlight.enabled ? "active-word" : "off",
+        activeWordTextColor: highlight.activeWordTextColor,
+        activeWordBox: { ...highlight.activeWordBox },
+      };
 }
 
 function migrateStyleEngine(
@@ -646,6 +684,15 @@ export function validateDocument(
   }
   const highlight = document.highlight;
   if (
+    !["off", "active-word", "sweep"].includes(highlight.mode) ||
+    !STYLE_COLOR_PATTERN.test(highlight.activeWordTextColor) ||
+    !STYLE_COLOR_PATTERN.test(highlight.sweptColor) ||
+    (highlight.baseColor !== null && !STYLE_COLOR_PATTERN.test(highlight.baseColor)) ||
+    !["ltr", "rtl"].includes(highlight.direction) ||
+    typeof highlight.keepFilled !== "boolean" ||
+    !Number.isFinite(highlight.featherEm) ||
+    highlight.featherEm < 0 ||
+    highlight.featherEm > 1 ||
     !Number.isFinite(highlight.activeWordBox.opacity) ||
     highlight.activeWordBox.opacity < 0 ||
     highlight.activeWordBox.opacity > 1 ||

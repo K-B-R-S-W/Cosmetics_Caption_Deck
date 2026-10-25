@@ -15,6 +15,7 @@ import {
   toRenderCaptions,
   validateDocument,
   type CaptionCue,
+  type CaptionHighlightSettings,
   type DocumentValidationErrorCode,
 } from "./document";
 import { DEFAULT_CAPTION_TRANSITION } from "./transitions";
@@ -56,6 +57,14 @@ function errorCodes(overrides: Partial<CaptionCue>, duration = 3_000) {
     duration,
   );
   return result.errors.map((error) => error.code);
+}
+
+function legacyHighlight(highlight: CaptionHighlightSettings) {
+  return {
+    enabled: highlight.mode === "active-word",
+    activeWordTextColor: highlight.activeWordTextColor,
+    activeWordBox: highlight.activeWordBox,
+  };
 }
 
 describe("caption project document", () => {
@@ -271,6 +280,24 @@ describe("caption project document", () => {
     expect(document.cues[0]).toEqual(cue());
   });
 
+  it.each([
+    { mode: "unknown" },
+    { sweptColor: "not-a-color" },
+    { baseColor: "not-a-color" },
+    { direction: "down" },
+    { keepFilled: "yes" },
+    { featherEm: -0.01 },
+    { featherEm: 1.01 },
+  ])("rejects invalid sweep highlight settings %#", (change) => {
+    const document = createProjectDocument();
+    const invalid = {
+      ...document,
+      highlight: { ...document.highlight, ...change },
+    } as typeof document;
+    expect(validateDocument(invalid, 3_000).errors.map((error) => error.code))
+      .toContain("HIGHLIGHT_SETTING_INVALID");
+  });
+
   it("migrates version 1 styles without changing caption content", () => {
     const current = createProjectDocument({ cues: [cue()] });
     const legacy = {
@@ -333,7 +360,11 @@ describe("caption project document", () => {
   it("migrates version 4 documents with the default transition", () => {
     const current = createProjectDocument({ cues: [cue()] });
     const { transition: _transition, ...withoutTransition } = current;
-    const versionFour = { ...withoutTransition, version: 4 as const };
+    const versionFour = {
+      ...withoutTransition,
+      version: 4 as const,
+      highlight: legacyHighlight(current.highlight),
+    };
 
     const migrated = migrateProjectDocument(versionFour);
     expect(migrated.version).toBe(PROJECT_DOCUMENT_VERSION);
@@ -344,7 +375,11 @@ describe("caption project document", () => {
   it("migrates version 5 documents with no selected word grouping", () => {
     const current = createProjectDocument({ cues: [cue()] });
     const { wordGrouping: _wordGrouping, ...withoutGrouping } = current;
-    const versionFive = { ...withoutGrouping, version: 5 as const };
+    const versionFive = {
+      ...withoutGrouping,
+      version: 5 as const,
+      highlight: legacyHighlight(current.highlight),
+    };
 
     const migrated = migrateProjectDocument(versionFive);
     expect(migrated.version).toBe(PROJECT_DOCUMENT_VERSION);
@@ -360,7 +395,12 @@ describe("caption project document", () => {
   it("migrates version 6 documents to Unicode rendering", () => {
     const current = createProjectDocument({ cues: [cue()] });
     const { sinhalaRendering: _sinhalaRendering, ...legacyStyle } = current.globalStyle;
-    const legacy = { ...current, version: 6 as const, globalStyle: legacyStyle };
+    const legacy = {
+      ...current,
+      version: 6 as const,
+      globalStyle: legacyStyle,
+      highlight: legacyHighlight(current.highlight),
+    };
 
     const migrated = migrateProjectDocument(legacy);
     expect(migrated.version).toBe(PROJECT_DOCUMENT_VERSION);
@@ -370,7 +410,11 @@ describe("caption project document", () => {
 
   it("migrates version 7 documents with global position resolution unchanged", () => {
     const current = createProjectDocument({ cues: [cue()] });
-    const legacy = { ...current, version: 7 as const };
+    const legacy = {
+      ...current,
+      version: 7 as const,
+      highlight: legacyHighlight(current.highlight),
+    };
     const migrated = migrateProjectDocument(legacy);
 
     expect(migrated.version).toBe(PROJECT_DOCUMENT_VERSION);
@@ -393,6 +437,7 @@ describe("caption project document", () => {
       ...current,
       version: 8,
       globalStyle: legacyStyle,
+      highlight: legacyHighlight(current.highlight),
     });
 
     expect(migrated.version).toBe(PROJECT_DOCUMENT_VERSION);
@@ -420,6 +465,7 @@ describe("caption project document", () => {
       version: 9,
       globalStyle: legacyStyle,
       cues: current.cues,
+      highlight: legacyHighlight(current.highlight),
     });
 
     expect(migrated.version).toBe(PROJECT_DOCUMENT_VERSION);
@@ -428,11 +474,12 @@ describe("caption project document", () => {
     expect(validateDocument(migrated, 3_000)).toEqual({ valid: true, errors: [] });
   });
 
-  it("migrates version 10 through 13 without changing transition data", () => {
+  it("migrates version 10 without changing transition data", () => {
     const current = createProjectDocument({ cues: [cue()] });
     const versionTen = {
       ...current,
       version: 10 as const,
+      highlight: legacyHighlight(current.highlight),
       transition: { effect: "slide-up" as const, entranceDurationMs: 750, speed: 1.5 },
       cues: [{
         ...current.cues[0],
@@ -440,7 +487,7 @@ describe("caption project document", () => {
       }],
     };
     const migrated = migrateProjectDocument(versionTen);
-    expect(migrated.version).toBe(13);
+    expect(migrated.version).toBe(PROJECT_DOCUMENT_VERSION);
     expect(migrated.transition).toEqual(versionTen.transition);
     expect(migrated.cues[0].transitionOverride).toEqual(versionTen.cues[0].transitionOverride);
     expect(validateDocument(migrated, 3_000)).toEqual({ valid: true, errors: [] });
@@ -451,6 +498,7 @@ describe("caption project document", () => {
     const versionEleven = {
       ...current,
       version: 11 as const,
+      highlight: legacyHighlight(current.highlight),
       transition: { effect: "swing" as const, entranceDurationMs: 650, speed: 1.2 },
       cues: [{
         ...current.cues[0],
@@ -458,7 +506,7 @@ describe("caption project document", () => {
       }],
     };
     const migrated = migrateProjectDocument(versionEleven);
-    expect(migrated.version).toBe(13);
+    expect(migrated.version).toBe(PROJECT_DOCUMENT_VERSION);
     expect(migrated.transition).toEqual(versionEleven.transition);
     expect(migrated.cues[0].transitionOverride).toEqual(versionEleven.cues[0].transitionOverride);
     expect(validateDocument(migrated, 3_000)).toEqual({ valid: true, errors: [] });
@@ -469,6 +517,7 @@ describe("caption project document", () => {
     const versionTwelve = {
       ...current,
       version: 12 as const,
+      highlight: legacyHighlight(current.highlight),
       transition: { effect: "glitch" as const, entranceDurationMs: 700, speed: 1.4 },
       cues: [{
         ...current.cues[0],
@@ -476,9 +525,33 @@ describe("caption project document", () => {
       }],
     };
     const migrated = migrateProjectDocument(versionTwelve);
-    expect(migrated.version).toBe(13);
+    expect(migrated.version).toBe(PROJECT_DOCUMENT_VERSION);
     expect(migrated.transition).toEqual(versionTwelve.transition);
     expect(migrated.cues[0].transitionOverride).toEqual(versionTwelve.cues[0].transitionOverride);
+    expect(validateDocument(migrated, 3_000)).toEqual({ valid: true, errors: [] });
+  });
+
+  it.each([
+    [true, "active-word"],
+    [false, "off"],
+  ] as const)("migrates version 13 highlight enabled=%s to %s", (enabled, mode) => {
+    const current = createProjectDocument({ cues: [cue()] });
+    const migrated = migrateProjectDocument({
+      ...current,
+      version: 13,
+      highlight: {
+        enabled,
+        activeWordTextColor: "#123456",
+        activeWordBox: { ...current.highlight.activeWordBox },
+      },
+    });
+
+    expect(migrated.version).toBe(PROJECT_DOCUMENT_VERSION);
+    expect(migrated.highlight).toEqual({
+      ...DEFAULT_HIGHLIGHT_SETTINGS,
+      mode,
+      activeWordTextColor: "#123456",
+    });
     expect(validateDocument(migrated, 3_000)).toEqual({ valid: true, errors: [] });
   });
 

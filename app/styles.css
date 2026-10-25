@@ -1146,6 +1146,10 @@
   padding: 0;
   border: 0;
 }
+.cd-highlight-settings {
+  display: grid;
+  gap: var(--sp-3);
+}
 .cd-highlight-mode {
   display: grid;
   gap: var(--sp-2);
