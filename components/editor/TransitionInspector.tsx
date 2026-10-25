@@ -1,11 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { Button } from "@/components/ui/Button";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import {
-  CAPTION_TRANSITION_EFFECTS,
   TRANSITION_CONSTANTS,
   getEffectiveTransitionDurationMs,
   resolveCaptionStyle,
@@ -15,7 +14,7 @@ import {
   type CaptionTransitionEffect,
   type ProjectDocument,
 } from "@/lib/captions";
-import { paintFrame } from "@/lib/renderer/canvasRenderer";
+import { isCanvasFilterSupported, paintFrame } from "@/lib/renderer/canvasRenderer";
 
 type TransitionScope = "global" | "selected";
 
@@ -37,17 +36,28 @@ const EFFECT_LABELS: Record<CaptionTransitionEffect, string> = {
   "drop-and-settle": "Drop and settle",
   flash: "Flash",
   swing: "Swing",
+  "blur-in": "Blur in",
+  glitch: "Glitch",
 };
 
 const EFFECT_GROUPS: ReadonlyArray<Readonly<{
   label: string;
   effects: readonly CaptionTransitionEffect[];
 }>> = [
-  { label: "Fades", effects: ["none", "fade", "flash"] },
+  { label: "Fades", effects: ["none", "fade", "flash", "blur-in"] },
   { label: "Slides", effects: ["soft-rise", "slide-up", "slide-down", "glide-left", "glide-right", "float-in", "drop-and-settle"] },
   { label: "Zooms", effects: ["pop", "soft-zoom", "zoom-in", "zoom-out", "spring-pop"] },
-  { label: "Playful", effects: ["bounce", "swing"] },
+  { label: "Playful", effects: ["bounce", "swing", "glitch"] },
 ];
+
+function subscribeCanvasFilterSupport(): () => void {
+  return () => undefined;
+}
+
+function getCanvasFilterSupport(): boolean | null {
+  const probe = globalThis.document?.createElement("canvas").getContext("2d");
+  return probe ? isCanvasFilterSupported(probe) : false;
+}
 
 export function TransitionInspector({
   document,
@@ -61,6 +71,11 @@ export function TransitionInspector({
   onReducedMotionPreviewChange: (value: boolean) => void;
 }>) {
   const [scope, setScope] = useState<TransitionScope>("global");
+  const canvasFilterSupported = useSyncExternalStore(
+    subscribeCanvasFilterSupport,
+    getCanvasFilterSupport,
+    () => null,
+  );
   const selectedCue = document.cues.find((cue) => cue.id === document.selectedCueId);
   const effectiveScope = scope === "selected" && !selectedCue ? "global" : scope;
   const transition = resolveCaptionTransition(
@@ -134,6 +149,7 @@ export function TransitionInspector({
                     : document.globalStyle}
                   transition={transition}
                   reducedMotion={reducedMotionPreview}
+                  filterSupported={canvasFilterSupported}
                   onSelect={() => update({ ...transition, effect }, undefined)}
                 />
               ))}
@@ -201,6 +217,7 @@ function TransitionCard({
   captionStyle,
   transition,
   reducedMotion,
+  filterSupported,
   onSelect,
 }: Readonly<{
   effect: CaptionTransitionEffect;
@@ -209,6 +226,7 @@ function TransitionCard({
   captionStyle: ProjectDocument["globalStyle"];
   transition: CaptionTransition;
   reducedMotion: boolean;
+  filterSupported: boolean | null;
   onSelect: () => void;
 }>) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -254,6 +272,9 @@ function TransitionCard({
     >
       <canvas ref={canvasRef} width={220} height={100} aria-hidden="true" />
       <span>{label}</span>
+      <span className="cd-transition-card-note" role="status">
+        {effect === "blur-in" && filterSupported === false ? "Fade fallback" : ""}
+      </span>
       <span className="cd-transition-card-state" aria-hidden="true">
         {selected ? "✓" : ""}
       </span>

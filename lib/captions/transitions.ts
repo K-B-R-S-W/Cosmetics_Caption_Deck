@@ -16,6 +16,8 @@ export const CAPTION_TRANSITION_EFFECTS = [
   "drop-and-settle",
   "flash",
   "swing",
+  "blur-in",
+  "glitch",
 ] as const;
 
 export type CaptionTransitionEffect = typeof CAPTION_TRANSITION_EFFECTS[number];
@@ -56,6 +58,13 @@ export const TRANSITION_CONSTANTS = {
   // below 0.35 opacity to reduce photosensitivity risk.
   flashPulseCount: 3,
   flashMinimumOpacity: 0.35,
+  blurInitialRadiusEm: 0.35,
+  glitchSlotMs: 1_000 / 24,
+  glitchMaximumJitterEm: 0.06,
+  // Glitch uses no more than three fixed flicker windows per entrance and
+  // never drops below 0.35 opacity to reduce photosensitivity risk.
+  glitchFlickerCount: 3,
+  glitchMinimumOpacity: 0.35,
 } as const;
 
 export const DEFAULT_CAPTION_TRANSITION: CaptionTransition = {
@@ -70,6 +79,7 @@ export type CaptionTransitionProgress = Readonly<{
   translation: Readonly<{ xEm: number; yEm: number }>;
   rotationRad: number;
   pivot: "center" | "top-center";
+  blurEm: number;
   progress: number;
   effectiveDurationMs: number;
 }>;
@@ -97,6 +107,8 @@ export function getCaptionTransitionProgress(input: Readonly<{
   cueDurationMs: number;
   transition: CaptionTransition;
   reducedMotion?: boolean;
+  cueId?: string;
+  blurSupported?: boolean;
 }>): CaptionTransitionProgress {
   if (input.transition.effect === "none" || input.reducedMotion) {
     return completeProgress(0);
@@ -197,6 +209,39 @@ export function getCaptionTransitionProgress(input: Readonly<{
         value: eased,
         effectiveDurationMs,
       });
+    case "blur-in":
+      // Browsers without CanvasRenderingContext2D.filter use the same fade in
+      // preview and export, preserving timing and output parity.
+      return progress({
+        opacity: eased,
+        blurEm: input.blurSupported === false
+          ? 0
+          : TRANSITION_CONSTANTS.blurInitialRadiusEm * remaining,
+        value: eased,
+        effectiveDurationMs,
+      });
+    case "glitch": {
+      const slot = Math.floor(input.currentTimeMs / TRANSITION_CONSTANTS.glitchSlotMs);
+      const seed = hashGlitchSlot(input.cueId ?? "", slot);
+      const jitterUnit = ((seed & 0xffff) / 0xffff) * 2 - 1;
+      const flickerWindow = Math.min(
+        TRANSITION_CONSTANTS.glitchFlickerCount - 1,
+        Math.floor(linear * TRANSITION_CONSTANTS.glitchFlickerCount),
+      );
+      const windowProgress = linear * TRANSITION_CONSTANTS.glitchFlickerCount - flickerWindow;
+      const flickerActive = windowProgress >= 0.18 && windowProgress <= 0.34;
+      const flickerDepth = flickerActive ? ((seed >>> 16) & 0xff) / 0xff * 0.3 : 0;
+      return progress({
+        opacity: clamp(
+          Math.max(TRANSITION_CONSTANTS.glitchMinimumOpacity, eased) - flickerDepth * remaining,
+          TRANSITION_CONSTANTS.glitchMinimumOpacity,
+          1,
+        ),
+        xEm: jitterUnit * TRANSITION_CONSTANTS.glitchMaximumJitterEm * remaining,
+        value: eased,
+        effectiveDurationMs,
+      });
+    }
   }
 }
 
@@ -218,6 +263,7 @@ function progress(input: Readonly<{
   yEm?: number;
   rotationRad?: number;
   pivot?: "center" | "top-center";
+  blurEm?: number;
   value: number;
   effectiveDurationMs: number;
 }>): CaptionTransitionProgress {
@@ -227,6 +273,7 @@ function progress(input: Readonly<{
     translation: { xEm: input.xEm ?? 0, yEm: input.yEm ?? 0 },
     rotationRad: input.rotationRad ?? 0,
     pivot: input.pivot ?? "center",
+    blurEm: input.blurEm ?? 0,
     progress: input.value,
     effectiveDurationMs: input.effectiveDurationMs,
   };
@@ -242,4 +289,14 @@ function interpolate(start: number, end: number, value: number): number {
 
 function clamp(value: number, minimum: number, maximum: number): number {
   return Math.min(maximum, Math.max(minimum, value));
+}
+
+function hashGlitchSlot(cueId: string, slot: number): number {
+  let hash = 0x811c9dc5;
+  const value = `${cueId}:${slot}`;
+  for (let index = 0; index < value.length; index += 1) {
+    hash ^= value.charCodeAt(index);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return hash >>> 0;
 }

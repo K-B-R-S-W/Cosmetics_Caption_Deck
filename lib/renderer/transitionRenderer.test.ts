@@ -1,7 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 
 import type { CaptionTransitionEffect } from "@/lib/captions/transitions";
-import { paintFrame, type RenderCaption, type RenderStyle } from "./canvasRenderer";
+import {
+  paintFrame,
+  isCanvasFilterSupported,
+  resetCanvasFilterSupportForTests,
+  type RenderCaption,
+  type RenderStyle,
+} from "./canvasRenderer";
 
 const style: RenderStyle = {
   lay: "over",
@@ -24,8 +30,8 @@ const style: RenderStyle = {
   },
 };
 
-function context() {
-  return {
+function context(filterSupported = true) {
+  const target = {
     fillRect: vi.fn(),
     drawImage: vi.fn(),
     measureText: vi.fn((text: string) => ({ width: Array.from(text).length * 10 })),
@@ -41,10 +47,20 @@ function context() {
     scale: vi.fn(),
     rotate: vi.fn(),
   } as unknown as CanvasRenderingContext2D;
+  if (filterSupported) {
+    let filter = "none";
+    Object.defineProperty(target, "filter", {
+      configurable: true,
+      get: () => filter,
+      set: vi.fn((value: string) => { filter = value; }),
+    });
+  }
+  return target;
 }
 
 function caption(effect: CaptionTransitionEffect, text = "Hello සිංහල wrapped caption"): RenderCaption {
   return {
+    cueId: "cue-transition-test",
     s: 1,
     e: 3,
     t: text,
@@ -71,8 +87,14 @@ function caption(effect: CaptionTransitionEffect, text = "Hello සිංහල 
   };
 }
 
-function render(effect: CaptionTransitionEffect, time: number, reducedMotion = false) {
-  const target = context();
+function render(
+  effect: CaptionTransitionEffect,
+  time: number,
+  reducedMotion = false,
+  filterSupported = true,
+) {
+  resetCanvasFilterSupportForTests();
+  const target = context(filterSupported);
   const result = paintFrame(
     target,
     {} as CanvasImageSource,
@@ -89,10 +111,20 @@ function render(effect: CaptionTransitionEffect, time: number, reducedMotion = f
 }
 
 describe("shared caption transition rendering", () => {
+  it("feature-detects canvas filter support once and caches the result", () => {
+    resetCanvasFilterSupportForTests();
+    const target = context(true);
+    expect(isCanvasFilterSupported(target)).toBe(true);
+    expect(isCanvasFilterSupported(target)).toBe(true);
+    const setter = Object.getOwnPropertyDescriptor(target, "filter")?.set as ReturnType<typeof vi.fn>;
+    expect(setter.mock.calls.map((call) => call[0])).toEqual(["blur(1px)", "none"]);
+  });
+
   it.each([
     "none", "soft-rise", "fade", "pop", "slide-up", "slide-down",
     "glide-left", "glide-right", "soft-zoom", "zoom-in", "zoom-out",
     "spring-pop", "float-in", "bounce", "drop-and-settle", "flash", "swing",
+    "blur-in", "glitch",
   ] as const)(
     "keeps preview and export draw operations identical for %s at three times",
     (effect) => {
@@ -134,6 +166,35 @@ describe("shared caption transition rendering", () => {
       call[0] === result.captionPlacement!.centerX &&
       call[1] === result.captionPlacement!.bounds.top);
     expect(pivot).toBeDefined();
+  });
+
+  it("applies blur only to the saved caption block while the entrance is active", () => {
+    const { target } = render("blur-in", 1.2);
+    const setter = Object.getOwnPropertyDescriptor(target, "filter")?.set;
+    expect(setter).toHaveBeenCalledWith("blur(1px)");
+    expect(setter).toHaveBeenCalledWith(expect.stringMatching(/^blur\([\d.]+px\)$/u));
+    const transitionFilterOrder = vi.mocked(setter as ReturnType<typeof vi.fn>)
+      .mock.invocationCallOrder.at(-1)!;
+    expect(vi.mocked(target.drawImage).mock.invocationCallOrder[0])
+      .toBeLessThan(transitionFilterOrder);
+    expect(transitionFilterOrder)
+      .toBeLessThan(vi.mocked(target.fill).mock.invocationCallOrder[0]);
+  });
+
+  it("does not set a transition filter after blur completion", () => {
+    const { target } = render("blur-in", 1.7);
+    const setter = Object.getOwnPropertyDescriptor(target, "filter")?.set as ReturnType<typeof vi.fn>;
+    expect(setter).not.toHaveBeenCalled();
+  });
+
+  it("uses the same plain-fade draw path when canvas filters are unsupported", () => {
+    const preview = render("blur-in", 1.2, false, false);
+    const exported = render("blur-in", 1.2, false, false);
+    expect("filter" in preview.target).toBe(false);
+    expect(vi.mocked(exported.target.fillText).mock.calls)
+      .toEqual(vi.mocked(preview.target.fillText).mock.calls);
+    expect(vi.mocked(exported.target.translate).mock.calls)
+      .toEqual(vi.mocked(preview.target.translate).mock.calls);
   });
 
   it("preserves wrapped Sinhala highlighting inside the transition transform", () => {

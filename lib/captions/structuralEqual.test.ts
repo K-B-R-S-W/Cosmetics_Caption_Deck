@@ -24,12 +24,12 @@ describe("canonicalStructuralEqual", () => {
 
   it("compares new transition effects structurally and order-independently", () => {
     expect(canonicalStructuralEqual(
-      { transition: { effect: "spring-pop", entranceDurationMs: 600, speed: 1 } },
-      { transition: { speed: 1, effect: "spring-pop", entranceDurationMs: 600 } },
+      { transition: { effect: "blur-in", entranceDurationMs: 600, speed: 1 } },
+      { transition: { speed: 1, effect: "blur-in", entranceDurationMs: 600 } },
     )).toBe(true);
     expect(canonicalStructuralEqual(
-      { transition: { effect: "spring-pop", entranceDurationMs: 600, speed: 1 } },
-      { transition: { effect: "bounce", entranceDurationMs: 600, speed: 1 } },
+      { transition: { effect: "blur-in", entranceDurationMs: 600, speed: 1 } },
+      { transition: { effect: "glitch", entranceDurationMs: 600, speed: 1 } },
     )).toBe(false);
   });
 });

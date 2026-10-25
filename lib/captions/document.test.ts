@@ -428,7 +428,7 @@ describe("caption project document", () => {
     expect(validateDocument(migrated, 3_000)).toEqual({ valid: true, errors: [] });
   });
 
-  it("migrates version 10 to 11 without changing transition data", () => {
+  it("migrates version 10 through 12 without changing transition data", () => {
     const current = createProjectDocument({ cues: [cue()] });
     const versionTen = {
       ...current,
@@ -440,9 +440,27 @@ describe("caption project document", () => {
       }],
     };
     const migrated = migrateProjectDocument(versionTen);
-    expect(migrated.version).toBe(11);
+    expect(migrated.version).toBe(12);
     expect(migrated.transition).toEqual(versionTen.transition);
     expect(migrated.cues[0].transitionOverride).toEqual(versionTen.cues[0].transitionOverride);
+    expect(validateDocument(migrated, 3_000)).toEqual({ valid: true, errors: [] });
+  });
+
+  it("migrates version 11 to 12 as an identity for existing transitions", () => {
+    const current = createProjectDocument({ cues: [cue()] });
+    const versionEleven = {
+      ...current,
+      version: 11 as const,
+      transition: { effect: "swing" as const, entranceDurationMs: 650, speed: 1.2 },
+      cues: [{
+        ...current.cues[0],
+        transitionOverride: { effect: "flash" as const, entranceDurationMs: 350, speed: 0.8 },
+      }],
+    };
+    const migrated = migrateProjectDocument(versionEleven);
+    expect(migrated.version).toBe(12);
+    expect(migrated.transition).toEqual(versionEleven.transition);
+    expect(migrated.cues[0].transitionOverride).toEqual(versionEleven.cues[0].transitionOverride);
     expect(validateDocument(migrated, 3_000)).toEqual({ valid: true, errors: [] });
   });
 

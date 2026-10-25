@@ -17,6 +17,34 @@ import {
   type CaptionFontWeight,
 } from "@/lib/fonts/fontInventory";
 
+let cachedCanvasFilterSupport: boolean | null = null;
+
+export function isCanvasFilterSupported(ctx: CanvasRenderingContext2D): boolean {
+  if (cachedCanvasFilterSupport !== null) return cachedCanvasFilterSupport;
+  if (!("filter" in ctx)) {
+    cachedCanvasFilterSupport = false;
+    return false;
+  }
+  const original = ctx.filter;
+  try {
+    ctx.filter = "blur(1px)";
+    cachedCanvasFilterSupport = ctx.filter === "blur(1px)";
+  } catch {
+    cachedCanvasFilterSupport = false;
+  } finally {
+    try {
+      ctx.filter = original;
+    } catch {
+      // A rejecting setter is itself an unsupported filter implementation.
+    }
+  }
+  return cachedCanvasFilterSupport;
+}
+
+export function resetCanvasFilterSupportForTests(): void {
+  cachedCanvasFilterSupport = null;
+}
+
 export interface RenderCaption {
   cueId?: string;
   hasPositionOverride?: boolean;
@@ -574,18 +602,32 @@ export function paintFrame(
   const centerY = placement.centerY;
   const y0 = centerY - layout.lines.length * layout.lineHeightPx / 2;
   const left = placement.centerX - widest / 2;
-  const transition = getCaptionTransitionProgress({
+  const transitionInput = {
     cueStartMs: activeCaption.s * 1_000,
     currentTimeMs: currentTimeSec * 1_000,
     cueDurationMs: (activeCaption.e - activeCaption.s) * 1_000,
     transition: activeCaption.transition ?? DEFAULT_CAPTION_TRANSITION,
     reducedMotion: options.reducedMotion,
+    cueId: activeCaption.cueId,
+  };
+  let transition = getCaptionTransitionProgress({
+    ...transitionInput,
+    blurSupported: true,
   });
+  if (transition.blurEm > 0 && !isCanvasFilterSupported(ctx)) {
+    transition = getCaptionTransitionProgress({
+      ...transitionInput,
+      blurSupported: false,
+    });
+  }
 
   // The video frame has already been drawn. This saved transform wraps only
   // caption graphics: background, outline, shadow, text, and active highlight.
   ctx.save();
   ctx.globalAlpha = transition.opacity;
+  if (transition.blurEm > 0) {
+    ctx.filter = `blur(${transition.blurEm * layout.fontSizePx}px)`;
+  }
   ctx.translate(
     transition.translation.xEm * layout.fontSizePx,
     transition.translation.yEm * layout.fontSizePx,

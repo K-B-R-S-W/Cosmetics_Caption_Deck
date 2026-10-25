@@ -13,11 +13,20 @@ test("groups all transition cards and supports keyboard selection", async ({ pag
   for (const group of ["Fades", "Slides", "Zooms", "Playful"]) {
     await expect(page.getByRole("heading", { name: group })).toBeVisible();
   }
-  await expect(page.getByRole("button", { name: /caption entrance/u })).toHaveCount(17);
+  await expect(page.getByRole("button", { name: /caption entrance/u })).toHaveCount(19);
   const spring = page.getByRole("button", { name: "Spring pop caption entrance" });
   await spring.focus();
   await page.keyboard.press("Enter");
   await expect(spring).toHaveAttribute("aria-pressed", "true");
+  const blur = page.getByRole("button", { name: "Blur in caption entrance" });
+  await expect(blur).not.toContainText("Fade fallback");
+  await blur.focus();
+  await page.keyboard.press("Enter");
+  await expect(blur).toHaveAttribute("aria-pressed", "true");
+  const glitch = page.getByRole("button", { name: "Glitch caption entrance" });
+  await glitch.focus();
+  await page.keyboard.press("Enter");
+  await expect(glitch).toHaveAttribute("aria-pressed", "true");
 
   const speed = page.getByRole("slider", { name: /Animation speed/u });
   await speed.focus();

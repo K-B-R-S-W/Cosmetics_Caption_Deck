@@ -43,6 +43,8 @@ describe("caption transition progress", () => {
       expect(Math.abs(sample.rotationRad)).toBeLessThanOrEqual(
         TRANSITION_CONSTANTS.swingInitialAngleRad,
       );
+      expect(sample.blurEm).toBeGreaterThanOrEqual(0);
+      expect(sample.blurEm).toBeLessThanOrEqual(TRANSITION_CONSTANTS.blurInitialRadiusEm);
     }
   });
 
@@ -54,6 +56,7 @@ describe("caption transition progress", () => {
       translation: { xEm: 0, yEm: 0 },
       rotationRad: 0,
       pivot: "center",
+      blurEm: 0,
       progress: 1,
     });
   });
@@ -75,6 +78,82 @@ describe("caption transition progress", () => {
     }
     expect(localPeaks).toBeLessThanOrEqual(TRANSITION_CONSTANTS.flashPulseCount);
   });
+
+  it("eases blur to zero and falls back to the same fade when filters are unsupported", () => {
+    const supported = getCaptionTransitionProgress({
+      cueStartMs: 1_000,
+      currentTimeMs: 1_150,
+      cueDurationMs: 2_000,
+      transition: { ...DEFAULT_CAPTION_TRANSITION, effect: "blur-in" },
+      blurSupported: true,
+    });
+    const fallback = getCaptionTransitionProgress({
+      cueStartMs: 1_000,
+      currentTimeMs: 1_150,
+      cueDurationMs: 2_000,
+      transition: { ...DEFAULT_CAPTION_TRANSITION, effect: "blur-in" },
+      blurSupported: false,
+    });
+    expect(supported.blurEm).toBeGreaterThan(0);
+    expect(fallback).toMatchObject({ opacity: supported.opacity, blurEm: 0 });
+  });
+
+  it("keeps glitch cue-seeded, slot-stable, bounded, and limited to three flicker windows", () => {
+    const sample = (cueId: string, currentTimeMs: number) =>
+      getCaptionTransitionProgress({
+        cueStartMs: 1_000,
+        currentTimeMs,
+        cueDurationMs: 2_000,
+        transition: { ...DEFAULT_CAPTION_TRANSITION, effect: "glitch" },
+        cueId,
+      });
+    expect(sample("cue-a", 1_250)).toEqual(sample("cue-a", 1_250));
+    expect(sample("cue-a", 1_250).translation.xEm)
+      .not.toBe(sample("cue-b", 1_250).translation.xEm);
+    const sixtyFpsTimes = Array.from({ length: 37 }, (_, index) =>
+      1_000 + index * (1_000 / 60));
+    const thirtyFpsSharedTimes = sixtyFpsTimes.filter((_, index) => index % 2 === 0);
+    expect(thirtyFpsSharedTimes.map((time) => sample("cue-a", time)))
+      .toEqual(sixtyFpsTimes.filter((_, index) => index % 2 === 0)
+        .map((time) => sample("cue-a", time)));
+
+    const samples = Array.from({ length: 241 }, (_, index) => sample("cue-a", 1_000 + index * 2.5));
+    expect(Math.min(...samples.map((item) => item.opacity)))
+      .toBeGreaterThanOrEqual(TRANSITION_CONSTANTS.glitchMinimumOpacity);
+    expect(Math.max(...samples.map((item) => Math.abs(item.translation.xEm))))
+      .toBeLessThanOrEqual(TRANSITION_CONSTANTS.glitchMaximumJitterEm);
+    let flickerEvents = 0;
+    let flickering = false;
+    for (const item of samples) {
+      const next = item.opacity < Math.max(TRANSITION_CONSTANTS.glitchMinimumOpacity, item.progress);
+      if (next && !flickering) flickerEvents += 1;
+      flickering = next;
+    }
+    expect(flickerEvents).toBeGreaterThan(0);
+    expect(flickerEvents).toBeLessThanOrEqual(TRANSITION_CONSTANTS.glitchFlickerCount);
+  });
+
+  it.each(["blur-in", "glitch"] as const)(
+    "honors speed, the 300 ms cue cap, and reduced motion for %s",
+    (effect) => {
+      expect(at(effect, 1_150, 0.5, 300)).toMatchObject({
+        opacity: 1,
+        blurEm: 0,
+        translation: { xEm: 0, yEm: 0 },
+        progress: 1,
+        effectiveDurationMs: 150,
+      });
+      expect(at(effect, 1_300, 2).progress).toBe(1);
+      expect(at(effect, 1_300, 0.5).progress).toBeLessThan(1);
+      expect(getCaptionTransitionProgress({
+        cueStartMs: 1_000,
+        currentTimeMs: 1_000,
+        cueDurationMs: 300,
+        transition: { ...DEFAULT_CAPTION_TRANSITION, effect },
+        reducedMotion: true,
+      })).toMatchObject({ opacity: 1, blurEm: 0, translation: { xEm: 0, yEm: 0 } });
+    },
+  );
 
   it("maps each entrance to only opacity, scale, or vertical translation", () => {
     expect(at("fade", 1_000)).toMatchObject({ opacity: 0, scale: 1 });

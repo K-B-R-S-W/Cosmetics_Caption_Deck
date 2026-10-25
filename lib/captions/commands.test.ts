@@ -452,7 +452,7 @@ describe("caption command history", () => {
     const selected = captionEditorReducer(global, {
       type: "setCueTransition",
       cueId: cue.id,
-      transition: { ...transition, effect: "swing" },
+      transition: { ...transition, effect: "glitch" },
     });
     const resetCue = captionEditorReducer(selected, {
       type: "resetCueTransition",
@@ -462,7 +462,7 @@ describe("caption command history", () => {
       type: "resetGlobalTransition",
     });
     expect(global.present.transition).toEqual(transition);
-    expect(selected.present.cues[0].transitionOverride?.effect).toBe("swing");
+    expect(selected.present.cues[0].transitionOverride?.effect).toBe("glitch");
     expect(resetCue.present.cues[0].transitionOverride).toBeUndefined();
     expect(resetGlobal.present.transition).toEqual(DEFAULT_CAPTION_TRANSITION);
     expect(captionEditorReducer(global, { type: "undo" }).present.transition)

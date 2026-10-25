@@ -28,7 +28,7 @@ function selectedDocument() {
 }
 
 describe("TransitionInspector", () => {
-  it("groups seventeen keyboard-operable cards with a non-color selected mark", () => {
+  it("groups nineteen keyboard-operable cards with a non-color selected mark", () => {
     const dispatch = vi.fn();
     render(
       <TransitionInspector
@@ -40,7 +40,7 @@ describe("TransitionInspector", () => {
     );
     expect(screen.getByRole("group", { name: "Caption entrances" })).toBeVisible();
     const cards = screen.getAllByRole("button", { name: /caption entrance/u });
-    expect(cards).toHaveLength(17);
+    expect(cards).toHaveLength(19);
     for (const group of ["Fades", "Slides", "Zooms", "Playful"]) {
       expect(screen.getByRole("heading", { name: group })).toBeVisible();
     }
@@ -55,6 +55,19 @@ describe("TransitionInspector", () => {
       transition: { ...DEFAULT_CAPTION_TRANSITION, effect: "fade" },
       interactionId: undefined,
     });
+  });
+
+  it("announces the plain-fade fallback when canvas filters are unavailable", () => {
+    render(
+      <TransitionInspector
+        document={selectedDocument()}
+        dispatch={vi.fn()}
+        reducedMotionPreview={false}
+        onReducedMotionPreviewChange={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole("button", { name: "Blur in caption entrance" }))
+      .toHaveTextContent("Fade fallback");
   });
 
   it("shows the effective entrance when a short cue applies the 50 percent cap", () => {

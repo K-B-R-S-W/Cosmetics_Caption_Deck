@@ -4,10 +4,15 @@ import { DEFAULT_GLOBAL_STYLE } from "@/lib/captions/document";
 import { CAPTION_TRANSITION_EFFECTS, type CaptionTransitionEffect } from "@/lib/captions/transitions";
 import { computeExportDimensions } from "@/lib/export/exportOptions";
 import { LEGACY_FONT_INVENTORY } from "@/lib/fonts/fontInventory";
-import { clearCaptionLayoutCacheForTests, paintFrame } from "./canvasRenderer";
+import {
+  clearCaptionLayoutCacheForTests,
+  paintFrame,
+  resetCanvasFilterSupportForTests,
+} from "./canvasRenderer";
 
 function context() {
   return {
+    filter: "none",
     fillRect: vi.fn(), drawImage: vi.fn(),
     measureText: vi.fn((text: string) => ({ width: Array.from(text).length * 9 })),
     fillText: vi.fn(), strokeText: vi.fn(), beginPath: vi.fn(), rect: vi.fn(),
@@ -26,6 +31,7 @@ function trace(input: Readonly<{
   legacy: boolean;
 }>) {
   clearCaptionLayoutCacheForTests();
+  resetCanvasFilterSupportForTests();
   const target = context();
   const style = {
     ...DEFAULT_GLOBAL_STYLE,
@@ -41,6 +47,7 @@ function trace(input: Readonly<{
     input.height,
     input.time,
     [{
+      cueId: "stage3b-parity-cue",
       s: 0,
       e: 3,
       t: input.text,
@@ -56,6 +63,7 @@ function trace(input: Readonly<{
     translate: vi.mocked(target.translate).mock.calls,
     scale: vi.mocked(target.scale).mock.calls,
     rotate: vi.mocked(target.rotate).mock.calls,
+    filter: target.filter,
     result,
   };
 }

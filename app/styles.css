@@ -1274,6 +1274,12 @@
   font-weight: 700;
   text-align: center;
 }
+.cd-transition-card-note {
+  grid-column: 1 / -1;
+  min-height: 1em;
+  color: var(--text-secondary);
+  font-size: var(--fs-caption);
+}
 .cd-position-preview {
   position: relative;
   width: min(100%, 120px);
