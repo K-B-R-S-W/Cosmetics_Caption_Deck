@@ -8,3 +8,4 @@ export * from "./presets";
 export * from "./templates";
 export * from "./structuralEqual";
 export * from "./textLimits";
+export * from "./rangeTiming";

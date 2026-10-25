@@ -12,6 +12,7 @@ import { TopBar } from "@/components/editor/TopBar";
 import { VideoStage } from "@/components/editor/VideoStage";
 import { Transport } from "@/components/editor/Transport";
 import { Timeline } from "@/components/editor/Timeline";
+import { RangeTimingPanel, type RangeTimingPreview } from "@/components/editor/RangeTimingPanel";
 import { SrtImportControl } from "@/components/editor/SrtImportControl";
 import { LegacyCaptionInput } from "@/components/editor/LegacyCaptionInput";
 import { LegacyInputModeControl } from "@/components/editor/LegacyInputModeControl";
@@ -77,6 +78,7 @@ import {
 } from "@/lib/media/sourceHandleStore";
 import {
   captionEditorReducer,
+  contiguousRangeIds,
   createAddCueCommand,
   createAutoSplitLongCueCommand,
   createCaptionEditorState,
@@ -146,6 +148,14 @@ export function EditorClient({
   const [legacyExportConfirmOpen, setLegacyExportConfirmOpen] = useState(false);
   const [exportOptionsOpen, setExportOptionsOpen] = useState(false);
   const [legacyTypingEnabled, setLegacyTypingEnabled] = useState(false);
+  const [rangeSelection, setRangeSelection] = useState<Readonly<{
+    anchorId: string;
+    focusId: string;
+    sourceIds: readonly string[];
+  }> | null>(null);
+  const [isPickingRangeEnd, setIsPickingRangeEnd] = useState(false);
+  const [rangePreview, setRangePreview] = useState<RangeTimingPreview | null>(null);
+  const rangePreviewFrameRef = useRef<number | null>(null);
   const [exportNotice, setExportNotice] = useState<{
     type: "success" | "warning" | "error";
     message: string;
@@ -168,6 +178,17 @@ export function EditorClient({
     createCaptionEditorState,
   );
   const captionDocument = captionState.present;
+  const rangeIds = useMemo(() => {
+    if (!rangeSelection) return [];
+    if (rangeSelection.sourceIds.some((id) =>
+      !captionDocument.cues.some((cue) => cue.id === id)
+    )) return [];
+    return contiguousRangeIds(
+      captionDocument.cues,
+      rangeSelection.anchorId,
+      rangeSelection.focusId,
+    );
+  }, [captionDocument.cues, rangeSelection]);
   const selectedCue = captionDocument.cues.find(
     (cue) => cue.id === captionDocument.selectedCueId,
   );
@@ -199,6 +220,15 @@ export function EditorClient({
   const captions = useMemo(
     () => toRenderCaptions(captionDocument, { forceUnicodeRendering }),
     [captionDocument, forceUnicodeRendering],
+  );
+  const previewCaptions = useMemo(
+    () => toRenderCaptions(
+      rangePreview && rangePreview.plan.errors.length === 0
+        ? { ...captionDocument, cues: [...rangePreview.plan.cues] }
+        : captionDocument,
+      { forceUnicodeRendering },
+    ),
+    [captionDocument, rangePreview, forceUnicodeRendering],
   );
   const style = useMemo<RenderStyle>(() => ({
     ...captionDocument.globalStyle,
@@ -469,12 +499,44 @@ export function EditorClient({
     setCurrentTime(time);
   }, []);
 
-  const selectCueAndSeek = useCallback((cueId: string) => {
+  const updateRangePreview = useCallback((preview: RangeTimingPreview | null) => {
+    if (rangePreviewFrameRef.current !== null) {
+      cancelAnimationFrame(rangePreviewFrameRef.current);
+      rangePreviewFrameRef.current = null;
+    }
+    if (preview === null) {
+      setRangePreview(null);
+      return;
+    }
+    rangePreviewFrameRef.current = requestAnimationFrame(() => {
+      rangePreviewFrameRef.current = null;
+      setRangePreview(preview);
+    });
+  }, []);
+
+  useEffect(() => () => {
+    if (rangePreviewFrameRef.current !== null) {
+      cancelAnimationFrame(rangePreviewFrameRef.current);
+    }
+  }, []);
+
+  const selectCueAndSeek = useCallback((cueId: string, extendRange = false) => {
     const cue = captionDocument.cues.find((item) => item.id === cueId);
     if (!cue) return;
+    if (extendRange || isPickingRangeEnd) {
+      const anchorId = rangeSelection?.anchorId ?? captionDocument.selectedCueId ?? cueId;
+      const nextIds = contiguousRangeIds(captionDocument.cues, anchorId, cueId);
+      setRangeSelection({ anchorId, focusId: cueId, sourceIds: nextIds });
+      updateRangePreview(null);
+      setIsPickingRangeEnd(false);
+    } else {
+      setRangeSelection(null);
+      updateRangePreview(null);
+      setIsPickingRangeEnd(false);
+    }
     dispatchCaption({ type: "selectCue", cueId });
     handleSeek(cue.startMs / 1_000);
-  }, [captionDocument.cues, handleSeek]);
+  }, [captionDocument.cues, captionDocument.selectedCueId, handleSeek, isPickingRangeEnd, rangeSelection, updateRangePreview]);
 
   const applyTimingCommand = useCallback((command: CaptionCommand): CaptionCommandNotice | null => {
     const nextState = captionEditorReducer(captionState, command);
@@ -534,6 +596,13 @@ export function EditorClient({
         dispatchCaption({ type: historyShortcut });
         return;
       }
+      if (e.key === "Escape" && rangeIds.length > 0) {
+        e.preventDefault();
+        setRangeSelection(null);
+        updateRangePreview(null);
+        setIsPickingRangeEnd(false);
+        return;
+      }
       if (
         e.code === "Space" &&
         !["INPUT", "TEXTAREA", "SELECT"].includes(
@@ -546,7 +615,7 @@ export function EditorClient({
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [handlePlayPause]);
+  }, [handlePlayPause, rangeIds.length, updateRangePreview]);
 
   const exportAbortRef = useRef<AbortController | null>(null);
   const [exportProgressText, setExportProgressText] = useState("");
@@ -800,7 +869,7 @@ export function EditorClient({
           <VideoStage
             videoFile={videoFile}
             videoRef={videoRef}
-            captions={captions}
+            captions={previewCaptions}
             captionStyle={style}
             captionPosition={editablePosition}
             positionScope={positionScope}
@@ -858,12 +927,39 @@ export function EditorClient({
           </div>
           <Timeline
             cues={captionDocument.cues}
+            previewCues={rangePreview?.plan.errors.length === 0 ? rangePreview.plan.cues : null}
+            rangeIds={rangeIds}
+            isPickingRangeEnd={isPickingRangeEnd}
             durationMs={Math.round(duration * 1_000)}
             currentTimeMs={Math.round(currentTime * 1_000)}
             zoom={captionDocument.timelineZoom}
             selectedCueId={captionDocument.selectedCueId}
             onSeek={(timeMs) => handleSeek(timeMs / 1_000)}
-            onSelectCue={(cueId) => dispatchCaption({ type: "selectCue", cueId })}
+            onSelectCue={selectCueAndSeek}
+            onRangeToEnd={() => {
+              const anchorId = captionDocument.selectedCueId;
+              const focusId = captionDocument.cues.at(-1)?.id;
+              if (!anchorId || !focusId) return;
+              setRangeSelection({
+                anchorId,
+                focusId,
+                sourceIds: contiguousRangeIds(captionDocument.cues, anchorId, focusId),
+              });
+              updateRangePreview(null);
+              setIsPickingRangeEnd(false);
+            }}
+            onStartRangeBetween={() => {
+              const anchorId = captionDocument.selectedCueId;
+              if (!anchorId) return;
+              setRangeSelection({ anchorId, focusId: anchorId, sourceIds: [anchorId] });
+              updateRangePreview(null);
+              setIsPickingRangeEnd(true);
+            }}
+            onClearRange={() => {
+              setRangeSelection(null);
+              updateRangePreview(null);
+              setIsPickingRangeEnd(false);
+            }}
             onZoomChange={(timelineZoom) => dispatchCaption({
               type: "setTimelineZoom",
               timelineZoom,
@@ -920,6 +1016,32 @@ export function EditorClient({
             waveformPeaks={waveformPeaks}
             silenceRegions={silenceRegions}
           />
+          {rangeIds.length > 0 && (
+            <RangeTimingPanel
+              key={`${rangeIds.join(":")}:${captionDocument.cues.map((cue) => cue.id).join(":")}`}
+              cues={captionDocument.cues}
+              rangeIds={rangeIds}
+              videoDurationMs={Math.round(duration * 1_000) || Math.max(...captionDocument.cues.map((cue) => cue.endMs), 0)}
+              onPreview={updateRangePreview}
+              onApply={(command) => {
+                applyTimingCommand(command);
+                updateRangePreview(null);
+              }}
+              onCancel={() => {
+                setRangeSelection(null);
+                updateRangePreview(null);
+                setIsPickingRangeEnd(false);
+              }}
+              onReset={() => {
+                applyTimingCommand({ type: "resetCuesTiming", cueIds: rangeIds });
+                updateRangePreview(null);
+              }}
+              notice={captionState.notice?.code === "RANGE_TIMING_APPLIED" ||
+                captionState.notice?.code === "RANGE_TIMING_RESET"
+                ? captionState.notice.message
+                : null}
+            />
+          )}
         </main>
 
         {/* Non-modal Inspector Sidebar */}
@@ -1047,9 +1169,9 @@ export function EditorClient({
                             captionDocument.selectedCueId === cue.id
                               ? " cd-caption-item-selected"
                               : ""
-                          }`}
+                          }${rangeIds.includes(cue.id) ? " cd-caption-item-range" : ""}`}
                           data-selected={captionDocument.selectedCueId === cue.id}
-                          onClick={() => selectCueAndSeek(cue.id)}
+                          onClick={(event) => selectCueAndSeek(cue.id, event.shiftKey)}
                         >
                           <div className="cd-caption-timing">
                             <span>

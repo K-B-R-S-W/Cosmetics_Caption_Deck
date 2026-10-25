@@ -1088,4 +1088,61 @@ describe("caption command history", () => {
     expect(result.present.cues.every((item) => item.originalTiming === undefined)).toBe(true);
     expect(captionEditorReducer(result, { type: "undo" }).present).toEqual(initial.present);
   });
+
+  it("shifts a range as one undoable step, captures original timing once, and redoes exactly", () => {
+    const initial = captionEditorReducer(state([
+      cue("a", 0, 800), cue("b", 1_000, 1_800), cue("c", 2_000, 2_800),
+    ]), { type: "setVideoDuration", durationMs: 4_000 });
+    const shifted = captionEditorReducer(initial, {
+      type: "shiftCues", cueIds: ["b", "c"], deltaMs: 100,
+    });
+    expect(shifted.past).toEqual([initial.present]);
+    expect(shifted.present.cues.slice(1).map((item) => item.originalTiming)).toEqual([
+      { startMs: 1_000, endMs: 1_800 },
+      { startMs: 2_000, endMs: 2_800 },
+    ]);
+    const shiftedAgain = captionEditorReducer(shifted, {
+      type: "shiftCues", cueIds: ["b", "c"], deltaMs: 50,
+    });
+    expect(shiftedAgain.present.cues[1].originalTiming).toEqual({ startMs: 1_000, endMs: 1_800 });
+    const undone = captionEditorReducer(shiftedAgain, { type: "undo" });
+    expect(undone.present).toEqual(shifted.present);
+    expect(captionEditorReducer(undone, { type: "redo" }).present).toEqual(shiftedAgain.present);
+  });
+
+  it("stretches a range as one step and rejects invalid plans without history", () => {
+    const initial = captionEditorReducer(state([
+      cue("a", 0, 800), cue("b", 1_000, 1_800), cue("c", 2_000, 3_000), cue("d", 3_500, 4_200),
+    ]), { type: "setVideoDuration", durationMs: 5_000 });
+    const stretched = captionEditorReducer(initial, {
+      type: "stretchCues", firstCueId: "b", lastCueId: "c", newStartMs: 900, newEndMs: 3_400,
+    });
+    expect(stretched.past).toEqual([initial.present]);
+    expect(stretched.present.cues[1].startMs).toBe(900);
+    expect(stretched.present.cues[2].endMs).toBe(3_400);
+
+    const rejected = captionEditorReducer(initial, {
+      type: "stretchCues", firstCueId: "b", lastCueId: "c", newStartMs: 700, newEndMs: 3_000,
+    });
+    expect(rejected.present).toBe(initial.present);
+    expect(rejected.past).toEqual(initial.past);
+    expect(rejected.notice?.code).toBe("OUTSIDE_OVERLAP");
+  });
+
+  it("resets every eligible cue in a range once and reports skipped cues", () => {
+    const initial = captionEditorReducer(state([
+      { ...cue("a", 100, 900), originalTiming: { startMs: 0, endMs: 800 } },
+      cue("b", 1_000, 1_800),
+      { ...cue("c", 2_100, 2_900), originalTiming: { startMs: 2_000, endMs: 2_800 } },
+    ]), { type: "setVideoDuration", durationMs: 4_000 });
+    const reset = captionEditorReducer(initial, {
+      type: "resetCuesTiming", cueIds: ["a", "b", "c"],
+    });
+    expect(reset.past).toEqual([initial.present]);
+    expect(reset.present.cues.map((item) => [item.startMs, item.endMs])).toEqual([
+      [0, 800], [1_000, 1_800], [2_000, 2_800],
+    ]);
+    expect(reset.notice?.message).toBe("2 captions restored; 1 skipped without changed original timing.");
+    expect(captionEditorReducer(reset, { type: "undo" }).present).toEqual(initial.present);
+  });
 });

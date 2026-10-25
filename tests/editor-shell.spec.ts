@@ -61,6 +61,68 @@ test("timeline selection, keyboard navigation, and transport stay synchronized",
   );
 });
 
+test("range selection previews and applies one undoable timing edit", async ({ page }) => {
+  await page.goto(EDITOR_URL);
+  await page.waitForSelector('.cd-editor-root[data-font-status="loaded"]');
+  await page.locator("input.cd-hidden-file-input").setInputFiles("tests/fixtures/sample.mp4");
+  const first = page.getByRole("button", { name: /Caption 1:/ });
+  const second = page.getByRole("button", { name: /Caption 2:/ });
+  await first.click();
+  await second.click({ modifiers: ["Shift"] });
+
+  await expect(page.getByRole("heading", { name: "Range timing" })).toBeVisible();
+  await expect(page.getByText(/2 captions selected/)).toBeVisible();
+  await expect(first).toHaveAttribute("aria-pressed", "true");
+  await expect(second).toHaveAttribute("aria-pressed", "true");
+  const firstStart = Number(await first.getAttribute("data-start-ms"));
+  const secondStart = Number(await second.getAttribute("data-start-ms"));
+
+  await page.getByRole("button", { name: "100 ms" }).click();
+  await expect(page.locator(".cd-timeline-cue-ghost")).toHaveCount(2);
+  await expect(first).toHaveAttribute("data-start-ms", String(firstStart + 100));
+  await page.getByRole("button", { name: "Cancel preview" }).click();
+  await expect(first).toHaveAttribute("data-start-ms", String(firstStart));
+
+  await page.getByRole("button", { name: "100 ms" }).click();
+  await page.getByRole("button", { name: "Apply" }).click();
+  await expect(first).toHaveAttribute("data-start-ms", String(firstStart + 100));
+  await expect(second).toHaveAttribute("data-start-ms", String(secondStart + 100));
+  await expect(page.getByRole("region", { name: "Range timing" }).getByRole("status"))
+    .toContainText("2 captions shifted as one edit");
+  await page.getByRole("button", { name: "Undo" }).first().click();
+  await expect(first).toHaveAttribute("data-start-ms", String(firstStart));
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("heading", { name: "Range timing" })).toHaveCount(0);
+});
+
+test("range disappears when one of its source cues is deleted", async ({ page }) => {
+  await page.goto(EDITOR_URL);
+  await page.waitForSelector('.cd-editor-root[data-font-status="loaded"]');
+  const first = page.getByRole("button", { name: /Caption 1:/ });
+  const second = page.getByRole("button", { name: /Caption 2:/ });
+  await first.click();
+  await second.click({ modifiers: ["Shift"] });
+  await expect(page.getByRole("heading", { name: "Range timing" })).toBeVisible();
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Range timing" })).toHaveCount(0);
+});
+
+for (const theme of ["light", "dark"] as const) {
+  test(`range timing visual ${theme}`, async ({ page }) => {
+    await page.addInitScript((value) => localStorage.setItem("captiondeck-theme", value), theme);
+    await page.goto(EDITOR_URL);
+    await page.waitForSelector('.cd-editor-root[data-font-status="loaded"]');
+    await page.locator("input.cd-hidden-file-input").setInputFiles("tests/fixtures/sample.mp4");
+    await page.getByRole("button", { name: /Caption 1:/ }).click();
+    await page.getByRole("button", { name: /Caption 2:/ }).click({ modifiers: ["Shift"] });
+    await page.getByRole("button", { name: "30 ms", exact: true }).click();
+    await expect(page.locator(".cd-range-timing-panel")).toHaveScreenshot(
+      `range-timing-${theme}.png`,
+      { animations: "disabled", caret: "hide", maxDiffPixelRatio: 0.002 },
+    );
+  });
+}
+
 test("selected caption timing fields commit, cancel, step, and reset accessibly", async ({ page }) => {
   await page.goto(EDITOR_URL);
   await page.waitForSelector('.cd-editor-root[data-font-status="loaded"]');

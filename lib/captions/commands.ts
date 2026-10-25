@@ -23,6 +23,12 @@ import {
 } from "./presets";
 import { validateCaptionTextLimit } from "./textLimits";
 import { proposeLongCaptionSplit } from "./textLimits";
+import {
+  planShift,
+  planStretch,
+  restoreRangeCueTiming,
+  type RangeTimingErrorCode,
+} from "./rangeTiming";
 
 export const CAPTION_HISTORY_LIMIT = 200;
 export const DEFAULT_NEW_CUE_DURATION_MS = 2_000;
@@ -39,7 +45,10 @@ export type CaptionCommandNoticeCode =
   | "STYLE_CONFIGURATION_INVALID"
   | "CAPTION_TEXT_TOO_LONG"
   | "LONG_CAPTION_SPLIT_UNAVAILABLE"
-  | "NO_ORIGINAL_TIMING";
+  | "NO_ORIGINAL_TIMING"
+  | "RANGE_TIMING_APPLIED"
+  | "RANGE_TIMING_RESET"
+  | RangeTimingErrorCode;
 
 export type CaptionCommandNotice = Readonly<{
   code: CaptionCommandNoticeCode;
@@ -113,6 +122,15 @@ export type CaptionCommand =
       endMs: number;
     }>
   | Readonly<{ type: "resetCueTiming"; cueId: string }>
+  | Readonly<{ type: "shiftCues"; cueIds: readonly string[]; deltaMs: number }>
+  | Readonly<{
+      type: "stretchCues";
+      firstCueId: string;
+      lastCueId: string;
+      newStartMs: number;
+      newEndMs: number;
+    }>
+  | Readonly<{ type: "resetCuesTiming"; cueIds: readonly string[] }>
   | Readonly<{
       type: "splitCue";
       cueId: string;
@@ -358,6 +376,14 @@ function pushPast(
   return next.length > CAPTION_HISTORY_LIMIT
     ? next.slice(next.length - CAPTION_HISTORY_LIMIT)
     : next;
+}
+
+function rejectWithMessage(
+  state: CaptionEditorState,
+  code: CaptionCommandNoticeCode,
+  message: string,
+): CaptionEditorState {
+  return { ...state, notice: { code, message } };
 }
 
 export function createAutoSplitLongCueCommand(
@@ -767,6 +793,82 @@ export function captionEditorReducer(
       }
       return replaceCue(state, command.cueId, (item) =>
         recalculateApproximateWords(item, originalTiming)
+      );
+    }
+    case "shiftCues": {
+      const plan = planShift(
+        state.present.cues,
+        command.cueIds,
+        command.deltaMs,
+        historyDuration(state, state.present),
+      );
+      if (plan.errors[0]) {
+        return rejectWithMessage(state, plan.errors[0].code, plan.errors[0].message);
+      }
+      if (plan.summary.deltaMs === 0) return { ...state, notice: null };
+      return commit(
+        state,
+        { ...state.present, cues: [...plan.cues] },
+        { notice: {
+          code: "RANGE_TIMING_APPLIED",
+          message: `${plan.summary.cueCount} captions shifted as one edit.`,
+        } },
+      );
+    }
+    case "stretchCues": {
+      const plan = planStretch(
+        state.present.cues,
+        command.firstCueId,
+        command.lastCueId,
+        command.newStartMs,
+        command.newEndMs,
+        historyDuration(state, state.present),
+      );
+      if (plan.errors[0]) {
+        return rejectWithMessage(state, plan.errors[0].code, plan.errors[0].message);
+      }
+      if (plan.summary.scale === 1 && plan.summary.newStartMs === plan.summary.oldStartMs) {
+        return { ...state, notice: null };
+      }
+      return commit(
+        state,
+        { ...state.present, cues: [...plan.cues] },
+        { notice: {
+          code: "RANGE_TIMING_APPLIED",
+          message: `${plan.summary.cueCount} captions stretched or compressed as one edit.`,
+        } },
+      );
+    }
+    case "resetCuesTiming": {
+      const requested = new Set(command.cueIds);
+      let restored = 0;
+      let skipped = 0;
+      const cues = state.present.cues.map((cue) => {
+        if (!requested.has(cue.id)) return cue;
+        if (!cue.originalTiming || (
+          cue.startMs === cue.originalTiming.startMs &&
+          cue.endMs === cue.originalTiming.endMs
+        )) {
+          skipped += 1;
+          return cue;
+        }
+        restored += 1;
+        return restoreRangeCueTiming(cue);
+      });
+      if (restored === 0) {
+        return rejectWithMessage(
+          state,
+          "NO_ORIGINAL_TIMING",
+          `${skipped} selected caption${skipped === 1 ? " has" : "s have"} no changed original timing to restore.`,
+        );
+      }
+      return commit(
+        state,
+        { ...state.present, cues },
+        { notice: {
+          code: "RANGE_TIMING_RESET",
+          message: `${restored} caption${restored === 1 ? "" : "s"} restored; ${skipped} skipped without changed original timing.`,
+        } },
       );
     }
     case "resizeCue":
