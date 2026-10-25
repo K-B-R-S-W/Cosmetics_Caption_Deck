@@ -13,7 +13,7 @@ import {
   type CaptionFontId,
 } from "@/lib/fonts/fontInventory";
 
-export const PROJECT_DOCUMENT_VERSION = 15 as const;
+export const PROJECT_DOCUMENT_VERSION = 16 as const;
 export const MINIMUM_CUE_DURATION_MS = 300;
 
 export type { CaptionTransition } from "./transitions";
@@ -32,6 +32,7 @@ export type CaptionCue = {
   endMs: number;
   text: string;
   words: TimedWord[];
+  originalTiming?: Readonly<{ startMs: number; endMs: number }>;
   sourceSentenceId?: string;
   styleOverrideId?: string;
   styleOverride?: Partial<CaptionGlobalStyle>;
@@ -208,7 +209,7 @@ export const DEFAULT_CAPTION_POSITION: CaptionPosition = {
 };
 
 export type ProjectDocument = {
-  version: 15;
+  version: typeof PROJECT_DOCUMENT_VERSION;
   cues: CaptionCue[];
   globalStyle: CaptionGlobalStyle;
   position: CaptionPosition;
@@ -271,7 +272,14 @@ export const DEFAULT_GLOBAL_STYLE: CaptionGlobalStyle = {
 
 type LegacyCaptionGlobalStyleV9 = Omit<CaptionGlobalStyle, "sinhalaFontFamily">;
 
-type LegacyCaptionCueV14 = Omit<CaptionCue, "highlightOverride">;
+type LegacyCaptionCueV15 = Omit<CaptionCue, "originalTiming">;
+
+export type LegacyProjectDocumentV15 = Omit<ProjectDocument, "version" | "cues"> & {
+  version: 15;
+  cues: LegacyCaptionCueV15[];
+};
+
+type LegacyCaptionCueV14 = Omit<LegacyCaptionCueV15, "highlightOverride">;
 
 export type LegacyProjectDocumentV14 = Omit<ProjectDocument, "version" | "cues"> & {
   version: 14;
@@ -357,7 +365,8 @@ export function migrateProjectDocument(
     LegacyProjectDocumentV1 | LegacyProjectDocumentV4 | LegacyProjectDocumentV5 |
     LegacyProjectDocumentV6 | LegacyProjectDocumentV7 | LegacyProjectDocumentV8 |
     LegacyProjectDocumentV9 | LegacyProjectDocumentV10 | LegacyProjectDocumentV11 |
-    LegacyProjectDocumentV12 | LegacyProjectDocumentV13 | LegacyProjectDocumentV14,
+    LegacyProjectDocumentV12 | LegacyProjectDocumentV13 | LegacyProjectDocumentV14 |
+    LegacyProjectDocumentV15,
 ): ProjectDocument {
   if (input.version === PROJECT_DOCUMENT_VERSION) return input;
   const legacyStyle = input.version === 1

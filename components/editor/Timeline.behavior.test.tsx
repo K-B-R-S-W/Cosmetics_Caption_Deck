@@ -41,6 +41,8 @@ function renderTimeline(overrides: Partial<React.ComponentProps<typeof Timeline>
     onMoveCue: vi.fn(),
     onResizeCue: vi.fn(),
     onNudgeCue: vi.fn(),
+    onSetCueTiming: vi.fn(() => null),
+    onResetCueTiming: vi.fn(() => null),
     onSplitCue: vi.fn(),
     onMergeCue: vi.fn(),
     onDuplicateCue: vi.fn(),

@@ -22,6 +22,7 @@ import {
   type ProjectStyleConfiguration,
 } from "./presets";
 import { validateCaptionTextLimit } from "./textLimits";
+import { proposeLongCaptionSplit } from "./textLimits";
 
 export const CAPTION_HISTORY_LIMIT = 200;
 export const DEFAULT_NEW_CUE_DURATION_MS = 2_000;
@@ -36,7 +37,9 @@ export type CaptionCommandNoticeCode =
   | "INVALID_ZOOM"
   | "REGROUP_UNCHANGED"
   | "STYLE_CONFIGURATION_INVALID"
-  | "CAPTION_TEXT_TOO_LONG";
+  | "CAPTION_TEXT_TOO_LONG"
+  | "LONG_CAPTION_SPLIT_UNAVAILABLE"
+  | "NO_ORIGINAL_TIMING";
 
 export type CaptionCommandNotice = Readonly<{
   code: CaptionCommandNoticeCode;
@@ -104,6 +107,13 @@ export type CaptionCommand =
     }>
   | Readonly<{ type: "nudgeCue"; cueId: string; deltaMs: number }>
   | Readonly<{
+      type: "setCueTiming";
+      cueId: string;
+      startMs: number;
+      endMs: number;
+    }>
+  | Readonly<{ type: "resetCueTiming"; cueId: string }>
+  | Readonly<{
       type: "splitCue";
       cueId: string;
       playheadMs: number;
@@ -150,6 +160,12 @@ export type CaptionCommand =
       cueId: string;
       highlight: CaptionHighlightSettings;
       interactionId?: string;
+    }>
+  | Readonly<{
+      type: "autoSplitLongCue";
+      cueId: string;
+      newCueIds: readonly string[];
+      newWordIdPrefixes: readonly string[];
     }>
   | Readonly<{ type: "resetCueHighlight"; cueId: string }>
   | Readonly<{
@@ -290,6 +306,10 @@ function notice(
                   ? "That template or preset contains invalid settings and was not applied."
                   : code === "CAPTION_TEXT_TOO_LONG"
                     ? "Shorten this caption to 200 Unicode code points and 100 grapheme clusters or fewer."
+                    : code === "LONG_CAPTION_SPLIT_UNAVAILABLE"
+                      ? "This caption cannot be split safely on word boundaries. Shorten the long word or edit the caption manually."
+                      : code === "NO_ORIGINAL_TIMING"
+                        ? "There is no original timing to restore for this caption."
           : "That edit was not applied because it would create invalid caption timing.";
   return { code, message };
 }
@@ -338,6 +358,24 @@ function pushPast(
   return next.length > CAPTION_HISTORY_LIMIT
     ? next.slice(next.length - CAPTION_HISTORY_LIMIT)
     : next;
+}
+
+export function createAutoSplitLongCueCommand(
+  cueId: string,
+  pieceCount: number,
+): CaptionCommand {
+  return {
+    type: "autoSplitLongCue",
+    cueId,
+    newCueIds: Array.from(
+      { length: Math.max(0, pieceCount - 1) },
+      () => createCaptionId("cue"),
+    ),
+    newWordIdPrefixes: Array.from(
+      { length: Math.max(0, pieceCount) },
+      () => createCaptionId("word"),
+    ),
+  };
 }
 
 function cloneHighlight(highlight: CaptionHighlightSettings): CaptionHighlightSettings {
@@ -435,9 +473,75 @@ function moveCue(
   deltaMs: number,
 ): CaptionEditorState {
   if (!Number.isFinite(deltaMs)) return reject(state, "TIME_NOT_FINITE");
-  return replaceCue(state, cueId, (cue) => recalculateApproximateWords(cue, {
+  return replaceCue(state, cueId, (cue) => recalculateApproximateWords({
+    ...cue,
+    originalTiming: cue.originalTiming ?? {
+      startMs: cue.startMs,
+      endMs: cue.endMs,
+    },
+  }, {
     startMs: Math.round(cue.startMs + deltaMs),
     endMs: Math.round(cue.endMs + deltaMs),
+  }));
+}
+
+function setCueTiming(
+  state: CaptionEditorState,
+  cueId: string,
+  startMs: number,
+  endMs: number,
+): CaptionEditorState {
+  if (!Number.isFinite(startMs) || !Number.isFinite(endMs)) {
+    return reject(state, "TIME_NOT_FINITE");
+  }
+  const existing = state.present.cues.find((cue) => cue.id === cueId);
+  if (!existing) return reject(state, "CUE_NOT_FOUND");
+  if (
+    Math.round(startMs) === existing.startMs &&
+    Math.round(endMs) === existing.endMs
+  ) {
+    return { ...state, notice: null };
+  }
+  return replaceCue(state, cueId, (cue) => recalculateApproximateWords({
+    ...cue,
+    originalTiming: cue.originalTiming ?? {
+      startMs: cue.startMs,
+      endMs: cue.endMs,
+    },
+  }, {
+    startMs: Math.round(startMs),
+    endMs: Math.round(endMs),
+  }));
+}
+
+function autoSplitLongCue(
+  state: CaptionEditorState,
+  command: Extract<CaptionCommand, { type: "autoSplitLongCue" }>,
+): CaptionEditorState {
+  const source = state.present.cues.find((cue) => cue.id === command.cueId);
+  if (!source) return reject(state, "CUE_NOT_FOUND");
+  const proposal = proposeLongCaptionSplit(source);
+  if (!proposal.ok || proposal.pieces.length < 2) {
+    return reject(state, "LONG_CAPTION_SPLIT_UNAVAILABLE");
+  }
+  if (
+    command.newCueIds.length !== proposal.pieces.length - 1 ||
+    command.newWordIdPrefixes.length !== proposal.pieces.length
+  ) {
+    return reject(state, "LONG_CAPTION_SPLIT_UNAVAILABLE");
+  }
+  return replaceCue(state, command.cueId, (cue) => proposal.pieces.map((piece, index) => {
+    let wordSequence = 0;
+    const { originalTiming: _originalTiming, ...withoutOriginalTiming } = cue;
+    return recalculateApproximateWords({
+      ...withoutOriginalTiming,
+      highlightOverride: cue.highlightOverride ? cloneHighlight(cue.highlightOverride) : undefined,
+      id: index === 0 ? cue.id : command.newCueIds[index - 1],
+      startMs: piece.startMs,
+      endMs: piece.endMs,
+      text: piece.text,
+      words: [],
+    }, {}, () => `${command.newWordIdPrefixes[index]}-${++wordSequence}`);
   }));
 }
 
@@ -481,6 +585,7 @@ function splitCue(
     let rightSequence = 0;
     const left = recalculateApproximateWords({
       ...cue,
+      originalTiming: undefined,
       highlightOverride: cue.highlightOverride ? cloneHighlight(cue.highlightOverride) : undefined,
       text: leftWords.join(" "),
       endMs: splitMs,
@@ -488,6 +593,7 @@ function splitCue(
     }, {}, () => `${cue.id}-split-${++leftSequence}`);
     const right = recalculateApproximateWords({
       ...cue,
+      originalTiming: undefined,
       highlightOverride: cue.highlightOverride ? cloneHighlight(cue.highlightOverride) : undefined,
       id: command.newCueId,
       text: rightWords.join(" "),
@@ -527,6 +633,7 @@ function duplicateCue(
   let wordSequence = 0;
   const duplicate = recalculateApproximateWords({
     ...source,
+    originalTiming: undefined,
     highlightOverride: source.highlightOverride
       ? cloneHighlight(source.highlightOverride)
       : undefined,
@@ -648,10 +755,30 @@ export function captionEditorReducer(
       return moveCue(state, command.cueId, command.deltaMs);
     case "nudgeCue":
       return moveCue(state, command.cueId, command.deltaMs);
+    case "setCueTiming":
+      return setCueTiming(state, command.cueId, command.startMs, command.endMs);
+    case "resetCueTiming": {
+      const cue = state.present.cues.find((item) => item.id === command.cueId);
+      if (!cue) return reject(state, "CUE_NOT_FOUND");
+      if (!cue.originalTiming) return reject(state, "NO_ORIGINAL_TIMING");
+      const originalTiming = cue.originalTiming;
+      if (cue.startMs === originalTiming.startMs && cue.endMs === originalTiming.endMs) {
+        return reject(state, "NO_ORIGINAL_TIMING");
+      }
+      return replaceCue(state, command.cueId, (item) =>
+        recalculateApproximateWords(item, originalTiming)
+      );
+    }
     case "resizeCue":
       if (!Number.isFinite(command.timeMs)) return reject(state, "TIME_NOT_FINITE");
       return replaceCue(state, command.cueId, (cue) =>
-        recalculateApproximateWords(cue, command.edge === "start"
+        recalculateApproximateWords({
+          ...cue,
+          originalTiming: cue.originalTiming ?? {
+            startMs: cue.startMs,
+            endMs: cue.endMs,
+          },
+        }, command.edge === "start"
           ? { startMs: Math.round(command.timeMs) }
           : { endMs: Math.round(command.timeMs) })
       );
@@ -671,6 +798,7 @@ export function captionEditorReducer(
       let sequence = 0;
       const merged = recalculateApproximateWords({
         ...cue,
+        originalTiming: undefined,
         endMs: next.endMs,
         text: mergedText,
         words: [],
@@ -687,6 +815,8 @@ export function captionEditorReducer(
     }
     case "duplicateCue":
       return duplicateCue(state, command);
+    case "autoSplitLongCue":
+      return autoSplitLongCue(state, command);
     case "removeAllCues":
       return state.present.cues.length === 0
         ? { ...state, notice: null }

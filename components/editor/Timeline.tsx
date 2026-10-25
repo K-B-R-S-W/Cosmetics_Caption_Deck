@@ -16,6 +16,7 @@ import type { CaptionCue } from "@/lib/captions";
 import type { SilenceRegion, WaveformPeaks } from "@/lib/media/waveform";
 import { silenceEdges } from "@/lib/media/waveform";
 import { WaveformCanvas } from "./WaveformCanvas";
+import { CaptionTimingEditor } from "./CaptionTimingEditor";
 import {
   previewTimelineDrag,
   type TimelineDragMode,
@@ -127,6 +128,8 @@ type TimelineProps = Readonly<{
   onMoveCue: (cueId: string, deltaMs: number) => void;
   onResizeCue: (cueId: string, edge: "start" | "end", timeMs: number) => void;
   onNudgeCue: (cueId: string, deltaMs: number) => void;
+  onSetCueTiming: (cueId: string, startMs: number, endMs: number) => string | null;
+  onResetCueTiming: (cueId: string) => string | null;
   onSplitCue: (cueId: string) => void;
   onMergeCue: (cueId: string) => void;
   onDuplicateCue: (cueId: string) => void;
@@ -262,6 +265,8 @@ export function Timeline({
   onMoveCue,
   onResizeCue,
   onNudgeCue,
+  onSetCueTiming,
+  onResetCueTiming,
   onSplitCue,
   onMergeCue,
   onDuplicateCue,
@@ -298,6 +303,7 @@ export function Timeline({
       : cues,
     [cues, drag],
   );
+  const selectedCue = cues.find((cue) => cue.id === selectedCueId);
   const layouts = useMemo(
     () => layoutTimelineCues(displayCues, zoom),
     [displayCues, zoom],
@@ -555,6 +561,15 @@ export function Timeline({
               <Button size="sm" variant="danger" onClick={onDelete}>
                 Delete
               </Button>
+              {selectedCue && (
+                <CaptionTimingEditor
+                  key={`${selectedCue.id}:${selectedCue.startMs}:${selectedCue.endMs}`}
+                  cue={selectedCue}
+                  onCommit={(startMs, endMs) =>
+                    onSetCueTiming(selectedCueId, startMs, endMs)}
+                  onReset={() => onResetCueTiming(selectedCueId)}
+                />
+              )}
             </div>
           )}
           <Button size="sm" variant="secondary" onClick={() => setHelpOpen(true)}>

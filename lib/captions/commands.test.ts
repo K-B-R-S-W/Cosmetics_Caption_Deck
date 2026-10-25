@@ -985,4 +985,107 @@ describe("caption command history", () => {
     expect(changed.present.cues[0].styleOverride).toEqual({ fillColor: "#999999" });
     expect(captionEditorReducer(changed, { type: "undo" }).present).toEqual(initial.present);
   });
+
+  it("sets precise timing, captures the first original timing once, and restores it through undo and redo", () => {
+    const initial = captionEditorReducer(state(), { type: "setVideoDuration", durationMs: 5_000 });
+    const first = captionEditorReducer(initial, {
+      type: "setCueTiming", cueId: "cue-1", startMs: 500, endMs: 1_500,
+    });
+    expect(first.present.cues[0]).toMatchObject({
+      startMs: 500,
+      endMs: 1_500,
+      originalTiming: { startMs: 0, endMs: 1_000 },
+    });
+    const second = captionEditorReducer(first, {
+      type: "setCueTiming", cueId: "cue-1", startMs: 600, endMs: 1_600,
+    });
+    expect(second.present.cues[0].originalTiming).toEqual({ startMs: 0, endMs: 1_000 });
+    expect(captionEditorReducer(second, { type: "undo" }).present).toEqual(first.present);
+    expect(captionEditorReducer(captionEditorReducer(second, { type: "undo" }), { type: "redo" }).present)
+      .toEqual(second.present);
+
+    const reset = captionEditorReducer(second, { type: "resetCueTiming", cueId: "cue-1" });
+    expect(reset.present.cues[0]).toMatchObject({
+      startMs: 0,
+      endMs: 1_000,
+      originalTiming: { startMs: 0, endMs: 1_000 },
+    });
+    expect(reset.past).toHaveLength(3);
+  });
+
+  it.each([
+    ["end before start", -1, 400, 300, "END_NOT_AFTER_START"],
+    ["below minimum", -1, 400, 699, "CUE_TOO_SHORT"],
+    ["overlap", 1, 700, 1_300, "CUE_OVERLAP"],
+    ["past video", -1, 4_800, 5_100, "END_PAST_DURATION"],
+    ["negative", -1, -1, 500, "START_NEGATIVE"],
+    ["non-finite", -1, Number.NaN, 500, "TIME_NOT_FINITE"],
+  ])("rejects precise timing when %s", (_label, cueIndex, startMs, endMs, code) => {
+    const cues = cueIndex === 1
+      ? [cue("cue-1", 0, 800), cue("cue-2", 1_000, 1_500)]
+      : [cue("cue-1", 0, 800)];
+    const initial = captionEditorReducer(state(cues), { type: "setVideoDuration", durationMs: 5_000 });
+    const result = captionEditorReducer(initial, {
+      type: "setCueTiming",
+      cueId: cueIndex === 1 ? "cue-2" : "cue-1",
+      startMs,
+      endMs,
+    });
+    expect(result.present).toBe(initial.present);
+    expect(result.notice?.code).toBe(code);
+  });
+
+  it("captures original timing for nudge and drag commands without changing their history behavior", () => {
+    const initial = captionEditorReducer(state(), { type: "setVideoDuration", durationMs: 5_000 });
+    const nudged = captionEditorReducer(initial, { type: "nudgeCue", cueId: "cue-1", deltaMs: 30 });
+    const dragged = captionEditorReducer(nudged, { type: "moveCue", cueId: "cue-1", deltaMs: 100 });
+    expect(nudged.past).toHaveLength(1);
+    expect(dragged.past).toHaveLength(2);
+    expect(dragged.present.cues[0].originalTiming).toEqual({ startMs: 0, endMs: 1_000 });
+  });
+
+  it("clears original timing when split, merge, duplicate, or regroup changes cue meaning", () => {
+    const original = recalculateApproximateWords({
+      ...cue("cue-1", 0, 1_200, "one two three four"),
+      originalTiming: { startMs: 0, endMs: 1_000 },
+    });
+    const initial = captionEditorReducer(state([original]), { type: "setVideoDuration", durationMs: 5_000 });
+    const split = captionEditorReducer(initial, {
+      type: "splitCue", cueId: "cue-1", playheadMs: 600,
+      newCueId: "cue-2", newWordIdPrefix: "split-word",
+    });
+    expect(split.present.cues.every((item) => item.originalTiming === undefined)).toBe(true);
+
+    const merged = captionEditorReducer(split, { type: "mergeWithNext", cueId: "cue-1" });
+    expect(merged.present.cues[0].originalTiming).toBeUndefined();
+    const duplicated = captionEditorReducer(merged, {
+      type: "duplicateCue", cueId: "cue-1", newCueId: "copy", newWordIdPrefix: "copy-word",
+    });
+    expect(duplicated.present.cues.find((item) => item.id === "copy")?.originalTiming).toBeUndefined();
+    const regrouped = captionEditorReducer(initial, { type: "regroupCues", mode: 2 });
+    expect(regrouped.present.cues.every((item) => item.originalTiming === undefined)).toBe(true);
+  });
+
+  it("auto-splits one long cue as one undoable edit while preserving text and overrides", () => {
+    const text = "a ".repeat(51).trim();
+    const source = recalculateApproximateWords({
+      ...cue("cue-1", 0, 12_000, text),
+      styleOverride: { fontWeight: 700 },
+      transitionOverride: DEFAULT_CAPTION_TRANSITION,
+      originalTiming: { startMs: 0, endMs: 10_000 },
+    });
+    const initial = captionEditorReducer(state([source]), { type: "setVideoDuration", durationMs: 12_000 });
+    const result = captionEditorReducer(initial, {
+      type: "autoSplitLongCue",
+      cueId: source.id,
+      newCueIds: ["cue-2"],
+      newWordIdPrefixes: ["left", "right"],
+    });
+    expect(result.notice).toBeNull();
+    expect(result.past).toEqual([initial.present]);
+    expect(result.present.cues.map((item) => item.text).join("")).toBe(text);
+    expect(result.present.cues.every((item) => item.styleOverride?.fontWeight === 700)).toBe(true);
+    expect(result.present.cues.every((item) => item.originalTiming === undefined)).toBe(true);
+    expect(captionEditorReducer(result, { type: "undo" }).present).toEqual(initial.present);
+  });
 });

@@ -672,8 +672,19 @@ describe("caption project document", () => {
     const versionFourteen = { ...current, version: 14 as const };
     const before = toRenderCaptions(current);
     const migrated = migrateProjectDocument(versionFourteen);
-    expect(migrated.version).toBe(15);
+    expect(migrated.version).toBe(PROJECT_DOCUMENT_VERSION);
     expect(migrated.cues[0].highlightOverride).toBeUndefined();
+    expect(toRenderCaptions(migrated)).toEqual(before);
+  });
+
+  it("migrates v15 to v16 without changing render output", () => {
+    const current = createProjectDocument({ cues: [cue()] });
+    const { version: _version, ...documentFields } = current;
+    const versionFifteen = { ...documentFields, version: 15 as const };
+    const before = toRenderCaptions(current);
+    const migrated = migrateProjectDocument(versionFifteen);
+    expect(migrated.version).toBe(16);
+    expect(migrated.cues[0].originalTiming).toBeUndefined();
     expect(toRenderCaptions(migrated)).toEqual(before);
   });
 

@@ -19,6 +19,7 @@ import {
   captionTextLimitWarning,
   findCaptionTextLimitFlags,
   getCaptionExportBlock,
+  proposeLongCaptionSplit,
 } from "@/lib/captions/textLimits";
 import { StyleInspector } from "@/components/editor/StyleInspector";
 import {
@@ -77,6 +78,7 @@ import {
 import {
   captionEditorReducer,
   createAddCueCommand,
+  createAutoSplitLongCueCommand,
   createCaptionEditorState,
   createDuplicateCueCommand,
   createProjectDocument,
@@ -87,6 +89,7 @@ import {
   resolveCaptionPosition,
   toRenderCaptions,
   type CaptionCommand,
+  type CaptionCommandNotice,
   type RegroupMode,
 } from "@/lib/captions";
 
@@ -139,6 +142,7 @@ export function EditorClient({
   const [positionScope, setPositionScope] = useState<PositionScope>("global");
   const [isExporting, setIsExporting] = useState(false);
   const [removeAllOpen, setRemoveAllOpen] = useState(false);
+  const [longCaptionPreviewCueId, setLongCaptionPreviewCueId] = useState<string | null>(null);
   const [legacyExportConfirmOpen, setLegacyExportConfirmOpen] = useState(false);
   const [exportOptionsOpen, setExportOptionsOpen] = useState(false);
   const [legacyTypingEnabled, setLegacyTypingEnabled] = useState(false);
@@ -167,6 +171,12 @@ export function EditorClient({
   const selectedCue = captionDocument.cues.find(
     (cue) => cue.id === captionDocument.selectedCueId,
   );
+  const longCaptionPreviewCue = captionDocument.cues.find(
+    (cue) => cue.id === longCaptionPreviewCueId,
+  );
+  const longCaptionProposal = longCaptionPreviewCue
+    ? proposeLongCaptionSplit(longCaptionPreviewCue)
+    : null;
   const editablePosition = positionScope === "selected" && selectedCue
     ? resolveCaptionPosition(captionDocument, selectedCue)
     : captionDocument.position;
@@ -466,16 +476,17 @@ export function EditorClient({
     handleSeek(cue.startMs / 1_000);
   }, [captionDocument.cues, handleSeek]);
 
-  const applyTimingCommand = useCallback((command: CaptionCommand) => {
+  const applyTimingCommand = useCallback((command: CaptionCommand): CaptionCommandNotice | null => {
     const nextState = captionEditorReducer(captionState, command);
     dispatchCaption(command);
-    if (nextState.present === captionState.present) return;
+    if (nextState.present === captionState.present) return nextState.notice;
     const selected = nextState.present.selectedCueId
       ? nextState.present.cues.find(
         (cue) => cue.id === nextState.present.selectedCueId,
       )
       : null;
     if (selected) handleSeek(selected.startMs / 1_000);
+    return null;
   }, [captionState, handleSeek]);
 
   const handleRegroup = useCallback((mode: RegroupMode) => {
@@ -884,6 +895,16 @@ export function EditorClient({
               cueId,
               deltaMs,
             })}
+            onSetCueTiming={(cueId, startMs, endMs) => applyTimingCommand({
+              type: "setCueTiming",
+              cueId,
+              startMs,
+              endMs,
+            })?.message ?? null}
+            onResetCueTiming={(cueId) => applyTimingCommand({
+              type: "resetCueTiming",
+              cueId,
+            })?.message ?? null}
             onSplitCue={(cueId) => applyTimingCommand(
               createSplitCueCommand(cueId, Math.round(currentTime * 1_000)),
             )}
@@ -1059,9 +1080,16 @@ export function EditorClient({
                             })}
                           />
                           {textLimitFlag && (
-                            <p className="cd-caption-limit-warning" role="alert">
-                              {captionTextLimitWarning(textLimitFlag)}
-                            </p>
+                            <div className="cd-caption-limit-warning" role="alert">
+                              <p>{captionTextLimitWarning(textLimitFlag)}</p>
+                              <Button
+                                size="sm"
+                                variant="secondary"
+                                onClick={() => setLongCaptionPreviewCueId(cue.id)}
+                              >
+                                Auto-split long caption
+                              </Button>
+                            </div>
                           )}
                         </div>
                         );
@@ -1111,6 +1139,54 @@ export function EditorClient({
           </Tabs>
         </div>
       </div>
+      <ModalDialog
+        isOpen={Boolean(longCaptionPreviewCueId)}
+        onClose={() => setLongCaptionPreviewCueId(null)}
+        title="Auto-split long caption"
+      >
+        {longCaptionProposal?.ok ? (
+          <>
+            <p>Review the proposed pieces and timing before applying.</p>
+            <ol className="cd-long-caption-preview">
+              {longCaptionProposal.pieces.map((piece) => (
+                <li key={`${piece.wordStartIndex}-${piece.wordEndIndex}`}>
+                  <span>{(piece.startMs / 1_000).toFixed(3)}s–{(piece.endMs / 1_000).toFixed(3)}s</span>
+                  <p>{piece.text}</p>
+                </li>
+              ))}
+            </ol>
+            <div className="cd-dialog-actions">
+              <Button variant="secondary" onClick={() => setLongCaptionPreviewCueId(null)}>
+                Cancel
+              </Button>
+              <Button
+                variant="primary"
+                onClick={() => {
+                  if (!longCaptionPreviewCue || !longCaptionProposal.ok) return;
+                  dispatchCaption(createAutoSplitLongCueCommand(
+                    longCaptionPreviewCue.id,
+                    longCaptionProposal.pieces.length,
+                  ));
+                  setLongCaptionPreviewCueId(null);
+                }}
+              >
+                Apply split
+              </Button>
+            </div>
+          </>
+        ) : (
+          <>
+            <p role="alert">
+              {longCaptionProposal?.message ?? "This caption is no longer available."}
+            </p>
+            <div className="cd-dialog-actions">
+              <Button variant="secondary" onClick={() => setLongCaptionPreviewCueId(null)}>
+                Close
+              </Button>
+            </div>
+          </>
+        )}
+      </ModalDialog>
       <ModalDialog
         isOpen={removeAllOpen}
         onClose={() => setRemoveAllOpen(false)}

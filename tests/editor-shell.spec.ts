@@ -61,6 +61,54 @@ test("timeline selection, keyboard navigation, and transport stay synchronized",
   );
 });
 
+test("selected caption timing fields commit, cancel, step, and reset accessibly", async ({ page }) => {
+  await page.goto(EDITOR_URL);
+  await page.waitForSelector('.cd-editor-root[data-font-status="loaded"]');
+  await page.getByRole("button", { name: /Caption 1:/ }).click();
+
+  const start = page.getByLabel("Caption start time");
+  const end = page.getByLabel("Caption end time");
+  await expect(start).toHaveValue("0.000");
+  await start.fill("0.100");
+  await start.press("Escape");
+  await expect(start).toHaveValue("0.000");
+
+  await start.press("ArrowUp");
+  await expect(start).toHaveValue("0.030");
+  await end.fill("2.400");
+  await end.press("Enter");
+  await expect(page.getByRole("button", { name: "Reset timing" })).toBeEnabled();
+  await page.getByRole("button", { name: "Reset timing" }).click();
+  await expect(start).toHaveValue("0.000");
+  await expect(end).toHaveValue("2.500");
+  await expect(page.getByRole("button", { name: "Reset timing" })).toBeDisabled();
+});
+
+test("long caption auto-split previews and applies as one undo step", async ({ page }) => {
+  await page.goto(EDITOR_URL);
+  await page.waitForSelector('.cd-editor-root[data-font-status="loaded"]');
+  await page.locator("input.cd-hidden-file-input").setInputFiles("tests/fixtures/sample.mp4");
+  await expect(page.getByRole("button", { name: "Import SRT" })).toBeEnabled();
+  const longText = Array.from({ length: 51 }, () => "a").join(" ");
+  await page.getByLabel("Choose SRT file").setInputFiles({
+    name: "long.srt",
+    mimeType: "application/x-subrip",
+    buffer: Buffer.from(`1\n00:00:00,000 --> 00:00:03,000\n${longText}\n`, "utf8"),
+  });
+  await page.getByRole("dialog", { name: "Preview Unicode SRT import" })
+    .getByRole("button", { name: "Replace existing captions" }).click();
+  await expect(page.getByText("This caption has 101 characters. The limit is 100.", { exact: false }))
+    .toBeVisible();
+  await page.getByRole("button", { name: "Auto-split long caption" }).click();
+  const dialog = page.getByRole("dialog", { name: "Auto-split long caption" });
+  await expect(dialog.getByRole("listitem")).toHaveCount(2);
+  await dialog.getByRole("button", { name: "Apply split" }).click();
+  await expect(page.locator(".cd-caption-item")).toHaveCount(2);
+  await page.getByRole("button", { name: "Undo" }).first().click();
+  await expect(page.locator(".cd-caption-item")).toHaveCount(1);
+  await expect(page.locator(".cd-caption-input")).toHaveValue(longText);
+});
+
 test("Remove All confirms once and restores all captions with one undo", async ({
   page,
 }) => {
