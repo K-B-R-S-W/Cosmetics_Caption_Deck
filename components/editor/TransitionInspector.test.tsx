@@ -28,7 +28,7 @@ function selectedDocument() {
 }
 
 describe("TransitionInspector", () => {
-  it("exposes five keyboard-operable cards and a non-color selected mark", () => {
+  it("groups twenty-two keyboard-operable cards with a non-color selected mark", () => {
     const dispatch = vi.fn();
     render(
       <TransitionInspector
@@ -40,7 +40,10 @@ describe("TransitionInspector", () => {
     );
     expect(screen.getByRole("group", { name: "Caption entrances" })).toBeVisible();
     const cards = screen.getAllByRole("button", { name: /caption entrance/u });
-    expect(cards).toHaveLength(5);
+    expect(cards).toHaveLength(22);
+    for (const group of ["Fades", "Slides", "Zooms", "Text reveal", "Playful"]) {
+      expect(screen.getByRole("heading", { name: group })).toBeVisible();
+    }
     expect(screen.getByRole("button", { name: "None caption entrance, selected" }))
       .toHaveAttribute("aria-pressed", "true");
     const fade = screen.getByRole("button", { name: "Fade caption entrance" });
@@ -52,6 +55,59 @@ describe("TransitionInspector", () => {
       transition: { ...DEFAULT_CAPTION_TRANSITION, effect: "fade" },
       interactionId: undefined,
     });
+    expect(screen.getByRole("button", { name: "Typewriter caption entrance" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Word by word caption entrance" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Compact emphasis caption entrance" }))
+      .toHaveTextContent("CaptionDeck definition");
+  });
+
+  it("explains whole-word legacy reveal on the typewriter card", () => {
+    const document = selectedDocument();
+    document.globalStyle = {
+      ...document.globalStyle,
+      sinhalaRendering: "fm-abhaya",
+      sinhalaFontFamily: "fm-abhaya",
+    };
+    render(
+      <TransitionInspector
+        document={document}
+        dispatch={vi.fn()}
+        reducedMotionPreview={false}
+        onReducedMotionPreviewChange={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole("button", { name: "Typewriter caption entrance" }))
+      .toHaveTextContent("Legacy words reveal whole");
+  });
+
+  it("announces the plain-fade fallback when canvas filters are unavailable", () => {
+    render(
+      <TransitionInspector
+        document={selectedDocument()}
+        dispatch={vi.fn()}
+        reducedMotionPreview={false}
+        onReducedMotionPreviewChange={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole("button", { name: "Blur in caption entrance" }))
+      .toHaveTextContent("Fade fallback");
+  });
+
+  it("shows the effective entrance when a short cue applies the 50 percent cap", () => {
+    const document = selectedDocument();
+    document.cues[0] = { ...document.cues[0], endMs: document.cues[0].startMs + 300 };
+    document.transition = { effect: "slide-down", entranceDurationMs: 600, speed: 0.5 };
+    render(
+      <TransitionInspector
+        document={document}
+        dispatch={vi.fn()}
+        reducedMotionPreview={false}
+        onReducedMotionPreviewChange={vi.fn()}
+      />,
+    );
+    expect(screen.getByText(/Effective entrance:/u)).toHaveTextContent(
+      "Effective entrance: 150 ms for the selected cue",
+    );
   });
 
   it("applies selected-cue overrides and resets to Global", () => {

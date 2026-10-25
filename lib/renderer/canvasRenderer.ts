@@ -1,6 +1,9 @@
 import {
   DEFAULT_CAPTION_TRANSITION,
+  TRANSITION_CONSTANTS,
   getCaptionTransitionProgress,
+  getWordRevealProgress,
+  type CaptionTransitionProgress,
   type CaptionTransition,
 } from "@/lib/captions/transitions";
 import {
@@ -16,6 +19,34 @@ import {
   supportedWeight,
   type CaptionFontWeight,
 } from "@/lib/fonts/fontInventory";
+
+let cachedCanvasFilterSupport: boolean | null = null;
+
+export function isCanvasFilterSupported(ctx: CanvasRenderingContext2D): boolean {
+  if (cachedCanvasFilterSupport !== null) return cachedCanvasFilterSupport;
+  if (!("filter" in ctx)) {
+    cachedCanvasFilterSupport = false;
+    return false;
+  }
+  const original = ctx.filter;
+  try {
+    ctx.filter = "blur(1px)";
+    cachedCanvasFilterSupport = ctx.filter === "blur(1px)";
+  } catch {
+    cachedCanvasFilterSupport = false;
+  } finally {
+    try {
+      ctx.filter = original;
+    } catch {
+      // A rejecting setter is itself an unsupported filter implementation.
+    }
+  }
+  return cachedCanvasFilterSupport;
+}
+
+export function resetCanvasFilterSupportForTests(): void {
+  cachedCanvasFilterSupport = null;
+}
 
 export interface RenderCaption {
   cueId?: string;
@@ -108,7 +139,7 @@ export type PreparedRun = Readonly<{
   script: "sinhala" | "latin";
 }>;
 
-type PreparedWord = Readonly<{
+export type PreparedWord = Readonly<{
   text: string;
   tokenIndex: number;
   runs: readonly PreparedRun[];
@@ -458,14 +489,93 @@ function drawRun(
   fontSizePx: number,
   style: ReturnType<typeof resolved>,
   stroke = true,
+  clusterCount = run.clusters.length,
 ) {
   ctx.font = fontString(style, run.family, fontSizePx);
   let cursor = x;
-  for (const cluster of run.clusters) {
+  for (const cluster of run.clusters.slice(0, clusterCount)) {
     if (stroke && style.outlineWidthEm > 0) ctx.strokeText(cluster.text, cursor, y);
     ctx.fillText(cluster.text, cursor, y);
     cursor += cluster.width + fontSizePx * style.letterSpacingEm;
   }
+}
+
+export type WordRevealState = Readonly<{
+  clusterCounts: readonly number[];
+  visibleWidth: number;
+  opacity: number;
+  riseEm: number;
+}>;
+
+function visibleRunWidth(
+  run: PreparedRun,
+  clusterCount: number,
+  fontSizePx: number,
+  letterSpacingEm: number,
+): number {
+  const clusters = run.clusters.slice(0, clusterCount);
+  return clusters.reduce((sum, cluster) => sum + cluster.width, 0) +
+    Math.max(0, clusters.length - 1) * fontSizePx * letterSpacingEm;
+}
+
+export function captionRevealStates(
+  layout: PreparedCaptionLayout,
+  reveal: CaptionTransitionProgress["reveal"],
+  sinhalaRendering: ReturnType<typeof resolved>["sinhalaRendering"],
+  sinhalaFamilyName: string,
+  letterSpacingEm: number,
+): ReadonlyMap<number, WordRevealState> {
+  const words = layout.lines.flatMap((line) => line.words);
+  const complete = new Map(words.map((word) => [word.tokenIndex, {
+    clusterCounts: word.runs.map((run) => run.clusters.length),
+    visibleWidth: word.width,
+    opacity: 1,
+    riseEm: 0,
+  }]));
+  if (reveal.kind === "none") return complete;
+  if (reveal.kind === "word-by-word") {
+    return new Map(words.map((word) => {
+      const local = getWordRevealProgress(word.tokenIndex, words.length, reveal.progress);
+      const eased = 1 - (1 - local) ** 3;
+      return [word.tokenIndex, {
+        clusterCounts: word.runs.map((run) => local > 0 ? run.clusters.length : 0),
+        visibleWidth: local > 0 ? word.width : 0,
+        opacity: eased,
+        riseEm: TRANSITION_CONSTANTS.wordRevealRiseEm * (1 - eased),
+      }];
+    }));
+  }
+
+  const unitsPerWord = words.map((word) => {
+    const hasLegacyFm = sinhalaRendering === "fm-abhaya" &&
+      word.runs.some((run) => run.family === sinhalaFamilyName);
+    return hasLegacyFm ? 1 : word.runs.reduce((sum, run) => sum + run.clusters.length, 0);
+  });
+  let remaining = Math.floor(
+    unitsPerWord.reduce((sum, count) => sum + count, 0) * reveal.fraction + 1e-9,
+  );
+  return new Map(words.map((word) => {
+    const hasLegacyFm = sinhalaRendering === "fm-abhaya" &&
+      word.runs.some((run) => run.family === sinhalaFamilyName);
+    if (hasLegacyFm) {
+      const shown = remaining >= 1;
+      if (shown) remaining -= 1;
+      return [word.tokenIndex, {
+        clusterCounts: word.runs.map((run) => shown ? run.clusters.length : 0),
+        visibleWidth: shown ? word.width : 0,
+        opacity: 1,
+        riseEm: 0,
+      }];
+    }
+    const clusterCounts = word.runs.map((run) => {
+      const shown = Math.min(run.clusters.length, Math.max(0, remaining));
+      remaining -= shown;
+      return shown;
+    });
+    const visibleWidth = word.runs.reduce((sum, run, runIndex) => sum +
+      visibleRunWidth(run, clusterCounts[runIndex], layout.fontSizePx, letterSpacingEm), 0);
+    return [word.tokenIndex, { clusterCounts, visibleWidth, opacity: 1, riseEm: 0 }];
+  }));
 }
 
 function lineGradient(
@@ -574,25 +684,51 @@ export function paintFrame(
   const centerY = placement.centerY;
   const y0 = centerY - layout.lines.length * layout.lineHeightPx / 2;
   const left = placement.centerX - widest / 2;
-  const transition = getCaptionTransitionProgress({
+  const transitionInput = {
     cueStartMs: activeCaption.s * 1_000,
     currentTimeMs: currentTimeSec * 1_000,
     cueDurationMs: (activeCaption.e - activeCaption.s) * 1_000,
     transition: activeCaption.transition ?? DEFAULT_CAPTION_TRANSITION,
     reducedMotion: options.reducedMotion,
+    cueId: activeCaption.cueId,
+  };
+  let transition = getCaptionTransitionProgress({
+    ...transitionInput,
+    blurSupported: true,
   });
+  if (transition.blurEm > 0 && !isCanvasFilterSupported(ctx)) {
+    transition = getCaptionTransitionProgress({
+      ...transitionInput,
+      blurSupported: false,
+    });
+  }
+  const revealStates = captionRevealStates(
+    layout,
+    transition.reveal,
+    style.sinhalaRendering,
+    style.sinhalaFamilyName,
+    style.letterSpacingEm,
+  );
 
   // The video frame has already been drawn. This saved transform wraps only
   // caption graphics: background, outline, shadow, text, and active highlight.
   ctx.save();
   ctx.globalAlpha = transition.opacity;
+  if (transition.blurEm > 0) {
+    ctx.filter = `blur(${transition.blurEm * layout.fontSizePx}px)`;
+  }
   ctx.translate(
     transition.translation.xEm * layout.fontSizePx,
     transition.translation.yEm * layout.fontSizePx,
   );
-  ctx.translate(placement.centerX, placement.centerY);
+  const transitionPivotX = placement.centerX;
+  const transitionPivotY = transition.pivot === "top-center"
+    ? placement.bounds.top
+    : placement.centerY;
+  ctx.translate(transitionPivotX, transitionPivotY);
+  if (transition.rotationRad !== 0) ctx.rotate(transition.rotationRad);
   ctx.scale(transition.scale, transition.scale);
-  ctx.translate(-placement.centerX, -placement.centerY);
+  ctx.translate(-transitionPivotX, -transitionPivotY);
 
   if (style.background.mode !== "none") {
     ctx.save();
@@ -637,6 +773,14 @@ export function paintFrame(
     const gradient = lineGradient(ctx, style, x, y, line.width, layout.lineHeightPx);
     for (const word of line.words) {
       x += word.leadingSpaceWidth;
+      const reveal = revealStates.get(word.tokenIndex)!;
+      const drawY = y + reveal.riseEm * layout.fontSizePx;
+      if (reveal.visibleWidth <= 0 || reveal.opacity <= 0) {
+        x += word.width;
+        continue;
+      }
+      ctx.save();
+      ctx.globalAlpha *= reveal.opacity;
       const active = word.tokenIndex === activeWordIndex;
       if (active && highlightBox?.enabled) {
         ctx.save();
@@ -646,8 +790,8 @@ export function paintFrame(
         ctx.fillStyle = highlightBox.fillColor;
         ctx.beginPath();
         const boxX = x - highlightPad;
-        const boxY = y - layout.lineHeightPx / 2 - highlightPad;
-        const boxWidth = word.width + highlightPad * 2;
+        const boxY = drawY - layout.lineHeightPx / 2 - highlightPad;
+        const boxWidth = reveal.visibleWidth + highlightPad * 2;
         const boxHeight = layout.lineHeightPx + highlightPad * 2;
         const radius = layout.fontSizePx * highlightBox.radiusEm;
         if (radius > 0 && typeof ctx.roundRect === "function") {
@@ -672,20 +816,23 @@ export function paintFrame(
         ctx.shadowOffsetY = 0;
         ctx.fillStyle = style.glow.color;
         let glowX = x;
-        for (const run of word.runs) {
-          drawRun(ctx, run, glowX, y, layout.fontSizePx, style, false);
+        for (const [runIndex, run] of word.runs.entries()) {
+          drawRun(ctx, run, glowX, drawY, layout.fontSizePx, style, false, reveal.clusterCounts[runIndex]);
           glowX += run.width;
         }
         ctx.restore();
       }
-      for (const run of word.runs) {
+      let drawX = x;
+      for (const [runIndex, run] of word.runs.entries()) {
         ctx.fillStyle = activeColor ??
           (word.tokenIndex === 0 ? style.firstWordAccentColor : null) ??
           (run.script === "sinhala" ? style.sinhalaFillColor : style.englishFillColor) ??
           gradient;
-        drawRun(ctx, run, x, y, layout.fontSizePx, style);
-        x += run.width;
+        drawRun(ctx, run, drawX, drawY, layout.fontSizePx, style, true, reveal.clusterCounts[runIndex]);
+        drawX += run.width;
       }
+      ctx.restore();
+      x += word.width;
     }
   });
   ctx.shadowBlur = 0;

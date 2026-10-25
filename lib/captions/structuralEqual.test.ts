@@ -21,4 +21,19 @@ describe("canonicalStructuralEqual", () => {
     expect(canonicalStructuralEqual({ values: [1, 2] }, { values: [2, 1] })).toBe(false);
     expect(canonicalStructuralEqual({ value: 1 }, { value: 1, extra: true })).toBe(false);
   });
+
+  it("compares new transition effects structurally and order-independently", () => {
+    expect(canonicalStructuralEqual(
+      { transition: { effect: "blur-in", entranceDurationMs: 600, speed: 1 } },
+      { transition: { speed: 1, effect: "blur-in", entranceDurationMs: 600 } },
+    )).toBe(true);
+    expect(canonicalStructuralEqual(
+      { transition: { effect: "blur-in", entranceDurationMs: 600, speed: 1 } },
+      { transition: { effect: "glitch", entranceDurationMs: 600, speed: 1 } },
+    )).toBe(false);
+    expect(canonicalStructuralEqual(
+      { transition: { effect: "typewriter", entranceDurationMs: 600, speed: 1 } },
+      { transition: { speed: 1, entranceDurationMs: 600, effect: "typewriter" } },
+    )).toBe(true);
+  });
 });

@@ -244,10 +244,10 @@ test("transition cards, scope, sliders and reduced-motion preview are keyboard o
   await page.waitForSelector('.cd-editor-root[data-font-status="loaded"]');
   await page.getByRole("button", { name: /Caption 1:/ }).click();
   await page.getByRole("tab", { name: "Transitions" }).click();
-  const fade = page.getByRole("button", { name: "Fade caption entrance" });
-  await fade.focus();
-  await fade.press("Enter");
-  await expect(fade).toHaveAttribute("aria-pressed", "true");
+  const swing = page.getByRole("button", { name: "Swing caption entrance" });
+  await swing.focus();
+  await swing.press("Enter");
+  await expect(swing).toHaveAttribute("aria-pressed", "true");
   const speed = page.getByRole("slider", { name: /Animation speed/ });
   await speed.focus();
   await speed.press("ArrowRight");
@@ -262,8 +262,12 @@ test("transition cards, scope, sliders and reduced-motion preview are keyboard o
   await expect(page.getByText(/Exported MP4 files always use/u)).toBeVisible();
   await page.getByRole("button", { name: "Reset selected cue" }).click();
   await expect(page.getByRole("button", {
-    name: "Fade caption entrance, selected",
+    name: "Swing caption entrance, selected",
   })).toBeVisible();
+  await page.locator('label[for="caption-transition-scope-global"]').click();
+  await page.getByRole("button", { name: "Reset Global" }).click();
+  await expect(page.getByRole("button", { name: "None caption entrance, selected" }))
+    .toBeVisible();
 });
 
 test("position presets and sliders expose live values and keyboard control", async ({

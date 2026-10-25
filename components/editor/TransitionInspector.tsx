@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { Button } from "@/components/ui/Button";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import {
-  CAPTION_TRANSITION_EFFECTS,
   TRANSITION_CONSTANTS,
+  getEffectiveTransitionDurationMs,
   resolveCaptionStyle,
   resolveCaptionTransition,
   type CaptionCommand,
@@ -14,7 +14,7 @@ import {
   type CaptionTransitionEffect,
   type ProjectDocument,
 } from "@/lib/captions";
-import { paintFrame } from "@/lib/renderer/canvasRenderer";
+import { isCanvasFilterSupported, paintFrame } from "@/lib/renderer/canvasRenderer";
 
 type TransitionScope = "global" | "selected";
 
@@ -24,7 +24,44 @@ const EFFECT_LABELS: Record<CaptionTransitionEffect, string> = {
   fade: "Fade",
   pop: "Pop / scale",
   "slide-up": "Slide up",
+  "slide-down": "Slide down",
+  "glide-left": "Glide left",
+  "glide-right": "Glide right",
+  "soft-zoom": "Soft zoom",
+  "zoom-in": "Zoom in",
+  "zoom-out": "Zoom out",
+  "spring-pop": "Spring pop",
+  "float-in": "Float in",
+  bounce: "Bounce",
+  "drop-and-settle": "Drop and settle",
+  flash: "Flash",
+  swing: "Swing",
+  "blur-in": "Blur in",
+  glitch: "Glitch",
+  typewriter: "Typewriter",
+  "word-by-word": "Word by word",
+  "compact-emphasis": "Compact emphasis",
 };
+
+const EFFECT_GROUPS: ReadonlyArray<Readonly<{
+  label: string;
+  effects: readonly CaptionTransitionEffect[];
+}>> = [
+  { label: "Fades", effects: ["none", "fade", "flash", "blur-in"] },
+  { label: "Slides", effects: ["soft-rise", "slide-up", "slide-down", "glide-left", "glide-right", "float-in", "drop-and-settle"] },
+  { label: "Zooms", effects: ["pop", "soft-zoom", "zoom-in", "zoom-out", "spring-pop"] },
+  { label: "Text reveal", effects: ["typewriter", "word-by-word"] },
+  { label: "Playful", effects: ["bounce", "swing", "glitch", "compact-emphasis"] },
+];
+
+function subscribeCanvasFilterSupport(): () => void {
+  return () => undefined;
+}
+
+function getCanvasFilterSupport(): boolean | null {
+  const probe = globalThis.document?.createElement("canvas").getContext("2d");
+  return probe ? isCanvasFilterSupported(probe) : false;
+}
 
 export function TransitionInspector({
   document,
@@ -38,6 +75,11 @@ export function TransitionInspector({
   onReducedMotionPreviewChange: (value: boolean) => void;
 }>) {
   const [scope, setScope] = useState<TransitionScope>("global");
+  const canvasFilterSupported = useSyncExternalStore(
+    subscribeCanvasFilterSupport,
+    getCanvasFilterSupport,
+    () => null,
+  );
   const selectedCue = document.cues.find((cue) => cue.id === document.selectedCueId);
   const effectiveScope = scope === "selected" && !selectedCue ? "global" : scope;
   const transition = resolveCaptionTransition(
@@ -45,6 +87,13 @@ export function TransitionInspector({
     effectiveScope === "selected" ? selectedCue : undefined,
   );
   const interactionId = useRef<string | undefined>(undefined);
+  const cueDurationMs = selectedCue ? selectedCue.endMs - selectedCue.startMs : null;
+  const requestedDurationMs = transition.effect === "none"
+    ? 0
+    : transition.entranceDurationMs / transition.speed;
+  const effectiveDurationMs = cueDurationMs === null
+    ? requestedDurationMs
+    : getEffectiveTransitionDurationMs(cueDurationMs, transition);
 
   const update = (
     next: CaptionTransition,
@@ -89,22 +138,28 @@ export function TransitionInspector({
 
       <fieldset className="cd-transition-effects">
         <legend>Caption entrances</legend>
-        <div className="cd-transition-card-grid">
-          {CAPTION_TRANSITION_EFFECTS.map((effect) => (
-            <TransitionCard
-              key={effect}
-              effect={effect}
-              label={EFFECT_LABELS[effect]}
-              selected={transition.effect === effect}
-              captionStyle={selectedCue
-                ? resolveCaptionStyle(document, selectedCue)
-                : document.globalStyle}
-              transition={transition}
-              reducedMotion={reducedMotionPreview}
-              onSelect={() => update({ ...transition, effect }, undefined)}
-            />
-          ))}
-        </div>
+        {EFFECT_GROUPS.map((group) => (
+          <section className="cd-transition-effect-group" aria-labelledby={`transition-group-${group.label.toLowerCase()}`} key={group.label}>
+            <h3 id={`transition-group-${group.label.toLowerCase()}`}>{group.label}</h3>
+            <div className="cd-transition-card-grid">
+              {group.effects.map((effect) => (
+                <TransitionCard
+                  key={effect}
+                  effect={effect}
+                  label={EFFECT_LABELS[effect]}
+                  selected={transition.effect === effect}
+                  captionStyle={selectedCue
+                    ? resolveCaptionStyle(document, selectedCue)
+                    : document.globalStyle}
+                  transition={transition}
+                  reducedMotion={reducedMotionPreview}
+                  filterSupported={canvasFilterSupported}
+                  onSelect={() => update({ ...transition, effect }, undefined)}
+                />
+              ))}
+            </div>
+          </section>
+        ))}
       </fieldset>
 
       <RangeControl
@@ -117,6 +172,11 @@ export function TransitionInspector({
         events={sliderEvents}
         onChange={(entranceDurationMs) => update({ ...transition, entranceDurationMs })}
       />
+      {effectiveDurationMs < requestedDurationMs && (
+        <p className="cd-panel-desc" role="status">
+          Effective entrance: {Math.round(effectiveDurationMs)} ms for the selected cue (capped at 50% of cue duration).
+        </p>
+      )}
       <RangeControl
         label="Animation speed"
         output={`${formatSpeed(transition.speed)}x`}
@@ -161,6 +221,7 @@ function TransitionCard({
   captionStyle,
   transition,
   reducedMotion,
+  filterSupported,
   onSelect,
 }: Readonly<{
   effect: CaptionTransitionEffect;
@@ -169,6 +230,7 @@ function TransitionCard({
   captionStyle: ProjectDocument["globalStyle"];
   transition: CaptionTransition;
   reducedMotion: boolean;
+  filterSupported: boolean | null;
   onSelect: () => void;
 }>) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -187,7 +249,10 @@ function TransitionCard({
     let animationFrame = 0;
     const startedAt = performance.now();
     const draw = (now: number) => {
-      const previewTime = reducedMotion ? 0.8 : ((now - startedAt) % 1_400) / 1_000;
+      const cycleElapsedMs = (now - startedAt) % 6_000;
+      const previewTime = reducedMotion
+        ? 0.8
+        : Math.min(cycleElapsedMs, 4_800) * 0.00025;
       paintFrame(context, source, canvas.width, canvas.height, previewTime, [{
         s: 0,
         e: 1.2,
@@ -211,6 +276,15 @@ function TransitionCard({
     >
       <canvas ref={canvasRef} width={220} height={100} aria-hidden="true" />
       <span>{label}</span>
+      <span className="cd-transition-card-note" role="status">
+        {effect === "blur-in" && filterSupported === false
+          ? "Fade fallback"
+          : effect === "typewriter" && captionStyle.sinhalaRendering === "fm-abhaya"
+            ? "Legacy words reveal whole"
+            : effect === "compact-emphasis"
+              ? "CaptionDeck definition"
+              : ""}
+      </span>
       <span className="cd-transition-card-state" aria-hidden="true">
         {selected ? "✓" : ""}
       </span>
