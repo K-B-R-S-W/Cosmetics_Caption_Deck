@@ -32,7 +32,7 @@ test("startup requests no legacy font until the user selects one", async ({ page
   await expect.poll(() => legacyRequests).toContain(selected.assetPath);
 });
 
-test("all 120 enabled legacy fonts load and render golden sentence 1 in Chromium", async ({ page }, testInfo) => {
+test("all 113 enabled legacy fonts load and render golden sentence 1 in Chromium", async ({ page }, testInfo) => {
   test.setTimeout(180_000);
   await page.goto("http://localhost:3000/");
   const largest = legacyCatalog.enabled.reduce((current, font) =>
@@ -86,7 +86,7 @@ test("all 120 enabled legacy fonts load and render golden sentence 1 in Chromium
     goldenText: goldenDrawingText,
   });
 
-  expect(result.loaded).toHaveLength(120);
+  expect(result.loaded).toHaveLength(113);
   expect(result.loaded.every((font) => font.inkPixels > 0)).toBe(true);
   expect(result.cold.inkPixels).toBeGreaterThan(0);
   await writeFile(EVIDENCE_PATH, `${JSON.stringify({

@@ -280,7 +280,7 @@ describe("StyleInspector", () => {
       .toBeVisible();
   });
 
-  it("searches and keyboard-selects review-pending legacy fonts with compatibility tags", () => {
+  it("searches and keyboard-selects review-pending legacy fonts", () => {
     const dispatch = vi.fn();
     render(<StyleInspector document={documentWithSelection()} dispatch={dispatch} />);
     fireEvent.click(screen.getByRole("radio", { name: "Fonts" }));
@@ -289,14 +289,14 @@ describe("StyleInspector", () => {
     expect(screen.getByRole("heading", { name: "Legacy fonts – 4u fonts" })).toBeVisible();
     expect(screen.getByRole("heading", { name: "Legacy fonts – Other legacy" })).toBeVisible();
     fireEvent.change(screen.getByLabelText("Search sinhala font"), {
-      target: { value: "Aloka" },
+      target: { value: "Ajantha" },
     });
-    const aloka = screen.getByRole("radio", { name: /Aloka/u });
-    const option = aloka.closest("label")!;
+    const ajantha = screen.getByRole("radio", { name: /Ajantha/u });
+    const option = ajantha.closest("label")!;
     expect(within(option).getByText("Needs review")).toBeVisible();
-    expect(within(option).getByText("Likely incompatible")).toHaveAttribute("title");
-    aloka.focus();
-    fireEvent.keyDown(aloka, { key: "ArrowRight" });
+    expect(within(option).queryByText("Likely incompatible")).not.toBeInTheDocument();
+    ajantha.focus();
+    fireEvent.keyDown(ajantha, { key: "ArrowRight" });
     expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({
       type: "setGlobalStylePatch",
       patch: expect.objectContaining({ sinhalaRendering: "fm-abhaya" }),
@@ -316,6 +316,22 @@ describe("StyleInspector", () => {
       "saved legacy font is hidden or unavailable",
     );
     expect(screen.getByRole("radio", { name: /FM Abhaya/u })).toBeChecked();
+  });
+
+  it("visibly falls back when a document names an owner-rejected legacy font", () => {
+    const document = documentWithSelection();
+    document.globalStyle = {
+      ...document.globalStyle,
+      sinhalaRendering: "fm-abhaya",
+      sinhalaFontFamily: "legacy-other-aloka-f9aeba41",
+    };
+    render(<StyleInspector document={document} dispatch={vi.fn()} />);
+    fireEvent.click(screen.getByRole("radio", { name: "Fonts" }));
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "saved legacy font is hidden or unavailable",
+    );
+    expect(screen.getByRole("radio", { name: /FM Abhaya/u })).toBeChecked();
+    expect(screen.queryByRole("radio", { name: /Aloka/u })).not.toBeInTheDocument();
   });
 
   it("shows all immutable CaptionDeck templates with proposed colors and the live sample", () => {

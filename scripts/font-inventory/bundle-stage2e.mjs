@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -17,6 +17,20 @@ const browserResults = JSON.parse(
 const rejectedHashes = new Set(
   browserResults.filter((entry) => !entry.loaded).map((entry) => entry.sha256),
 );
+const ownerRejectedFileNames = new Set([
+  "Aloka.ttf",
+  "HSomananda.ttf",
+  "wije4squarebold.ttf",
+  "wije5squarethinletters.ttf",
+  "wije6samethicknesstallround.ttf",
+  "wije7samethintall.ttf",
+  "wije8stylisticthicktall.ttf",
+]);
+const ownerRejectedHashes = new Set(
+  qaInventory.fonts
+    .filter((font) => font.aliases.some((alias) => ownerRejectedFileNames.has(path.basename(alias))))
+    .map((font) => font.sha256),
+);
 
 function slug(value) {
   return value
@@ -33,7 +47,7 @@ function packFor(fontPath) {
 }
 
 const enabled = qaInventory.fonts
-  .filter((font) => !rejectedHashes.has(font.sha256))
+  .filter((font) => !rejectedHashes.has(font.sha256) && !ownerRejectedHashes.has(font.sha256))
   .map((font) => {
     const pack = packFor(font.canonicalPath);
     const id = `legacy-${pack}-${slug(font.displayName)}-${font.sha256.slice(0, 8)}`;
@@ -55,7 +69,6 @@ const enabled = qaInventory.fonts
       weights: [400],
       italic: false,
       reviewStatus: "owner-pending",
-      ownerQuickCheck: font.ownerQuickCheck,
       coverage: font.coverage,
       availableLegacyKeys: qaInventory.requiredMappingKeys
         .map((entry) => entry.key)
@@ -67,6 +80,7 @@ const enabled = qaInventory.fonts
   .sort((left, right) => left.name.localeCompare(right.name) || left.id.localeCompare(right.id));
 
 const outputDirectory = path.join(rootDirectory, "public/fonts/legacy");
+await rm(outputDirectory, { recursive: true, force: true });
 await mkdir(outputDirectory, { recursive: true });
 for (const font of enabled) {
   await copyFile(
@@ -88,6 +102,19 @@ const hidden = qaInventory.fonts
     hiddenReason: "Chromium rejected the binary during the Stage 2E FontFace contact-sheet run.",
   }));
 
+const rejected = qaInventory.fonts
+  .filter((font) => ownerRejectedHashes.has(font.sha256))
+  .map((font) => ({
+    id: `legacy-${packFor(font.canonicalPath)}-${slug(font.displayName)}-${font.sha256.slice(0, 8)}`,
+    name: font.displayName,
+    sourcePath: font.canonicalPath,
+    aliases: font.aliases,
+    sha256: font.sha256,
+    sizeBytes: font.sizeBytes,
+    reviewStatus: "rejected",
+    rejectionReason: "Owner found missing keys; the app falls back to Noto Sans Sinhala for ර් and දි.",
+  }));
+
 const output = {
   schemaVersion: 1,
   generatedBy: "scripts/font-inventory/bundle-stage2e.mjs",
@@ -99,10 +126,12 @@ const output = {
   counts: {
     enabledDistinctBinaries: enabled.length,
     hiddenBrowserRejected: hidden.length,
+    rejectedByOwner: rejected.length,
     enabledBytes: enabled.reduce((sum, font) => sum + font.sizeBytes, 0),
   },
   enabled,
   hidden,
+  rejected,
 };
 
 await writeFile(
@@ -112,5 +141,5 @@ await writeFile(
 );
 
 console.log(
-  `Bundled ${output.counts.enabledDistinctBinaries} distinct legacy binaries (${output.counts.enabledBytes} bytes); kept ${hidden.length} browser-rejected binaries hidden.`,
+  `Bundled ${output.counts.enabledDistinctBinaries} distinct legacy binaries (${output.counts.enabledBytes} bytes); kept ${hidden.length} browser-rejected binaries hidden and ${rejected.length} owner-rejected binaries unbundled.`,
 );

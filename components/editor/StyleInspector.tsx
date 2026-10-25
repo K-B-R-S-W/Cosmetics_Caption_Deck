@@ -942,9 +942,6 @@ function FontChoice({ checked, font, name, onChange }: Readonly<{
     <span className="cd-font-choice-meta">
       {font.decorative && <small className="cd-font-tag">Decorative</small>}
       {font.reviewStatus === "owner-pending" && <small className="cd-font-tag">Needs review</small>}
-      {font.ownerQuickCheck === "likely-incompatible" && (
-        <small className="cd-font-tag" title="Owner quick-check found fewer than 80% of the expected Latin-1 FM keys.">Likely incompatible</small>
-      )}
       {font.knownIssue && <small className="cd-font-tag">Known issue</small>}
       <small className="cd-font-weight-chip">{font.weights.join(" / ")}</small>
     </span>

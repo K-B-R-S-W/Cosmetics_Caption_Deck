@@ -37,13 +37,14 @@ describe("bundled font inventory", () => {
       .toBe(FONT_INVENTORY.length - 2);
   });
 
-  it("enables exactly the 120 browser-loadable legacy binaries once", () => {
+  it("enables exactly the 113 owner-retained legacy binaries once", () => {
     expect(legacyCatalog.counts).toEqual({
-      enabledDistinctBinaries: 120,
+      enabledDistinctBinaries: 113,
       hiddenBrowserRejected: 3,
-      enabledBytes: 12_004_324,
+      rejectedByOwner: 7,
+      enabledBytes: 11_375_280,
     });
-    expect(LEGACY_FONT_INVENTORY).toHaveLength(121);
+    expect(LEGACY_FONT_INVENTORY).toHaveLength(114);
     expect(LEGACY_FONT_INVENTORY[0]).toMatchObject({
       id: "fm-abhaya",
       reviewStatus: "approved",
@@ -51,7 +52,7 @@ describe("bundled font inventory", () => {
     expect(LEGACY_FONT_INVENTORY.slice(1).every((font) =>
       font.reviewStatus === "owner-pending" && font.loadPolicy === "on-selection"))
       .toBe(true);
-    expect(new Set(legacyCatalog.enabled.map((font) => font.sha256)).size).toBe(120);
+    expect(new Set(legacyCatalog.enabled.map((font) => font.sha256)).size).toBe(113);
     expect(legacyCatalog.hidden.map((font) => font.sourcePath).sort()).toEqual([
       "Test/Fonts/Legacy-other/s_sar_1.ttf",
       "Test/Fonts/Legacy-other/v-__0010.ttf",
@@ -60,25 +61,21 @@ describe("bundled font inventory", () => {
     expect(FONT_INVENTORY.some((font) =>
       legacyCatalog.hidden.some((hidden) => hidden.sha256 === font.sha256)))
       .toBe(false);
+    expect(legacyCatalog.rejected).toHaveLength(7);
+    expect(legacyCatalog.rejected.every((font) =>
+      font.reviewStatus === "rejected" && font.rejectionReason.includes("ර් and දි")))
+      .toBe(true);
+    expect(FONT_INVENTORY.some((font) =>
+      legacyCatalog.rejected.some((rejected) => rejected.sha256 === font.sha256)))
+      .toBe(false);
   });
 
-  it("keeps all aliases and the seven owner-flagged compatibility warnings", () => {
+  it("keeps all aliases for enabled review-pending fonts", () => {
     for (const font of LEGACY_FONT_INVENTORY.slice(1)) {
       expect(font.aliases?.length).toBeGreaterThan(0);
       expect(font.sourceFileName).toBeTruthy();
       expect(font.availableLegacyKeys).toBeDefined();
     }
-    expect(LEGACY_FONT_INVENTORY
-      .filter((font) => font.ownerQuickCheck === "likely-incompatible")
-      .map((font) => font.name)).toEqual([
-        "Aloka",
-        "HSomananda",
-        "Wije4squarebold",
-        "Wije5squarethinletters",
-        "Wije6samethicknesstallround",
-        "Wije7samethintall",
-        "Wije8stylisticthicktall",
-      ]);
   });
 
   it("records the two owner-confirmed shaping defects without removing their binaries", () => {

@@ -33,7 +33,6 @@ export type FontInventoryEntry = Readonly<{
   reviewStatus?: "owner-pending" | "approved" | "rejected";
   aliases?: readonly string[];
   sourceFileName?: string;
-  ownerQuickCheck?: "likely-incompatible" | "not-flagged";
   availableLegacyKeys?: readonly string[];
   decorative?: boolean;
   knownIssue?: string | null;
@@ -169,7 +168,6 @@ function fromLegacyCatalog(entry: (typeof legacyCatalog.enabled)[number]): FontI
     reviewStatus: entry.reviewStatus as "owner-pending",
     aliases: entry.aliases,
     sourceFileName: entry.sourceFileName,
-    ownerQuickCheck: entry.ownerQuickCheck as "likely-incompatible" | "not-flagged",
     availableLegacyKeys: entry.availableLegacyKeys,
   };
 }
