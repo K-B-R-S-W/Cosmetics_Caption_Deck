@@ -175,19 +175,66 @@ describe("voice color sweep renderer", () => {
     const ratios = [[1_080, 1_920], [1_080, 1_080], [1_920, 1_080]] as const;
     const scales = [1, 0.75, 0.5];
     const texts = ["සිංහල පාඨය", "English caption", "අද mixed caption"];
-    for (const [width, height] of ratios) for (const scale of scales) for (const text of texts) {
+    const legacyStyles = ["fm-abhaya",
+        LEGACY_FONT_INVENTORY.find((font) => font.category === "legacy-4u")!.id,
+        LEGACY_FONT_INVENTORY.find((font) => font.category === "legacy-other")!.id,
+      ].map((fontId) => ({ ...style, sinhalaRendering: "fm-abhaya" as const, sinhalaFontFamily: fontId }));
+    const cases = [
+      ...texts.map((text) => ({ text, fontStyle: style })),
+      ...legacyStyles.map((fontStyle) => ({ text: texts[2], fontStyle })),
+    ];
+    for (const [width, height] of ratios) for (const scale of scales) for (const { text, fontStyle } of cases) {
       for (const time of [0.25, 1, 2.5]) {
         const cues = fromTranscriptionResult([{ s: 0, e: 4, t: text }], (() => { let id = 0; return () => `id-${++id}`; })());
-        const document = createProjectDocument({ cues, highlight: { ...DEFAULT_HIGHLIGHT_SETTINGS, mode: "sweep" } });
+        cues[0].highlightOverride = { ...DEFAULT_HIGHLIGHT_SETTINGS, mode: "sweep" };
+        cues[0].styleOverride = fontStyle;
+        const document = createProjectDocument({
+          cues,
+          highlight: { ...DEFAULT_HIGHLIGHT_SETTINGS, mode: "off" },
+        });
         const renderOnce = () => {
           const trace = tracingContext();
           paintFrame(trace.context, {} as CanvasImageSource, width * scale, height * scale, time,
             toRenderCaptions(document), document.globalStyle, width * scale, height * scale);
-          return { draws: trace.draws, clips: trace.clips };
+          return {
+            draws: trace.draws.map((draw) => ({
+              ...draw,
+              fill: typeof draw.fill === "string" ? draw.fill : "gradient",
+            })),
+            clips: trace.clips,
+          };
         };
         expect(renderOnce()).toEqual(renderOnce());
       }
     }
+  });
+
+  it("resolves neighboring cue modes independently across their shared boundary", () => {
+    const cues = fromTranscriptionResult([
+      { s: 0, e: 1, t: "first cue" },
+      { s: 1, e: 2, t: "second cue" },
+    ], (() => { let id = 0; return () => `boundary-${++id}`; })());
+    cues[0].highlightOverride = {
+      ...DEFAULT_HIGHLIGHT_SETTINGS,
+      mode: "sweep",
+      sweptColor: "#2f7a4a",
+    };
+    cues[1].highlightOverride = {
+      ...DEFAULT_HIGHLIGHT_SETTINGS,
+      mode: "active-word",
+      activeWordTextColor: "#e3b15c",
+    };
+    const captions = toRenderCaptions(createProjectDocument({ cues }));
+    expect(captions.map((item) => item.highlight?.mode)).toEqual(["sweep", "active-word"]);
+
+    const before = tracingContext();
+    paintFrame(before.context, {} as CanvasImageSource, 1_080, 1_080, 0.999,
+      captions, style, 1_080, 1_080);
+    const after = tracingContext();
+    paintFrame(after.context, {} as CanvasImageSource, 1_080, 1_080, 1,
+      captions, style, 1_080, 1_080);
+    expect(before.draws.some((draw) => draw.fill === "#2f7a4a")).toBe(true);
+    expect(after.draws.some((draw) => draw.fill === "#e3b15c")).toBe(true);
   });
 
   it("keeps migrated active-word rendering pixel-identical to the legacy boolean fixture", () => {

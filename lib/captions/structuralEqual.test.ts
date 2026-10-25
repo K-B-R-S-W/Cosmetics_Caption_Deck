@@ -47,4 +47,16 @@ describe("canonicalStructuralEqual", () => {
       { highlight: { mode: "sweep", direction: "rtl", featherEm: 0.2 } },
     )).toBe(false);
   });
+
+  it("includes cue highlight overrides in structural equality", () => {
+    const left = { cue: { id: "cue-1", highlightOverride: {
+      mode: "sweep", featherEm: 0.2, direction: "ltr",
+    } } };
+    expect(canonicalStructuralEqual(left, { cue: { highlightOverride: {
+      direction: "ltr", featherEm: 0.2 + 1e-8, mode: "sweep",
+    }, id: "cue-1" } })).toBe(true);
+    expect(canonicalStructuralEqual(left, { cue: { ...left.cue, highlightOverride: {
+      ...left.cue.highlightOverride, mode: "active-word",
+    } } })).toBe(false);
+  });
 });

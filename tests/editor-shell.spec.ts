@@ -228,9 +228,16 @@ test("Display owns the single grouping control and supports keyboard swatch sele
 }) => {
   await page.goto(EDITOR_URL);
   await page.waitForSelector('.cd-editor-root[data-font-status="loaded"]');
+  await page.getByRole("button", { name: /Caption 1:/ }).click();
   await expect(page.getByRole("radiogroup", { name: "Word grouping" }))
     .toHaveCount(0);
   await page.getByRole("tab", { name: "Display" }).click();
+  const selectedScope = page.getByRole("radio", { name: "Selected cue" });
+  await selectedScope.focus();
+  await selectedScope.press("Space");
+  await expect(selectedScope).toBeChecked();
+  await expect(page.getByText("This cue currently uses the Global highlight settings."))
+    .toBeVisible();
   await expect(page.getByRole("radiogroup", { name: "Word grouping" }))
     .toHaveCount(1);
   const green = page.getByRole("button", { name: "Green active-word color" });

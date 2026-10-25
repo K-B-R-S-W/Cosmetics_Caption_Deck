@@ -184,6 +184,22 @@ describe("regroupCues", () => {
     expect(selected?.words.some((word) => word.id === second.words[0].id)).toBe(true);
   });
 
+  it("inherits and clones the first source cue highlight override", () => {
+    const source = cueFromWords("source", ["one", "two", "three"], 0, 300);
+    source.highlightOverride = {
+      ...createProjectDocument().highlight,
+      mode: "sweep",
+      activeWordBox: { ...createProjectDocument().highlight.activeWordBox },
+    };
+    const result = regroupCues(createProjectDocument({ cues: [source] }), 2, {
+      videoDurationMs: 2_000,
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.document.cues[0].highlightOverride).toEqual(source.highlightOverride);
+    expect(result.document.cues[0].highlightOverride).not.toBe(source.highlightOverride);
+  });
+
   it("documents all thresholds in one exported object", () => {
     expect(REGROUPING_RULES).toEqual({
       autoMaximumWords: 4,

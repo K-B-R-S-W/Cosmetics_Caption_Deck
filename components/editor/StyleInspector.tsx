@@ -546,7 +546,7 @@ function ClearOverrides({ checked, onChange }: Readonly<{
   checked: boolean;
   onChange: (checked: boolean) => void;
 }>) {
-  return <label className="cd-checkbox-label"><input type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} /><span>Also clear per-cue style, transition, and position overrides</span></label>;
+  return <label className="cd-checkbox-label"><input type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} /><span>Also clear per-cue style, highlight, transition, and position overrides</span></label>;
 }
 
 function TemplatesPane({
@@ -597,7 +597,7 @@ function TemplatesPane({
       ariaLabel="Apply template to"
     />
     {applyScope === "selected"
-      ? <p className="cd-panel-desc">Selected-caption apply changes only this caption&apos;s style and transition.</p>
+      ? <p className="cd-panel-desc">Selected-caption apply changes only this caption&apos;s style, highlight, and transition.</p>
       : <ClearOverrides checked={clearOverrides} onChange={onClearOverridesChange} />}
     <div className="cd-template-grid">
       {BUILTIN_CAPTION_TEMPLATES.map((template) => {
@@ -605,9 +605,10 @@ function TemplatesPane({
           ? Boolean(selectedCue) && canonicalStructuralEqual(
             {
               style: selectedCue?.styleOverride,
+              highlight: selectedCue?.highlightOverride,
               transition: selectedCue?.transitionOverride,
             },
-            { style: template.style, transition: template.transition },
+            { style: template.style, highlight: template.highlight, transition: template.transition },
           )
           : canonicalStructuralEqual(current, {
             style: template.style,

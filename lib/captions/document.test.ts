@@ -10,6 +10,7 @@ import {
   hasApproximateTiming,
   migrateProjectDocument,
   recalculateApproximateWords,
+  resolveCaptionHighlight,
   resolveCaptionStyle,
   resolveCaptionPosition,
   toRenderCaptions,
@@ -639,6 +640,41 @@ describe("caption project document", () => {
     expect(validateDocument(document, 3_000).errors).toContainEqual({
       code: "HIGHLIGHT_SETTING_INVALID",
     });
+  });
+
+  it("resolves cue highlight overrides before global settings and renders the resolved value", () => {
+    const override = {
+      ...DEFAULT_HIGHLIGHT_SETTINGS,
+      mode: "sweep" as const,
+      sweptColor: "#123456",
+      activeWordBox: { ...DEFAULT_HIGHLIGHT_SETTINGS.activeWordBox },
+    };
+    const overriddenCue = cue({ highlightOverride: override });
+    const document = createProjectDocument({ cues: [overriddenCue] });
+    expect(resolveCaptionHighlight(document, overriddenCue)).toBe(override);
+    expect(resolveCaptionHighlight(document, cue({ id: "plain" }))).toBe(document.highlight);
+    expect(toRenderCaptions(document)[0].highlight).toBe(override);
+  });
+
+  it("rejects an invalid per-cue highlight override", () => {
+    const invalidCue = cue({
+      highlightOverride: {
+        ...DEFAULT_HIGHLIGHT_SETTINGS,
+        featherEm: 1.01,
+      },
+    });
+    expect(validateDocument(createProjectDocument({ cues: [invalidCue] }), 3_000).errors)
+      .toContainEqual({ code: "HIGHLIGHT_SETTING_INVALID", cueId: invalidCue.id });
+  });
+
+  it("migrates v14 documents without adding cue overrides or changing render output", () => {
+    const current = createProjectDocument({ cues: [cue()] });
+    const versionFourteen = { ...current, version: 14 as const };
+    const before = toRenderCaptions(current);
+    const migrated = migrateProjectDocument(versionFourteen);
+    expect(migrated.version).toBe(15);
+    expect(migrated.cues[0].highlightOverride).toBeUndefined();
+    expect(toRenderCaptions(migrated)).toEqual(before);
   });
 
   it("rejects invalid global and per-cue transition settings", () => {

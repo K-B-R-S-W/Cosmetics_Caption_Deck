@@ -60,7 +60,11 @@ type StyleEditMarker = Readonly<{
   property: keyof CaptionGlobalStyle;
   interactionId: string;
 }>;
-type HighlightEditMarker = Readonly<{ interactionId: string }>;
+type HighlightEditMarker = Readonly<{
+  scope: "global" | "cue";
+  cueId?: string;
+  interactionId: string;
+}>;
 type TransitionEditMarker = Readonly<{
   scope: "global" | "cue";
   cueId?: string;
@@ -141,6 +145,13 @@ export type CaptionCommand =
       interactionId?: string;
     }>
   | Readonly<{ type: "resetHighlight" }>
+  | Readonly<{
+      type: "setCueHighlight";
+      cueId: string;
+      highlight: CaptionHighlightSettings;
+      interactionId?: string;
+    }>
+  | Readonly<{ type: "resetCueHighlight"; cueId: string }>
   | Readonly<{
       type: "setGlobalTransition";
       transition: CaptionTransition;
@@ -329,6 +340,13 @@ function pushPast(
     : next;
 }
 
+function cloneHighlight(highlight: CaptionHighlightSettings): CaptionHighlightSettings {
+  return {
+    ...highlight,
+    activeWordBox: { ...highlight.activeWordBox },
+  };
+}
+
 function commit(
   state: CaptionEditorState,
   document: ProjectDocument,
@@ -463,12 +481,14 @@ function splitCue(
     let rightSequence = 0;
     const left = recalculateApproximateWords({
       ...cue,
+      highlightOverride: cue.highlightOverride ? cloneHighlight(cue.highlightOverride) : undefined,
       text: leftWords.join(" "),
       endMs: splitMs,
       words: [],
     }, {}, () => `${cue.id}-split-${++leftSequence}`);
     const right = recalculateApproximateWords({
       ...cue,
+      highlightOverride: cue.highlightOverride ? cloneHighlight(cue.highlightOverride) : undefined,
       id: command.newCueId,
       text: rightWords.join(" "),
       startMs: splitMs,
@@ -507,6 +527,9 @@ function duplicateCue(
   let wordSequence = 0;
   const duplicate = recalculateApproximateWords({
     ...source,
+    highlightOverride: source.highlightOverride
+      ? cloneHighlight(source.highlightOverride)
+      : undefined,
     id: command.newCueId,
     startMs,
     endMs: startMs + sourceDuration,
@@ -573,6 +596,9 @@ export function captionEditorReducer(
     case "importSrt": {
       const cues = command.cues.map((cue) => ({
         ...cue,
+        highlightOverride: cue.highlightOverride
+          ? cloneHighlight(cue.highlightOverride)
+          : undefined,
         words: cue.words.map((word) => ({ ...word })),
       }));
       return commit(state, {
@@ -801,28 +827,53 @@ export function captionEditorReducer(
     }
     case "setHighlight": {
       const highlightEdit = command.interactionId
-        ? { interactionId: command.interactionId }
+        ? { scope: "global" as const, interactionId: command.interactionId }
         : undefined;
       const coalesce = Boolean(
         highlightEdit && state.lastHighlightEdit &&
+        state.lastHighlightEdit.scope === "global" &&
         state.lastHighlightEdit.interactionId === highlightEdit.interactionId,
       );
       return commit(state, {
         ...state.present,
-        highlight: {
-          ...command.highlight,
-          activeWordBox: { ...command.highlight.activeWordBox },
-        },
+        highlight: cloneHighlight(command.highlight),
       }, { coalesce, highlightEdit });
     }
     case "resetHighlight":
       return commit(state, {
         ...state.present,
-        highlight: {
-          ...DEFAULT_HIGHLIGHT_SETTINGS,
-          activeWordBox: { ...DEFAULT_HIGHLIGHT_SETTINGS.activeWordBox },
-        },
+        highlight: cloneHighlight(DEFAULT_HIGHLIGHT_SETTINGS),
       });
+    case "setCueHighlight": {
+      const cue = state.present.cues.find((item) => item.id === command.cueId);
+      if (!cue) return reject(state, "CUE_NOT_FOUND");
+      const highlightEdit = command.interactionId
+        ? { scope: "cue" as const, cueId: cue.id, interactionId: command.interactionId }
+        : undefined;
+      const coalesce = Boolean(
+        highlightEdit && state.lastHighlightEdit &&
+        state.lastHighlightEdit.scope === "cue" &&
+        state.lastHighlightEdit.cueId === cue.id &&
+        state.lastHighlightEdit.interactionId === highlightEdit.interactionId,
+      );
+      return commit(state, {
+        ...state.present,
+        cues: state.present.cues.map((item) => item.id === cue.id
+          ? { ...item, highlightOverride: cloneHighlight(command.highlight) }
+          : item),
+      }, { coalesce, highlightEdit });
+    }
+    case "resetCueHighlight": {
+      const cue = state.present.cues.find((item) => item.id === command.cueId);
+      if (!cue) return reject(state, "CUE_NOT_FOUND");
+      if (!cue.highlightOverride) return { ...state, notice: null };
+      return commit(state, {
+        ...state.present,
+        cues: state.present.cues.map((item) => item.id === cue.id
+          ? { ...item, highlightOverride: undefined }
+          : item),
+      });
+    }
     case "setGlobalTransition": {
       const transitionEdit = command.interactionId
         ? {
@@ -955,6 +1006,7 @@ export function captionEditorReducer(
           ? {
             ...cue,
             styleOverride: structuredClone(command.configuration.style),
+            highlightOverride: structuredClone(command.configuration.highlight),
             transitionOverride: structuredClone(command.configuration.transition),
           }
           : cue),

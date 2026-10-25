@@ -13,7 +13,7 @@ import {
   type CaptionFontId,
 } from "@/lib/fonts/fontInventory";
 
-export const PROJECT_DOCUMENT_VERSION = 14 as const;
+export const PROJECT_DOCUMENT_VERSION = 15 as const;
 export const MINIMUM_CUE_DURATION_MS = 300;
 
 export type { CaptionTransition } from "./transitions";
@@ -35,6 +35,7 @@ export type CaptionCue = {
   sourceSentenceId?: string;
   styleOverrideId?: string;
   styleOverride?: Partial<CaptionGlobalStyle>;
+  highlightOverride?: CaptionHighlightSettings;
   transitionOverride?: CaptionTransition;
   positionOverride?: CaptionPosition;
   legacyImportSource?: Readonly<{
@@ -207,7 +208,7 @@ export const DEFAULT_CAPTION_POSITION: CaptionPosition = {
 };
 
 export type ProjectDocument = {
-  version: 14;
+  version: 15;
   cues: CaptionCue[];
   globalStyle: CaptionGlobalStyle;
   position: CaptionPosition;
@@ -270,7 +271,14 @@ export const DEFAULT_GLOBAL_STYLE: CaptionGlobalStyle = {
 
 type LegacyCaptionGlobalStyleV9 = Omit<CaptionGlobalStyle, "sinhalaFontFamily">;
 
-export type LegacyProjectDocumentV13 = Omit<ProjectDocument, "version" | "highlight"> & {
+type LegacyCaptionCueV14 = Omit<CaptionCue, "highlightOverride">;
+
+export type LegacyProjectDocumentV14 = Omit<ProjectDocument, "version" | "cues"> & {
+  version: 14;
+  cues: LegacyCaptionCueV14[];
+};
+
+export type LegacyProjectDocumentV13 = Omit<LegacyProjectDocumentV14, "version" | "highlight"> & {
   version: 13;
   highlight: LegacyCaptionHighlightSettings;
 };
@@ -349,7 +357,7 @@ export function migrateProjectDocument(
     LegacyProjectDocumentV1 | LegacyProjectDocumentV4 | LegacyProjectDocumentV5 |
     LegacyProjectDocumentV6 | LegacyProjectDocumentV7 | LegacyProjectDocumentV8 |
     LegacyProjectDocumentV9 | LegacyProjectDocumentV10 | LegacyProjectDocumentV11 |
-    LegacyProjectDocumentV12 | LegacyProjectDocumentV13,
+    LegacyProjectDocumentV12 | LegacyProjectDocumentV13 | LegacyProjectDocumentV14,
 ): ProjectDocument {
   if (input.version === PROJECT_DOCUMENT_VERSION) return input;
   const legacyStyle = input.version === 1
@@ -467,6 +475,13 @@ export function resolveCaptionTransition(
   cue: CaptionCue | undefined,
 ): CaptionTransition {
   return cue?.transitionOverride ?? document.transition;
+}
+
+export function resolveCaptionHighlight(
+  document: ProjectDocument,
+  cue: CaptionCue | undefined,
+): CaptionHighlightSettings {
+  return cue?.highlightOverride ?? document.highlight;
 }
 
 export function resolveCaptionPosition(
@@ -602,7 +617,7 @@ export function toRenderCaptions(
         start: word.startMs / 1_000,
         end: word.endMs / 1_000,
       })),
-      highlight: document.highlight,
+      highlight: resolveCaptionHighlight(document, cue),
       transition: resolveCaptionTransition(document, cue),
     } : {}),
   }));
@@ -671,6 +686,20 @@ function isValidStyleEngine(style: CaptionGlobalStyle): boolean {
     Number.isFinite(style.glow.strength) && style.glow.strength >= 0 && style.glow.strength <= 1;
 }
 
+function isValidCaptionHighlight(highlight: CaptionHighlightSettings): boolean {
+  return ["off", "active-word", "sweep"].includes(highlight.mode) &&
+    STYLE_COLOR_PATTERN.test(highlight.activeWordTextColor) &&
+    STYLE_COLOR_PATTERN.test(highlight.sweptColor) &&
+    (highlight.baseColor === null || STYLE_COLOR_PATTERN.test(highlight.baseColor)) &&
+    ["ltr", "rtl"].includes(highlight.direction) &&
+    typeof highlight.keepFilled === "boolean" &&
+    Number.isFinite(highlight.featherEm) && highlight.featherEm >= 0 && highlight.featherEm <= 1 &&
+    Number.isFinite(highlight.activeWordBox.opacity) && highlight.activeWordBox.opacity >= 0 &&
+    highlight.activeWordBox.opacity <= 1 &&
+    Number.isFinite(highlight.activeWordBox.paddingEm) && highlight.activeWordBox.paddingEm >= 0 &&
+    Number.isFinite(highlight.activeWordBox.radiusEm) && highlight.activeWordBox.radiusEm >= 0;
+}
+
 export function validateDocument(
   document: ProjectDocument,
   videoDurationMs: number,
@@ -682,25 +711,7 @@ export function validateDocument(
   if (!isValidCaptionPosition(document.position)) {
     errors.push({ code: "POSITION_OUT_OF_RANGE" });
   }
-  const highlight = document.highlight;
-  if (
-    !["off", "active-word", "sweep"].includes(highlight.mode) ||
-    !STYLE_COLOR_PATTERN.test(highlight.activeWordTextColor) ||
-    !STYLE_COLOR_PATTERN.test(highlight.sweptColor) ||
-    (highlight.baseColor !== null && !STYLE_COLOR_PATTERN.test(highlight.baseColor)) ||
-    !["ltr", "rtl"].includes(highlight.direction) ||
-    typeof highlight.keepFilled !== "boolean" ||
-    !Number.isFinite(highlight.featherEm) ||
-    highlight.featherEm < 0 ||
-    highlight.featherEm > 1 ||
-    !Number.isFinite(highlight.activeWordBox.opacity) ||
-    highlight.activeWordBox.opacity < 0 ||
-    highlight.activeWordBox.opacity > 1 ||
-    !Number.isFinite(highlight.activeWordBox.paddingEm) ||
-    highlight.activeWordBox.paddingEm < 0 ||
-    !Number.isFinite(highlight.activeWordBox.radiusEm) ||
-    highlight.activeWordBox.radiusEm < 0
-  ) {
+  if (!isValidCaptionHighlight(document.highlight)) {
     errors.push({ code: "HIGHLIGHT_SETTING_INVALID" });
   }
   if (!isCaptionTransition(document.transition)) {
@@ -714,6 +725,9 @@ export function validateDocument(
   }
 
   for (const cue of document.cues) {
+    if (cue.highlightOverride && !isValidCaptionHighlight(cue.highlightOverride)) {
+      errors.push({ code: "HIGHLIGHT_SETTING_INVALID", cueId: cue.id });
+    }
     if (cue.transitionOverride && !isCaptionTransition(cue.transitionOverride)) {
       errors.push({ code: "TRANSITION_SETTING_INVALID", cueId: cue.id });
     }

@@ -46,6 +46,56 @@ function reduce(
 }
 
 describe("caption command history", () => {
+  it("sets, coalesces, undoes, redoes, resets, and no-ops a cue highlight override", () => {
+    const initial = state();
+    const first = { ...DEFAULT_HIGHLIGHT_SETTINGS, mode: "sweep" as const, featherEm: 0.1 };
+    const second = { ...first, featherEm: 0.2 };
+    const changed = reduce(initial,
+      { type: "setCueHighlight", cueId: "cue-1", highlight: first, interactionId: "drag" },
+      { type: "setCueHighlight", cueId: "cue-1", highlight: second, interactionId: "drag" },
+    );
+    expect(changed.past).toHaveLength(1);
+    expect(changed.present.cues[0].highlightOverride).toEqual(second);
+    const undone = captionEditorReducer(changed, { type: "undo" });
+    expect(undone.present.cues[0].highlightOverride).toBeUndefined();
+    const redone = captionEditorReducer(undone, { type: "redo" });
+    expect(redone.present.cues[0].highlightOverride).toEqual(second);
+    const reset = captionEditorReducer(redone, { type: "resetCueHighlight", cueId: "cue-1" });
+    expect(reset.present.cues[0].highlightOverride).toBeUndefined();
+    const noOp = captionEditorReducer(initial, { type: "resetCueHighlight", cueId: "cue-1" });
+    expect(noOp.past).toHaveLength(0);
+  });
+
+  it("preserves highlight overrides through load, split and duplicate and keeps the first on merge", () => {
+    const highlightOverride = { ...DEFAULT_HIGHLIGHT_SETTINGS, mode: "sweep" as const };
+    const source = cue("cue-1", 0, 1_000, "one two");
+    source.highlightOverride = highlightOverride;
+    const loaded = reduce(state([]), { type: "loadTranscription", cues: [source] });
+    expect(loaded.present.cues[0].highlightOverride).toEqual(highlightOverride);
+    expect(loaded.present.cues[0].highlightOverride).not.toBe(highlightOverride);
+    const split = reduce(loaded, { type: "splitCue", cueId: "cue-1", playheadMs: 500,
+      newCueId: "cue-2", newWordIdPrefix: "split" });
+    expect(split.present.cues.map((item) => item.highlightOverride)).toEqual([
+      highlightOverride, highlightOverride,
+    ]);
+    const merged = reduce(split, { type: "mergeWithNext", cueId: "cue-1" });
+    expect(merged.present.cues[0].highlightOverride).toEqual(highlightOverride);
+    const duplicated = reduce(merged, { type: "setVideoDuration", durationMs: 3_000 },
+      { type: "duplicateCue", cueId: "cue-1", newCueId: "copy", newWordIdPrefix: "copy-word" });
+    expect(duplicated.present.cues.find((item) => item.id === "copy")?.highlightOverride)
+      .toEqual(highlightOverride);
+  });
+
+  it("preserves imported cue overrides and removes them with their deleted cue", () => {
+    const imported = cue("imported", 0, 1_000, "Imported cue");
+    imported.highlightOverride = { ...DEFAULT_HIGHLIGHT_SETTINGS, mode: "sweep" };
+    const loaded = reduce(state(), { type: "importSrt", cues: [imported] });
+    expect(loaded.present.cues[0].highlightOverride).toEqual(imported.highlightOverride);
+    const deleted = reduce(loaded, { type: "deleteCue", cueId: imported.id });
+    expect(deleted.present.cues).toEqual([]);
+    expect(captionEditorReducer(deleted, { type: "undo" }).present.cues[0].highlightOverride)
+      .toEqual(imported.highlightOverride);
+  });
   it("sets and resets a selected cue position as undoable edits", () => {
     const initial = state();
     const position = { x: 0.2, y: 0.4, clampToFrame: false, snapToSafeZone: true };
