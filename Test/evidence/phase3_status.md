@@ -1,6 +1,8 @@
 # Phase 3 status
 
-Updated 2026-10-25 for the Phase 3.6 additions. Pieces 3.1-3.5 remain **COMPLETE**. Phase 3.6 Stages 1, 2A-2D and 2F are **DONE** with owner-approved snapshots. Stage 2E-2 retains 113 enabled legacy binaries after the owner's seven-font rejection decision, with per-font owner review and refreshed Fonts snapshots still pending. Stage 2G is implemented and locally verified, with its light/dark export-dialog snapshots pending owner approval; Stages 3-4 have not started.
+Updated 2026-10-25 for the Phase 3.6 additions. Pieces 3.1-3.5 remain **COMPLETE**. Phase 3.6 Stages 1, 2A-2D and 2F are **DONE** with owner-approved snapshots. Stage 2E-2 retains 113 enabled legacy binaries after the owner's seven-font rejection decision, with per-font owner review and refreshed Fonts snapshots still pending. Stage 2G is implemented and locally verified, with its light/dark export-dialog snapshots pending owner approval; Stage 3A is implemented and locally verified, while its refreshed Transitions snapshots await owner approval. Stage 3B and Stage 4 have not started.
+
+Stage 3A transition expansion is implemented and locally verified; the two refreshed Transitions inspector snapshots await owner approval. See `Test/evidence/transitions_3a.md`.
 
 Stage 2H update: the owner approved all 113 retained legacy fonts on 2026-10-25; this supersedes the historical `owner-pending` / `Needs review` references, while the refreshed Fonts snapshots remain pending. See `Test/evidence/phase3_6_legacy_font_qa.md`.
 
