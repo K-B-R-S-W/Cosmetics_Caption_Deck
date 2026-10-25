@@ -33,7 +33,8 @@ export function LegacyInputModeControl({ enabled, onChange }: LegacyInputModeCon
         aria-pressed={enabled}
         onClick={() => onChange(true)}
       >
-        Legacy FM · FM Abhaya
+        <span>Legacy FM</span>
+        <small>FM Abhaya</small>
       </button>
       <span className="cd-panel-desc">Shortcut: Alt+Shift+F</span>
     </div>

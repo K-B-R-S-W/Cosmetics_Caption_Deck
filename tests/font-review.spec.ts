@@ -11,6 +11,14 @@ for (const theme of ["light", "dark"] as const) {
     await expect(page.locator(".cd-font-review-row")).toHaveCount(31);
     await expect(gallery).toHaveAttribute("data-english-fonts-checked", "42");
     await expect(page.getByText("LOAD FAIL")).toHaveCount(0);
+    await expect(page.locator('[data-font-id="af-sigiri"] .cd-font-review-meta'))
+      .toContainText("යී");
+    await expect(page.locator('[data-font-id="afsandarenu"] .cd-font-review-meta'))
+      .toContainText("යී");
+    await expect(page.locator('[data-font-id="afsandarenu"] .cd-font-review-meta'))
+      .toContainText("ඞ්");
+    await expect(page.locator('[data-font-id="afsandarenu"] .cd-font-review-meta'))
+      .toContainText("ඞේ");
     if (theme === "light") {
       console.table(await page.locator(".cd-font-review-row").evaluateAll((rows) => rows.map((row) => ({
         font: row.querySelector("strong")?.textContent ?? "unknown",

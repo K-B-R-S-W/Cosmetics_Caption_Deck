@@ -1,5 +1,10 @@
 import inventory from "../../data/fonts/legacy-font-inventory.json";
 import {
+  getFontInventoryEntry,
+  resolveLegacyFontId,
+  type CaptionFontId,
+} from "@/lib/fonts/fontInventory";
+import {
   uni2fm,
   type LegacyWarning,
   type Uni2FmResult,
@@ -15,7 +20,7 @@ export type LegacyRenderRun = Readonly<{
   unicodeText: string;
   drawingText: string;
   encoding: "fm" | "unicode";
-  family: "FMAbhaya" | "Inter" | "Noto Sans Sinhala";
+  family: string;
   unicodeSpan: Readonly<{ start: number; end: number; unit: "grapheme" }>;
   warnings: readonly LegacyWarning[];
 }>;
@@ -45,21 +50,31 @@ function inventoryKeys(): ReadonlySet<string> {
 
 export function prepareLegacyRenderRuns(
   text: string,
-  availableFontKeys: ReadonlySet<string> = inventoryKeys(),
+  legacyFontOrKeys: CaptionFontId | ReadonlySet<string> = FM_ABHAYA_FONT_ID,
 ): LegacyRenderPreparation {
+  const resolvedId = typeof legacyFontOrKeys === "string"
+    ? resolveLegacyFontId(legacyFontOrKeys)
+    : FM_ABHAYA_FONT_ID;
+  const entry = getFontInventoryEntry(resolvedId);
+  const availableFontKeys = typeof legacyFontOrKeys !== "string"
+    ? legacyFontOrKeys
+    : resolvedId === FM_ABHAYA_FONT_ID
+      ? inventoryKeys()
+      : new Set(entry.availableLegacyKeys ?? []);
   const keySignature = [...availableFontKeys].sort().join("");
-  const cacheKey = `${LEGACY_MAPPING_VERSION}:${FM_ABHAYA_HASH}:${keySignature}:${text}`;
+  const cacheKey = `${LEGACY_MAPPING_VERSION}:${entry.sha256}:${keySignature}:${text}`;
   const cached = cache.get(cacheKey);
   if (cached) return cached;
 
   const converted = uni2fm(text, { availableFontKeys });
-  const prepared = splitLegacyConvertedRuns(converted);
+  const prepared = splitLegacyConvertedRuns(converted, entry.family);
   cache.set(cacheKey, prepared);
   return prepared;
 }
 
 export function splitLegacyConvertedRuns(
   converted: Uni2FmResult,
+  legacyFamily: string = FM_ABHAYA_FAMILY,
 ): LegacyRenderPreparation {
   const sourceGraphemes = graphemes(converted.normalizedText);
   const runs = converted.runs.map((run): LegacyRenderRun => {
@@ -72,7 +87,7 @@ export function splitLegacyConvertedRuns(
       drawingText: useFm ? run.drawingText : unicodeText,
       encoding: useFm ? "fm" : "unicode",
       family: useFm
-        ? FM_ABHAYA_FAMILY
+        ? legacyFamily
         : run.script === "sinhala"
           ? "Noto Sans Sinhala"
           : "Inter",

@@ -249,7 +249,7 @@ the Soft Editorial adjustment completed in commit `4a78400`:
 
 ## Stage 2D: English and Unicode Sinhala fonts
 
-Status: **IMPLEMENTED AND AUTOMATED CHECKS PASS; owner visual approval PENDING**.
+Status: **DONE; owner visual approval recorded 2026-10-24**.
 
 Feature commit: `ffc53af`.
 
@@ -303,8 +303,8 @@ the quality or placement of shaping.
 | Gemunu Libre | PASS | Fontsource 5.3.0 | PASS | visual review pending |
 | Abhaya Libre | PASS | PASS | PASS | visual review pending |
 | AdBhashitha | PASS | PASS | PASS | visual review pending |
-| AF Sigiri | PASS | PASS | PASS | contextual `ඵලදායී` long-ී review pending |
-| AFSandarenu | PASS | PASS | PASS | contextual `ඵලදායී` long-ී review pending |
+| AF Sigiri | PASS | PASS | FAIL (`යී`) | hidden from picker: owner-confirmed long-ී loss after ය would silently change words |
+| AFSandarenu | PASS | PASS | FAIL (`යී`, `ඞ්`, `ඞේ`) | hidden from picker: owner-confirmed missing/stray glyph defects would silently change words |
 | Atlas-Chirani | PASS | PASS | PASS | decorative; swash/line-box review pending |
 | Maname | PASS | PASS | PASS | visual review pending |
 | UN-Abhaya | PASS | PASS | PASS | Regular 400 and Bold 700 |
@@ -345,21 +345,168 @@ contact sheet remains the owner gate for visual fallback or shaping defects.
 - Targeted Playwright: PASS, four visual checks (Fonts inspector and Sinhala
   contact sheet in light and dark). The production CSP suite also treats the
   development-only contact-sheet route as a 404.
-- PENDING (owner action): approve
+- APPROVED (owner, 2026-10-24):
   `caption-fonts-inspector-light-win32.png`,
   `caption-fonts-inspector-dark-win32.png`,
   `caption-sinhala-font-contact-sheet-light-win32.png`, and
   `caption-sinhala-font-contact-sheet-dark-win32.png`.
-- PENDING (owner action): inspect the eight shaping strings in every contact
-  sheet row, especially AF Sigiri and AFSandarenu's `ඵලදායී`, and Atlas-Chirani
-  line-box overflow. A failed font must be hidden with its reason before Stage
-  2D visual approval.
+- APPROVED (owner, 2026-10-24): the refreshed Sinhala contact sheet, including
+  Atlas-Chirani's decorative rendering. AF Sigiri and AFSandarenu are recorded
+  as known-defect fonts and remain hidden from the picker.
 - The Templates inspector baselines were also refreshed because the v10 model
   now gives legacy single-Noto template configurations an explicit Inter
-  English run. They are PENDING owner approval with the Stage 2D font visuals.
+  English run. The owner approved them with the Stage 2D font visuals on
+  2026-10-24.
+
+## Stage 2F: editor-shell polish and font defect fixes
+
+Status: **DONE; owner visual approval recorded 2026-10-24; label follow-up snapshots PENDING**.
+
+Feature commit: `cc4ed1a`.
+
+### Implemented
+
+- AF Sigiri and AFSandarenu remain in the immutable inventory and contact sheet,
+  but are excluded from the Sinhala picker with their owner-confirmed defect
+  reasons. Atlas-Chirani remains selectable with a visible `Decorative` tag.
+- The browser visible-ink matrix now evaluates every Sinhala consonant against
+  every required vowel sign. Its report also preserves the owner-confirmed
+  contextual failures (`යී`, `ඞ්`, and `ඞේ`) that a single base-consonant
+  comparison could not identify reliably.
+- The top bar now has three stable zones: brand/project title, one centered
+  Undo/Redo history pill, and an account menu separated from Export MP4. The
+  account menu shows the verified email, icon-labeled System/Light/Dark choices,
+  and Sign out; arrow keys, Escape, focus restoration, disabled history states,
+  and narrow-width reachability are covered.
+- Duplicate Undo/Redo buttons were removed from the timeline. The existing
+  shortcuts and shortcut help remain unchanged.
+- Desktop inspector tabs no longer expose a close action that could leave an
+  empty pane. The close action remains available for the small-screen sheet.
+- The Captions tab now groups its two equal-width source choices, aligned
+  Transcribe/Add actions, separated Remove All action, and an Import SRT card.
+  Existing confirmation, labels, test hooks, and Unicode-only document behavior
+  are unchanged.
+- The Fonts pane uses vertically stacked full-width searchable cards, bounded
+  scroll lists, sticky category headings, selected rows, ellipsized font names,
+  weight chips, review tags, and arrow-key selection. Unicode Sinhala and the
+  single approved Legacy (FM Abhaya) choice have explicit group headings.
+
+### Verification (2026-10-24)
+
+- `npm run typecheck`: PASS.
+- `npm run lint`: PASS.
+- `npm test`: PASS, 1,077 passed and 53 opt-in tests skipped.
+- Targeted Playwright editor/font run: PASS, 37 checks after one transient test
+  auth-stub sign-in failure was rerun successfully. No application assertion or
+  snapshot failed on the successful run.
+- No live tests were run. No document model, renderer, mapping, SQL, auth flow,
+  transcription, executor, gate, or export-pipeline behavior changed.
+
+### Refreshed snapshots — APPROVED (owner, 2026-10-24)
+
+- New: `top-bar-light-win32.png`, `top-bar-dark-win32.png`,
+  `caption-captions-inspector-light-win32.png`, and
+  `caption-captions-inspector-dark-win32.png`.
+- Refreshed for the header/panel layout: light and dark `caption-templates`,
+  `caption-styles`, `caption-fonts`, `caption-presets`, `caption-display`,
+  `caption-transitions`, and `caption-position` inspector baselines.
+- Refreshed font defect evidence:
+  `caption-sinhala-font-contact-sheet-light-win32.png` and
+  `caption-sinhala-font-contact-sheet-dark-win32.png`.
+- The owner approved the light and dark top bar, Captions, Styles, Templates,
+  Display, Transitions, Position, Presets and Fonts inspector baselines, plus
+  the refreshed Sinhala font contact sheet, on 2026-10-24.
+
+### Legacy source-label follow-up
+
+Commit `1cee226` shortens both visible legacy source choices to `Legacy FM`,
+with `FM Abhaya` displayed as smaller secondary text. The accessible SRT label
+remains explicit (`Legacy FM, FM Abhaya`). Typecheck, lint, 1,077 offline tests,
+and the two affected browser snapshots pass. The refreshed
+`caption-captions-inspector-light-win32.png` and
+`caption-captions-inspector-dark-win32.png` baselines are **PENDING owner
+approval**; no previously approved snapshot is reopened.
+
+## Stage 2E: remaining legacy-font owner-QA pool
+
+Status: **IMPLEMENTED AND ENABLED; retained-font owner reviews and refreshed Fonts snapshots PENDING**.
+
+Feature commit: `fb56f93`.
+
+The existing inventory was rerun over all of `Test/Fonts/**` before selecting
+the QA pool. It found 174 total files / 165 distinct hashes, including 145
+legacy files. The approved pool rule selects 130 legacy paths / 123 distinct
+binaries: every `hidden-pending-qa` entry plus all 88 files under
+`Test/Fonts/Legacy-other`. Exact duplicate binaries are represented once on the
+review sheets while every alias remains in
+`data/fonts/legacy-font-qa-inventory.json`. The ten previously excluded
+decorative or incomplete 4u binaries remain excluded.
+
+`scripts/font-inventory/stage2e-qa.mjs` derives a 126-code-point coverage set
+from mapping version 8 and records cmap coverage per distinct binary. Cmap
+presence is explicitly not visual approval. Wije 4, 5, 6, 7 and 8, Aloka, and
+H. Somananda remain marked `likely-incompatible` from the owner's Latin-1
+quick check even where the cmap-only percentage is higher. A mapped cmap entry
+can still contain the wrong or unusable glyph.
+
+The Playwright review harness renders the ten current Sinhala golden sentences
+for each distinct binary across seven sheets under
+`Test/evidence/phase3_6-legacy-font-qa/`. Chromium loaded 120 of 123 binaries.
+It rejected `s_sar_1.ttf`, `v-__0010.ttf`, and `v-__0011.ttf`; those rows are
+visibly labeled as browser-load failures and show fallback text.
+
+Stage 2E-2 feature commit `d024394` initially enabled the 120 Chromium-loadable
+distinct binaries as local, on-demand assets. Owner decision follow-up `4db8c6e`
+rejects and unbundles Aloka, H. Somananda, and Wije 4-8. The final enabled set is
+113 binaries totaling 11,375,280 bytes; the three browser-rejected binaries also
+remain hidden. Stable document font IDs are additive; retained entries are
+`owner-pending` and visibly tagged `Needs review`. Rejected saved IDs visibly
+fall back to FM Abhaya rather than crashing or silently mutating the document.
+Startup remains Inter and Noto Sans Sinhala only. The selected legacy font is
+loaded for preview/export, mapping-v8 coverage is checked per font, and missing
+keys remain visible through the explicit Noto fallback and export confirmation.
+Chromium loaded and drew golden sentence 1 in all 113 enabled fonts. The largest
+binary, `TharuDigitalMahasen.ttf` (273,072 bytes), cold-loaded locally in 31.5 ms.
+
+Detailed coverage, aliases, exclusions, enablement results, and the owner-review
+list are in `Test/evidence/phase3_6_legacy_font_qa.md`. The refreshed light/dark
+Fonts-inspector baselines and all per-font approvals remain PENDING owner action.
+
+Verification on 2026-10-24: typecheck and lint passed; Vitest passed 1,083
+tests with 53 opt-in tests skipped; the dedicated Playwright contact-sheet test
+passed 1/1. No live tests ran.
+
+The rejection follow-up verification on 2026-10-25 passed typecheck and lint;
+Vitest passed 1,092 tests with 53 opt-in tests skipped; enabled-font Chromium
+checks passed 2/2; and the refreshed, pixel-identical Fonts-inspector checks
+passed 2/2. No live tests ran.
 
 ## Later stages
 
-- Stage 2E (remaining legacy-font QA): **NOT STARTED**.
 - Stage 3 (more transitions): **NOT STARTED**.
 - Stage 4a-4d (voice sweep and timing): **NOT STARTED**.
+
+## Stage 2G: MP4 export resolution and quality
+
+Status: **IMPLEMENTED AND VERIFIED LOCALLY; light/dark dialog snapshots PENDING owner approval**.
+
+Feature commit `732aaab` adds Original/1080p/720p resolution choices and
+High/Medium/Low quality tiers to a keyboard-operable export dialog. Upscaling
+choices are disabled, aspect ratio is preserved with even dimensions, the
+actual output dimensions and estimated size are shown, and the last confirmed
+choice is remembered locally. Output remains MP4 with H.264 video and copied
+AAC packets; WebM and MOV remain a Phase 6 recommendation.
+
+The nine-combination golden-fixture run passed for every resolution and quality.
+It verified dimensions, H.264/AAC codecs, browser playability, source duration,
+23.976 fps and rotation metadata. Shared-renderer parity covers Unicode
+Sinhala, English, mixed text, FM Abhaya, one 4u font and one Other legacy font
+at all three resolutions. Full measurements and the exact environment are in
+`Test/evidence/export_options.md`.
+
+Verification on 2026-10-25: typecheck and lint passed; Vitest passed 1,103
+tests with 53 opt-in tests skipped; the export-option browser suite passed 4/4,
+the existing export proof passed 2/2, and the enforced production CSP gate
+passed 1/1 with zero violations. No live tests ran. The new
+`export-options-light-win32.png` and `export-options-dark-win32.png` baselines
+are **PENDING owner approval**.

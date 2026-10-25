@@ -17,7 +17,10 @@
     "test:csp": "playwright test --config=playwright.production.config.ts tests/csp-violations.spec.ts",
     "test:visual": "playwright test --config=playwright.production.config.ts tests/visual-shell.spec.ts",
     "test:legacy:benchmark": "playwright test tests/legacy-benchmark.spec.ts",
+    "test:font:qa": "playwright test --config=playwright.font-qa.config.ts",
     "font:inventory": "node scripts/font-inventory/index.mjs",
+    "font:qa": "node scripts/font-inventory/stage2e-qa.mjs",
+    "font:bundle:legacy": "node scripts/font-inventory/bundle-stage2e.mjs",
     "font:glyph-sheet": "node scripts/font-inventory/glyph-sheet.mjs"
   },
   "dependencies": {

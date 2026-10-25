@@ -1,4 +1,5 @@
 import stage2dCatalog from "@/data/fonts/stage2d-font-inventory.json";
+import legacyCatalog from "@/data/fonts/legacy-font-bundled-inventory.json";
 
 export type CaptionFontId = string;
 export type CaptionFontWeight = 400 | 700;
@@ -29,6 +30,10 @@ export type FontInventoryEntry = Readonly<{
   licensePath: string;
   copyright: string;
   verificationStatus: string;
+  reviewStatus?: "owner-pending" | "approved" | "rejected";
+  aliases?: readonly string[];
+  sourceFileName?: string;
+  availableLegacyKeys?: readonly string[];
   decorative?: boolean;
   knownIssue?: string | null;
 }>;
@@ -58,6 +63,7 @@ const core: readonly FontInventoryEntry[] = [
     licensePath: "/fonts/OFL.txt",
     copyright: "Copyright 2016 The Inter Project Authors",
     verificationStatus: "verified",
+    reviewStatus: "approved",
   },
   {
     id: "noto-sans-sinhala",
@@ -108,6 +114,7 @@ const core: readonly FontInventoryEntry[] = [
     licensePath: "Test/evidence/font-licensing/2026-10-03-team-permission.md",
     copyright: "Owner-stated team permission record",
     verificationStatus: "verified",
+    reviewStatus: "approved",
   },
 ];
 
@@ -133,6 +140,38 @@ function fromCatalog(entry: CatalogEntry, encoding: "latin" | "unicode"): FontIn
   };
 }
 
+function fromLegacyCatalog(entry: (typeof legacyCatalog.enabled)[number]): FontInventoryEntry {
+  return {
+    id: entry.id,
+    name: entry.name,
+    family: entry.family,
+    assetPath: entry.assetPath as `/fonts/${string}`,
+    faces: [{
+      assetPath: entry.assetPath as `/fonts/${string}`,
+      sha256: entry.sha256,
+      sizeBytes: entry.sizeBytes,
+      weights: [400],
+    }],
+    sha256: entry.sha256,
+    encoding: "fm",
+    category: entry.category,
+    loadPolicy: "on-selection",
+    weights: [400],
+    italic: false,
+    source: entry.sourcePath,
+    sourceUrl: entry.sourcePath,
+    version: `binary ${entry.sha256.slice(0, 12)}`,
+    license: entry.license,
+    licensePath: entry.licensePath,
+    copyright: "Owner-stated team permission record",
+    verificationStatus: "owner-pending",
+    reviewStatus: entry.reviewStatus as "owner-pending" | "approved" | "rejected",
+    aliases: entry.aliases,
+    sourceFileName: entry.sourceFileName,
+    availableLegacyKeys: entry.availableLegacyKeys,
+  };
+}
+
 export const ENGLISH_FONT_INVENTORY: readonly FontInventoryEntry[] = Object.freeze([
   core[0],
   ...stage2dCatalog.english.map((entry) => fromCatalog(entry, "latin")),
@@ -143,10 +182,20 @@ export const SINHALA_FONT_INVENTORY: readonly FontInventoryEntry[] = Object.free
   ...stage2dCatalog.sinhala.map((entry) => fromCatalog(entry, "unicode")),
 ]);
 
+const bundledLegacyFonts = legacyCatalog.enabled.map(fromLegacyCatalog);
+
+export const LEGACY_FONT_INVENTORY: readonly FontInventoryEntry[] = Object.freeze([
+  core[2],
+  ...["legacy-fm", "legacy-4u", "legacy-other"].flatMap((category) =>
+    bundledLegacyFonts.filter((font) => font.category === category),
+  ),
+]);
+
 export const FONT_INVENTORY: readonly FontInventoryEntry[] = Object.freeze([
   ...core,
   ...stage2dCatalog.english.map((entry) => fromCatalog(entry, "latin")),
   ...stage2dCatalog.sinhala.map((entry) => fromCatalog(entry, "unicode")),
+  ...bundledLegacyFonts,
 ]);
 
 export function getFontInventoryEntry(id: CaptionFontId): FontInventoryEntry {
@@ -160,7 +209,22 @@ export function isEnglishFontId(id: unknown): id is CaptionFontId {
 }
 
 export function isSinhalaFontId(id: unknown): id is CaptionFontId {
+  return typeof id === "string" && (
+    SINHALA_FONT_INVENTORY.some((font) => font.id === id) ||
+    LEGACY_FONT_INVENTORY.some((font) => font.id === id)
+  );
+}
+
+export function isUnicodeSinhalaFontId(id: unknown): id is CaptionFontId {
   return typeof id === "string" && SINHALA_FONT_INVENTORY.some((font) => font.id === id);
+}
+
+export function isLegacyFontId(id: unknown): id is CaptionFontId {
+  return typeof id === "string" && LEGACY_FONT_INVENTORY.some((font) => font.id === id);
+}
+
+export function resolveLegacyFontId(id: unknown): CaptionFontId {
+  return isLegacyFontId(id) ? id : "fm-abhaya";
 }
 
 export function fontFamilyName(id: CaptionFontId): string {

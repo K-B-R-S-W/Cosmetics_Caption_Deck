@@ -33,13 +33,9 @@ function renderTimeline(overrides: Partial<React.ComponentProps<typeof Timeline>
     currentTimeMs: 0,
     zoom: 1,
     selectedCueId: null,
-    canUndo: false,
-    canRedo: false,
     onSeek: vi.fn(),
     onSelectCue: vi.fn(),
     onZoomChange: vi.fn(),
-    onUndo: vi.fn(),
-    onRedo: vi.fn(),
     onAdd: vi.fn(),
     onDelete: vi.fn(),
     onMoveCue: vi.fn(),
@@ -95,10 +91,8 @@ describe("Timeline interactions", () => {
   });
 
   it("renders the working Step 12 toolbar actions", () => {
-    renderTimeline({ selectedCueId: "a", canUndo: true });
+    renderTimeline({ selectedCueId: "a" });
     for (const name of [
-      "Undo",
-      "Redo",
       "Zoom out timeline",
       "Zoom in timeline",
       "Add",
@@ -224,20 +218,16 @@ describe("Timeline interactions", () => {
     fireEvent.keyDown(window, { key: "Escape" });
   });
 
-  it("documents undo and redo shortcuts and exposes button tooltips", () => {
+  it("documents undo and redo shortcuts without duplicate timeline buttons", () => {
     Object.defineProperty(HTMLDialogElement.prototype, "showModal", {
       value() { this.setAttribute("open", ""); }, configurable: true,
     });
     Object.defineProperty(HTMLDialogElement.prototype, "close", {
       value() { this.removeAttribute("open"); }, configurable: true,
     });
-    renderTimeline({ canUndo: true, canRedo: true });
-    expect(screen.getByRole("button", { name: "Undo" })).toHaveAttribute(
-      "title", "Undo (Ctrl/Cmd+Z)",
-    );
-    expect(screen.getByRole("button", { name: "Redo" })).toHaveAttribute(
-      "title", "Redo (Ctrl+Y or Ctrl/Cmd+Shift+Z)",
-    );
+    renderTimeline();
+    expect(screen.queryByRole("button", { name: "Undo" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Redo" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Shortcuts" }));
     expect(screen.getByText("Ctrl/Cmd + Z")).toBeInTheDocument();
     expect(screen.getByText("Ctrl + Y or Ctrl/Cmd + Shift + Z")).toBeInTheDocument();

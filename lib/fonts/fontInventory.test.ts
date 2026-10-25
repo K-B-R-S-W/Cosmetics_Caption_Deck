@@ -6,8 +6,10 @@ import { describe, expect, it } from "vitest";
 import {
   ENGLISH_FONT_INVENTORY,
   FONT_INVENTORY,
+  LEGACY_FONT_INVENTORY,
   SINHALA_FONT_INVENTORY,
 } from "./fontInventory";
+import legacyCatalog from "@/data/fonts/legacy-font-bundled-inventory.json";
 
 describe("bundled font inventory", () => {
   it("records every enabled binary by hash and keeps assets local", () => {
@@ -33,6 +35,61 @@ describe("bundled font inventory", () => {
       .toEqual(["inter", "noto-sans-sinhala"]);
     expect(FONT_INVENTORY.filter((font) => font.loadPolicy === "on-selection").length)
       .toBe(FONT_INVENTORY.length - 2);
+  });
+
+  it("enables exactly the 113 owner-retained legacy binaries once", () => {
+    expect(legacyCatalog.counts).toEqual({
+      enabledDistinctBinaries: 113,
+      hiddenBrowserRejected: 3,
+      rejectedByOwner: 7,
+      enabledBytes: 11_375_280,
+    });
+    expect(LEGACY_FONT_INVENTORY).toHaveLength(114);
+    expect(LEGACY_FONT_INVENTORY[0]).toMatchObject({
+      id: "fm-abhaya",
+      reviewStatus: "approved",
+    });
+    expect(LEGACY_FONT_INVENTORY.slice(1).every((font) =>
+      font.reviewStatus === "approved" && font.loadPolicy === "on-selection"))
+      .toBe(true);
+    expect(legacyCatalog.enabled.every((font) =>
+      font.reviewStatus === "approved" &&
+      font.ownerApproval.date === "2026-10-25" &&
+      font.ownerApproval.note === "owner-stated: tested, all work"))
+      .toBe(true);
+    expect(new Set(legacyCatalog.enabled.map((font) => font.sha256)).size).toBe(113);
+    expect(legacyCatalog.hidden.map((font) => font.sourcePath).sort()).toEqual([
+      "Test/Fonts/Legacy-other/s_sar_1.ttf",
+      "Test/Fonts/Legacy-other/v-__0010.ttf",
+      "Test/Fonts/Legacy-other/v-__0011.ttf",
+    ]);
+    expect(FONT_INVENTORY.some((font) =>
+      legacyCatalog.hidden.some((hidden) => hidden.sha256 === font.sha256)))
+      .toBe(false);
+    expect(legacyCatalog.rejected).toHaveLength(7);
+    expect(legacyCatalog.rejected.every((font) =>
+      font.reviewStatus === "rejected" && font.rejectionReason.includes("ර් and දි")))
+      .toBe(true);
+    expect(FONT_INVENTORY.some((font) =>
+      legacyCatalog.rejected.some((rejected) => rejected.sha256 === font.sha256)))
+      .toBe(false);
+  });
+
+  it("keeps all aliases for enabled approved fonts", () => {
+    for (const font of LEGACY_FONT_INVENTORY.slice(1)) {
+      expect(font.aliases?.length).toBeGreaterThan(0);
+      expect(font.sourceFileName).toBeTruthy();
+      expect(font.availableLegacyKeys).toBeDefined();
+    }
+  });
+
+  it("records the two owner-confirmed shaping defects without removing their binaries", () => {
+    expect(SINHALA_FONT_INVENTORY.find((font) => font.id === "af-sigiri"))
+      .toMatchObject({ verificationStatus: "hidden-known-defect" });
+    expect(SINHALA_FONT_INVENTORY.find((font) => font.id === "afsandarenu"))
+      .toMatchObject({ verificationStatus: "hidden-known-defect" });
+    expect(SINHALA_FONT_INVENTORY.find((font) => font.id === "atlas-chirani"))
+      .toMatchObject({ decorative: true });
   });
 
   it("records the approved legacy and Stage 2D licensing evidence", () => {

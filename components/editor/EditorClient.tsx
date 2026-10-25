@@ -31,12 +31,14 @@ import {
 } from "@/components/editor/DisplayInspector";
 import { TransitionInspector } from "@/components/editor/TransitionInspector";
 import { LegacyExportConfirmation } from "@/components/editor/LegacyExportConfirmation";
+import { ExportOptionsDialog } from "@/components/editor/ExportOptionsDialog";
 import { InspectorPanel } from "@/components/ui/InspectorPanel";
 import { Tabs } from "@/components/ui/Tabs";
 import { Button } from "@/components/ui/Button";
 import { ModalDialog } from "@/components/ui/ModalDialog";
 import type { RenderStyle } from "@/lib/renderer/canvasRenderer";
 import { exportCaptionedMp4 } from "@/lib/export/mediabunnyExporter";
+import type { ExportSettings } from "@/lib/export/exportOptions";
 import { ensureFontsLoaded, ensureRenderingFontsLoaded } from "@/lib/fonts/fontLoader";
 import {
   prepareLegacyRenderRuns,
@@ -107,7 +109,13 @@ const INITIAL_CAPTION_DOCUMENT = (() => {
   });
 })();
 
-export function EditorClient({ projectId }: { projectId?: string }) {
+export function EditorClient({
+  projectId,
+  userEmail = "editor@cosmetics.lk",
+}: {
+  projectId?: string;
+  userEmail?: string;
+}) {
   const [projectTitle, setProjectTitle] = useState("Untitled Caption Project");
   const [videoFile, setVideoFile] = useState<File | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -132,6 +140,7 @@ export function EditorClient({ projectId }: { projectId?: string }) {
   const [isExporting, setIsExporting] = useState(false);
   const [removeAllOpen, setRemoveAllOpen] = useState(false);
   const [legacyExportConfirmOpen, setLegacyExportConfirmOpen] = useState(false);
+  const [exportOptionsOpen, setExportOptionsOpen] = useState(false);
   const [legacyTypingEnabled, setLegacyTypingEnabled] = useState(false);
   const [exportNotice, setExportNotice] = useState<{
     type: "success" | "warning" | "error";
@@ -169,7 +178,10 @@ export function EditorClient({ projectId }: { projectId?: string }) {
     if (!usesLegacyRendering) return [];
     return [...new Set(captionDocument.cues.flatMap((cue) => {
       if (resolveCaptionStyle(captionDocument, cue).sinhalaRendering !== "fm-abhaya") return [];
-      const prepared = prepareLegacyRenderRuns(cue.text);
+      const prepared = prepareLegacyRenderRuns(
+        cue.text,
+        resolveCaptionStyle(captionDocument, cue).sinhalaFontFamily,
+      );
       return warningCharacters(cue.text, prepared.warnings);
     }))];
   }, [captionDocument, usesLegacyRendering]);
@@ -528,7 +540,7 @@ export function EditorClient({ projectId }: { projectId?: string }) {
   const exportAbortRef = useRef<AbortController | null>(null);
   const [exportProgressText, setExportProgressText] = useState("");
 
-  const performExport = async () => {
+  const performExport = async (settings: ExportSettings) => {
     if (!videoFile) return;
     const textLimitBlock = getCaptionExportBlock(captionDocument.cues);
     if (textLimitBlock.blocked) {
@@ -546,7 +558,8 @@ export function EditorClient({ projectId }: { projectId?: string }) {
         videoFile,
         captions,
         style,
-        quality: "high",
+        resolution: settings.resolution,
+        quality: settings.quality,
         signal: controller.signal,
         onProgress: (p) => {
           setExportProgressText(`${p.percent}% · ${p.speedMultiplier || 1}x`);
@@ -603,7 +616,7 @@ export function EditorClient({ projectId }: { projectId?: string }) {
       setLegacyExportConfirmOpen(true);
       return;
     }
-    void performExport();
+    setExportOptionsOpen(true);
   };
 
   const handleCancelExport = () => {
@@ -708,6 +721,7 @@ export function EditorClient({ projectId }: { projectId?: string }) {
           && legacyFontStatus !== "loading"
         }
         exportProgressText={exportProgressText}
+        userEmail={userEmail}
       />
 
       {exportNotice && (
@@ -731,7 +745,7 @@ export function EditorClient({ projectId }: { projectId?: string }) {
       {legacyWarningCharacters.length > 0 && (
         <div className="cd-export-notice cd-export-warning" role="status" aria-live="polite">
           <span className="cd-notice-text">
-            FM Abhaya fallback: {legacyWarningCharacters.join(" ")} will use Unicode Noto Sans Sinhala.
+            Legacy-font fallback: {legacyWarningCharacters.join(" ")} will use Unicode Noto Sans Sinhala.
           </span>
         </div>
       )}
@@ -837,16 +851,12 @@ export function EditorClient({ projectId }: { projectId?: string }) {
             currentTimeMs={Math.round(currentTime * 1_000)}
             zoom={captionDocument.timelineZoom}
             selectedCueId={captionDocument.selectedCueId}
-            canUndo={captionState.past.length > 0}
-            canRedo={captionState.future.length > 0}
             onSeek={(timeMs) => handleSeek(timeMs / 1_000)}
             onSelectCue={(cueId) => dispatchCaption({ type: "selectCue", cueId })}
             onZoomChange={(timelineZoom) => dispatchCaption({
               type: "setTimelineZoom",
               timelineZoom,
             })}
-            onUndo={() => dispatchCaption({ type: "undo" })}
-            onRedo={() => dispatchCaption({ type: "redo" })}
             onAdd={() => dispatchCaption(createAddCueCommand(
               Math.round(currentTime * 1_000),
             ))}
@@ -914,14 +924,16 @@ export function EditorClient({ projectId }: { projectId?: string }) {
                 isOpen={isInspectorOpen}
                 onClose={() => setIsInspectorOpen(false)}
                 title={activeItem.label}
+                closeOnSmallScreensOnly
               >
                 {activeTab === "captions" && (
                   <div className="cd-panel-section">
-                    <LegacyInputModeControl
-                      enabled={legacyTypingEnabled}
-                      onChange={setLegacyTypingEnabled}
-                    />
-                    <div className="cd-panel-row">
+                    <div className="cd-caption-action-card">
+                      <LegacyInputModeControl
+                        enabled={legacyTypingEnabled}
+                        onChange={setLegacyTypingEnabled}
+                      />
+                      <div className="cd-caption-primary-actions">
                       <Button
                         size="sm"
                         variant="primary"
@@ -950,14 +962,20 @@ export function EditorClient({ projectId }: { projectId?: string }) {
                       >
                         + Add Caption
                       </Button>
-                      <Button
-                        size="sm"
-                        variant="danger"
-                        disabled={captionDocument.cues.length === 0}
-                        onClick={() => setRemoveAllOpen(true)}
-                      >
-                        Remove All Captions
-                      </Button>
+                      </div>
+                      <div className="cd-caption-destructive-row">
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          disabled={captionDocument.cues.length === 0}
+                          onClick={() => setRemoveAllOpen(true)}
+                        >
+                          Remove All Captions
+                        </Button>
+                      </div>
+                    </div>
+                    <section className="cd-srt-import-card" aria-labelledby="srt-import-heading">
+                      <h3 id="srt-import-heading">Import SRT</h3>
                       <SrtImportControl
                         durationMs={Math.round(duration * 1_000)}
                         existingCueCount={captionDocument.cues.length}
@@ -967,7 +985,7 @@ export function EditorClient({ projectId }: { projectId?: string }) {
                           cues,
                         })}
                       />
-                    </div>
+                    </section>
                     {transcriptionState !== "idle" && (
                       <div
                         className="cd-panel-desc"
@@ -1117,12 +1135,26 @@ export function EditorClient({ projectId }: { projectId?: string }) {
       <LegacyExportConfirmation
         isOpen={legacyExportConfirmOpen}
         characters={legacyWarningCharacters}
+        fontName="the selected legacy font"
         onCancel={() => setLegacyExportConfirmOpen(false)}
         onConfirm={() => {
           setLegacyExportConfirmOpen(false);
-          void performExport();
+          setExportOptionsOpen(true);
         }}
       />
+      {exportOptionsOpen && (
+        <ExportOptionsDialog
+          isOpen
+          sourceWidth={sourceProbe?.width ?? 0}
+          sourceHeight={sourceProbe?.height ?? 0}
+          durationSeconds={sourceProbe?.duration ?? duration}
+          onClose={() => setExportOptionsOpen(false)}
+          onExport={(settings) => {
+            setExportOptionsOpen(false);
+            void performExport(settings);
+          }}
+        />
+      )}
     </div>
   );
 }

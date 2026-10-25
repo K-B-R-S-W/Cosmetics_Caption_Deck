@@ -271,6 +271,9 @@
   align-items: center;
   gap: var(--sp-2);
 }
+.cd-inspector-mobile-close {
+  display: none;
+}
 .cd-inspector-body {
   flex: 1;
   overflow-y: auto;
@@ -284,6 +287,9 @@
     border-left: none;
     border-top: 1px solid var(--border);
     height: 45vh;
+  }
+  .cd-inspector-mobile-close {
+    display: inline-flex;
   }
 }
 

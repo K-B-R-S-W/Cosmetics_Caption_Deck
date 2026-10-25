@@ -22,7 +22,13 @@ function getServerSnapshot(): ThemePreference {
   return "system";
 }
 
-export function ThemeToggle({ size = "sm" }: { size?: "sm" | "md" }) {
+export function ThemeToggle({
+  size = "sm",
+  showIcons = false,
+}: {
+  size?: "sm" | "md";
+  showIcons?: boolean;
+}) {
   const pref = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 
   const handleChange = (newPref: ThemePreference) => {
@@ -40,9 +46,9 @@ export function ThemeToggle({ size = "sm" }: { size?: "sm" | "md" }) {
       value={pref}
       onChange={handleChange}
       options={[
-        { value: "system", label: "System" },
-        { value: "light", label: "Light" },
-        { value: "dark", label: "Dark" },
+        { value: "system", label: "System", icon: showIcons ? "◐" : undefined },
+        { value: "light", label: "Light", icon: showIcons ? "☀" : undefined },
+        { value: "dark", label: "Dark", icon: showIcons ? "☾" : undefined },
       ]}
     />
   );

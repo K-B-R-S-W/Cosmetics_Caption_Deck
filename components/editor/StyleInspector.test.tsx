@@ -181,7 +181,7 @@ describe("StyleInspector", () => {
       "Sinhala: FM Abhaya (legacy keys), Latin and digits: Inter, fallback: Noto Sans Sinhala for characters FM Abhaya cannot draw",
     );
     expect(screen.getByRole("radiogroup", { name: "English font" })).toBeVisible();
-    expect(screen.queryByRole("radiogroup", { name: "Sinhala font" })).not.toBeInTheDocument();
+    expect(screen.getByRole("radiogroup", { name: "Sinhala font" })).toBeVisible();
     expect(screen.getByLabelText("Latin and fallback weight")).toHaveValue("700");
     expect(screen.getByText(/FM Abhaya is available only at Regular 400/u)).toBeVisible();
     expect(screen.getByLabelText(/Italic unavailable for FM Abhaya/u)).toBeDisabled();
@@ -205,6 +205,14 @@ describe("StyleInspector", () => {
     expect(screen.getByRole("radio", { name: /Inter/u })).toBeChecked();
     expect(screen.getByRole("radio", { name: /Noto Sans Sinhala/u })).toBeChecked();
     expect(screen.getByLabelText("Verified weight")).toHaveValue("700");
+    const weight = screen.getByLabelText("Verified weight");
+    expect(within(weight).getByRole("option", { name: "Regular 400" })).toBeInTheDocument();
+    expect(within(weight).getByRole("option", { name: "Bold 700" })).toBeInTheDocument();
+    for (const fontName of ["Fredoka", "Baloo 2"]) {
+      const option = screen.getByRole("radio", { name: new RegExp(fontName, "u") }).closest("label")!;
+      expect(within(option).queryByText("400 / 700")).not.toBeInTheDocument();
+      expect(option.querySelector(".cd-font-weight-chip")).toBeNull();
+    }
     expect(screen.getByLabelText("Italic unavailable in the bundled files")).toBeDisabled();
     expect(screen.queryByRole("group", { name: "Effective font families" }))
       .not.toBeInTheDocument();
@@ -239,6 +247,22 @@ describe("StyleInspector", () => {
     }));
   });
 
+  it("hides known-defect Sinhala fonts and supports arrow-key font selection", () => {
+    const dispatch = vi.fn();
+    render(<StyleInspector document={documentWithSelection()} dispatch={dispatch} />);
+    fireEvent.click(screen.getByRole("radio", { name: "Fonts" }));
+
+    expect(screen.queryByRole("radio", { name: /AF Sigiri/u })).not.toBeInTheDocument();
+    expect(screen.queryByRole("radio", { name: /AFSandarenu/u })).not.toBeInTheDocument();
+    expect(screen.getByText("Decorative")).toBeInTheDocument();
+    const inter = screen.getByRole("radio", { name: /Inter/u });
+    inter.focus();
+    fireEvent.keyDown(inter, { key: "ArrowDown" });
+    expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({
+      type: "setGlobalStylePatch",
+    }));
+  });
+
   it("shows effective FM fonts and weight for a selected-cue override scope", () => {
     const document = documentWithSelection();
     document.cues = document.cues.map((cue) => ({
@@ -258,10 +282,64 @@ describe("StyleInspector", () => {
 
     expect(screen.getByRole("group", { name: "Effective font families" })).toBeVisible();
     expect(screen.getByRole("radiogroup", { name: "English font" })).toBeVisible();
-    expect(screen.queryByRole("radiogroup", { name: "Sinhala font" })).not.toBeInTheDocument();
+    expect(screen.getByRole("radiogroup", { name: "Sinhala font" })).toBeVisible();
     expect(screen.getByLabelText("Latin and fallback weight")).toHaveValue("400");
-    expect(screen.getByText("FM Abhaya loaded from the bundled verified file."))
+    expect(screen.getByText("FM Abhaya loaded from its bundled local file."))
       .toBeVisible();
+  });
+
+  it("searches and keyboard-selects approved legacy fonts", () => {
+    const dispatch = vi.fn();
+    render(<StyleInspector document={documentWithSelection()} dispatch={dispatch} />);
+    fireEvent.click(screen.getByRole("radio", { name: "Fonts" }));
+
+    expect(screen.getByRole("heading", { name: "Legacy fonts – FM fonts" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Legacy fonts – 4u fonts" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Legacy fonts – Other legacy" })).toBeVisible();
+    fireEvent.change(screen.getByLabelText("Search sinhala font"), {
+      target: { value: "Ajantha" },
+    });
+    const ajantha = screen.getByRole("radio", { name: /Ajantha/u });
+    const option = ajantha.closest("label")!;
+    expect(within(option).queryByText("Needs review")).not.toBeInTheDocument();
+    expect(within(option).queryByText("Likely incompatible")).not.toBeInTheDocument();
+    ajantha.focus();
+    fireEvent.keyDown(ajantha, { key: "ArrowRight" });
+    expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({
+      type: "setGlobalStylePatch",
+      patch: expect.objectContaining({ sinhalaRendering: "fm-abhaya" }),
+    }));
+  });
+
+  it("visibly falls back when a saved legacy font id is unavailable", () => {
+    const document = documentWithSelection();
+    document.globalStyle = {
+      ...document.globalStyle,
+      sinhalaRendering: "fm-abhaya",
+      sinhalaFontFamily: "legacy-hidden-font",
+    };
+    render(<StyleInspector document={document} dispatch={vi.fn()} />);
+    fireEvent.click(screen.getByRole("radio", { name: "Fonts" }));
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "saved legacy font is hidden or unavailable",
+    );
+    expect(screen.getByRole("radio", { name: /FM Abhaya/u })).toBeChecked();
+  });
+
+  it("visibly falls back when a document names an owner-rejected legacy font", () => {
+    const document = documentWithSelection();
+    document.globalStyle = {
+      ...document.globalStyle,
+      sinhalaRendering: "fm-abhaya",
+      sinhalaFontFamily: "legacy-other-aloka-f9aeba41",
+    };
+    render(<StyleInspector document={document} dispatch={vi.fn()} />);
+    fireEvent.click(screen.getByRole("radio", { name: "Fonts" }));
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "saved legacy font is hidden or unavailable",
+    );
+    expect(screen.getByRole("radio", { name: /FM Abhaya/u })).toBeChecked();
+    expect(screen.queryByRole("radio", { name: /Aloka/u })).not.toBeInTheDocument();
   });
 
   it("shows all immutable CaptionDeck templates with proposed colors and the live sample", () => {

@@ -1271,9 +1271,9 @@
       "version": "owner-supplied binary 2026-10-24",
       "license": "Owner-stated permission 2026-10-24",
       "licensePath": "Test/evidence/font-licensing/2026-10-24-unicode-sinhala-permission.md",
-      "verificationStatus": "cmap-covered; browser-review-required",
+      "verificationStatus": "hidden-known-defect",
       "decorative": false,
-      "knownIssue": "Owner-supplied suspect: long-vowel visible-ink check required."
+      "knownIssue": "Known defect (owner-confirmed 2026-10-24): drops long ී after ය and would silently change words. Hidden from the picker."
     },
     {
       "id": "afsandarenu",
@@ -1299,9 +1299,9 @@
       "version": "owner-supplied binary 2026-10-24",
       "license": "Owner-stated permission 2026-10-24",
       "licensePath": "Test/evidence/font-licensing/2026-10-24-unicode-sinhala-permission.md",
-      "verificationStatus": "cmap-covered; browser-review-required",
+      "verificationStatus": "hidden-known-defect",
       "decorative": false,
-      "knownIssue": "Owner-supplied suspect: long-vowel visible-ink check required."
+      "knownIssue": "Known defects (owner-confirmed 2026-10-24): drops long ී after ය; renders ඞ් blank and ඞේ as a stray sign. Hidden from the picker."
     },
     {
       "id": "atlas-chirani",

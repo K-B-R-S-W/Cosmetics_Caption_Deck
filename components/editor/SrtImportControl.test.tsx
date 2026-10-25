@@ -36,7 +36,7 @@ describe("SrtImportControl", () => {
     render(<SrtImportControl durationMs={2_000} existingCueCount={0} onConfirm={vi.fn()} />);
     expect(screen.getByLabelText("Choose SRT file")).toHaveAttribute("accept", ".srt");
     expect(screen.getByRole("radio", { name: "Unicode" })).toBeChecked();
-    expect(screen.getByRole("radio", { name: "Legacy / FM Abhaya" })).not.toBeChecked();
+    expect(screen.getByRole("radio", { name: "Legacy FM, FM Abhaya" })).not.toBeChecked();
   });
 
   it("previews adjustments and preserves the document until replacement is confirmed", async () => {
@@ -86,7 +86,7 @@ describe("SrtImportControl", () => {
   it("previews an explicitly selected FM SRT as Unicode and records source metadata", async () => {
     const onConfirm = vi.fn();
     render(<SrtImportControl durationMs={2_000} existingCueCount={0} onConfirm={onConfirm} />);
-    fireEvent.click(screen.getByRole("radio", { name: "Legacy / FM Abhaya" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Legacy FM, FM Abhaya" }));
     fireEvent.change(screen.getByLabelText("Choose SRT file"), {
       target: { files: [file("legacy.srt", new TextEncoder().encode(
         "1\n00:00:00,000 --> 00:00:01,000\nwms\n",
@@ -104,7 +104,7 @@ describe("SrtImportControl", () => {
   it("keeps unresolved legacy source visible and prevents a lossy import", async () => {
     const onConfirm = vi.fn();
     render(<SrtImportControl durationMs={2_000} existingCueCount={0} onConfirm={onConfirm} />);
-    fireEvent.click(screen.getByRole("radio", { name: "Legacy / FM Abhaya" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Legacy FM, FM Abhaya" }));
     fireEvent.change(screen.getByLabelText("Choose SRT file"), {
       target: { files: [file("legacy.srt", new TextEncoder().encode(
         "1\n00:00:00,000 --> 00:00:01,000\nC\n",

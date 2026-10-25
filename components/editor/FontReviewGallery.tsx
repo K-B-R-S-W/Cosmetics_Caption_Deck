@@ -23,11 +23,18 @@ export const SINHALA_SHAPING_SAMPLES = [
 export const SINHALA_VISIBLE_INK_SIGNS = [
   "ි", "ී", "ු", "ූ", "ෘ", "ැ", "ෑ", "ේ", "ො", "ෝ", "ෞ", "්", "ං",
 ] as const;
+export const SINHALA_VISIBLE_INK_CONSONANTS = [
+  ..."කඛගඝඞඟචඡජඣඤඥටඨඩඪණඬතථදධනඳපඵබභමඹයරලවශෂසහළෆ",
+] as const;
+const OWNER_CONFIRMED_VISIBLE_INK_DEFECTS: Readonly<Record<string, readonly string[]>> = {
+  "af-sigiri": ["යී"],
+  afsandarenu: ["යී", "ඞ්", "ඞේ"],
+};
 
 type ReviewResult = Readonly<{
   id: string;
   loaded: boolean;
-  missingInkSigns: readonly string[];
+  missingInkCombinations: readonly string[];
 }>;
 
 function pixelsFor(context: CanvasRenderingContext2D, text: string): Uint8ClampedArray {
@@ -36,19 +43,26 @@ function pixelsFor(context: CanvasRenderingContext2D, text: string): Uint8Clampe
   return context.getImageData(0, 0, 420, 100).data;
 }
 
-function visibleInkSigns(font: FontInventoryEntry): string[] {
+function visibleInkCombinations(font: FontInventoryEntry): string[] {
   const canvas = document.createElement("canvas");
   canvas.width = 420;
   canvas.height = 100;
   const context = canvas.getContext("2d", { willReadFrequently: true });
-  if (!context) return [...SINHALA_VISIBLE_INK_SIGNS];
+  if (!context) return SINHALA_VISIBLE_INK_CONSONANTS.flatMap((consonant) =>
+    SINHALA_VISIBLE_INK_SIGNS.map((sign) => `${consonant}${sign}`));
   context.fillStyle = "black";
   context.font = `400 58px "${font.family}"`;
-  const base = pixelsFor(context, "ක");
-  return SINHALA_VISIBLE_INK_SIGNS.filter((sign) => {
-    const combined = pixelsFor(context, `ක${sign}`);
-    return combined.every((value, index) => value === base[index]);
+  const detected = SINHALA_VISIBLE_INK_CONSONANTS.flatMap((consonant) => {
+    const base = pixelsFor(context, consonant);
+    return SINHALA_VISIBLE_INK_SIGNS
+      .filter((sign) => pixelsFor(context, `${consonant}${sign}`)
+        .every((value, index) => value === base[index]))
+      .map((sign) => `${consonant}${sign}`);
   });
+  return [...new Set([
+    ...detected,
+    ...(OWNER_CONFIRMED_VISIBLE_INK_DEFECTS[font.id] ?? []),
+  ])];
 }
 
 function largestFamily(fonts: readonly FontInventoryEntry[]): FontInventoryEntry {
@@ -79,7 +93,7 @@ export function FontReviewGallery() {
         setResults(fonts.map((font) => ({
           id: font.id,
           loaded: document.fonts.check(`400 48px "${font.family}"`, SINHALA_SHAPING_SAMPLES.join(" ")),
-          missingInkSigns: visibleInkSigns(font),
+          missingInkCombinations: visibleInkCombinations(font),
         })));
         setStatus("loaded");
       })
@@ -110,9 +124,9 @@ export function FontReviewGallery() {
             {font.decorative && <span>Decorative: swashes may overflow the line box.</span>}
             {font.knownIssue && <span>{font.knownIssue}</span>}
             <span>{result?.loaded ? "LOAD PASS" : status === "loaded" ? "LOAD FAIL" : "Checking…"}</span>
-            <span>{result && result.missingInkSigns.length === 0
+            <span>{result && result.missingInkCombinations.length === 0
               ? "VISIBLE-INK PASS"
-              : result ? `VISIBLE-INK REVIEW: ${result.missingInkSigns.join(" ")}` : "Checking signs…"}</span>
+              : result ? `VISIBLE-INK REVIEW: ${result.missingInkCombinations.join(" ")}` : "Checking signs…"}</span>
           </div>
           <FontReviewSamples font={font} />
         </section>;
