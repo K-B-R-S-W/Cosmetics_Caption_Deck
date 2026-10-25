@@ -1,6 +1,6 @@
 # Phase 3 status
 
-Updated 2026-10-25 for the Phase 3.6 additions. Pieces 3.1-3.5 remain **COMPLETE**. Phase 3.6 Stages 1, 2A-2D and 2F are **DONE** with owner-approved snapshots. Stage 2E-2 retains 113 enabled legacy binaries after the owner's seven-font rejection decision, with per-font owner review and refreshed Fonts snapshots still pending. Stage 2G is implemented and locally verified, with its light/dark export-dialog snapshots pending owner approval. Stages 3A and 3B are implemented and locally verified, and their refreshed Transitions snapshots were owner-approved on 2026-10-25. Stage 3C is implemented and locally verified, with its refreshed Transitions snapshots pending owner approval. Stage 4a-1 and 4a-2 are implemented and locally verified, with refreshed Display/Templates/Presets snapshots pending owner approval; Stage 4b has not started.
+Updated 2026-10-25 for the Phase 3.6 additions. Pieces 3.1-3.5 remain **COMPLETE**. Phase 3.6 Stages 1, 2A-2D and 2F are **DONE** with owner-approved snapshots. Stage 2E-2 retains 113 enabled legacy binaries after the owner's seven-font rejection decision, with per-font owner review and refreshed Fonts snapshots still pending. Stage 2G is implemented and locally verified, with its light/dark export-dialog snapshots pending owner approval. Stages 3A and 3B are implemented and locally verified, and their refreshed Transitions snapshots were owner-approved on 2026-10-25. Stage 3C is implemented and locally verified, with its refreshed Transitions snapshots pending owner approval. Stage 4a-1 and 4a-2 are implemented and locally verified, with refreshed Display/Templates/Presets snapshots pending owner approval. Stage 4b-1a is implemented and locally verified; its refreshed timeline snapshots await owner approval. Stage 4b-1b and 4b-2 have not started.
 
 Stage 3A transition expansion is implemented and locally verified; the two refreshed Transitions inspector snapshots were owner-approved on 2026-10-25. See `Test/evidence/transitions_3a.md`.
 
@@ -11,6 +11,8 @@ Stage 3C typewriter, word-by-word, and CaptionDeck-defined compact-emphasis tran
 Stage 4a-1 global voice color sweep is implemented and locally verified; document v14 and preset v5 preserve prior active-word behavior, and sweep uses the shared preview/export renderer. Refreshed active-word and sweep Display snapshots await owner approval. See `Test/evidence/sweep_4a1.md`.
 
 Stage 4a-2 per-cue highlight and sweep overrides are implemented and locally verified; document v15 resolves complete cue overrides through the unchanged shared renderer, and the Display inspector now supports Global/Selected cue scope. Refreshed Display, Templates, and Presets snapshots await owner approval. See `Test/evidence/sweep_4a2.md`.
+
+Stage 4b-1a precise single-caption timing, reset-to-original, and the preview-first long-caption helper are implemented and locally verified; refreshed light/dark timeline snapshots await owner approval. See `Test/evidence/timing_4b1a.md`.
 
 Stage 2H update: the owner approved all 113 retained legacy fonts on 2026-10-25; this supersedes the historical `owner-pending` / `Needs review` references, while the refreshed Fonts snapshots remain pending. See `Test/evidence/phase3_6_legacy_font_qa.md`.
 
