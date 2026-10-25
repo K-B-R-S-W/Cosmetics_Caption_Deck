@@ -14,6 +14,7 @@ import {
   type RegroupMode,
 } from "@/lib/captions";
 import { WordGroupingControl } from "./WordGroupingControl";
+import { WordTimingControls } from "./WordTimingControls";
 
 const SWATCHES = [
   ["Copper", CAPTION_HIGHLIGHT_COLORS.copper],
@@ -89,7 +90,7 @@ export function DisplayInspector({
         ariaLabel="Caption highlight scope"
       />
       {!selectedCue && scope === "selected" && (
-        <p className="cd-panel-desc" role="status">Select a caption to edit its highlight override.</p>
+        <p className="cd-panel-desc" role="status">Select a caption to edit its caption overrides.</p>
       )}
       {effectiveScope === "global" ? (
         <p className="cd-helper-text">Applies to all captions without an override. {overrideCount} cue{overrideCount === 1 ? "" : "s"} overridden.</p>
@@ -202,6 +203,8 @@ export function DisplayInspector({
           : JSON.stringify(highlight) === JSON.stringify(DEFAULT_HIGHLIGHT_SETTINGS)}>
         Reset {effectiveScope === "selected" ? "selected cue" : "highlight settings"}
       </Button>
+      <WordTimingControls document={document} selectedCue={selectedCue}
+        scope={effectiveScope} highlightMode={highlight.mode} dispatch={dispatch} />
       <WordGroupingControl value={wordGrouping} disabled={document.cues.length === 0}
         onChange={onWordGroupingChange} />
     </div>

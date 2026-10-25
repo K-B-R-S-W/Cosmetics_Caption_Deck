@@ -202,6 +202,9 @@ function makeCue(group: WordGroup): CaptionCue {
     highlightOverride: source.highlightOverride
       ? structuredClone(source.highlightOverride)
       : undefined,
+    wordTimingOverride: source.wordTimingOverride
+      ? { ...source.wordTimingOverride }
+      : undefined,
     id: `regroup-${group.words[0].word.id}`,
     startMs: group.startMs,
     endMs: group.endMs,

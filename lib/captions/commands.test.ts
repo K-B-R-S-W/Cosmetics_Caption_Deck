@@ -12,6 +12,7 @@ import {
   DEFAULT_HIGHLIGHT_SETTINGS,
   createProjectDocument,
   recalculateApproximateWords,
+  toRenderCaptions,
   type CaptionCue,
 } from "./document";
 import { DEFAULT_CAPTION_TRANSITION } from "./transitions";
@@ -46,6 +47,86 @@ function reduce(
 }
 
 describe("caption command history", () => {
+  it("sets, coalesces, undoes, redoes and resets word timing", () => {
+    const initial = state();
+    const first = reduce(initial,
+      { type: "setGlobalWordTiming", wordTiming: { offsetMs: 100, speed: 0.8 }, interactionId: "drag" },
+      { type: "setGlobalWordTiming", wordTiming: { offsetMs: 120, speed: 0.8 }, interactionId: "drag" },
+    );
+    expect(first.past).toHaveLength(1);
+    expect(first.present.wordTiming).toEqual({ offsetMs: 120, speed: 0.8 });
+    const undone = captionEditorReducer(first, { type: "undo" });
+    expect(undone.present.wordTiming).toEqual({ offsetMs: 0, speed: 1 });
+    expect(captionEditorReducer(undone, { type: "redo" }).present.wordTiming)
+      .toEqual({ offsetMs: 120, speed: 0.8 });
+
+    const selected = reduce(initial,
+      { type: "setCueWordTiming", cueId: "cue-1", wordTiming: { offsetMs: 50.4, speed: 0.836 } },
+    );
+    expect(selected.present.cues[0].wordTimingOverride).toEqual({ offsetMs: 50, speed: 0.84 });
+    const reset = captionEditorReducer(selected, { type: "resetCueWordTiming", cueId: "cue-1" });
+    expect(reset.present.cues[0].wordTimingOverride).toBeUndefined();
+    expect(captionEditorReducer(initial, { type: "resetCueWordTiming", cueId: "cue-1" }).past)
+      .toHaveLength(0);
+  });
+
+  it("preserves word timing overrides through load, SRT import, split, duplicate and merge", () => {
+    const source = cue("cue-1", 0, 1_000, "one two");
+    source.wordTimingOverride = { offsetMs: 100, speed: 0.8 };
+    const loaded = reduce(state([]), { type: "loadTranscription", cues: [source] });
+    expect(loaded.present.cues[0].wordTimingOverride).toEqual(source.wordTimingOverride);
+    expect(loaded.present.cues[0].wordTimingOverride).not.toBe(source.wordTimingOverride);
+    const split = reduce(loaded, { type: "splitCue", cueId: "cue-1", playheadMs: 500,
+      newCueId: "cue-2", newWordIdPrefix: "split" });
+    expect(split.present.cues.map((item) => item.wordTimingOverride)).toEqual([
+      source.wordTimingOverride, source.wordTimingOverride,
+    ]);
+    const merged = reduce(split, { type: "mergeWithNext", cueId: "cue-1" });
+    expect(merged.present.cues[0].wordTimingOverride).toEqual(source.wordTimingOverride);
+
+    const duplicateSource = cue("cue-a", 0, 600, "one");
+    duplicateSource.wordTimingOverride = { offsetMs: -50, speed: 1.1 };
+    const duplicated = reduce(state([duplicateSource]),
+      { type: "setVideoDuration", durationMs: 2_000 },
+      { type: "duplicateCue", cueId: "cue-a", newCueId: "copy", newWordIdPrefix: "copy-word" });
+    expect(duplicated.present.cues.find((item) => item.id === "copy")?.wordTimingOverride)
+      .toEqual(duplicateSource.wordTimingOverride);
+
+    const imported = reduce(state(), { type: "importSrt", cues: [source] });
+    const deleted = reduce(imported, { type: "deleteCue", cueId: source.id });
+    expect(captionEditorReducer(deleted, { type: "undo" }).present.cues[0].wordTimingOverride)
+      .toEqual(source.wordTimingOverride);
+  });
+
+  it("combines a range retime, cue highlight override and render-only word timing", () => {
+    const source = cue("cue-1", 0, 1_000, "one two");
+    const shifted = reduce(state([source]),
+      { type: "setVideoDuration", durationMs: 2_000 },
+      { type: "shiftCues", cueIds: [source.id], deltaMs: 100 },
+      { type: "setCueHighlight", cueId: source.id,
+        highlight: { ...DEFAULT_HIGHLIGHT_SETTINGS, mode: "sweep" } },
+      { type: "setCueWordTiming", cueId: source.id,
+        wordTiming: { offsetMs: 200, speed: 0.8 } },
+    );
+    const storedWords = structuredClone(shifted.present.cues[0].words);
+    const rendered = toRenderCaptions(shifted.present)[0];
+    expect(rendered.highlight?.mode).toBe("sweep");
+    expect(rendered.words).toEqual([
+      { text: "one", start: 0.3, end: 0.925 },
+      { text: "two", start: 0.925, end: 1.1 },
+    ]);
+    expect(shifted.present.cues[0].words).toEqual(storedWords);
+  });
+
+  it("rejects out-of-range word timing without changing the document", () => {
+    const initial = state();
+    const rejected = reduce(initial, {
+      type: "setGlobalWordTiming",
+      wordTiming: { offsetMs: 501, speed: 1 },
+    });
+    expect(rejected.present).toBe(initial.present);
+    expect(rejected.notice?.code).toBe("WORD_TIMING_INVALID");
+  });
   it("sets, coalesces, undoes, redoes, resets, and no-ops a cue highlight override", () => {
     const initial = state();
     const first = { ...DEFAULT_HIGHLIGHT_SETTINGS, mode: "sweep" as const, featherEm: 0.1 };

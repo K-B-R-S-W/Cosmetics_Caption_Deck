@@ -1891,3 +1891,26 @@
 .cd-legacy-golden-pair figcaption {
   font-size: var(--fs-caption);
 }
+.cd-word-timing {
+  display: grid;
+  gap: var(--sp-3);
+  padding-block: var(--sp-4);
+  border-block: 1px solid var(--border-soft);
+}
+
+.cd-word-timing .cd-warning-text {
+  color: var(--warning);
+}
+
+.cd-word-timing-control {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(6rem, 0.38fr) auto;
+  gap: var(--sp-3);
+  align-items: end;
+}
+
+@media (max-width: 36rem) {
+  .cd-word-timing-control {
+    grid-template-columns: 1fr;
+  }
+}

@@ -1,5 +1,12 @@
 import type { RenderCaption, RenderStyle } from "@/lib/renderer/canvasRenderer";
 import {
+  DEFAULT_WORD_TIMING,
+  isValidWordTiming,
+  mapWordTimes,
+  normalizeWordTiming,
+  type CaptionWordTiming,
+} from "./wordTiming";
+import {
   DEFAULT_CAPTION_TRANSITION,
   isCaptionTransition,
   type CaptionTransition,
@@ -13,7 +20,7 @@ import {
   type CaptionFontId,
 } from "@/lib/fonts/fontInventory";
 
-export const PROJECT_DOCUMENT_VERSION = 16 as const;
+export const PROJECT_DOCUMENT_VERSION = 17 as const;
 export const MINIMUM_CUE_DURATION_MS = 300;
 
 export type { CaptionTransition } from "./transitions";
@@ -37,6 +44,7 @@ export type CaptionCue = {
   styleOverrideId?: string;
   styleOverride?: Partial<CaptionGlobalStyle>;
   highlightOverride?: CaptionHighlightSettings;
+  wordTimingOverride?: CaptionWordTiming;
   transitionOverride?: CaptionTransition;
   positionOverride?: CaptionPosition;
   legacyImportSource?: Readonly<{
@@ -214,6 +222,7 @@ export type ProjectDocument = {
   globalStyle: CaptionGlobalStyle;
   position: CaptionPosition;
   highlight: CaptionHighlightSettings;
+  wordTiming: CaptionWordTiming;
   transition: CaptionTransition;
   wordGrouping: RegroupMode | null;
   safeZone: boolean;
@@ -272,9 +281,16 @@ export const DEFAULT_GLOBAL_STYLE: CaptionGlobalStyle = {
 
 type LegacyCaptionGlobalStyleV9 = Omit<CaptionGlobalStyle, "sinhalaFontFamily">;
 
-type LegacyCaptionCueV15 = Omit<CaptionCue, "originalTiming">;
+type LegacyCaptionCueV16 = Omit<CaptionCue, "wordTimingOverride">;
 
-export type LegacyProjectDocumentV15 = Omit<ProjectDocument, "version" | "cues"> & {
+export type LegacyProjectDocumentV16 = Omit<ProjectDocument, "version" | "cues" | "wordTiming"> & {
+  version: 16;
+  cues: LegacyCaptionCueV16[];
+};
+
+type LegacyCaptionCueV15 = Omit<LegacyCaptionCueV16, "originalTiming">;
+
+export type LegacyProjectDocumentV15 = Omit<LegacyProjectDocumentV16, "version" | "cues"> & {
   version: 15;
   cues: LegacyCaptionCueV15[];
 };
@@ -366,7 +382,7 @@ export function migrateProjectDocument(
     LegacyProjectDocumentV6 | LegacyProjectDocumentV7 | LegacyProjectDocumentV8 |
     LegacyProjectDocumentV9 | LegacyProjectDocumentV10 | LegacyProjectDocumentV11 |
     LegacyProjectDocumentV12 | LegacyProjectDocumentV13 | LegacyProjectDocumentV14 |
-    LegacyProjectDocumentV15,
+    LegacyProjectDocumentV15 | LegacyProjectDocumentV16,
 ): ProjectDocument {
   if (input.version === PROJECT_DOCUMENT_VERSION) return input;
   const legacyStyle = input.version === 1
@@ -383,9 +399,13 @@ export function migrateProjectDocument(
     ...input,
     version: PROJECT_DOCUMENT_VERSION,
     globalStyle,
-    cues: input.cues.map((cue) => ({ ...cue, styleOverride: cue.styleOverride
-      ? { ...cue.styleOverride }
-      : undefined })),
+    cues: input.cues.map((cue) => ({
+      ...cue,
+      styleOverride: cue.styleOverride ? { ...cue.styleOverride } : undefined,
+      wordTimingOverride: "wordTimingOverride" in cue && cue.wordTimingOverride
+        ? normalizeWordTiming(cue.wordTimingOverride)
+        : undefined,
+    })),
     position: { ...DEFAULT_CAPTION_POSITION, ...input.position },
     highlight: {
       ...highlight,
@@ -394,6 +414,9 @@ export function migrateProjectDocument(
       },
     },
     transition: { ...transition },
+    wordTiming: "wordTiming" in input
+      ? normalizeWordTiming(input.wordTiming)
+      : { ...DEFAULT_WORD_TIMING },
     wordGrouping: "wordGrouping" in input ? input.wordGrouping : null,
   };
 }
@@ -493,6 +516,13 @@ export function resolveCaptionHighlight(
   return cue?.highlightOverride ?? document.highlight;
 }
 
+export function resolveWordTiming(
+  document: ProjectDocument,
+  cue: CaptionCue | undefined,
+): CaptionWordTiming {
+  return cue?.wordTimingOverride ?? document.wordTiming;
+}
+
 export function resolveCaptionPosition(
   document: ProjectDocument,
   cue: CaptionCue | undefined,
@@ -513,6 +543,7 @@ export function createProjectDocument(
       activeWordBox: { ...DEFAULT_HIGHLIGHT_SETTINGS.activeWordBox },
     },
     transition: { ...DEFAULT_CAPTION_TRANSITION },
+    wordTiming: { ...DEFAULT_WORD_TIMING },
     wordGrouping: null,
     safeZone: false,
     selectedCueId: null,
@@ -608,7 +639,11 @@ export function toRenderCaptions(
     ? documentOrCues.cues
     : documentOrCues;
   const document = "cues" in documentOrCues ? documentOrCues as ProjectDocument : null;
-  return cues.map((cue) => ({
+  return cues.map((cue) => {
+    const mappedWords = document
+      ? mapWordTimes(cue.words, cue.startMs, cue.endMs, resolveWordTiming(document, cue)).words
+      : null;
+    return ({
     s: cue.startMs / 1_000,
     e: cue.endMs / 1_000,
     t: cue.text,
@@ -621,15 +656,16 @@ export function toRenderCaptions(
         yPosition: resolveCaptionPosition(document, cue).y,
         placement: resolveCaptionPosition(document, cue),
       },
-      words: cue.words.map((word) => ({
+      words: cue.words.map((word, index) => ({
         text: word.text,
-        start: word.startMs / 1_000,
-        end: word.endMs / 1_000,
+        start: (mappedWords?.[index].startMs ?? word.startMs) / 1_000,
+        end: (mappedWords?.[index].endMs ?? word.endMs) / 1_000,
       })),
       highlight: resolveCaptionHighlight(document, cue),
       transition: resolveCaptionTransition(document, cue),
     } : {}),
-  }));
+    });
+  });
 }
 
 export function hasApproximateTiming(document: ProjectDocument): boolean {
@@ -649,6 +685,7 @@ export type DocumentValidationErrorCode =
   | "DUPLICATE_CUE_ID"
   | "DUPLICATE_WORD_ID"
   | "POSITION_OUT_OF_RANGE"
+  | "WORD_TIMING_INVALID"
   | "HIGHLIGHT_SETTING_INVALID"
   | "TRANSITION_SETTING_INVALID"
   | "SINHALA_RENDERING_INVALID"
@@ -723,6 +760,9 @@ export function validateDocument(
   if (!isValidCaptionHighlight(document.highlight)) {
     errors.push({ code: "HIGHLIGHT_SETTING_INVALID" });
   }
+  if (!isValidWordTiming(document.wordTiming)) {
+    errors.push({ code: "WORD_TIMING_INVALID" });
+  }
   if (!isCaptionTransition(document.transition)) {
     errors.push({ code: "TRANSITION_SETTING_INVALID" });
   }
@@ -736,6 +776,9 @@ export function validateDocument(
   for (const cue of document.cues) {
     if (cue.highlightOverride && !isValidCaptionHighlight(cue.highlightOverride)) {
       errors.push({ code: "HIGHLIGHT_SETTING_INVALID", cueId: cue.id });
+    }
+    if (cue.wordTimingOverride && !isValidWordTiming(cue.wordTimingOverride)) {
+      errors.push({ code: "WORD_TIMING_INVALID", cueId: cue.id });
     }
     if (cue.transitionOverride && !isCaptionTransition(cue.transitionOverride)) {
       errors.push({ code: "TRANSITION_SETTING_INVALID", cueId: cue.id });

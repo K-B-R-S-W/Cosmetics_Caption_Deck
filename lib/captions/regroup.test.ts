@@ -191,6 +191,7 @@ describe("regroupCues", () => {
       mode: "sweep",
       activeWordBox: { ...createProjectDocument().highlight.activeWordBox },
     };
+    source.wordTimingOverride = { offsetMs: 120, speed: 0.9 };
     const result = regroupCues(createProjectDocument({ cues: [source] }), 2, {
       videoDurationMs: 2_000,
     });
@@ -198,6 +199,8 @@ describe("regroupCues", () => {
     if (!result.ok) return;
     expect(result.document.cues[0].highlightOverride).toEqual(source.highlightOverride);
     expect(result.document.cues[0].highlightOverride).not.toBe(source.highlightOverride);
+    expect(result.document.cues[0].wordTimingOverride).toEqual(source.wordTimingOverride);
+    expect(result.document.cues[0].wordTimingOverride).not.toBe(source.wordTimingOverride);
   });
 
   it("documents all thresholds in one exported object", () => {

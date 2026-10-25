@@ -11,6 +11,11 @@ import {
   type ProjectDocument,
   type RegroupMode,
 } from "./document";
+import {
+  DEFAULT_WORD_TIMING,
+  normalizeWordTiming,
+  type CaptionWordTiming,
+} from "./wordTiming";
 import { regroupCues, type RegroupErrorCode } from "./regroup";
 import {
   DEFAULT_CAPTION_TRANSITION,
@@ -77,6 +82,11 @@ type HighlightEditMarker = Readonly<{
   cueId?: string;
   interactionId: string;
 }>;
+type WordTimingEditMarker = Readonly<{
+  scope: "global" | "cue";
+  cueId?: string;
+  interactionId: string;
+}>;
 type TransitionEditMarker = Readonly<{
   scope: "global" | "cue";
   cueId?: string;
@@ -92,6 +102,7 @@ export type CaptionEditorState = Readonly<{
   lastTextEdit: TextEditMarker | null;
   lastStyleEdit: StyleEditMarker | null;
   lastHighlightEdit: HighlightEditMarker | null;
+  lastWordTimingEdit: WordTimingEditMarker | null;
   lastTransitionEdit: TransitionEditMarker | null;
   styleConfigurationOutcome: StyleConfigurationOutcome | null;
 }>;
@@ -186,6 +197,19 @@ export type CaptionCommand =
       newWordIdPrefixes: readonly string[];
     }>
   | Readonly<{ type: "resetCueHighlight"; cueId: string }>
+  | Readonly<{
+      type: "setGlobalWordTiming";
+      wordTiming: CaptionWordTiming;
+      interactionId?: string;
+    }>
+  | Readonly<{ type: "resetGlobalWordTiming" }>
+  | Readonly<{
+      type: "setCueWordTiming";
+      cueId: string;
+      wordTiming: CaptionWordTiming;
+      interactionId?: string;
+    }>
+  | Readonly<{ type: "resetCueWordTiming"; cueId: string }>
   | Readonly<{
       type: "setGlobalTransition";
       transition: CaptionTransition;
@@ -294,6 +318,7 @@ export function createCaptionEditorState(
     lastTextEdit: null,
     lastStyleEdit: null,
     lastHighlightEdit: null,
+    lastWordTimingEdit: null,
     lastTransitionEdit: null,
     styleConfigurationOutcome: null,
   };
@@ -411,6 +436,10 @@ function cloneHighlight(highlight: CaptionHighlightSettings): CaptionHighlightSe
   };
 }
 
+function cloneWordTiming(wordTiming: CaptionWordTiming): CaptionWordTiming {
+  return { ...wordTiming };
+}
+
 function commit(
   state: CaptionEditorState,
   document: ProjectDocument,
@@ -418,6 +447,7 @@ function commit(
     textEdit?: TextEditMarker;
     styleEdit?: StyleEditMarker;
     highlightEdit?: HighlightEditMarker;
+    wordTimingEdit?: WordTimingEditMarker;
     transitionEdit?: TransitionEditMarker;
     coalesce?: boolean;
     validate?: boolean;
@@ -440,6 +470,7 @@ function commit(
     lastTextEdit: options.textEdit ?? null,
     lastStyleEdit: options.styleEdit ?? null,
     lastHighlightEdit: options.highlightEdit ?? null,
+    lastWordTimingEdit: options.wordTimingEdit ?? null,
     lastTransitionEdit: options.transitionEdit ?? null,
   };
 }
@@ -562,6 +593,7 @@ function autoSplitLongCue(
     return recalculateApproximateWords({
       ...withoutOriginalTiming,
       highlightOverride: cue.highlightOverride ? cloneHighlight(cue.highlightOverride) : undefined,
+      wordTimingOverride: cue.wordTimingOverride ? cloneWordTiming(cue.wordTimingOverride) : undefined,
       id: index === 0 ? cue.id : command.newCueIds[index - 1],
       startMs: piece.startMs,
       endMs: piece.endMs,
@@ -613,6 +645,7 @@ function splitCue(
       ...cue,
       originalTiming: undefined,
       highlightOverride: cue.highlightOverride ? cloneHighlight(cue.highlightOverride) : undefined,
+      wordTimingOverride: cue.wordTimingOverride ? cloneWordTiming(cue.wordTimingOverride) : undefined,
       text: leftWords.join(" "),
       endMs: splitMs,
       words: [],
@@ -621,6 +654,7 @@ function splitCue(
       ...cue,
       originalTiming: undefined,
       highlightOverride: cue.highlightOverride ? cloneHighlight(cue.highlightOverride) : undefined,
+      wordTimingOverride: cue.wordTimingOverride ? cloneWordTiming(cue.wordTimingOverride) : undefined,
       id: command.newCueId,
       text: rightWords.join(" "),
       startMs: splitMs,
@@ -662,6 +696,9 @@ function duplicateCue(
     originalTiming: undefined,
     highlightOverride: source.highlightOverride
       ? cloneHighlight(source.highlightOverride)
+      : undefined,
+    wordTimingOverride: source.wordTimingOverride
+      ? cloneWordTiming(source.wordTimingOverride)
       : undefined,
     id: command.newCueId,
     startMs,
@@ -731,6 +768,9 @@ export function captionEditorReducer(
         ...cue,
         highlightOverride: cue.highlightOverride
           ? cloneHighlight(cue.highlightOverride)
+          : undefined,
+        wordTimingOverride: cue.wordTimingOverride
+          ? cloneWordTiming(cue.wordTimingOverride)
           : undefined,
         words: cue.words.map((word) => ({ ...word })),
       }));
@@ -1103,6 +1143,55 @@ export function captionEditorReducer(
         ...state.present,
         cues: state.present.cues.map((item) => item.id === cue.id
           ? { ...item, highlightOverride: undefined }
+          : item),
+      });
+    }
+    case "setGlobalWordTiming": {
+      const wordTimingEdit = command.interactionId
+        ? { scope: "global" as const, interactionId: command.interactionId }
+        : undefined;
+      const coalesce = Boolean(
+        wordTimingEdit && state.lastWordTimingEdit &&
+        state.lastWordTimingEdit.scope === "global" &&
+        state.lastWordTimingEdit.interactionId === wordTimingEdit.interactionId,
+      );
+      return commit(state, {
+        ...state.present,
+        wordTiming: normalizeWordTiming(command.wordTiming),
+      }, { coalesce, wordTimingEdit });
+    }
+    case "resetGlobalWordTiming":
+      return state.present.wordTiming.offsetMs === DEFAULT_WORD_TIMING.offsetMs &&
+          state.present.wordTiming.speed === DEFAULT_WORD_TIMING.speed
+        ? { ...state, notice: null }
+        : commit(state, { ...state.present, wordTiming: { ...DEFAULT_WORD_TIMING } });
+    case "setCueWordTiming": {
+      const cue = state.present.cues.find((item) => item.id === command.cueId);
+      if (!cue) return reject(state, "CUE_NOT_FOUND");
+      const wordTimingEdit = command.interactionId
+        ? { scope: "cue" as const, cueId: cue.id, interactionId: command.interactionId }
+        : undefined;
+      const coalesce = Boolean(
+        wordTimingEdit && state.lastWordTimingEdit &&
+        state.lastWordTimingEdit.scope === "cue" &&
+        state.lastWordTimingEdit.cueId === cue.id &&
+        state.lastWordTimingEdit.interactionId === wordTimingEdit.interactionId,
+      );
+      return commit(state, {
+        ...state.present,
+        cues: state.present.cues.map((item) => item.id === cue.id
+          ? { ...item, wordTimingOverride: normalizeWordTiming(command.wordTiming) }
+          : item),
+      }, { coalesce, wordTimingEdit });
+    }
+    case "resetCueWordTiming": {
+      const cue = state.present.cues.find((item) => item.id === command.cueId);
+      if (!cue) return reject(state, "CUE_NOT_FOUND");
+      if (!cue.wordTimingOverride) return { ...state, notice: null };
+      return commit(state, {
+        ...state.present,
+        cues: state.present.cues.map((item) => item.id === cue.id
+          ? { ...item, wordTimingOverride: undefined }
           : item),
       });
     }

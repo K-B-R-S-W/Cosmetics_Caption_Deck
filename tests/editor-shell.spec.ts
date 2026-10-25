@@ -302,6 +302,10 @@ for (const theme of ["light", "dark"] as const) {
       `caption-display-inspector-${theme}.png`,
       { animations: "disabled", caret: "hide", maxDiffPixelRatio: 0.002 },
     );
+    await expect(page.locator(".cd-word-timing")).toHaveScreenshot(
+      `caption-word-timing-${theme}.png`,
+      { animations: "disabled", caret: "hide", maxDiffPixelRatio: 0.002 },
+    );
   });
 
   test(`display sweep inspector visual ${theme}`, async ({ page }) => {
