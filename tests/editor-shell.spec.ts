@@ -194,6 +194,20 @@ for (const theme of ["light", "dark"] as const) {
     );
   });
 
+  test(`display sweep inspector visual ${theme}`, async ({ page }) => {
+    await page.addInitScript((selectedTheme) => {
+      localStorage.setItem("captiondeck-theme", selectedTheme);
+    }, theme);
+    await page.goto(EDITOR_URL);
+    await page.waitForSelector('.cd-editor-root[data-font-status="loaded"]');
+    await page.getByRole("tab", { name: "Display" }).click();
+    await page.getByText("Sweep", { exact: true }).click();
+    await expect(page.locator(".cd-inspector-panel")).toHaveScreenshot(
+      `caption-display-sweep-inspector-${theme}.png`,
+      { animations: "disabled", caret: "hide", maxDiffPixelRatio: 0.002 },
+    );
+  });
+
   test(`transitions inspector visual ${theme}`, async ({ page }) => {
     await page.addInitScript((selectedTheme) => {
       localStorage.setItem("captiondeck-theme", selectedTheme);
@@ -223,6 +237,28 @@ test("Display owns the single grouping control and supports keyboard swatch sele
   await green.focus();
   await green.press("Enter");
   await expect(green).toHaveAttribute("aria-pressed", "true");
+  const sweep = page.getByRole("radio", { name: "Sweep" });
+  await sweep.focus();
+  await sweep.press("Space");
+  await expect(sweep).toBeChecked();
+  const rtl = page.getByRole("radio", { name: "Right to left" });
+  await rtl.focus();
+  await rtl.press("Space");
+  await expect(rtl).toBeChecked();
+  await expect(page.getByLabel("Sweep base color")).toBeDisabled();
+  await page.getByLabel("Match caption fill").uncheck();
+  await expect(page.getByLabel("Sweep base color")).toBeEnabled();
+  const softness = page.getByRole("slider", { name: /Edge softness:/ });
+  await softness.focus();
+  await softness.press("ArrowRight");
+  await expect(softness).toHaveValue("0.05");
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(softness).toHaveValue("0");
+  await page.getByRole("button", { name: "Redo" }).click();
+  await expect(softness).toHaveValue("0.05");
+  const activeWord = page.getByRole("radio", { name: "Active word" });
+  await activeWord.focus();
+  await activeWord.press("Space");
   await expect(page.getByRole("radio", { name: "Gradient — after export parity" }))
     .toBeDisabled();
 });
