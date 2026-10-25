@@ -452,7 +452,7 @@ describe("caption command history", () => {
     const selected = captionEditorReducer(global, {
       type: "setCueTransition",
       cueId: cue.id,
-      transition: { ...transition, effect: "pop" },
+      transition: { ...transition, effect: "swing" },
     });
     const resetCue = captionEditorReducer(selected, {
       type: "resetCueTransition",
@@ -462,11 +462,13 @@ describe("caption command history", () => {
       type: "resetGlobalTransition",
     });
     expect(global.present.transition).toEqual(transition);
-    expect(selected.present.cues[0].transitionOverride?.effect).toBe("pop");
+    expect(selected.present.cues[0].transitionOverride?.effect).toBe("swing");
     expect(resetCue.present.cues[0].transitionOverride).toBeUndefined();
     expect(resetGlobal.present.transition).toEqual(DEFAULT_CAPTION_TRANSITION);
     expect(captionEditorReducer(global, { type: "undo" }).present.transition)
       .toEqual(initial.present.transition);
+    expect(captionEditorReducer(selected, { type: "undo" }).present)
+      .toEqual(global.present);
   });
 
   it("coalesces one transition slider interaction into one undo step", () => {

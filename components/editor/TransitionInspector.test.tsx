@@ -28,7 +28,7 @@ function selectedDocument() {
 }
 
 describe("TransitionInspector", () => {
-  it("exposes five keyboard-operable cards and a non-color selected mark", () => {
+  it("groups seventeen keyboard-operable cards with a non-color selected mark", () => {
     const dispatch = vi.fn();
     render(
       <TransitionInspector
@@ -40,7 +40,10 @@ describe("TransitionInspector", () => {
     );
     expect(screen.getByRole("group", { name: "Caption entrances" })).toBeVisible();
     const cards = screen.getAllByRole("button", { name: /caption entrance/u });
-    expect(cards).toHaveLength(5);
+    expect(cards).toHaveLength(17);
+    for (const group of ["Fades", "Slides", "Zooms", "Playful"]) {
+      expect(screen.getByRole("heading", { name: group })).toBeVisible();
+    }
     expect(screen.getByRole("button", { name: "None caption entrance, selected" }))
       .toHaveAttribute("aria-pressed", "true");
     const fade = screen.getByRole("button", { name: "Fade caption entrance" });
@@ -52,6 +55,23 @@ describe("TransitionInspector", () => {
       transition: { ...DEFAULT_CAPTION_TRANSITION, effect: "fade" },
       interactionId: undefined,
     });
+  });
+
+  it("shows the effective entrance when a short cue applies the 50 percent cap", () => {
+    const document = selectedDocument();
+    document.cues[0] = { ...document.cues[0], endMs: document.cues[0].startMs + 300 };
+    document.transition = { effect: "slide-down", entranceDurationMs: 600, speed: 0.5 };
+    render(
+      <TransitionInspector
+        document={document}
+        dispatch={vi.fn()}
+        reducedMotionPreview={false}
+        onReducedMotionPreviewChange={vi.fn()}
+      />,
+    );
+    expect(screen.getByText(/Effective entrance:/u)).toHaveTextContent(
+      "Effective entrance: 150 ms for the selected cue",
+    );
   });
 
   it("applies selected-cue overrides and resets to Global", () => {

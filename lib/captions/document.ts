@@ -13,7 +13,7 @@ import {
   type CaptionFontId,
 } from "@/lib/fonts/fontInventory";
 
-export const PROJECT_DOCUMENT_VERSION = 10 as const;
+export const PROJECT_DOCUMENT_VERSION = 11 as const;
 export const MINIMUM_CUE_DURATION_MS = 300;
 
 export type { CaptionTransition } from "./transitions";
@@ -191,7 +191,7 @@ export const DEFAULT_CAPTION_POSITION: CaptionPosition = {
 };
 
 export type ProjectDocument = {
-  version: 10;
+  version: 11;
   cues: CaptionCue[];
   globalStyle: CaptionGlobalStyle;
   position: CaptionPosition;
@@ -254,6 +254,10 @@ export const DEFAULT_GLOBAL_STYLE: CaptionGlobalStyle = {
 
 type LegacyCaptionGlobalStyleV9 = Omit<CaptionGlobalStyle, "sinhalaFontFamily">;
 
+export type LegacyProjectDocumentV10 = Omit<ProjectDocument, "version"> & {
+  version: 10;
+};
+
 type LegacyCaptionCueV9 = Omit<CaptionCue, "styleOverride"> & {
   styleOverride?: Partial<LegacyCaptionGlobalStyleV9>;
 };
@@ -315,7 +319,7 @@ export function migrateProjectDocument(
   input: ProjectDocument | LegacyProjectDocumentV3 | LegacyProjectDocumentV2 |
     LegacyProjectDocumentV1 | LegacyProjectDocumentV4 | LegacyProjectDocumentV5 |
     LegacyProjectDocumentV6 | LegacyProjectDocumentV7 | LegacyProjectDocumentV8 |
-    LegacyProjectDocumentV9,
+    LegacyProjectDocumentV9 | LegacyProjectDocumentV10,
 ): ProjectDocument {
   if (input.version === PROJECT_DOCUMENT_VERSION) return input;
   const legacyStyle = input.version === 1

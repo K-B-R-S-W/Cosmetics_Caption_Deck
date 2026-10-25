@@ -7,6 +7,7 @@ import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import {
   CAPTION_TRANSITION_EFFECTS,
   TRANSITION_CONSTANTS,
+  getEffectiveTransitionDurationMs,
   resolveCaptionStyle,
   resolveCaptionTransition,
   type CaptionCommand,
@@ -24,7 +25,29 @@ const EFFECT_LABELS: Record<CaptionTransitionEffect, string> = {
   fade: "Fade",
   pop: "Pop / scale",
   "slide-up": "Slide up",
+  "slide-down": "Slide down",
+  "glide-left": "Glide left",
+  "glide-right": "Glide right",
+  "soft-zoom": "Soft zoom",
+  "zoom-in": "Zoom in",
+  "zoom-out": "Zoom out",
+  "spring-pop": "Spring pop",
+  "float-in": "Float in",
+  bounce: "Bounce",
+  "drop-and-settle": "Drop and settle",
+  flash: "Flash",
+  swing: "Swing",
 };
+
+const EFFECT_GROUPS: ReadonlyArray<Readonly<{
+  label: string;
+  effects: readonly CaptionTransitionEffect[];
+}>> = [
+  { label: "Fades", effects: ["none", "fade", "flash"] },
+  { label: "Slides", effects: ["soft-rise", "slide-up", "slide-down", "glide-left", "glide-right", "float-in", "drop-and-settle"] },
+  { label: "Zooms", effects: ["pop", "soft-zoom", "zoom-in", "zoom-out", "spring-pop"] },
+  { label: "Playful", effects: ["bounce", "swing"] },
+];
 
 export function TransitionInspector({
   document,
@@ -45,6 +68,13 @@ export function TransitionInspector({
     effectiveScope === "selected" ? selectedCue : undefined,
   );
   const interactionId = useRef<string | undefined>(undefined);
+  const cueDurationMs = selectedCue ? selectedCue.endMs - selectedCue.startMs : null;
+  const requestedDurationMs = transition.effect === "none"
+    ? 0
+    : transition.entranceDurationMs / transition.speed;
+  const effectiveDurationMs = cueDurationMs === null
+    ? requestedDurationMs
+    : getEffectiveTransitionDurationMs(cueDurationMs, transition);
 
   const update = (
     next: CaptionTransition,
@@ -89,22 +119,27 @@ export function TransitionInspector({
 
       <fieldset className="cd-transition-effects">
         <legend>Caption entrances</legend>
-        <div className="cd-transition-card-grid">
-          {CAPTION_TRANSITION_EFFECTS.map((effect) => (
-            <TransitionCard
-              key={effect}
-              effect={effect}
-              label={EFFECT_LABELS[effect]}
-              selected={transition.effect === effect}
-              captionStyle={selectedCue
-                ? resolveCaptionStyle(document, selectedCue)
-                : document.globalStyle}
-              transition={transition}
-              reducedMotion={reducedMotionPreview}
-              onSelect={() => update({ ...transition, effect }, undefined)}
-            />
-          ))}
-        </div>
+        {EFFECT_GROUPS.map((group) => (
+          <section className="cd-transition-effect-group" aria-labelledby={`transition-group-${group.label.toLowerCase()}`} key={group.label}>
+            <h3 id={`transition-group-${group.label.toLowerCase()}`}>{group.label}</h3>
+            <div className="cd-transition-card-grid">
+              {group.effects.map((effect) => (
+                <TransitionCard
+                  key={effect}
+                  effect={effect}
+                  label={EFFECT_LABELS[effect]}
+                  selected={transition.effect === effect}
+                  captionStyle={selectedCue
+                    ? resolveCaptionStyle(document, selectedCue)
+                    : document.globalStyle}
+                  transition={transition}
+                  reducedMotion={reducedMotionPreview}
+                  onSelect={() => update({ ...transition, effect }, undefined)}
+                />
+              ))}
+            </div>
+          </section>
+        ))}
       </fieldset>
 
       <RangeControl
@@ -117,6 +152,11 @@ export function TransitionInspector({
         events={sliderEvents}
         onChange={(entranceDurationMs) => update({ ...transition, entranceDurationMs })}
       />
+      {effectiveDurationMs < requestedDurationMs && (
+        <p className="cd-panel-desc" role="status">
+          Effective entrance: {Math.round(effectiveDurationMs)} ms for the selected cue (capped at 50% of cue duration).
+        </p>
+      )}
       <RangeControl
         label="Animation speed"
         output={`${formatSpeed(transition.speed)}x`}
@@ -187,7 +227,10 @@ function TransitionCard({
     let animationFrame = 0;
     const startedAt = performance.now();
     const draw = (now: number) => {
-      const previewTime = reducedMotion ? 0.8 : ((now - startedAt) % 1_400) / 1_000;
+      const cycleElapsedMs = (now - startedAt) % 6_000;
+      const previewTime = reducedMotion
+        ? 0.8
+        : Math.min(cycleElapsedMs, 4_800) * 0.00025;
       paintFrame(context, source, canvas.width, canvas.height, previewTime, [{
         s: 0,
         e: 1.2,

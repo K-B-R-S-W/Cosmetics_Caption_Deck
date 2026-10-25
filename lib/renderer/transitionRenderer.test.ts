@@ -39,6 +39,7 @@ function context() {
     restore: vi.fn(),
     translate: vi.fn(),
     scale: vi.fn(),
+    rotate: vi.fn(),
   } as unknown as CanvasRenderingContext2D;
 }
 
@@ -88,7 +89,11 @@ function render(effect: CaptionTransitionEffect, time: number, reducedMotion = f
 }
 
 describe("shared caption transition rendering", () => {
-  it.each(["none", "soft-rise", "fade", "pop", "slide-up"] as const)(
+  it.each([
+    "none", "soft-rise", "fade", "pop", "slide-up", "slide-down",
+    "glide-left", "glide-right", "soft-zoom", "zoom-in", "zoom-out",
+    "spring-pop", "float-in", "bounce", "drop-and-settle", "flash", "swing",
+  ] as const)(
     "keeps preview and export draw operations identical for %s at three times",
     (effect) => {
       for (const time of [1, 1.3, 1.7]) {
@@ -98,6 +103,8 @@ describe("shared caption transition rendering", () => {
           .toEqual(vi.mocked(preview.target.translate).mock.calls);
         expect(vi.mocked(exported.target.scale).mock.calls)
           .toEqual(vi.mocked(preview.target.scale).mock.calls);
+        expect(vi.mocked(exported.target.rotate).mock.calls)
+          .toEqual(vi.mocked(preview.target.rotate).mock.calls);
         expect(vi.mocked(exported.target.fillText).mock.calls)
           .toEqual(vi.mocked(preview.target.fillText).mock.calls);
         expect(vi.mocked(exported.target.roundRect).mock.calls)
@@ -112,6 +119,21 @@ describe("shared caption transition rendering", () => {
     expect(vi.mocked(target.drawImage).mock.invocationCallOrder[0])
       .toBeLessThan(vi.mocked(target.translate).mock.invocationCallOrder[0]);
     expect(target.scale).toHaveBeenCalledWith(0.84, 0.84);
+  });
+
+  it("rotates swing around the caption's top-center pivot", () => {
+    const { target, result } = render("swing", 1);
+    expect(target.rotate).toHaveBeenCalledWith(expect.any(Number));
+    const rotationOrder = vi.mocked(target.rotate).mock.invocationCallOrder[0];
+    const sourceOrder = vi.mocked(target.drawImage).mock.invocationCallOrder[0];
+    const firstCaptionFill = vi.mocked(target.fillText).mock.invocationCallOrder[0];
+    expect(sourceOrder).toBeLessThan(rotationOrder);
+    expect(rotationOrder).toBeLessThan(firstCaptionFill);
+    expect(result.captionPlacement).not.toBeNull();
+    const pivot = vi.mocked(target.translate).mock.calls.find((call) =>
+      call[0] === result.captionPlacement!.centerX &&
+      call[1] === result.captionPlacement!.bounds.top);
+    expect(pivot).toBeDefined();
   });
 
   it("preserves wrapped Sinhala highlighting inside the transition transform", () => {

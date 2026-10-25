@@ -590,9 +590,14 @@ export function paintFrame(
     transition.translation.xEm * layout.fontSizePx,
     transition.translation.yEm * layout.fontSizePx,
   );
-  ctx.translate(placement.centerX, placement.centerY);
+  const transitionPivotX = placement.centerX;
+  const transitionPivotY = transition.pivot === "top-center"
+    ? placement.bounds.top
+    : placement.centerY;
+  ctx.translate(transitionPivotX, transitionPivotY);
+  if (transition.rotationRad !== 0) ctx.rotate(transition.rotationRad);
   ctx.scale(transition.scale, transition.scale);
-  ctx.translate(-placement.centerX, -placement.centerY);
+  ctx.translate(-transitionPivotX, -transitionPivotY);
 
   if (style.background.mode !== "none") {
     ctx.save();

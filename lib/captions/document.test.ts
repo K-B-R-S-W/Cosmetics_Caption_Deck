@@ -428,6 +428,24 @@ describe("caption project document", () => {
     expect(validateDocument(migrated, 3_000)).toEqual({ valid: true, errors: [] });
   });
 
+  it("migrates version 10 to 11 without changing transition data", () => {
+    const current = createProjectDocument({ cues: [cue()] });
+    const versionTen = {
+      ...current,
+      version: 10 as const,
+      transition: { effect: "slide-up" as const, entranceDurationMs: 750, speed: 1.5 },
+      cues: [{
+        ...current.cues[0],
+        transitionOverride: { effect: "fade" as const, entranceDurationMs: 400, speed: 0.5 },
+      }],
+    };
+    const migrated = migrateProjectDocument(versionTen);
+    expect(migrated.version).toBe(11);
+    expect(migrated.transition).toEqual(versionTen.transition);
+    expect(migrated.cues[0].transitionOverride).toEqual(versionTen.cues[0].transitionOverride);
+    expect(validateDocument(migrated, 3_000)).toEqual({ valid: true, errors: [] });
+  });
+
   it("resolves nested per-cue style-engine overrides without mutating global style", () => {
     const document = createProjectDocument({
       cues: [cue({
