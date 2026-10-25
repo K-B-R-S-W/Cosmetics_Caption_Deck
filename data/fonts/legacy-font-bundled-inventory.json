@@ -33,7 +33,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 126,
         "required": 126,
@@ -191,7 +195,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 126,
         "required": 126,
@@ -349,7 +357,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 126,
         "required": 126,
@@ -507,7 +519,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 117,
         "required": 126,
@@ -666,7 +682,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 126,
         "required": 126,
@@ -824,7 +844,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 126,
         "required": 126,
@@ -982,7 +1006,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 126,
         "required": 126,
@@ -1140,7 +1168,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 126,
         "required": 126,
@@ -1298,7 +1330,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 126,
         "required": 126,
@@ -1456,7 +1492,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 126,
         "required": 126,
@@ -1614,7 +1654,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 126,
         "required": 126,
@@ -1774,7 +1818,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 126,
         "required": 126,
@@ -1932,7 +1980,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 124,
         "required": 126,
@@ -2091,7 +2143,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 118,
         "required": 126,
@@ -2250,7 +2306,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 124,
         "required": 126,
@@ -2409,7 +2469,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 112,
         "required": 126,
@@ -2568,7 +2632,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 118,
         "required": 126,
@@ -2727,7 +2795,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 126,
         "required": 126,
@@ -2885,7 +2957,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 117,
         "required": 126,
@@ -3044,7 +3120,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 126,
         "required": 126,
@@ -3203,7 +3283,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 126,
         "required": 126,
@@ -3361,7 +3445,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 126,
         "required": 126,
@@ -3519,7 +3607,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 126,
         "required": 126,
@@ -3677,7 +3769,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 126,
         "required": 126,
@@ -3835,7 +3931,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 126,
         "required": 126,
@@ -3993,7 +4093,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 125,
         "required": 126,
@@ -4152,7 +4256,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 126,
         "required": 126,
@@ -4311,7 +4419,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 126,
         "required": 126,
@@ -4469,7 +4581,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 126,
         "required": 126,
@@ -4628,7 +4744,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 126,
         "required": 126,
@@ -4786,7 +4906,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 126,
         "required": 126,
@@ -4944,7 +5068,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 124,
         "required": 126,
@@ -5103,7 +5231,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 126,
         "required": 126,
@@ -5261,7 +5393,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 126,
         "required": 126,
@@ -5419,7 +5555,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 126,
         "required": 126,
@@ -5577,7 +5717,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 114,
         "required": 126,
@@ -5736,7 +5880,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 126,
         "required": 126,
@@ -5894,7 +6042,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 126,
         "required": 126,
@@ -6052,7 +6204,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 115,
         "required": 126,
@@ -6211,7 +6367,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 125,
         "required": 126,
@@ -6370,7 +6530,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 126,
         "required": 126,
@@ -6528,7 +6692,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 126,
         "required": 126,
@@ -6686,7 +6854,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 126,
         "required": 126,
@@ -6844,7 +7016,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 126,
         "required": 126,
@@ -7002,7 +7178,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 126,
         "required": 126,
@@ -7160,7 +7340,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 126,
         "required": 126,
@@ -7319,7 +7503,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 126,
         "required": 126,
@@ -7477,7 +7665,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 126,
         "required": 126,
@@ -7635,7 +7827,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 126,
         "required": 126,
@@ -7793,7 +7989,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 126,
         "required": 126,
@@ -7951,7 +8151,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 126,
         "required": 126,
@@ -8109,7 +8313,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 126,
         "required": 126,
@@ -8267,7 +8475,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 123,
         "required": 126,
@@ -8426,7 +8638,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 126,
         "required": 126,
@@ -8584,7 +8800,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 126,
         "required": 126,
@@ -8742,7 +8962,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 126,
         "required": 126,
@@ -8900,7 +9124,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 126,
         "required": 126,
@@ -9059,7 +9287,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 126,
         "required": 126,
@@ -9217,7 +9449,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 126,
         "required": 126,
@@ -9375,7 +9611,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 125,
         "required": 126,
@@ -9534,7 +9774,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 126,
         "required": 126,
@@ -9692,7 +9936,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 126,
         "required": 126,
@@ -9850,7 +10098,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 126,
         "required": 126,
@@ -10008,7 +10260,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 126,
         "required": 126,
@@ -10166,7 +10422,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 126,
         "required": 126,
@@ -10324,7 +10584,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 126,
         "required": 126,
@@ -10482,7 +10746,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 123,
         "required": 126,
@@ -10641,7 +10909,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 126,
         "required": 126,
@@ -10799,7 +11071,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 125,
         "required": 126,
@@ -10958,7 +11234,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 123,
         "required": 126,
@@ -11117,7 +11397,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 125,
         "required": 126,
@@ -11276,7 +11560,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 122,
         "required": 126,
@@ -11435,7 +11723,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 124,
         "required": 126,
@@ -11594,7 +11886,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 123,
         "required": 126,
@@ -11753,7 +12049,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 126,
         "required": 126,
@@ -11911,7 +12211,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 122,
         "required": 126,
@@ -12070,7 +12374,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 123,
         "required": 126,
@@ -12229,7 +12537,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 123,
         "required": 126,
@@ -12388,7 +12700,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 122,
         "required": 126,
@@ -12547,7 +12863,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 124,
         "required": 126,
@@ -12706,7 +13026,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 125,
         "required": 126,
@@ -12865,7 +13189,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 124,
         "required": 126,
@@ -13024,7 +13352,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 123,
         "required": 126,
@@ -13183,7 +13515,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 125,
         "required": 126,
@@ -13342,7 +13678,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 123,
         "required": 126,
@@ -13501,7 +13841,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 126,
         "required": 126,
@@ -13659,7 +14003,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 123,
         "required": 126,
@@ -13818,7 +14166,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 123,
         "required": 126,
@@ -13977,7 +14329,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 123,
         "required": 126,
@@ -14136,7 +14492,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 123,
         "required": 126,
@@ -14295,7 +14655,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 126,
         "required": 126,
@@ -14453,7 +14817,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 122,
         "required": 126,
@@ -14612,7 +14980,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 122,
         "required": 126,
@@ -14771,7 +15143,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 126,
         "required": 126,
@@ -14929,7 +15305,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 126,
         "required": 126,
@@ -15087,7 +15467,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 126,
         "required": 126,
@@ -15245,7 +15629,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 122,
         "required": 126,
@@ -15404,7 +15792,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 126,
         "required": 126,
@@ -15562,7 +15954,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 126,
         "required": 126,
@@ -15720,7 +16116,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 126,
         "required": 126,
@@ -15878,7 +16278,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 126,
         "required": 126,
@@ -16036,7 +16440,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 122,
         "required": 126,
@@ -16195,7 +16603,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 122,
         "required": 126,
@@ -16354,7 +16766,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 122,
         "required": 126,
@@ -16513,7 +16929,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 117,
         "required": 126,
@@ -16672,7 +17092,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 122,
         "required": 126,
@@ -16831,7 +17255,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 122,
         "required": 126,
@@ -16990,7 +17418,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 126,
         "required": 126,
@@ -17148,7 +17580,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 126,
         "required": 126,
@@ -17306,7 +17742,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 126,
         "required": 126,
@@ -17464,7 +17904,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 115,
         "required": 126,
@@ -17623,7 +18067,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 116,
         "required": 126,
@@ -17782,7 +18230,11 @@
         400
       ],
       "italic": false,
-      "reviewStatus": "owner-pending",
+      "reviewStatus": "approved",
+      "ownerApproval": {
+        "date": "2026-10-25",
+        "note": "owner-stated: tested, all work"
+      },
       "coverage": {
         "present": 124,
         "required": 126,

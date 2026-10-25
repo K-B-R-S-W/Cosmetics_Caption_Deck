@@ -205,6 +205,14 @@ describe("StyleInspector", () => {
     expect(screen.getByRole("radio", { name: /Inter/u })).toBeChecked();
     expect(screen.getByRole("radio", { name: /Noto Sans Sinhala/u })).toBeChecked();
     expect(screen.getByLabelText("Verified weight")).toHaveValue("700");
+    const weight = screen.getByLabelText("Verified weight");
+    expect(within(weight).getByRole("option", { name: "Regular 400" })).toBeInTheDocument();
+    expect(within(weight).getByRole("option", { name: "Bold 700" })).toBeInTheDocument();
+    for (const fontName of ["Fredoka", "Baloo 2"]) {
+      const option = screen.getByRole("radio", { name: new RegExp(fontName, "u") }).closest("label")!;
+      expect(within(option).queryByText("400 / 700")).not.toBeInTheDocument();
+      expect(option.querySelector(".cd-font-weight-chip")).toBeNull();
+    }
     expect(screen.getByLabelText("Italic unavailable in the bundled files")).toBeDisabled();
     expect(screen.queryByRole("group", { name: "Effective font families" }))
       .not.toBeInTheDocument();
@@ -280,7 +288,7 @@ describe("StyleInspector", () => {
       .toBeVisible();
   });
 
-  it("searches and keyboard-selects review-pending legacy fonts", () => {
+  it("searches and keyboard-selects approved legacy fonts", () => {
     const dispatch = vi.fn();
     render(<StyleInspector document={documentWithSelection()} dispatch={dispatch} />);
     fireEvent.click(screen.getByRole("radio", { name: "Fonts" }));
@@ -293,7 +301,7 @@ describe("StyleInspector", () => {
     });
     const ajantha = screen.getByRole("radio", { name: /Ajantha/u });
     const option = ajantha.closest("label")!;
-    expect(within(option).getByText("Needs review")).toBeVisible();
+    expect(within(option).queryByText("Needs review")).not.toBeInTheDocument();
     expect(within(option).queryByText("Likely incompatible")).not.toBeInTheDocument();
     ajantha.focus();
     fireEvent.keyDown(ajantha, { key: "ArrowRight" });

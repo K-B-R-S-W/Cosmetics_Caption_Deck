@@ -68,7 +68,11 @@ const enabled = qaInventory.fonts
       loadPolicy: "on-selection",
       weights: [400],
       italic: false,
-      reviewStatus: "owner-pending",
+      reviewStatus: "approved",
+      ownerApproval: {
+        date: "2026-10-25",
+        note: "owner-stated: tested, all work",
+      },
       coverage: font.coverage,
       availableLegacyKeys: qaInventory.requiredMappingKeys
         .map((entry) => entry.key)

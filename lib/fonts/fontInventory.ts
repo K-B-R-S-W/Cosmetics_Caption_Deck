@@ -165,7 +165,7 @@ function fromLegacyCatalog(entry: (typeof legacyCatalog.enabled)[number]): FontI
     licensePath: entry.licensePath,
     copyright: "Owner-stated team permission record",
     verificationStatus: "owner-pending",
-    reviewStatus: entry.reviewStatus as "owner-pending",
+    reviewStatus: entry.reviewStatus as "owner-pending" | "approved" | "rejected",
     aliases: entry.aliases,
     sourceFileName: entry.sourceFileName,
     availableLegacyKeys: entry.availableLegacyKeys,

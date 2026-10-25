@@ -50,7 +50,12 @@ describe("bundled font inventory", () => {
       reviewStatus: "approved",
     });
     expect(LEGACY_FONT_INVENTORY.slice(1).every((font) =>
-      font.reviewStatus === "owner-pending" && font.loadPolicy === "on-selection"))
+      font.reviewStatus === "approved" && font.loadPolicy === "on-selection"))
+      .toBe(true);
+    expect(legacyCatalog.enabled.every((font) =>
+      font.reviewStatus === "approved" &&
+      font.ownerApproval.date === "2026-10-25" &&
+      font.ownerApproval.note === "owner-stated: tested, all work"))
       .toBe(true);
     expect(new Set(legacyCatalog.enabled.map((font) => font.sha256)).size).toBe(113);
     expect(legacyCatalog.hidden.map((font) => font.sourcePath).sort()).toEqual([
@@ -70,7 +75,7 @@ describe("bundled font inventory", () => {
       .toBe(false);
   });
 
-  it("keeps all aliases for enabled review-pending fonts", () => {
+  it("keeps all aliases for enabled approved fonts", () => {
     for (const font of LEGACY_FONT_INVENTORY.slice(1)) {
       expect(font.aliases?.length).toBeGreaterThan(0);
       expect(font.sourceFileName).toBeTruthy();

@@ -1027,6 +1027,9 @@
   color: var(--text-primary);
   cursor: pointer;
 }
+.cd-font-choice--without-meta {
+  grid-template-columns: auto minmax(0, 1fr);
+}
 .cd-font-choice:has(input:checked) {
   background: var(--accent-wash);
   box-shadow: inset 3px 0 0 var(--accent);
@@ -1044,8 +1047,7 @@
   gap: var(--sp-1);
   min-width: 0;
 }
-.cd-font-tag,
-.cd-font-weight-chip {
+.cd-font-tag {
   display: inline-flex;
   padding: 1px var(--sp-1);
   border: 1px solid var(--border);

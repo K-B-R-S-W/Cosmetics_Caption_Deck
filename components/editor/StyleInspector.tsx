@@ -932,19 +932,18 @@ function FontChoice({ checked, font, name, onChange }: Readonly<{
     observer.observe(element);
     return () => observer.disconnect();
   }, [checked, font.encoding, load]);
+  const hasMetadata = Boolean(font.decorative || font.knownIssue);
   return <label
-    className="cd-font-choice"
+    className={`cd-font-choice${hasMetadata ? "" : " cd-font-choice--without-meta"}`}
     title={font.encoding === "fm" ? font.sourceFileName : undefined}
     onMouseEnter={font.encoding === "fm" ? undefined : load}
   >
     <input type="radio" name={name} value={font.id} checked={checked} onChange={onChange} onFocus={load} />
     <span ref={labelRef} className="cd-font-choice-name">{font.name}</span>
-    <span className="cd-font-choice-meta">
+    {hasMetadata && <span className="cd-font-choice-meta">
       {font.decorative && <small className="cd-font-tag">Decorative</small>}
-      {font.reviewStatus === "owner-pending" && <small className="cd-font-tag">Needs review</small>}
       {font.knownIssue && <small className="cd-font-tag">Known issue</small>}
-      <small className="cd-font-weight-chip">{font.weights.join(" / ")}</small>
-    </span>
+    </span>}
   </label>;
 }
 
