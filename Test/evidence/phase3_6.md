@@ -429,7 +429,7 @@ approval**; no previously approved snapshot is reopened.
 
 ## Stage 2E: remaining legacy-font owner-QA pool
 
-Status: **IMPLEMENTED AND ENABLED; per-font owner reviews and refreshed Fonts snapshots PENDING**.
+Status: **IMPLEMENTED AND ENABLED; retained-font owner reviews and refreshed Fonts snapshots PENDING**.
 
 Feature commit: `fb56f93`.
 
@@ -455,16 +455,18 @@ for each distinct binary across seven sheets under
 It rejected `s_sar_1.ttf`, `v-__0010.ttf`, and `v-__0011.ttf`; those rows are
 visibly labeled as browser-load failures and show fallback text.
 
-Stage 2E-2 feature commit `d024394` enables the 120 Chromium-loadable distinct
-binaries as local, on-demand assets. The exact added binary size is 12,004,324
-bytes. The three rejected binaries remain hidden. Stable document font IDs are
-additive; every new entry is `owner-pending` and visibly tagged `Needs review`,
-with the seven owner-flagged entries also tagged `Likely incompatible`.
+Stage 2E-2 feature commit `d024394` initially enabled the 120 Chromium-loadable
+distinct binaries as local, on-demand assets. Owner decision follow-up `4db8c6e`
+rejects and unbundles Aloka, H. Somananda, and Wije 4-8. The final enabled set is
+113 binaries totaling 11,375,280 bytes; the three browser-rejected binaries also
+remain hidden. Stable document font IDs are additive; retained entries are
+`owner-pending` and visibly tagged `Needs review`. Rejected saved IDs visibly
+fall back to FM Abhaya rather than crashing or silently mutating the document.
 Startup remains Inter and Noto Sans Sinhala only. The selected legacy font is
 loaded for preview/export, mapping-v8 coverage is checked per font, and missing
 keys remain visible through the explicit Noto fallback and export confirmation.
-Chromium loaded and drew golden sentence 1 in all 120 enabled fonts. The largest
-binary, `TharuDigitalMahasen.ttf` (273,072 bytes), cold-loaded locally in 19.9 ms.
+Chromium loaded and drew golden sentence 1 in all 113 enabled fonts. The largest
+binary, `TharuDigitalMahasen.ttf` (273,072 bytes), cold-loaded locally in 31.5 ms.
 
 Detailed coverage, aliases, exclusions, enablement results, and the owner-review
 list are in `Test/evidence/phase3_6_legacy_font_qa.md`. The refreshed light/dark
@@ -474,9 +476,10 @@ Verification on 2026-10-24: typecheck and lint passed; Vitest passed 1,083
 tests with 53 opt-in tests skipped; the dedicated Playwright contact-sheet test
 passed 1/1. No live tests ran.
 
-Stage 2E-2 verification on 2026-10-25: typecheck and lint passed; Vitest passed
-1,091 tests with 53 opt-in tests skipped; the new enabled-font Chromium checks
-passed 2/2; and the refreshed Fonts-inspector checks passed 2/2. No live tests ran.
+The rejection follow-up verification on 2026-10-25 passed typecheck and lint;
+Vitest passed 1,092 tests with 53 opt-in tests skipped; enabled-font Chromium
+checks passed 2/2; and the refreshed, pixel-identical Fonts-inspector checks
+passed 2/2. No live tests ran.
 
 ## Later stages
 

@@ -4,22 +4,23 @@ Generated from all local files under `Test/Fonts/**` using mapping version 8. Ca
 
 ## Stage 2E-2 enablement (2026-10-25)
 
-Status: **IMPLEMENTED; per-font owner review and refreshed Fonts-inspector snapshot approval PENDING**.
+Status: **IMPLEMENTED; retained-font owner review and refreshed Fonts-inspector snapshot approval PENDING**.
 
-- Enabled: 120 exact-deduplicated binaries: 11 FM, 25 4u, and 84 Other legacy fonts. FM Abhaya remains the separately reviewed legacy entry.
-- Bundled bytes added: **12,004,324 bytes** (11.45 MiB). This is the exact binary sum; it replaces the earlier approximate 12.3 MB planning figure.
+- Enabled after the owner's 2026-10-25 rejection decision: **113 exact-deduplicated binaries**: 11 FM, 25 4u, and 77 Other legacy fonts. FM Abhaya remains the separately reviewed legacy entry.
+- Bundled bytes: **11,375,280 bytes** (10.85 MiB). The seven rejected binaries removed 629,044 bytes from the earlier 120-font bundle.
 - Hidden: `s_sar_1.ttf`, `v-__0010.ttf`, and `v-__0011.ttf`. Chromium rejected these binaries in the original QA run; the migration copies or deletes nothing from the source folders.
+- Rejected by owner on 2026-10-25: `Aloka.ttf`, `HSomananda.ttf`, and `wije4squarebold.ttf` through `wije8stylisticthicktall.ttf`, including any exact-hash aliases. The recorded reason is: owner found missing keys; the app falls back to Noto Sans Sinhala for ර් and දි. Their source files remain under `Test/Fonts`, their catalog records are `rejected`, and their copies are absent from `public/fonts/legacy/` and the enabled inventory.
 - Inventory: `data/fonts/legacy-font-bundled-inventory.json` records stable IDs, all alias paths, SHA-256, size, cmap-derived available keys, license pointer, review status, and compatibility flag. Every newly enabled entry is `owner-pending`; FM Abhaya remains `approved`.
 - Runtime: `public/fonts/legacy/` contains one local asset per enabled hash. Startup still loads only Inter and Noto Sans Sinhala. A legacy asset is requested only after its picker option is selected, and preview/export await that selected font plus Inter and the Noto fallback.
 - Safety: mapping-v8 conversion and selected-font cmap coverage run before drawing. Unsupported keys remain visible in Noto Sans Sinhala, with the affected Unicode characters and count shown in the editor; export requires the existing explicit Unicode-fallback confirmation.
-- Picker: the Sinhala picker groups reviewed legacy, FM, 4u, and Other entries. Owner-pending entries display `Needs review`; Wije 4-8, Aloka, and H. Somananda also display `Likely incompatible`; source filenames remain available as tooltips.
+- Picker: the Sinhala picker groups reviewed legacy, FM, 4u, and Other entries. Retained owner-pending entries display `Needs review`; the rejected entries are absent. The unused `Likely incompatible` UI path was removed. Source filenames remain available as tooltips.
 - Documents: existing string font IDs accepted the additive entries without a document-version bump. A hidden or unknown legacy ID visibly falls back to FM Abhaya instead of throwing.
 
 ### Chromium enablement evidence
 
-`tests/legacy-font-enabled.spec.ts` loaded all 120 enabled binaries and rendered golden sentence 1 through the FM mapping. It also proved that opening the editor and Fonts pane produces no `/fonts/legacy/` request before selection. The machine-readable result is `Test/evidence/phase3_6-legacy-font-enabled-browser.json`.
+`tests/legacy-font-enabled.spec.ts` loaded all 113 enabled binaries and rendered golden sentence 1 through the FM mapping. It also proved that opening the editor and Fonts pane produces no `/fonts/legacy/` request before selection. The machine-readable result is `Test/evidence/phase3_6-legacy-font-enabled-browser.json`.
 
-The largest enabled binary is `TharuDigitalMahasen.ttf` at 273,072 bytes. Its cache-busted local Chromium cold-load measurement was **19.9 ms** on this Windows test machine. This is local browser evidence, not a physical-phone result.
+The largest enabled binary is `TharuDigitalMahasen.ttf` at 273,072 bytes. Its refreshed cache-busted local Chromium cold-load measurement was **31.5 ms** on this Windows test machine. This is local browser evidence, not a physical-phone result.
 
 Shared-renderer preview/export trace parity passed for representative reviewed FM Abhaya, 4u, and Other legacy entries across 9:16, 1:1, and 16:9; Sinhala, English, and mixed text; and three cue times.
 
@@ -198,7 +199,7 @@ These decorative or known-incomplete binaries remain excluded and are not on the
 
 ## Owner action
 
-Review the seven generated contact sheets in `Test/evidence/phase3_6-legacy-font-qa/` and approve or reject fonts by name. The 120 browser-loadable entries are now enabled with `owner-pending` status and a visible `Needs review` tag; approval removes the tag, while rejection will hide the entry again.
+Review the seven generated contact sheets in `Test/evidence/phase3_6-legacy-font-qa/` and approve or reject the remaining fonts by name. The 113 retained entries are enabled with `owner-pending` status and a visible `Needs review` tag; approval removes the tag, while rejection hides and unbundles the entry.
 
 ## Verification
 
@@ -206,5 +207,5 @@ Review the seven generated contact sheets in `Test/evidence/phase3_6-legacy-font
 - `npm run lint`: PASS.
 - `npm test`: PASS, 1,083 passed and 53 opt-in tests skipped.
 - `npm run test:font:qa`: PASS, 1 Playwright contact-sheet test.
-- Stage 2E-2 verification on 2026-10-25: typecheck and lint PASS; Vitest PASS, 1,091 passed and 53 skipped; targeted Chromium PASS, 2/2; refreshed Fonts-inspector snapshots PASS, 2/2.
+- Rejection follow-up verification on 2026-10-25: typecheck and lint PASS; Vitest PASS, 1,092 passed and 53 skipped; targeted Chromium PASS, 2/2; refreshed Fonts-inspector snapshots PASS, 2/2 and remained pixel-identical.
 - No live tests ran.

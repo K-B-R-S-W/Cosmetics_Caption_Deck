@@ -1,13 +1,13 @@
 {
-  "recordedAt": "2026-10-24T20:35:00.704Z",
+  "recordedAt": "2026-10-25T08:32:59.781Z",
   "browser": "chromium",
-  "enabledFontsLoaded": 120,
+  "enabledFontsLoaded": 113,
   "goldenSentenceId": 1,
   "largestFont": {
     "id": "legacy-other-tharudigitalmahasen-607cfcad",
     "sourceFileName": "TharuDigitalMahasen.ttf",
     "sizeBytes": 273072,
-    "coldLoadMs": 19.9
+    "coldLoadMs": 31.5
   },
   "failures": []
 }
