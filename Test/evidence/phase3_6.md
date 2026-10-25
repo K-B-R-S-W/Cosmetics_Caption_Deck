@@ -485,3 +485,28 @@ passed 2/2. No live tests ran.
 
 - Stage 3 (more transitions): **NOT STARTED**.
 - Stage 4a-4d (voice sweep and timing): **NOT STARTED**.
+
+## Stage 2G: MP4 export resolution and quality
+
+Status: **IMPLEMENTED AND VERIFIED LOCALLY; light/dark dialog snapshots PENDING owner approval**.
+
+Feature commit `732aaab` adds Original/1080p/720p resolution choices and
+High/Medium/Low quality tiers to a keyboard-operable export dialog. Upscaling
+choices are disabled, aspect ratio is preserved with even dimensions, the
+actual output dimensions and estimated size are shown, and the last confirmed
+choice is remembered locally. Output remains MP4 with H.264 video and copied
+AAC packets; WebM and MOV remain a Phase 6 recommendation.
+
+The nine-combination golden-fixture run passed for every resolution and quality.
+It verified dimensions, H.264/AAC codecs, browser playability, source duration,
+23.976 fps and rotation metadata. Shared-renderer parity covers Unicode
+Sinhala, English, mixed text, FM Abhaya, one 4u font and one Other legacy font
+at all three resolutions. Full measurements and the exact environment are in
+`Test/evidence/export_options.md`.
+
+Verification on 2026-10-25: typecheck and lint passed; Vitest passed 1,103
+tests with 53 opt-in tests skipped; the export-option browser suite passed 4/4,
+the existing export proof passed 2/2, and the enforced production CSP gate
+passed 1/1 with zero violations. No live tests ran. The new
+`export-options-light-win32.png` and `export-options-dark-win32.png` baselines
+are **PENDING owner approval**.
