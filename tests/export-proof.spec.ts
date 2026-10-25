@@ -47,6 +47,7 @@ test("canceling mid-export triggers cleanup, leaves no download, and allows a se
 
   // 1. Start export
   await exportBtn.click();
+  await page.getByRole("button", { name: "Export", exact: true }).click();
 
   // 2. Cancel button should appear in TopBar
   const cancelBtn = page.getByRole("button", { name: "Cancel export" });
@@ -185,6 +186,7 @@ test("exports MP4 with app font verification, container inspection, and comparat
   // 5. Trigger export and save download
   const downloadPromise = page.waitForEvent("download", { timeout: 60000 });
   await exportBtn.click();
+  await page.getByRole("button", { name: "Export", exact: true }).click();
 
   const download = await downloadPromise;
   const downloadPath = path.resolve(process.cwd(), "scratch/test_exported.mp4");

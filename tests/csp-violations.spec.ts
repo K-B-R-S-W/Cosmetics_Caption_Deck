@@ -243,6 +243,7 @@ test("enforced production policy has no violations across core routes, 404, logi
     await page.getByRole("tab", { name: tab }).click();
   }
 
+  await page.getByRole("button", { name: "Account menu" }).click();
   const themeControl = page.getByRole("radiogroup", {
     name: "Interface theme selection",
   });
@@ -262,6 +263,7 @@ test("enforced production policy has no violations across core routes, 404, logi
 
   const downloadPromise = page.waitForEvent("download", { timeout: 90000 });
   await exportButton.click();
+  await page.getByRole("button", { name: "Export", exact: true }).click();
   const download = await downloadPromise;
   await download.delete();
   await expect(page.locator(".cd-export-notice")).toContainText(

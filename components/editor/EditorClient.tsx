@@ -31,12 +31,14 @@ import {
 } from "@/components/editor/DisplayInspector";
 import { TransitionInspector } from "@/components/editor/TransitionInspector";
 import { LegacyExportConfirmation } from "@/components/editor/LegacyExportConfirmation";
+import { ExportOptionsDialog } from "@/components/editor/ExportOptionsDialog";
 import { InspectorPanel } from "@/components/ui/InspectorPanel";
 import { Tabs } from "@/components/ui/Tabs";
 import { Button } from "@/components/ui/Button";
 import { ModalDialog } from "@/components/ui/ModalDialog";
 import type { RenderStyle } from "@/lib/renderer/canvasRenderer";
 import { exportCaptionedMp4 } from "@/lib/export/mediabunnyExporter";
+import type { ExportSettings } from "@/lib/export/exportOptions";
 import { ensureFontsLoaded, ensureRenderingFontsLoaded } from "@/lib/fonts/fontLoader";
 import {
   prepareLegacyRenderRuns,
@@ -138,6 +140,7 @@ export function EditorClient({
   const [isExporting, setIsExporting] = useState(false);
   const [removeAllOpen, setRemoveAllOpen] = useState(false);
   const [legacyExportConfirmOpen, setLegacyExportConfirmOpen] = useState(false);
+  const [exportOptionsOpen, setExportOptionsOpen] = useState(false);
   const [legacyTypingEnabled, setLegacyTypingEnabled] = useState(false);
   const [exportNotice, setExportNotice] = useState<{
     type: "success" | "warning" | "error";
@@ -537,7 +540,7 @@ export function EditorClient({
   const exportAbortRef = useRef<AbortController | null>(null);
   const [exportProgressText, setExportProgressText] = useState("");
 
-  const performExport = async () => {
+  const performExport = async (settings: ExportSettings) => {
     if (!videoFile) return;
     const textLimitBlock = getCaptionExportBlock(captionDocument.cues);
     if (textLimitBlock.blocked) {
@@ -555,7 +558,8 @@ export function EditorClient({
         videoFile,
         captions,
         style,
-        quality: "high",
+        resolution: settings.resolution,
+        quality: settings.quality,
         signal: controller.signal,
         onProgress: (p) => {
           setExportProgressText(`${p.percent}% · ${p.speedMultiplier || 1}x`);
@@ -612,7 +616,7 @@ export function EditorClient({
       setLegacyExportConfirmOpen(true);
       return;
     }
-    void performExport();
+    setExportOptionsOpen(true);
   };
 
   const handleCancelExport = () => {
@@ -1135,9 +1139,22 @@ export function EditorClient({
         onCancel={() => setLegacyExportConfirmOpen(false)}
         onConfirm={() => {
           setLegacyExportConfirmOpen(false);
-          void performExport();
+          setExportOptionsOpen(true);
         }}
       />
+      {exportOptionsOpen && (
+        <ExportOptionsDialog
+          isOpen
+          sourceWidth={sourceProbe?.width ?? 0}
+          sourceHeight={sourceProbe?.height ?? 0}
+          durationSeconds={sourceProbe?.duration ?? duration}
+          onClose={() => setExportOptionsOpen(false)}
+          onExport={(settings) => {
+            setExportOptionsOpen(false);
+            void performExport(settings);
+          }}
+        />
+      )}
     </div>
   );
 }

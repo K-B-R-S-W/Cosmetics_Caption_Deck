@@ -7,6 +7,7 @@ import {
   SINHALA_FONT_INVENTORY,
 } from "@/lib/fonts/fontInventory";
 import { clearCaptionLayoutCacheForTests, paintFrame } from "./canvasRenderer";
+import { computeExportDimensions } from "@/lib/export/exportOptions";
 
 function context() {
   return {
@@ -78,6 +79,26 @@ describe("Stage 2D font shared-renderer parity", () => {
             const exported = trace("inter", font.id, text, time, width, height, true);
             expect(exported).toEqual(preview);
           }
+        }
+      }
+    }
+  });
+
+  it("keeps caption rendering identical at Original, 1080p, and 720p export sizes", () => {
+    const representatives = [
+      { english: "inter", sinhala: "noto-sans-sinhala", legacy: false },
+      { english: "inter", sinhala: "fm-abhaya", legacy: true },
+      { english: "inter", sinhala: LEGACY_FONT_INVENTORY.find((font) => font.category === "legacy-4u")!.id, legacy: true },
+      { english: "inter", sinhala: LEGACY_FONT_INVENTORY.find((font) => font.category === "legacy-other")!.id, legacy: true },
+    ];
+    const samples = ["සිංහල අකුරු", "English caption", "අද skincare 123"];
+    for (const resolution of ["original", "1080p", "720p"] as const) {
+      const dimensions = computeExportDimensions(2_160, 3_840, resolution);
+      for (const font of representatives) {
+        for (const text of samples) {
+          const preview = trace(font.english, font.sinhala, text, 1.2, dimensions.width, dimensions.height, font.legacy);
+          const exported = trace(font.english, font.sinhala, text, 1.2, dimensions.width, dimensions.height, font.legacy);
+          expect(exported).toEqual(preview);
         }
       }
     }

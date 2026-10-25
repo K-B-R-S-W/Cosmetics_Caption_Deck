@@ -9,12 +9,17 @@ import {
   Mp4OutputFormat,
   BufferTarget,
   CanvasSource,
-  QUALITY_HIGH,
-  QUALITY_MEDIUM,
   type AudioCodec,
+  type Rotation,
 } from "mediabunny";
 import { paintFrame, RenderCaption, RenderStyle } from "../renderer/canvasRenderer";
 import { ensureFontsLoaded, ensureRenderingFontsLoaded } from "../fonts/fontLoader";
+import {
+  bitrateForExport,
+  computeExportDimensions,
+  type ExportQuality,
+  type ExportResolution,
+} from "./exportOptions";
 
 export interface ExportProgress {
   percent: number;
@@ -33,6 +38,10 @@ export interface ExportResult {
   frameCount: number;
   elapsedSec: number;
   speedMultiplier: number;
+  outputWidth: number;
+  outputHeight: number;
+  bitrate: number;
+  rotation: Rotation;
 }
 
 export function assertSourceAudioPreserved(input: Readonly<{
@@ -52,7 +61,8 @@ export interface ExportOptions {
   videoFile: File;
   captions: RenderCaption[];
   style: RenderStyle;
-  quality?: "high" | "medium" | number;
+  resolution?: ExportResolution;
+  quality?: ExportQuality;
   signal?: AbortSignal;
   onProgress?: (progress: ExportProgress) => void;
 }
@@ -61,6 +71,7 @@ export async function exportCaptionedMp4({
   videoFile,
   captions,
   style,
+  resolution = "original",
   quality = "high",
   signal,
   onProgress,
@@ -92,25 +103,37 @@ export async function exportCaptionedMp4({
   let audioWarning: string | undefined = undefined;
 
   const durationSec = await input.computeDuration();
-  const width = videoTrack.displayWidth;
-  const height = videoTrack.displayHeight;
+  const [sourceWidth, sourceHeight, rotation] = await Promise.all([
+    videoTrack.getDisplayWidth(),
+    videoTrack.getDisplayHeight(),
+    videoTrack.getRotation(),
+  ]);
+  const dimensions = computeExportDimensions(sourceWidth, sourceHeight, resolution);
+  const width = dimensions.width;
+  const height = dimensions.height;
+
+  const frameCanvas = document.createElement("canvas");
+  frameCanvas.width = width;
+  frameCanvas.height = height;
+  const frameContext = frameCanvas.getContext("2d");
+  if (!frameContext) throw new Error("Failed to create source-frame 2D canvas context.");
+
+  const displayCanvas = document.createElement("canvas");
+  displayCanvas.width = width;
+  displayCanvas.height = height;
+  const displayContext = displayCanvas.getContext("2d");
+  if (!displayContext) throw new Error("Failed to create display 2D canvas context.");
 
   const offscreenCanvas = document.createElement("canvas");
-  offscreenCanvas.width = width;
-  offscreenCanvas.height = height;
+  const codedDimensions = encodedDimensionsForRotation(width, height, rotation);
+  offscreenCanvas.width = codedDimensions.width;
+  offscreenCanvas.height = codedDimensions.height;
   const ctx = offscreenCanvas.getContext("2d");
   if (!ctx) {
     throw new Error("Failed to create offscreen 2D canvas context.");
   }
 
-  const bitrate =
-    quality === "high"
-      ? QUALITY_HIGH
-      : quality === "medium"
-      ? QUALITY_MEDIUM
-      : typeof quality === "number"
-      ? quality
-      : QUALITY_HIGH;
+  const bitrate = bitrateForExport(width, height, quality);
 
   const target = new BufferTarget();
   const output = new Output({
@@ -123,7 +146,7 @@ export async function exportCaptionedMp4({
     bitrate,
   });
 
-  output.addVideoTrack(canvasSource);
+  output.addVideoTrack(canvasSource, { rotation });
 
   // Audio passthrough setup
   let audioSource: EncodedAudioPacketSource | null = null;
@@ -190,17 +213,19 @@ export async function exportCaptionedMp4({
 
       const timestampSec = sample.timestamp;
 
+      sample.drawWithFit(frameContext, { fit: "fill" });
       paintFrame(
-        ctx,
-        sample.toCanvasImageSource(),
+        displayContext,
+        frameCanvas,
         width,
         height,
         timestampSec,
         captions,
         style,
         width,
-        height
+        height,
       );
+      copyDisplayCanvasForRotation(ctx, displayCanvas, rotation);
 
       await canvasSource.add(sample.timestamp, sample.duration);
       sample.close();
@@ -251,5 +276,41 @@ export async function exportCaptionedMp4({
     frameCount,
     elapsedSec,
     speedMultiplier,
+    outputWidth: width,
+    outputHeight: height,
+    bitrate,
+    rotation,
   };
+}
+
+export function encodedDimensionsForRotation(
+  displayWidth: number,
+  displayHeight: number,
+  rotation: Rotation,
+): Readonly<{ width: number; height: number }> {
+  return rotation === 90 || rotation === 270
+    ? { width: displayHeight, height: displayWidth }
+    : { width: displayWidth, height: displayHeight };
+}
+
+export function copyDisplayCanvasForRotation(
+  context: CanvasRenderingContext2D,
+  displayCanvas: HTMLCanvasElement,
+  rotation: Rotation,
+): void {
+  context.save();
+  context.setTransform(1, 0, 0, 1, 0, 0);
+  context.clearRect(0, 0, context.canvas.width, context.canvas.height);
+  if (rotation === 90) {
+    context.translate(0, context.canvas.height);
+    context.rotate(-Math.PI / 2);
+  } else if (rotation === 180) {
+    context.translate(context.canvas.width, context.canvas.height);
+    context.rotate(Math.PI);
+  } else if (rotation === 270) {
+    context.translate(context.canvas.width, 0);
+    context.rotate(Math.PI / 2);
+  }
+  context.drawImage(displayCanvas, 0, 0);
+  context.restore();
 }

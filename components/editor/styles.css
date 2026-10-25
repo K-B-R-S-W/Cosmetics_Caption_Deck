@@ -509,3 +509,102 @@
   height: 0;
   pointer-events: none;
 }
+
+/* ExportOptionsDialog.tsx */
+.cd-export-options-dialog {
+  max-width: 620px;
+}
+.cd-export-options-intro {
+  margin: 0 0 var(--sp-4);
+  color: var(--text-secondary);
+}
+.cd-export-options-group {
+  margin: 0 0 var(--sp-4);
+  padding: var(--sp-3);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--r-md);
+}
+.cd-export-options-group legend {
+  padding: 0 var(--sp-1);
+  color: var(--text-primary);
+  font-weight: 600;
+}
+.cd-export-options-helper {
+  margin: 0 0 var(--sp-3);
+  color: var(--text-tertiary);
+  font-size: var(--fs-caption);
+}
+.cd-export-options-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--sp-2);
+}
+.cd-export-option {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  min-width: 0;
+  padding: var(--sp-3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  cursor: pointer;
+}
+.cd-export-option:has(input:checked) {
+  border-color: var(--accent);
+  background: var(--accent-wash);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.cd-export-option:has(input:focus-visible) {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.cd-export-option:has(input:disabled) {
+  color: var(--text-disabled);
+  cursor: not-allowed;
+  opacity: 0.72;
+}
+.cd-export-option input {
+  margin-top: 0.2em;
+  accent-color: var(--accent);
+}
+.cd-export-option-copy {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+.cd-export-option-copy strong {
+  color: var(--text-primary);
+}
+.cd-export-option-copy span,
+.cd-export-option-copy small,
+.cd-export-estimate,
+.cd-export-format small {
+  color: var(--text-tertiary);
+  font-size: var(--fs-caption);
+}
+.cd-export-estimate {
+  margin: var(--sp-3) 0 0;
+  font-variant-numeric: tabular-nums;
+}
+.cd-export-format {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--sp-1) var(--sp-3);
+  margin-bottom: var(--sp-5);
+  padding: var(--sp-3);
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+}
+.cd-export-format strong {
+  color: var(--text-primary);
+}
+.cd-export-format small {
+  grid-column: 2;
+}
+@media (max-width: 560px) {
+  .cd-export-options-grid {
+    grid-template-columns: 1fr;
+  }
+}
