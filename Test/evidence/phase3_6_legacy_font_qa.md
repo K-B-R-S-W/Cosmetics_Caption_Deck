@@ -209,3 +209,23 @@ Review the seven generated contact sheets in `Test/evidence/phase3_6-legacy-font
 - `npm run test:font:qa`: PASS, 1 Playwright contact-sheet test.
 - Rejection follow-up verification on 2026-10-25: typecheck and lint PASS; Vitest PASS, 1,092 passed and 53 skipped; targeted Chromium PASS, 2/2; refreshed Fonts-inspector snapshots PASS, 2/2 and remained pixel-identical.
 - No live tests ran.
+
+## Stage 2H owner approval (2026-10-25)
+
+The owner tested and approved all 113 retained legacy fonts on 2026-10-25
+(`owner-stated: tested, all work`). Their generated catalog entries now use
+`reviewStatus: approved` and retain `loadPolicy: on-selection`. The picker no
+longer shows the historical `Needs review` tag or a per-row weight chip;
+Decorative and Known issue tags, the verified weight selector, the FM Regular
+400 rule, missing-key Unicode fallback, and rejected-font fallback remain
+unchanged. The enabled count remains 113 distinct binaries totaling 11,375,280
+bytes; the 3 browser-rejected entries remain hidden and the 7 owner-rejected
+entries remain rejected and unbundled.
+
+Feature commit: `f15d853`. Verification passed typecheck, lint, 1,103 Vitest
+tests with 53 opt-in skips, all 35 editor-shell Playwright tests, the explicit
+no-startup-legacy-font-request check, all 4 export-options tests, and the
+production CSP gate. No live tests ran. Only
+`caption-fonts-inspector-light-win32.png` and
+`caption-fonts-inspector-dark-win32.png` were refreshed; both are **PENDING
+owner approval**. The export-options snapshots remained unchanged.
