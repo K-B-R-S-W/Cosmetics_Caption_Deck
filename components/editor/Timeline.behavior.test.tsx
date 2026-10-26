@@ -52,6 +52,30 @@ function renderTimeline(overrides: Partial<React.ComponentProps<typeof Timeline>
 }
 
 describe("Timeline interactions", () => {
+  it("zooms to editable words and restores zoom and scroll without a document callback", () => {
+    const { props, container } = renderTimeline({ selectedCueId: "b" });
+    const viewport = container.querySelector(".cd-timeline-viewport") as HTMLElement;
+    viewport.scrollLeft = 15;
+    fireEvent.click(screen.getByRole("button", { name: "Zoom to this caption" }));
+    expect(screen.getByLabelText("Timeline zoom")).toHaveTextContent("306%");
+    expect(screen.queryByText("Zoom in to edit word timing.")).not.toBeInTheDocument();
+    expect(props.onZoomChange).not.toHaveBeenCalled();
+    expect(viewport.scrollLeft).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole("button", { name: "Back to previous zoom" }));
+    expect(screen.getByLabelText("Timeline zoom")).toHaveTextContent("100%");
+    expect(viewport.scrollLeft).toBe(15);
+    expect(props.onZoomChange).not.toHaveBeenCalled();
+  });
+
+  it("clamps caption zoom and explains when the minimum chip width is unreachable", () => {
+    const short = { ...cues[1], words: [{ ...cues[1].words[0], endMs: 1_240 }] };
+    renderTimeline({ cues: [short], selectedCueId: short.id });
+    fireEvent.click(screen.getByRole("button", { name: "Zoom to this caption" }));
+    expect(screen.getByLabelText("Timeline zoom")).toHaveTextContent("800%");
+    expect(screen.getByText("Maximum zoom reached. Some words are still too short to edit here.")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Back to previous zoom" })).toBeVisible();
+  });
+
   it("selects a block and moves the playhead to its start", () => {
     const { props } = renderTimeline();
     fireEvent.click(screen.getByRole("button", { name: "Caption 2: Beta full text, approximate timing" }));

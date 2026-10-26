@@ -73,7 +73,7 @@ export function WordTimingControls({
 
   return (
     <section className="cd-word-timing" aria-labelledby="cd-word-timing-heading">
-      <h3 id="cd-word-timing-heading" className="cd-control-label">Word timing</h3>
+      <h3 id="cd-word-timing-heading" className="cd-word-timing-heading">Word timing</h3>
       {scope === "global" ? (
         <p className="cd-helper-text">Applies to captions without a word-timing override. {overrideCount} cue{overrideCount === 1 ? "" : "s"} overridden.</p>
       ) : cue?.wordTimingOverride ? (
@@ -83,41 +83,43 @@ export function WordTimingControls({
       )}
       <div className="cd-word-timing-control">
         <label className="cd-control-group">
-          <span className="cd-control-label">Word timing offset</span>
-          <input className="cd-panel-range" type="range" min={WORD_TIMING_LIMITS.minimumOffsetMs}
+          <span className="cd-control-label">Offset</span>
+          <input aria-label="Word timing offset" className="cd-panel-range" type="range" min={WORD_TIMING_LIMITS.minimumOffsetMs}
             max={WORD_TIMING_LIMITS.maximumOffsetMs} step={WORD_TIMING_LIMITS.offsetStepMs}
             value={timing.offsetMs} onChange={(event) => setOffset(Number(event.target.value))}
             {...sliderEvents} />
         </label>
         <label className="cd-control-group">
-          <span className="cd-control-label">Offset (ms)</span>
-          <input className="cd-input" type="number" min={WORD_TIMING_LIMITS.minimumOffsetMs}
+          <span className="cd-control-label">ms</span>
+          <span className="cd-signed-offset">
+          {timing.offsetMs >= 0 && <span aria-hidden="true">+</span>}
+          <input aria-label="Offset (ms)" className="cd-input" type="number" min={WORD_TIMING_LIMITS.minimumOffsetMs}
             max={WORD_TIMING_LIMITS.maximumOffsetMs} step={WORD_TIMING_LIMITS.offsetStepMs}
             value={timing.offsetMs} onChange={(event) => setOffset(Number(event.target.value))} />
+          </span>
         </label>
         <Button size="sm" variant="secondary" disabled={timing.offsetMs === 0}
           onClick={() => update({ offsetMs: 0 }, undefined)}>Reset offset</Button>
       </div>
-      <p className="cd-helper-text">Highlight runs later than the voice? Use a negative offset.</p>
+      <p className="cd-helper-text">{timing.offsetMs === 0 ? "Starts with the voice." : `Starts ${Math.abs(timing.offsetMs)} ms ${timing.offsetMs > 0 ? "later" : "earlier"}.`} Use negative values for earlier highlighting.</p>
       <div className="cd-word-timing-control">
         <label className="cd-control-group">
-          <span className="cd-control-label">Word speed</span>
-          <input className="cd-panel-range" type="range" min={WORD_TIMING_LIMITS.minimumSpeed}
+          <span className="cd-control-label">Speed</span>
+          <input aria-label="Word speed" className="cd-panel-range" type="range" min={WORD_TIMING_LIMITS.minimumSpeed}
             max={WORD_TIMING_LIMITS.maximumSpeed} step={WORD_TIMING_LIMITS.speedStep}
             value={timing.speed} onChange={(event) => setSpeed(Number(event.target.value))}
             {...sliderEvents} />
         </label>
         <label className="cd-control-group">
-          <span className="cd-control-label">Speed multiplier</span>
-          <input className="cd-input" type="number" min={WORD_TIMING_LIMITS.minimumSpeed}
+          <span className="cd-control-label">×</span>
+          <input aria-label="Speed multiplier" className="cd-input" type="number" min={WORD_TIMING_LIMITS.minimumSpeed}
             max={WORD_TIMING_LIMITS.maximumSpeed} step={WORD_TIMING_LIMITS.speedStep}
-            value={timing.speed} onChange={(event) => setSpeed(Number(event.target.value))} />
+            value={timing.speed.toFixed(2)} onChange={(event) => setSpeed(Number(event.target.value))} />
         </label>
         <Button size="sm" variant="secondary" disabled={timing.speed === 1}
           onClick={() => update({ speed: 1 }, undefined)}>Reset speed</Button>
       </div>
-      <p className="cd-helper-text">Speaker slowed down? Lower the word speed so the highlight takes longer.</p>
-      <p className="cd-helper-text" aria-live="polite">{describeWordTiming(timing.offsetMs, timing.speed)}</p>
+      <p className="cd-helper-text">{timing.speed.toFixed(2)}× recorded speed. Lower values make highlighting take longer.</p>
       {mapped && mapped.collapsedAtEnd > 0 ? (
         <p className="cd-warning-text" role="status">The last {mapped.collapsedAtEnd} word{mapped.collapsedAtEnd === 1 ? "" : "s"} will not be highlighted before the caption ends.</p>
       ) : null}

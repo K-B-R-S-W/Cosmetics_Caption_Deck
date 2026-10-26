@@ -90,6 +90,9 @@ export type WordStripProps = Readonly<{
     interactionId?: string,
   ) => string | null;
   onReset: (cueId: string) => void;
+  onZoomToCaption?: () => void;
+  onRestoreZoom?: () => void;
+  zoomNotice?: string;
 }>;
 
 function interactionKey(
@@ -112,6 +115,9 @@ export function WordStrip({
   onPreview,
   onCommit,
   onReset,
+  onZoomToCaption,
+  onRestoreZoom,
+  zoomNotice = "",
 }: WordStripProps) {
   const [focusedWordId, setFocusedWordId] = useState<string | null>(null);
   const [drag, setDrag] = useState<WordDrag | null>(null);
@@ -123,6 +129,16 @@ export function WordStrip({
   const interactionSequenceRef = useRef(0);
   const keyboardInteractionRef = useRef<string | null>(null);
   const suppressClickRef = useRef(false);
+  const zoomButtonRef = useRef<HTMLButtonElement>(null);
+  const restoreZoomButtonRef = useRef<HTMLButtonElement>(null);
+  const couldRestoreZoom = useRef(false);
+  const canRestoreZoom = Boolean(onRestoreZoom);
+
+  useEffect(() => {
+    if (couldRestoreZoom.current === canRestoreZoom) return;
+    couldRestoreZoom.current = canRestoreZoom;
+    (canRestoreZoom ? restoreZoomButtonRef : zoomButtonRef).current?.focus();
+  }, [canRestoreZoom]);
 
   useEffect(() => { dragRef.current = drag; }, [drag]);
   useEffect(() => () => {
@@ -406,15 +422,13 @@ export function WordStrip({
         >
           Reset word timing
         </Button>
-        {automatic && <span className="cd-word-reset-reason">Already automatic.</span>}
+        {onRestoreZoom && <Button ref={restoreZoomButtonRef} size="sm" variant="secondary" onClick={onRestoreZoom}>Back to previous zoom</Button>}
       </div>
-      {timingAdjusted && (
-        <p className="cd-word-strip-note">
-          Word offset or speed is active; edits are saved before it is applied.
-        </p>
-      )}
       {needsMoreZoom ? (
-        <p className="cd-word-strip-zoom">Zoom in to edit word timing.</p>
+        <div className="cd-word-strip-zoom">
+          <span>Zoom in to edit word timing.</span>
+          {onZoomToCaption && <Button ref={zoomButtonRef} size="sm" variant="secondary" onClick={onZoomToCaption}>Zoom to this caption</Button>}
+        </div>
       ) : (
         <div className="cd-word-strip-lane" role="group" aria-label={`Words in ${cue.text}`}>
           {ghostLayouts.map((layout) => (
@@ -562,9 +576,14 @@ export function WordStrip({
           )}
         </div>
       )}
-      <p className="cd-word-strip-error" aria-live="polite">
-        {blockedMessage ?? announcement}
-      </p>
+      <div className="cd-word-strip-footer">
+        <p className="cd-word-strip-note">
+          {timingAdjusted ? `Offset ${wordTiming.offsetMs >= 0 ? "+" : ""}${wordTiming.offsetMs} ms, speed ${wordTiming.speed.toFixed(2)}× is applied after these edits.` : ""}
+        </p>
+        <p className="cd-word-strip-error" role="status" aria-live="polite">
+          {blockedMessage || announcement || zoomNotice}
+        </p>
+      </div>
     </div>
   );
 }

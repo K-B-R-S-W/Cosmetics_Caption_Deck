@@ -23,7 +23,7 @@ import type { SilenceRegion, WaveformPeaks } from "@/lib/media/waveform";
 import { silenceEdges } from "@/lib/media/waveform";
 import { WaveformCanvas } from "./WaveformCanvas";
 import { CaptionTimingEditor } from "./CaptionTimingEditor";
-import { WordStrip } from "./WordStrip";
+import { WordStrip, WORD_STRIP_MINIMUM_CHIP_WIDTH_PX } from "./WordStrip";
 import {
   previewTimelineDrag,
   type TimelineDragMode,
@@ -33,6 +33,16 @@ export const TIMELINE_BASE_PIXELS_PER_SECOND = 48;
 export const TIMELINE_AUTO_SCROLL_IDLE_MS = 1_500;
 export const TIMELINE_MIN_ZOOM = 0.5;
 export const TIMELINE_MAX_ZOOM = 8;
+
+export function captionEditingZoom(cue: CaptionCue, currentZoom: number): { zoom: number; limited: boolean } {
+  const shortest = Math.min(...cue.words.map((word) => word.endMs - word.startMs));
+  const required = WORD_STRIP_MINIMUM_CHIP_WIDTH_PX * 1_000 / (shortest * TIMELINE_BASE_PIXELS_PER_SECOND);
+  // Round upward so floating-point arithmetic cannot leave a chip just below 44 px.
+  return {
+    zoom: Math.min(TIMELINE_MAX_ZOOM, Math.max(currentZoom, Math.ceil(required * 1_000) / 1_000)),
+    limited: required > TIMELINE_MAX_ZOOM,
+  };
+}
 
 export type TimelineCueLayout = Readonly<{
   id: string;
@@ -292,7 +302,7 @@ export function Timeline({
   cues,
   durationMs,
   currentTimeMs,
-  zoom,
+  zoom: documentZoom,
   selectedCueId,
   rangeIds = [],
   previewCues = null,
@@ -302,7 +312,7 @@ export function Timeline({
   onRangeToEnd,
   onStartRangeBetween,
   onClearRange,
-  onZoomChange,
+  onZoomChange: onDocumentZoomChange,
   onAdd,
   onDelete,
   onMoveCue,
@@ -322,6 +332,14 @@ export function Timeline({
   waveformPeaks = null,
   silenceRegions = [],
 }: TimelineProps) {
+  const [captionZoom, setCaptionZoom] = useState<number | null>(null);
+  const zoom = captionZoom ?? documentZoom;
+  const onZoomChange = useCallback((next: number) => {
+    if (captionZoom !== null) setCaptionZoom(next);
+    else onDocumentZoomChange(next);
+  }, [captionZoom, onDocumentZoomChange]);
+  const [previousCaptionView, setPreviousCaptionView] = useState<{ zoom: number; scrollLeft: number } | null>(null);
+  const [zoomNotice, setZoomNotice] = useState("");
   const viewportRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const playheadRef = useRef<HTMLButtonElement>(null);
@@ -774,6 +792,38 @@ export function Timeline({
             onPreview={onPreviewWordTiming}
             onCommit={onSetWordTiming}
             onReset={onResetCueWordTimes}
+            onZoomToCaption={() => {
+              if (!selectedCue || !viewportRef.current) return;
+              const viewport = viewportRef.current;
+              setPreviousCaptionView((previous) => previous ?? { zoom, scrollLeft: viewport.scrollLeft });
+              const target = captionEditingZoom(selectedCue, zoom);
+              const next = target.zoom;
+              const scroll = Math.max(0, selectedCue.startMs * timelinePixelsPerSecond(next) / 1_000 - 32);
+              lastManualScrollAt.current = Date.now();
+              pendingZoomScrollLeft.current = scroll;
+              setCaptionZoom(next);
+              if (next === zoom) {
+                viewport.scrollLeft = scroll;
+                pendingZoomScrollLeft.current = null;
+              }
+              setZoomNotice(target.limited
+                ? "Maximum zoom reached. Some words are still too short to edit here."
+                : "Caption zoomed into view.");
+            }}
+            onRestoreZoom={previousCaptionView ? () => {
+              const previous = previousCaptionView;
+              if (!previous || !viewportRef.current) return;
+              lastManualScrollAt.current = Date.now();
+              pendingZoomScrollLeft.current = previous.scrollLeft;
+              setCaptionZoom(previous.zoom);
+              if (previous.zoom === zoom) {
+                viewportRef.current.scrollLeft = previous.scrollLeft;
+                pendingZoomScrollLeft.current = null;
+              }
+              setPreviousCaptionView(null);
+              setZoomNotice("Previous zoom and scroll restored.");
+            } : undefined}
+            zoomNotice={zoomNotice}
           />
           <button
             ref={playheadRef}

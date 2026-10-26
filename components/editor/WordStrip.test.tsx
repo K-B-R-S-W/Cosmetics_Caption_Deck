@@ -141,7 +141,7 @@ describe("WordStrip", () => {
   it("shows offset/speed guidance and effective-position ghosts", () => {
     const { container } = renderStrip({ wordTiming: { offsetMs: 100, speed: 0.8 } });
     expect(screen.getByText(
-      "Word offset or speed is active; edits are saved before it is applied.",
+      "Offset +100 ms, speed 0.80× is applied after these edits.",
     )).toBeVisible();
     expect(container.querySelectorAll(".cd-word-chip-ghost")).toHaveLength(3);
   });

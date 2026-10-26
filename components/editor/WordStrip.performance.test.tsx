@@ -10,6 +10,7 @@ import {
 import { planWordEdit } from "@/lib/captions/wordEditing";
 import { clearCaptionLayoutCacheForTests, paintFrame } from "@/lib/renderer/canvasRenderer";
 import { WordStrip, layoutWordChips } from "./WordStrip";
+import { captionEditingZoom } from "./Timeline";
 
 const ITERATIONS = 120;
 
@@ -88,6 +89,7 @@ describe("word strip performance", () => {
     paintFrame(target, {} as CanvasImageSource, 1_080, 1_920, 2,
       toRenderCaptions(sinhalaDocument), sinhalaDocument.globalStyle, 1_080, 1_920);
     const p95Ms = {
+      zoomToCaption: measure(() => { captionEditingZoom(words40, 1); }),
       dragPlan40Words: measure(() => {
         planWordEdit(words40, "word-20", { type: "move", deltaMs: 5 });
       }),
