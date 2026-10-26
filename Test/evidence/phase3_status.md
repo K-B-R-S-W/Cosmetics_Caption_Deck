@@ -159,4 +159,6 @@ to Inter and the Noto Sans Sinhala fallback.
 - Manual word-boundary editing.
 - Applying the preset migration and collecting live database evidence (owner action).
 
-Stage 4b-3a word-timing engine evidence: [`word_edit_4b3a.md`](./word_edit_4b3a.md) (implemented and locally verified 2026-10-26; word-strip UI remains deferred to Stage 4b-3b).
+Stage 4b-3a word-timing engine evidence: [`word_edit_4b3a.md`](./word_edit_4b3a.md) (implemented and locally verified 2026-10-26; its word-strip UI is now recorded in Stage 4b-3b below).
+
+Stage 4b-3b word-strip evidence: [`word_strip_4b3b.md`](./word_strip_4b3b.md) (implemented and locally verified 2026-10-26; refreshed light/dark snapshots are PENDING owner approval).
