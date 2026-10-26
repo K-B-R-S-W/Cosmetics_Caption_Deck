@@ -34,6 +34,7 @@ import {
 import { TransitionInspector } from "@/components/editor/TransitionInspector";
 import { LegacyExportConfirmation } from "@/components/editor/LegacyExportConfirmation";
 import { ExportOptionsDialog } from "@/components/editor/ExportOptionsDialog";
+import { RetranscriptionConfirmation } from "@/components/editor/RetranscriptionConfirmation";
 import { InspectorPanel } from "@/components/ui/InspectorPanel";
 import { Tabs } from "@/components/ui/Tabs";
 import { Button } from "@/components/ui/Button";
@@ -85,6 +86,7 @@ import {
   createDuplicateCueCommand,
   createProjectDocument,
   createSplitCueCommand,
+  countManualTimingCaptions,
   fromTranscriptionResult,
   getHistoryShortcut,
   resolveCaptionStyle,
@@ -165,6 +167,9 @@ export function EditorClient({
   const [retryJob, setRetryJob] = useState<string | null>(null);
   const [transcriptionErrorMessage, setTranscriptionErrorMessage] =
     useState(GENERIC_TRANSCRIPTION_ERROR_MESSAGE);
+  const [pendingTranscriptionResult, setPendingTranscriptionResult] = useState<
+    Extract<TranscriptionResult, { status: "completed" }> | null
+  >(null);
 
   const [fontStatus, setFontStatus] = useState<"loading" | "loaded" | "error">(
     "loading",
@@ -178,6 +183,10 @@ export function EditorClient({
     createCaptionEditorState,
   );
   const captionDocument = captionState.present;
+  const captionDocumentRef = useRef(captionDocument);
+  useEffect(() => {
+    captionDocumentRef.current = captionDocument;
+  }, [captionDocument]);
   const rangeIds = useMemo(() => {
     if (!rangeSelection) return [];
     if (rangeSelection.sourceIds.some((id) =>
@@ -703,20 +712,30 @@ export function EditorClient({
     exportAbortRef.current?.abort();
   };
 
-  const applyTranscriptionResult = useCallback((result: TranscriptionResult) => {
-    if (result.status === "completed") {
+  const commitCompletedTranscription = useCallback((
+    result: Extract<TranscriptionResult, { status: "completed" }>,
+  ) => {
       dispatchCaption({
         type: "loadTranscription",
         cues: fromTranscriptionResult(result.captions),
       });
       setTranscriptionState("done");
       setRetryJob(null);
+  }, []);
+
+  const applyTranscriptionResult = useCallback((result: TranscriptionResult) => {
+    if (result.status === "completed") {
+      if (countManualTimingCaptions(captionDocumentRef.current.cues) > 0) {
+        setPendingTranscriptionResult(result);
+        return;
+      }
+      commitCompletedTranscription(result);
       return;
     }
     setTranscriptionState("failed");
     setTranscriptionErrorMessage(GENERIC_TRANSCRIPTION_ERROR_MESSAGE);
     setRetryJob(result.retryAvailable ? result.jobId : null);
-  }, []);
+  }, [commitCompletedTranscription]);
 
   useEffect(() => {
     if (!projectId || transcriptionResumeProjectRef.current === projectId) return;
@@ -1330,6 +1349,19 @@ export function EditorClient({
           </Button>
         </div>
       </ModalDialog>
+      <RetranscriptionConfirmation
+        isOpen={pendingTranscriptionResult !== null}
+        manualCaptionCount={countManualTimingCaptions(captionDocument.cues)}
+        onCancel={() => {
+          setPendingTranscriptionResult(null);
+          setTranscriptionState("done");
+        }}
+        onReplace={() => {
+          if (!pendingTranscriptionResult) return;
+          commitCompletedTranscription(pendingTranscriptionResult);
+          setPendingTranscriptionResult(null);
+        }}
+      />
       <LegacyExportConfirmation
         isOpen={legacyExportConfirmOpen}
         characters={legacyWarningCharacters}

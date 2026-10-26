@@ -614,6 +614,38 @@ export function recalculateApproximateWords(
   return { ...next, words };
 }
 
+export function updateCueTextPreservingManualTiming(
+  cue: CaptionCue,
+  text: string,
+): Readonly<{ cue: CaptionCue; manualTimingReset: boolean }> {
+  const tokens = tokenize(text);
+  const hasManualTiming = cue.words.some((word) => word.timingSource === "manual");
+  if (hasManualTiming && tokens.length === cue.words.length) {
+    return {
+      cue: {
+        ...cue,
+        text,
+        words: cue.words.map((word, index) => ({
+          ...word,
+          text: tokens[index],
+          timingSource: "manual",
+        })),
+      },
+      manualTimingReset: false,
+    };
+  }
+  const manualTimingReset = hasManualTiming && tokens.length !== cue.words.length;
+  return {
+    cue: recalculateApproximateWords(
+      manualTimingReset
+        ? { ...cue, words: cue.words.map((word) => ({ ...word, timingSource: "approximate" })) }
+        : cue,
+      { text },
+    ),
+    manualTimingReset,
+  };
+}
+
 export function fromTranscriptionResult(
   captions: readonly TranscriptionCaption[],
   createId: IdFactory = defaultIdFactory,

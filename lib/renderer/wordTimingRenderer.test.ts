@@ -47,6 +47,8 @@ describe("word timing renderer adapter", () => {
       let id = 0;
       return () => `parity-${++id}`;
     })());
+    cues[0].words = cues[0].words.map((word) => ({ ...word, timingSource: "manual" }));
+    const storedManualWords = structuredClone(cues[0].words);
     const sizes = [
       [900, 1_600], [1_080, 1_920], [720, 1_280],
       [1_000, 1_000], [1_080, 1_080], [720, 720],
@@ -91,5 +93,6 @@ describe("word timing renderer adapter", () => {
         }
       }
     }
+    expect(cues[0].words).toEqual(storedManualWords);
   });
 });
