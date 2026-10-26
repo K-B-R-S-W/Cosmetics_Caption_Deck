@@ -36,6 +36,81 @@ test("signed-out editor access redirects to login", async ({ browser }) => {
   await context.close();
 });
 
+test("word timing zoom is keyboard accessible, stable in height, and restores scroll", async ({ page }) => {
+  await page.goto(EDITOR_URL);
+  await page.waitForSelector('.cd-editor-root[data-font-status="loaded"]');
+  await page.locator('input[type="file"][accept*="video"]').setInputFiles("tests/fixtures/sample.mp4");
+  await expect(page.locator('[data-waveform-status="ready"]')).toBeVisible();
+  await page.getByRole("button", { name: /Caption 1:/ }).click();
+  const strip = page.locator(".cd-word-strip");
+  const before = await strip.boundingBox();
+  const viewport = page.locator(".cd-timeline-viewport");
+  const scroll = await viewport.evaluate((element) => element.scrollLeft);
+  const zoom = await page.getByLabel("Timeline zoom", { exact: true }).textContent();
+  const zoomButton = strip.getByRole("button", { name: "Zoom to this caption" });
+  await zoomButton.focus();
+  await page.keyboard.press("Enter");
+  await expect(strip.locator(".cd-word-chip")).toHaveCount(3);
+  await expect(strip.getByRole("button", { name: "Back to previous zoom" })).toBeFocused();
+  expect((await strip.boundingBox())?.height).toBe(before?.height);
+  await strip.getByRole("button", { name: "Back to previous zoom" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByLabel("Timeline zoom", { exact: true })).toHaveText(zoom!);
+  await expect(zoomButton).toBeFocused();
+  await expect.poll(() => viewport.evaluate((element) => element.scrollLeft)).toBe(scroll);
+  expect((await strip.boundingBox())?.height).toBe(before?.height);
+});
+
+for (const theme of ["light", "dark"] as const) {
+  test(`panel sliders and helpers are themed and readable ${theme}`, async ({ page }) => {
+    await page.addInitScript((value) => localStorage.setItem("captiondeck-theme", value), theme);
+    await page.goto(EDITOR_URL);
+    await page.waitForSelector('.cd-editor-root[data-font-status="loaded"]');
+    for (const tab of ["Display", "Position", "Transitions", "Styles"]) {
+      await page.getByRole("tab", { name: tab, exact: true }).click();
+      if (tab === "Styles") await page.getByRole("radiogroup", { name: "Caption style section" }).getByText("Styles", { exact: true }).click();
+      const ranges = page.locator(".cd-inspector-panel .cd-panel-range:visible");
+      expect(await ranges.count()).toBeGreaterThan(0);
+      const data = await ranges.first().evaluate((element) => {
+        const css = getComputedStyle(element);
+        const root = getComputedStyle(document.documentElement);
+        const rgb = (value: string) => {
+          const canvas = document.createElement("canvas").getContext("2d")!;
+          canvas.fillStyle = value; canvas.fillRect(0, 0, 1, 1);
+          return Array.from(canvas.getImageData(0, 0, 1, 1).data).slice(0, 3);
+        };
+        const luminance = (color: number[]) => color.map((v) => v / 255)
+          .map((v) => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4)
+          .reduce((sum, v, i) => sum + v * [.2126, .7152, .0722][i], 0);
+        const surface = luminance(rgb(root.getPropertyValue("--surface-1")));
+        const contrast = (name: string) => {
+          const target = luminance(rgb(root.getPropertyValue(name)));
+          return (Math.max(surface, target) + .05) / (Math.min(surface, target) + .05);
+        };
+        return { accent: rgb(css.accentColor), expected: rgb(root.getPropertyValue("--accent")),
+          thumbContrast: contrast("--accent"), trackContrast: contrast("--text-secondary") };
+      });
+      expect(data.accent).toEqual(data.expected);
+      expect(data.thumbContrast).toBeGreaterThanOrEqual(3);
+      expect(data.trackContrast).toBeGreaterThanOrEqual(3);
+      await page.keyboard.press("Tab");
+      await ranges.first().focus();
+      await expect(ranges.first()).toHaveCSS("outline-style", "solid");
+    }
+    await page.getByRole("tab", { name: "Display", exact: true }).click();
+    for (const helper of await page.locator(".cd-helper-text:visible").all()) {
+      await expect(helper).toHaveCSS("font-size", "11px");
+      await expect(helper).toHaveCSS("line-height", "16.5px");
+      await expect(helper).toHaveCSS("margin-top", "0px");
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+    const row = page.locator(".cd-word-timing-control").first();
+    const range = await row.locator('input[type="range"]').boundingBox();
+    const number = await row.getByLabel("Offset (ms)").boundingBox();
+    expect(Math.abs(range!.y + range!.height / 2 - number!.y - number!.height / 2)).toBeLessThan(2);
+  });
+}
+
 test("empty editor exposes the timeline and only available editing controls", async ({
   page,
 }) => {
@@ -187,7 +262,7 @@ test("word strip exposes keyboard handles and offset-speed ghost guidance", asyn
   await page.getByRole("tab", { name: "Display" }).click();
   await page.getByLabel("Offset (ms)", { exact: true }).fill("100");
   await expect(strip.getByText(
-    "Word offset or speed is active; edits are saved before it is applied.",
+    "Offset +100 ms, speed 1.00× is applied after these edits.",
   )).toBeVisible();
   await expect(strip.locator(".cd-word-chip-ghost")).toHaveCount(3);
 });

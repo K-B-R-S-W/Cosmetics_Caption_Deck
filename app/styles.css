@@ -598,7 +598,7 @@
 .cd-word-strip {
   position: absolute;
   inset: 72px 0 auto;
-  min-height: 88px;
+  height: 88px;
   border-top: 1px solid var(--border);
   background: var(--surface-1);
   z-index: 2;
@@ -616,9 +616,6 @@
 .cd-word-strip-header strong {
   color: var(--text-primary);
 }
-.cd-word-reset-reason {
-  color: var(--text-tertiary);
-}
 .cd-word-strip-header .cd-btn {
   margin-inline-start: var(--sp-2);
 }
@@ -633,26 +630,35 @@
 }
 .cd-word-strip-empty,
 .cd-word-strip-zoom {
-  line-height: 42px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  white-space: nowrap;
 }
-.cd-word-strip-note {
-  position: absolute;
-  top: 30px;
+.cd-word-strip-header,
+.cd-word-strip-zoom,
+.cd-word-strip-empty {
+  position: sticky;
   left: 0;
-  z-index: 4;
-  background: var(--surface-1);
+  width: max-content;
+  max-width: 100%;
 }
+.cd-word-strip-footer {
+  position: sticky;
+  left: 0;
+  width: max-content;
+  height: 24px;
+}
+.cd-word-strip-note,
 .cd-word-strip-error {
-  position: absolute;
-  left: var(--sp-2);
-  top: 70px;
-  min-height: 1lh;
-  color: var(--danger);
+  height: 12px;
+  line-height: 12px;
   white-space: nowrap;
 }
 .cd-word-strip-lane {
   position: relative;
-  height: 42px;
+  height: 32px;
   border-top: 1px solid var(--border-soft);
 }
 .cd-word-chip,
@@ -660,8 +666,8 @@
   position: absolute;
   left: var(--cd-word-left, 0);
   width: var(--cd-word-width, 0);
-  top: 4px;
-  height: 32px;
+  top: 2px;
+  height: 28px;
   border-radius: var(--r-sm);
 }
 .cd-word-chip {
@@ -674,7 +680,7 @@
   overflow: visible;
 }
 .cd-word-chip-ghost {
-  top: 8px;
+  top: 4px;
   height: 24px;
   border: 1px dashed var(--text-tertiary);
   background: var(--accent-wash);
@@ -1477,6 +1483,50 @@
 .cd-panel-range {
   width: 100%;
   cursor: pointer;
+  accent-color: var(--accent);
+  appearance: none;
+  background: transparent;
+  height: 24px;
+  min-width: 0;
+}
+.cd-panel-range:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  border-radius: var(--r-sm);
+}
+.cd-panel-range::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: var(--r-full);
+  background: var(--text-secondary);
+}
+.cd-panel-range::-moz-range-track {
+  height: 6px;
+  border-radius: var(--r-full);
+  background: var(--text-secondary);
+}
+.cd-panel-range::-webkit-slider-thumb {
+  appearance: none;
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
+  margin-top: -5px;
+  border: 2px solid var(--surface-1);
+  border-radius: var(--r-full);
+  background: var(--accent);
+}
+.cd-panel-range::-moz-range-thumb {
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--surface-1);
+  border-radius: var(--r-full);
+  background: var(--accent);
+}
+.cd-helper-text {
+  margin: 0;
+  font-size: var(--fs-caption);
+  color: var(--text-secondary);
+  line-height: 1.5;
 }
 .cd-highlight-mode,
 .cd-highlight-swatches {
@@ -2079,13 +2129,45 @@
 
 .cd-word-timing-control {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(6rem, 0.38fr) auto;
-  gap: var(--sp-3);
-  align-items: end;
+  grid-template-columns: minmax(0, 1fr) 5.5rem auto;
+  gap: var(--sp-2);
+  align-items: center;
 }
-
+.cd-word-timing-control .cd-control-group {
+  flex-direction: row;
+  align-items: center;
+  min-width: 0;
+}
+.cd-word-timing-control .cd-control-label {
+  white-space: nowrap;
+}
+.cd-word-timing-control .cd-input {
+  width: 100%;
+  min-width: 0;
+  padding: var(--sp-1);
+}
+.cd-signed-offset {
+  position: relative;
+  min-width: 0;
+  width: 100%;
+}
+.cd-signed-offset > span {
+  position: absolute;
+  left: var(--sp-1);
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: var(--fs-caption);
+  pointer-events: none;
+}
+.cd-signed-offset:has(> span) > input {
+  padding-left: var(--sp-3);
+}
+.cd-word-timing-heading {
+  margin: 0;
+  font-size: var(--fs-body);
+  color: var(--text-primary);
+}
 @media (max-width: 36rem) {
-  .cd-word-timing-control {
-    grid-template-columns: 1fr;
-  }
+  .cd-word-timing-control { grid-template-columns: minmax(0, 1fr) 5.5rem; }
+  .cd-word-timing-control > .cd-btn { grid-column: 1 / -1; justify-self: end; }
 }

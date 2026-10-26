@@ -16,6 +16,18 @@ function documentWithCue() {
 }
 
 describe("WordTimingControls", () => {
+  it("uses compact unique labels and formats signed offset and two-decimal speed", () => {
+    const document = documentWithCue();
+    render(<WordTimingControls document={document} selectedCue={document.cues[0]}
+      scope="global" highlightMode="active-word" dispatch={vi.fn()} />);
+    expect(screen.getByLabelText("Offset (ms)")).toHaveValue(0);
+    expect(screen.getByText("+", { exact: true })).toHaveAttribute("aria-hidden", "true");
+    expect(screen.getByLabelText("Speed multiplier")).toHaveAttribute("value", "1.00");
+    expect(screen.getByLabelText("Word timing offset")).toHaveAttribute("type", "range");
+    expect(screen.getByLabelText("Word speed")).toHaveAttribute("type", "range");
+    expect(screen.getByText("Offset", { exact: true })).toBeVisible();
+    expect(screen.getByText("Speed", { exact: true })).toBeVisible();
+  });
   it("dispatches global slider changes with one interaction id and supports numeric input", () => {
     const dispatch = vi.fn();
     const document = documentWithCue();
