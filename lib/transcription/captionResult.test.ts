@@ -73,7 +73,7 @@ describe("validateCaptionResult", () => {
     const input = '[{"s":0,"e":0.6,"t":"Hello"}]';
     expect(validateCaptionResult(input, 1)).toEqual({
       version: 1,
-      captions: [{ s: 0, e: 0.6, t: "Hello" }],
+      captions: [{ s: 0, e: 0.6, t: "Hello", timingSource: "estimated", words: [{ text: "Hello", start: 0, end: 0.6 }] }],
     });
   });
 
@@ -81,7 +81,7 @@ describe("validateCaptionResult", () => {
     expect(validateCaptionResult(
       '```json\n[{"start":0,"end":0.6,"text":" Hello "}]\n```',
       1,
-    )).toEqual({ version: 1, captions: [{ s: 0, e: 0.6, t: "Hello" }] });
+    )).toEqual({ version: 1, captions: [{ s: 0, e: 0.6, t: "Hello", timingSource: "estimated", words: [{ text: "Hello", start: 0, end: 0.6 }] }] });
   });
 
   const cases: Array<{

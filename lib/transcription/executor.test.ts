@@ -5,8 +5,8 @@ import {
   type ExecutorDependencies,
 } from "./executor";
 
-function pcmWavBlob(): Blob {
-  const dataLength = 32_000;
+function pcmWavBlob(seconds = 1): Blob {
+  const dataLength = 32_000 * seconds;
   const buffer = new ArrayBuffer(44 + dataLength);
   const bytes = new Uint8Array(buffer);
   const view = new DataView(buffer);
@@ -66,6 +66,96 @@ function dependencies(overrides: Partial<ExecutorDependencies> = {}): ExecutorDe
 
 describe("executeTranscriptionJob", () => {
   beforeEach(() => vi.spyOn(console, "error").mockImplementation(() => undefined));
+
+  it("waits for capacity, retries automatically and releases the slot", async () => {
+    const deps = dependencies({
+      acquireSlot: vi.fn().mockResolvedValueOnce("waiting").mockResolvedValue("acquired"),
+      releaseSlot: vi.fn(), sleep: async () => undefined,
+      progress: vi.fn().mockResolvedValue(true),
+      generate: vi.fn().mockRejectedValueOnce({ status: 429 }).mockResolvedValue({ text: '[{"start":"00:00","end":"00:01","text":"Hello"}]' }),
+    });
+    expect((await executeTranscriptionJob({ mode: "initial", userId: "user", jobId: "job" }, deps)).status).toBe(200);
+    expect(deps.acquireSlot).toHaveBeenCalledTimes(2);
+    expect(deps.progress).toHaveBeenCalledWith("job",expect.any(String),"retrying",2);
+    expect(deps.releaseSlot).toHaveBeenCalledOnce();
+  });
+
+  it("runs four jobs while the fifth waits and automatically starts on release (mocked capacity RPC)", async () => {
+    vi.useFakeTimers();
+    try {
+      const slots = new Set<string>();
+      const finish: Array<() => void> = [];
+      const makeDeps = () => dependencies({
+        acquireSlot: async (id) => {
+          if (slots.has(id)) return "acquired";
+          if (slots.size >= 4) return "waiting";
+          slots.add(id); return "acquired";
+        },
+        releaseSlot: async (id) => { slots.delete(id); },
+        generate: () => new Promise((resolve) => { finish.push(() => resolve({ text: '[{"start":"00:00","end":"00:01","text":"Hello"}]' })); }),
+      });
+      const jobs = Array.from({ length: 5 }, (_,index) => executeTranscriptionJob({ mode: "initial", userId: `user${index}`, jobId: `job${index}` }, makeDeps()));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(finish).toHaveLength(4); expect(slots.size).toBe(4);
+      finish[0](); await vi.advanceTimersByTimeAsync(1000);
+      expect(finish).toHaveLength(5); expect(slots.size).toBe(4);
+      finish.slice(1).forEach((resolve) => resolve());
+      expect((await Promise.all(jobs)).every((response) => response.status === 200)).toBe(true);
+      expect(slots.size).toBe(0);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it("discards a late result after cancellation before completion", async () => {
+    const deps = dependencies({ isCancelled: vi.fn().mockResolvedValue(true), releaseSlot: vi.fn() });
+    const response = await executeTranscriptionJob({ mode: "initial", userId: "user", jobId: "job" }, deps);
+    expect(response.body.status).toBe("cancelled");
+    expect(deps.complete).not.toHaveBeenCalled();
+    expect(deps.releaseSlot).toHaveBeenCalledOnce();
+  });
+
+  it("aborts the same invocation's provider request after server cancellation", async () => {
+    vi.useFakeTimers();
+    try {
+      let signal: AbortSignal | undefined;
+      const deps = dependencies({ isCancelled: vi.fn().mockResolvedValue(true), releaseSlot: vi.fn(),
+        generate: async (input) => { signal = input.signal; return new Promise((_resolve,reject) => input.signal.addEventListener("abort", () => reject(new DOMException("cancelled","AbortError")), { once: true })); },
+      });
+      const pending = executeTranscriptionJob({ mode: "initial", userId: "user", jobId: "job" }, deps);
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(signal?.aborted).toBe(true);
+      expect((await pending).body.status).toBe("cancelled");
+      expect(deps.complete).not.toHaveBeenCalled();
+      expect(deps.fail).not.toHaveBeenCalled();
+    } finally { vi.useRealTimers(); }
+  });
+
+  it("times out waiting jobs and releases their slot claim", async () => {
+    let now = 0;
+    const deps = dependencies({ now: () => now, acquireSlot: async () => "waiting", releaseSlot: vi.fn(), sleep: async (ms) => { now += ms; } });
+    const response = await executeTranscriptionJob({ mode: "initial", userId: "user", jobId: "job" }, deps);
+    expect(response.body.errorCode).toBe("SLOT_WAIT_TIMEOUT");
+    expect(deps.generate).not.toHaveBeenCalled();
+    expect(deps.fail).toHaveBeenCalledWith(expect.objectContaining({ errorCode: "SLOT_WAIT_TIMEOUT" }));
+    expect(deps.releaseSlot).toHaveBeenCalledOnce();
+  });
+
+  it.each(["AUDIO_TOO_LARGE","MEDIA_MISMATCH","AUDIO_TYPE_INVALID"])("terminalizes a rejected uploaded object: %s", async (code) => {
+    const deps = dependencies({ claim: vi.fn().mockResolvedValue({ data: { outcome_code: code }, error: null }), rejectUpload: vi.fn() });
+    const response = await executeTranscriptionJob({ mode: "initial", userId: "user", jobId: "job" }, deps);
+    expect(response.body.errorCode).toBe(code);
+    expect(deps.rejectUpload).toHaveBeenCalledWith("user","job",code);
+    expect(deps.generate).not.toHaveBeenCalled();
+  });
+
+  it.each(["long", "mismatch", "large"])("checks actual uploaded WAV data: %s", async (kind) => {
+    const blob = kind === "long" ? pcmWavBlob(241) : kind === "large" ? new Blob([new Uint8Array(16_777_217)]) : pcmWavBlob();
+    const deps = dependencies({ download: async () => blob, declaredDuration: async () => kind === "mismatch" ? 0.5 : 1,
+      claim: vi.fn().mockResolvedValue({ data: { outcome_code: "CLAIMED", claimed_audio_path: "path", claimed_expected_audio_bytes: blob.size, claimed_model: "gemini-3.1-pro-preview", claimed_attempt_count: 1 }, error: null }),
+    });
+    const response = await executeTranscriptionJob({ mode: "initial", userId: "user", jobId: "job" }, deps);
+    expect(response.body.errorCode).toBe(kind === "long" ? "VIDEO_TOO_LONG" : kind === "large" ? "AUDIO_TOO_LARGE" : "MEDIA_MISMATCH");
+    expect(deps.generate).not.toHaveBeenCalled();
+  });
 
   it("uses one download, validates, persists, deletes, and acknowledges cleanup", async () => {
     const deps = dependencies();

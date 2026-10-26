@@ -27,12 +27,15 @@ async function reserveWithSupabase(
   const dependencies: ReservationDependencies = {
     reserveJob: async (input) => {
       const { data, error } = await admin
-        .rpc("reserve_transcription_job", {
+        .rpc("reserve_transcription_media", {
           p_user_id: input.userId,
           p_project_id: input.projectId,
           p_expected_audio_bytes: input.expectedAudioBytes,
           p_idempotency_key: input.idempotencyKey,
           p_model: input.model,
+          p_source_bytes: input.source?.sourceBytes,
+          p_source_type: input.source?.sourceType,
+          p_duration_seconds: input.source?.durationSeconds,
         })
         .single();
       return { data, error } as Awaited<

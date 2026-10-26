@@ -6,8 +6,9 @@ import {
 } from "mediabunny";
 
 import { createClient } from "@/lib/supabase/client";
-import type { RenderCaption } from "@/lib/renderer/canvasRenderer";
-import { MAX_TRANSCRIPTION_AUDIO_BYTES } from "./audioLimits";
+import type { TranscriptionCaption } from "@/lib/captions/document";
+import { MAX_TRANSCRIPTION_AUDIO_BYTES, sourceLimitCode, MEDIA_LIMIT_MESSAGES, type MediaLimitCode } from "./audioLimits";
+import { resolveTranscribedWords } from "./wordTiming";
 
 const OUTPUT_SAMPLE_RATE = 16_000;
 const VISIBLE_POLL_INTERVAL_MS = 2_000;
@@ -51,19 +52,20 @@ type UploadClientLike = Readonly<{
   };
 }>;
 
-export type TranscriptionProgress = "uploading" | "transcribing";
+export type TranscriptionProgress = "uploading" | "transcribing" | "waiting" | "retrying";
 export type TerminalTranscriptionStatus = "completed" | "failed" | "timed_out";
 
 export type TranscriptionResult =
   | Readonly<{
       status: "completed";
       jobId: string;
-      captions: readonly RenderCaption[];
+      captions: readonly TranscriptionCaption[];
     }>
   | Readonly<{
-      status: "failed" | "timed_out";
+      status: "failed" | "timed_out" | "cancelled";
       jobId: string;
       retryAvailable: boolean;
+      errorCode?: string;
     }>
   | Readonly<{
       status: "poll_timeout";
@@ -83,11 +85,17 @@ type JobStatus = Readonly<{
   status: string;
   result_document?: unknown;
   retryAvailable?: unknown;
+  provider_attempt?: number;
+  error_code?: string;
 }>;
 
 type FetchLike = typeof fetch;
 
 export type TranscriptionClientDependencies = Readonly<{
+  readDuration?: (video: File) => Promise<number>;
+  onProgress?: (progress: TranscriptionProgress, attempt?: number) => void;
+  onJob?: (jobId: string) => void;
+  signal?: AbortSignal;
   fetch?: FetchLike;
   extractAudio?: (video: File) => Promise<Blob>;
   uploadAudio?: (reservation: Reservation, audio: Blob) => Promise<void>;
@@ -104,7 +112,7 @@ export type TranscriptionClientDependencies = Readonly<{
 
 export class TranscriptionClientError extends Error {
   constructor(
-    readonly code: "AUDIO_EXTRACTION_FAILED" | "AUDIO_TOO_LARGE" | "RESERVATION_FAILED" | "UPLOAD_FAILED" | "STATUS_FAILED" | "RESULT_INVALID",
+    readonly code: MediaLimitCode | "AUDIO_EXTRACTION_FAILED" | "AUDIO_TOO_LARGE" | "RESERVATION_FAILED" | "UPLOAD_FAILED" | "STATUS_FAILED" | "RESULT_INVALID",
     readonly reservationErrorCode?: ReservationErrorCode,
     readonly failureLogged = false,
   ) {
@@ -114,6 +122,7 @@ export class TranscriptionClientError extends Error {
 }
 
 export function getTranscriptionErrorMessage(error: unknown): string {
+  if (error instanceof TranscriptionClientError && Object.hasOwn(MEDIA_LIMIT_MESSAGES, error.code)) return MEDIA_LIMIT_MESSAGES[error.code as MediaLimitCode];
   if (
     error instanceof TranscriptionClientError &&
     error.code === "AUDIO_TOO_LARGE"
@@ -126,6 +135,16 @@ export function getTranscriptionErrorMessage(error: unknown): string {
   ) {
     return RESERVATION_ERROR_MESSAGES[error.reservationErrorCode];
   }
+  return GENERIC_TRANSCRIPTION_ERROR_MESSAGE;
+}
+
+export function getTranscriptionFailureMessage(code?: string): string {
+  if (code && Object.hasOwn(MEDIA_LIMIT_MESSAGES, code)) return MEDIA_LIMIT_MESSAGES[code as MediaLimitCode];
+  if (code === "AUDIO_TOO_LARGE") return RESERVATION_ERROR_MESSAGES.AUDIO_TOO_LARGE;
+  if (code === "SLOT_WAIT_TIMEOUT") return "Transcription is busy. Try again when a slot is available.";
+  if (code === "RESULT_INVALID") return "The transcription response was incomplete. Please try again.";
+  if (code === "PROVIDER_BLOCKED") return "The transcription service could not process this audio.";
+  if (code?.startsWith("PROVIDER_")) return "The transcription service is temporarily unavailable. Please try again.";
   return GENERIC_TRANSCRIPTION_ERROR_MESSAGE;
 }
 
@@ -243,12 +262,12 @@ function clearIdempotencyKey(
   }
 }
 
-function parseCaptions(value: unknown): readonly RenderCaption[] | null {
+function parseCaptions(value: unknown): readonly TranscriptionCaption[] | null {
   if (!isRecord(value) || value.version !== 1 || !Array.isArray(value.captions)) {
     return null;
   }
 
-  const captions: RenderCaption[] = [];
+  const captions: TranscriptionCaption[] = [];
   for (const cue of value.captions) {
     if (!isRecord(cue)) return null;
     const { s, e, t } = cue;
@@ -259,7 +278,7 @@ function parseCaptions(value: unknown): readonly RenderCaption[] | null {
     ) {
       return null;
     }
-    captions.push({ s, e, t });
+    captions.push({ s, e, t, ...resolveTranscribedWords(t, s, e, cue.timingSource === "model" ? cue.words : undefined) });
   }
   return captions;
 }
@@ -447,6 +466,8 @@ export async function extractPcmWav(video: File): Promise<Blob> {
     if (!track) throw new TranscriptionClientError("AUDIO_EXTRACTION_FAILED");
 
     const mediaDuration = await input.computeDuration();
+    const limit = sourceLimitCode({ sourceBytes: video.size, sourceType: video.type, durationSeconds: mediaDuration });
+    if (limit) throw new TranscriptionClientError(limit);
     const chunks: Array<{ startFrame: number; samples: Float32Array }> = [];
     let sourceRate: number | null = null;
     let lastFrame = 0;
@@ -507,6 +528,7 @@ async function pollJob(
   const startedAt = now();
   let loggedNetworkFailure = false;
   let nonTerminalResults = 0;
+  let previousProgress: TranscriptionProgress = "transcribing";
 
   const waitForNextPoll = async () => {
     nonTerminalResults += 1;
@@ -518,6 +540,7 @@ async function pollJob(
   };
 
   while (now() - startedAt < timeout) {
+    dependencies.signal?.throwIfAborted();
     let response: Response | null = null;
     try {
       response = await request(`/api/transcription/jobs/${encodeURIComponent(jobId)}`, {
@@ -538,6 +561,11 @@ async function pollJob(
         logFailure(dependencies, "poll", "INVALID_RESPONSE");
         throw new TranscriptionClientError("STATUS_FAILED");
       }
+      dependencies.onJob?.(jobId);
+      const progress = job.status === "waiting" ? "waiting" : job.status === "retrying" ? "retrying" : "transcribing";
+      if (progress !== previousProgress || progress === "retrying") dependencies.onProgress?.(progress, job.provider_attempt);
+      previousProgress = progress;
+      if (job.status === "cancelled" || job.status === "expired") return { status: "cancelled", jobId, retryAvailable: false };
       if (job.status === "completed") {
         const captions = parseCaptions(job.result_document);
         if (!captions) {
@@ -563,6 +591,7 @@ async function pollJob(
           status: job.status,
           jobId,
           retryAvailable: job.retryAvailable === true,
+          ...(job.error_code ? { errorCode: job.error_code } : {}),
         };
       }
     } else if (response && [401, 403, 404].includes(response.status)) {
@@ -641,9 +670,11 @@ export async function resumeLatestTranscription(
       status: job.status,
       jobId: job.id,
       retryAvailable: job.retryAvailable === true,
+      ...(job.error_code ? { errorCode: job.error_code } : {}),
     };
   }
-  if (["reserved", "uploading", "queued", "processing"].includes(job.status)) {
+  if (job.status === "cancelled") return { status: "cancelled", jobId: job.id, retryAvailable: false };
+  if (["reserved", "uploading", "queued", "processing", "waiting", "retrying"].includes(job.status)) {
     return pollJob(job.id, "initial", dependencies);
   }
   logFailure(dependencies, "poll", "INVALID_RESPONSE");
@@ -658,6 +689,15 @@ export async function transcribeVideo(
   }>,
   dependencies: TranscriptionClientDependencies = {},
 ): Promise<TranscriptionResult> {
+  dependencies = { ...dependencies, onProgress: dependencies.onProgress ?? input.onProgress };
+  const preliminary = sourceLimitCode({ sourceBytes: input.video.size, sourceType: input.video.type, durationSeconds: 1 });
+  if (preliminary) throw new TranscriptionClientError(preliminary);
+  let durationSeconds: number;
+  try { durationSeconds = await (dependencies.readDuration ?? readVideoDuration)(input.video); }
+  catch { throw new TranscriptionClientError("AUDIO_EXTRACTION_FAILED"); }
+  const limit = sourceLimitCode({ sourceBytes: input.video.size, sourceType: input.video.type, durationSeconds });
+  if (limit) throw new TranscriptionClientError(limit);
+  dependencies.signal?.throwIfAborted();
   input.onProgress?.("uploading");
   const extract = dependencies.extractAudio ?? extractPcmWav;
   let audio: Blob;
@@ -685,6 +725,7 @@ export async function transcribeVideo(
           projectId: input.projectId,
           expectedAudioBytes: audio.size,
           idempotencyKey: idempotency.key,
+          source: { sourceBytes: input.video.size, sourceType: input.video.type, durationSeconds },
         }),
       });
       const body = await readJson(response);
@@ -723,6 +764,7 @@ export async function transcribeVideo(
     ? reserved.reservation
     : null;
   if (!reservation) {
+    if (typeof reserved.body?.errorCode === "string" && Object.hasOwn(MEDIA_LIMIT_MESSAGES, reserved.body.errorCode)) throw new TranscriptionClientError(reserved.body.errorCode as MediaLimitCode);
     logFailure(
       dependencies,
       "reserve",
@@ -737,6 +779,11 @@ export async function transcribeVideo(
   }
 
   try {
+    dependencies.onJob?.(reservation.jobId);
+    if (dependencies.signal?.aborted) {
+      await cancelTranscription(reservation.jobId, dependencies);
+      return { status: "cancelled", jobId: reservation.jobId, retryAvailable: false };
+    }
     if (dependencies.uploadAudio) {
       await dependencies.uploadAudio(reservation, audio);
     } else {
@@ -751,6 +798,10 @@ export async function transcribeVideo(
   }
 
   input.onProgress?.("transcribing");
+  if (dependencies.signal?.aborted) {
+    await cancelTranscription(reservation.jobId, dependencies);
+    return { status: "cancelled", jobId: reservation.jobId, retryAvailable: false };
+  }
   const result = await finalizeAndPoll(reservation.jobId, "initial", dependencies);
   if (result.status !== "poll_timeout") {
     clearIdempotencyKey(idempotency.storage, idempotency.storageKey);
@@ -763,4 +814,17 @@ export async function retryTranscription(
   dependencies: TranscriptionClientDependencies = {},
 ): Promise<TranscriptionResult> {
   return finalizeAndPoll(jobId, "retry", dependencies);
+}
+
+export async function readVideoDuration(video: File): Promise<number> {
+  const input = new Input({ source: new BlobSource(video), formats: ALL_FORMATS });
+  try { return await input.computeDuration(); } finally { input.dispose(); }
+}
+
+export async function cancelTranscription(jobId: string, dependencies: TranscriptionClientDependencies = {}): Promise<string> {
+  const response = await (dependencies.fetch ?? fetch)(`/api/transcription/jobs/${encodeURIComponent(jobId)}/cancel`, { method: "POST" });
+  const body = await readJson(response);
+  const job = body?.job;
+  if (!response.ok || !isRecord(job) || typeof job.status !== "string") throw new TranscriptionClientError("STATUS_FAILED");
+  return job.status;
 }

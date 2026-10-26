@@ -50,6 +50,8 @@ import {
 import {
   GENERIC_TRANSCRIPTION_ERROR_MESSAGE,
   getTranscriptionErrorMessage,
+  getTranscriptionFailureMessage,
+  cancelTranscription,
   resumeLatestTranscription,
   retryTranscription,
   transcribeVideo,
@@ -99,7 +101,7 @@ import {
   type TimedWord,
 } from "@/lib/captions";
 
-type TranscriptionUiState = "idle" | "uploading" | "transcribing" | "done" | "failed";
+type TranscriptionUiState = "idle" | "uploading" | "transcribing" | "waiting" | "retrying" | "cancelled" | "done" | "failed";
 
 const INITIAL_CAPTION_DOCUMENT = (() => {
   let id = 0;
@@ -171,6 +173,19 @@ export function EditorClient({
   } | null>(null);
   const [transcriptionState, setTranscriptionState] =
     useState<TranscriptionUiState>("idle");
+  const activeTranscriptionJob = useRef<string | null>(null);
+  const transcriptionAbort = useRef<AbortController | null>(null);
+  const [providerAttempt, setProviderAttempt] = useState(1);
+  const transcriptionBusy = ["uploading", "transcribing", "waiting", "retrying"].includes(transcriptionState);
+  const transcriptionDependencies = (controller: AbortController) => ({
+    signal: controller.signal,
+    onJob: (jobId: string) => { if (transcriptionAbort.current === controller) activeTranscriptionJob.current = jobId; },
+    onProgress: (progress: "uploading" | "transcribing" | "waiting" | "retrying", attempt?: number) => {
+      if (transcriptionAbort.current !== controller || controller.signal.aborted) return;
+      setTranscriptionState(progress);
+      if (attempt) setProviderAttempt(attempt);
+    },
+  });
   const [retryJob, setRetryJob] = useState<string | null>(null);
   const [transcriptionErrorMessage, setTranscriptionErrorMessage] =
     useState(GENERIC_TRANSCRIPTION_ERROR_MESSAGE);
@@ -760,6 +775,9 @@ export function EditorClient({
   }, []);
 
   const applyTranscriptionResult = useCallback((result: TranscriptionResult) => {
+    if (result.status === "cancelled") {
+      setTranscriptionState("cancelled"); setRetryJob(null); return;
+    }
     if (result.status === "completed") {
       if (countManualTimingCaptions(captionDocumentRef.current.cues) > 0) {
         setPendingTranscriptionResult(result);
@@ -769,7 +787,7 @@ export function EditorClient({
       return;
     }
     setTranscriptionState("failed");
-    setTranscriptionErrorMessage(GENERIC_TRANSCRIPTION_ERROR_MESSAGE);
+    setTranscriptionErrorMessage(getTranscriptionFailureMessage("errorCode" in result ? result.errorCode : undefined));
     setRetryJob(result.retryAvailable ? result.jobId : null);
   }, [commitCompletedTranscription]);
 
@@ -777,7 +795,14 @@ export function EditorClient({
     if (!projectId || transcriptionResumeProjectRef.current === projectId) return;
     transcriptionResumeProjectRef.current = projectId;
     setTranscriptionState("transcribing");
-    void resumeLatestTranscription(projectId).then((result) => {
+    const controller = new AbortController();
+    transcriptionAbort.current = controller;
+    void resumeLatestTranscription(projectId, {
+      signal: controller.signal,
+      onJob: (jobId) => { if (transcriptionAbort.current === controller) activeTranscriptionJob.current = jobId; },
+      onProgress: (progress, attempt) => { if (transcriptionAbort.current !== controller || controller.signal.aborted) return; setTranscriptionState(progress); if (attempt) setProviderAttempt(attempt); },
+    }).then((result) => {
+      if (transcriptionAbort.current !== controller || controller.signal.aborted) return;
       if (!result) {
         setTranscriptionState("idle");
         return;
@@ -788,6 +813,7 @@ export function EditorClient({
       }
       applyTranscriptionResult(result);
     }).catch(() => {
+      if (transcriptionAbort.current !== controller || controller.signal.aborted) return;
       setTranscriptionState("failed");
       setTranscriptionErrorMessage(GENERIC_TRANSCRIPTION_ERROR_MESSAGE);
       setRetryJob(null);
@@ -803,14 +829,20 @@ export function EditorClient({
     }
     setRetryJob(null);
     setTranscriptionErrorMessage(GENERIC_TRANSCRIPTION_ERROR_MESSAGE);
+    const controller = new AbortController();
+    transcriptionAbort.current = controller;
+    activeTranscriptionJob.current = null;
     try {
       const result = await transcribeVideo({
         video: videoFile,
         projectId,
-        onProgress: setTranscriptionState,
-      });
+        onProgress: (progress) => { if (transcriptionAbort.current === controller && !controller.signal.aborted) setTranscriptionState(progress); },
+      }, transcriptionDependencies(controller));
+      if (transcriptionAbort.current !== controller) return;
       applyTranscriptionResult(result);
     } catch (error) {
+      if (transcriptionAbort.current !== controller) return;
+      if (controller.signal.aborted) { setTranscriptionState("cancelled"); return; }
       setTranscriptionState("failed");
       setTranscriptionErrorMessage(getTranscriptionErrorMessage(error));
       setRetryJob(null);
@@ -821,9 +853,15 @@ export function EditorClient({
     if (!retryJob) return;
     setTranscriptionState("transcribing");
     setTranscriptionErrorMessage(GENERIC_TRANSCRIPTION_ERROR_MESSAGE);
+    const controller = new AbortController();
+    transcriptionAbort.current = controller;
     try {
-      applyTranscriptionResult(await retryTranscription(retryJob));
+      activeTranscriptionJob.current = retryJob;
+      const result = await retryTranscription(retryJob, transcriptionDependencies(controller));
+      if (transcriptionAbort.current !== controller || controller.signal.aborted) return;
+      applyTranscriptionResult(result);
     } catch (error) {
+      if (transcriptionAbort.current !== controller || controller.signal.aborted) return;
       setTranscriptionState("failed");
       setTranscriptionErrorMessage(getTranscriptionErrorMessage(error));
       setRetryJob(null);
@@ -1154,8 +1192,7 @@ export function EditorClient({
                         disabled={
                           !videoFile ||
                           mediaState !== "ready" ||
-                          transcriptionState === "uploading" ||
-                          transcriptionState === "transcribing"
+                          transcriptionBusy
                         }
                         onClick={handleTranscribe}
                       >
@@ -1165,6 +1202,19 @@ export function EditorClient({
                             ? "Transcribing…"
                             : "Transcribe Video"}
                       </Button>
+                      {transcriptionBusy && (
+                        <Button size="sm" variant="secondary" onClick={async () => {
+                          try {
+                            const jobId = activeTranscriptionJob.current;
+                            if (jobId) {
+                              const status = await cancelTranscription(jobId);
+                              if (status !== "cancelled") return;
+                            }
+                            transcriptionAbort.current?.abort();
+                            setTranscriptionState("cancelled"); setRetryJob(null);
+                          } catch { setTranscriptionErrorMessage("Unable to cancel transcription. Please try again."); }
+                        }}>Cancel transcription</Button>
+                      )}
                       <Button
                         size="sm"
                         variant="secondary"
@@ -1210,6 +1260,9 @@ export function EditorClient({
                           "Preparing and uploading audio…"}
                         {transcriptionState === "transcribing" &&
                           "Transcribing. You can keep this page open while CaptionDeck checks progress."}
+                        {transcriptionState === "waiting" && "Waiting for a transcription slot. Your job will start automatically."}
+                        {transcriptionState === "retrying" && `Transcription is taking another attempt (${providerAttempt}). Please keep this page open.`}
+                        {transcriptionState === "cancelled" && "Transcription cancelled. You can start a new job."}
                         {transcriptionState === "done" &&
                           "Transcription complete. Captions are ready to review."}
                         {transcriptionState === "failed" &&
@@ -1220,7 +1273,7 @@ export function EditorClient({
                             variant="secondary"
                             onClick={handleTranscriptionRetry}
                           >
-                            Retry Transcription
+                            Try again
                           </Button>
                         )}
                       </div>

@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import type { AllowedGeminiModel } from "./geminiModel";
+import { sourceLimitCode, MEDIA_LIMIT_MESSAGES, MAX_TRANSCRIPTION_AUDIO_BYTES, type SourceDeclaration } from "./audioLimits";
 
 export const TRANSCRIPTION_AUDIO_BUCKET = "transcription-audio" as const;
 export const SIGNED_UPLOAD_TOKEN_TTL_SECONDS = 7200 as const;
@@ -12,6 +13,7 @@ export type ReservationRequest = {
   projectId: string;
   expectedAudioBytes: number;
   idempotencyKey: string;
+  source?: SourceDeclaration;
 };
 
 export type ReservationRpcRow = {
@@ -33,6 +35,7 @@ export type ReservationDependencies = {
     expectedAudioBytes: number;
     idempotencyKey: string;
     model: AllowedGeminiModel;
+    source?: SourceDeclaration;
   }) => Promise<{ data: ReservationRpcRow | null; error: unknown }>;
   createSignedUploadToken: (
     path: string,
@@ -65,10 +68,11 @@ export function parseReservationRequest(
     return null;
   }
 
-  return { projectId, expectedAudioBytes, idempotencyKey };
+  return { projectId, expectedAudioBytes, idempotencyKey, source: record.source as SourceDeclaration | undefined };
 }
 
 export function reservationOutcomeResponse(outcomeCode: string): ReservationResult {
+  if (Object.hasOwn(MEDIA_LIMIT_MESSAGES, outcomeCode)) return { status: 422, body: { errorCode: outcomeCode, error: MEDIA_LIMIT_MESSAGES[outcomeCode as keyof typeof MEDIA_LIMIT_MESSAGES] } };
   switch (outcomeCode) {
     case "PROJECT_NOT_FOUND":
       return {
@@ -153,6 +157,9 @@ export async function reserveTranscriptionUpload(
   model: AllowedGeminiModel,
   dependencies: ReservationDependencies,
 ): Promise<ReservationResult> {
+  const limit = sourceLimitCode(request.source ?? {});
+  if (limit) return { status: 422, body: { errorCode: limit, error: MEDIA_LIMIT_MESSAGES[limit] } };
+  if (request.expectedAudioBytes > MAX_TRANSCRIPTION_AUDIO_BYTES) return reservationOutcomeResponse("AUDIO_TOO_LARGE");
   let reservation: Awaited<ReturnType<ReservationDependencies["reserveJob"]>>;
   try {
     reservation = await dependencies.reserveJob({
@@ -161,6 +168,7 @@ export async function reserveTranscriptionUpload(
       expectedAudioBytes: request.expectedAudioBytes,
       idempotencyKey: request.idempotencyKey,
       model,
+      source: request.source,
     });
   } catch {
     return internalReservationError("RESERVATION_FAILED");

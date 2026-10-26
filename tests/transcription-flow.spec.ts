@@ -7,6 +7,41 @@ const PROJECT_ID = "11111111-1111-4111-8111-111111111111";
 const JOB_ID = "22222222-2222-4222-8222-222222222222";
 const fixturePath = path.resolve(process.cwd(), "tests/fixtures/sample.mp4");
 
+test("resumed transcription shows waiting and retrying progress and can be cancelled", async ({ page }) => {
+  let status = "waiting";
+  await page.route(`**/api/transcription/projects/${PROJECT_ID}/latest-job`, (route) => route.fulfill({
+    json: { job: { id: JOB_ID, status: "waiting" } },
+  }));
+  await page.route(`**/api/transcription/jobs/${JOB_ID}`, (route) => route.fulfill({
+    json: { job: { id: JOB_ID, status, provider_attempt: 2 } },
+  }));
+  await page.route(`**/api/transcription/jobs/${JOB_ID}/cancel`, (route) => {
+    status = "cancelled";
+    return route.fulfill({ json: { job: { id: JOB_ID, status } } });
+  });
+  await signInForTest(page, `/editor?project=${PROJECT_ID}`);
+  await expect(page.getByText("Waiting for a transcription slot. Your job will start automatically.")).toBeVisible();
+  status = "retrying";
+  await expect(page.getByText("Transcription is taking another attempt (2). Please keep this page open.")).toBeVisible({ timeout: 15_000 });
+  await page.getByRole("button", { name: "Cancel transcription", exact: true }).click();
+  await expect(page.getByText("Transcription cancelled. You can start a new job.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Cancel transcription", exact: true })).toHaveCount(0);
+});
+
+for (const [code, message] of [
+  ["VIDEO_TOO_LONG", "Choose a video no longer than 4 minutes."],
+  ["VIDEO_TOO_LARGE", "Choose a video no larger than 150 MB."],
+] as const) {
+  test(`resumed transcription presents ${code} and the existing retry action`, async ({ page }) => {
+    await page.route(`**/api/transcription/projects/${PROJECT_ID}/latest-job`, (route) => route.fulfill({
+      json: { job: { id: JOB_ID, status: "failed", error_code: code, retryAvailable: true } },
+    }));
+    await signInForTest(page, `/editor?project=${PROJECT_ID}`);
+    await expect(page.getByText(message)).toBeVisible();
+    await expect(page.getByRole("button", { name: "Try again", exact: true })).toBeVisible();
+  });
+}
+
 test("Transcribe decodes stereo audio to 16 kHz mono WAV and completes through mocked routes", async ({
   page,
 }) => {
