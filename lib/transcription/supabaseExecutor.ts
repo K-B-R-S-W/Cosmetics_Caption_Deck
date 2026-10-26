@@ -8,7 +8,7 @@ import type { ExecutorDependencies } from "./executor";
 import { TRANSCRIPTION_AUDIO_BUCKET } from "./reservation";
 import { extractSafeUpstreamStatus } from "./safeTranscriptionError";
 
-export const TRANSCRIPTION_MAX_OUTPUT_TOKENS = 8_192;
+export const TRANSCRIPTION_MAX_OUTPUT_TOKENS = 32_768;
 
 const TRANSCRIPTION_RESPONSE_SCHEMA = {
   type: Type.ARRAY,
