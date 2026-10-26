@@ -1,0 +1,154 @@
+# Phase 4 Stage A — transcription hardening
+
+## Step 0 audit (recorded before implementation, 2026-10-26)
+
+- Browser `client.ts::extractPcmWav` decodes source media with Mediabunny, mixes channels, resamples to 16 kHz mono PCM16 and uploads WAV only. Source video is never uploaded. `audioLimits.ts`, browser post-extraction checks, reservation SQL/config, Storage bucket and claim SQL enforce 16,777,216 audio bytes. Bucket accepts audio/wav only. No 240-second or 150 MB source-video gate exists. Executor `validatePcmWav` checks actual download length, PCM format and derives duration from data size; caption ends allow 250 ms past audio duration. Source video size/type cannot be independently established by the server from extracted WAV, nor can an object be inspected before it exists at reserve. These are architectural limitations, not verified source properties.
+- Authenticated finalize/retry use `lib/transcription/executor.ts`, not the spike route. The application orchestrates one provider attempt; 225-second provider and 235-second overall deadlines sit inside 300-second route/lease. Malformed JSON and MAX_TOKENS fail validation without an application retry. Audit correction from inspecting the installed SDK during implementation: `@google/genai` defaults to five HTTP attempts internally, so the old application did not have an explicit, unified retry policy. The development spike route has a weaker JSON-as-caption fallback and direct writes; production disables it.
+- Existing states: reserved/uploading/queued -> processing -> completed/failed/timed_out; uploads can expire. Claim and complete/fail RPCs lock rows and enforce lease ownership. Recovery runs for expired processing leases and stale uploads. First failure releases daily reservations once, retains audio for a 7,200-second manual retry window; second attempt is final. Storage capacity releases only after confirmed object cleanup. There is no cancellation state, server cancel action, or global Gemini cap. One active job per user is enforced by SQL and a partial unique index.
+- Gemini schema asks for an array of start/end MM:SS strings and text, without words. Conversion preserves strict segment validation; stored job result is `{version:1,captions:[{s,e,t}]}`. Client drops any extra fields. Document v17 already supports words with timingSource provider/approximate/manual, but transcription creates equal-width approximate words. Existing fields can represent model/estimated timing without a version bump.
+- Daily limits are nullable and seeded NULL; reservation SQL checks each only when non-NULL. Existing rate limit is five reservation attempts per user per 60 seconds (idempotent replays excluded); no quota changes are planned. Repeated rapid cancellation can still hit this existing rate limit.
+
+## Planned files and changes (before implementation)
+
+- `lib/transcription/audioLimits.ts`: shared source/audio limits and declaration validation; tests alongside it.
+- `lib/transcription/reservation.ts`, reservation route and tests: require source declarations, validate before reservation, persist declarations through a new RPC.
+- `lib/transcription/executor.ts`, `executorTiming.ts`, `supabaseExecutor.ts`, new retry helper/tests: budgeted retries, fallback, cancellation monitoring, atomic capacity acquisition, waiting/retrying progress and actual WAV gates.
+- New migration in `supabase/migrations/`: declaration wrapper, capacity config/atomic slots using existing job leases, cancel RPC, progress RPC, terminal/recovery release and security grants; historical migrations unchanged.
+- New cancel route and tests; `jobStatus.ts`: expose safe progress.
+- `lib/transcription/client.ts`, tests, `components/editor/EditorClient.tsx`: source preflight, server cancellation, waiting/retry messages and existing manual retry path.
+- `lib/transcription/captionResult.ts`, new word timing helper/tests, `lib/captions/document.ts` and tests: validate/estimate words and preserve them on import using existing fields. `components/editor/WordTimingControls.tsx`: only the requested estimated note; no timing-engine changes.
+- `app/api/transcribe/executor/route.ts`: disable obsolete unsafe spike execution in favor of the authenticated lifecycle.
+- `tests/transcription-flow.spec.ts`: mocked lifecycle/limit coverage.
+- This evidence and one pointer in `Test/evidence/phase3_status.md`; feature commit followed by documentation commit.
+
+## Verification and owner acceptance
+
+Plan addendum before gate edits: update `tests/transcription-executor-gate.spec.ts` for the new source-declaration contract using owner-provided fixture sidecars, and `tests/platform-spike.test.ts` to expect the retired spike's fail-closed response. Neither live suite will be run. The gate's HTTP-200/completed acceptance remains unchanged.
+
+Feature commit: `b51a360` (`feat: harden transcription limits cancellation retries and capacity`). Local implementation and the checks below are complete. No live SQL, provider calls, migrations, deployment or Stage B work was performed. Database concurrency/counter behavior has static SQL contract coverage and mocked executor coverage, not executed PostgreSQL evidence. Hosted acceptance remains pending.
+
+## Limits, constants and validation
+
+- Shared browser/server source constants live in `lib/transcription/audioLimits.ts`: maximum source video 150,000,000 bytes (decimal MB); MP4 `video/mp4`, MOV `video/quicktime`, WebM `video/webm`; maximum duration 240 seconds plus 0.25 seconds of container/decoder tolerance. Non-finite, non-positive duration and non-integer/non-positive source bytes are rejected. Source type/size are checked before duration parsing or decoding, duration before extraction/upload; extraction independently rechecks parsed duration.
+- Extracted audio remains PCM16, 16,000 Hz, mono WAV. Existing audio ceiling and bucket limit remain 16,777,216 bytes; reservation storage budget remains 800,000,000 of 1,000,000,000 allocated bytes. No quota logic or UI changed.
+- Reserve validates declarations before minting any upload capability, then the new service-only SQL wrapper validates and persists them in the same transaction as the existing reservation. Declaration equality is checked for idempotent replays. A new all-or-none database constraint allows historical NULL declarations but validates every populated declaration.
+- Finalize claim reads Storage's actual byte count and MIME, rejecting `AUDIO_TOO_LARGE`, `MEDIA_MISMATCH`, or `AUDIO_TYPE_INVALID`. Rejected uploads become failed with cleanup scheduled and daily reservations released. Download checks the actual Blob length again, validates WAV structure/PCM format, derives real duration from data chunk bytes/sample rate/block alignment, enforces 240.25 seconds, and compares against the persisted declaration with 0.25-second tolerance. Oversized/long actual data cannot pass by declaring smaller numbers.
+- Public source errors are `VIDEO_TOO_LONG`, `VIDEO_TOO_LARGE`, `VIDEO_TYPE_INVALID`, and `MEDIA_MISMATCH`; existing `AUDIO_TOO_LARGE` and budget behavior are retained. Invalid WAV content uses `AUDIO_INVALID`. Messages use plain English and do not transform Sinhala text.
+- **Architectural limitation:** no uploaded object exists at initial reserve. Only extracted WAV exists at finalize, so the server can independently prove audio bytes/format/duration, but cannot prove the original source video's size/type. Source size/type remain declarations with browser checks. Independent server proof of the original video would require changing the upload architecture; this requirement is not fully met by the WAV-only flow.
+
+## State machine, cancellation and cleanup
+
+- Before: reserved/uploading/queued -> processing -> completed/failed/timed_out; stale uploads -> expired; one manual retry from first failed/timed_out -> processing.
+- After: those database states remain, plus terminal cancelled. A processing job has `execution_phase` waiting/running/retrying and `provider_attempt` 1-4. The status API maps waiting/retrying phases to visible statuses; these phases still occupy the existing processing row and one-active-user index.
+- `cancel_transcription_job` locks profile then owned job, returns unchanged final state for completed/failed/timed_out/expired/cancelled, otherwise atomically cancels, clears lease/result/retry eligibility, releases daily reservation counters once using the existing release marker, schedules existing durable cleanup, and releases the global slot through a terminal-state trigger. Reserved/uploading/queued/processing are covered, including waiting/retrying phases. Cancelled jobs are outside the unchanged active-job index and free the user's active slot immediately.
+- A server monitor polls cancellation once per second and aborts the provider's combined AbortSignal in the same invocation. Other invocations rely on conditional completion: the completion RPC locks the row and requires processing, the current lease owner and a live lease. A late result cannot overwrite cancelled. Failure also respects terminal state. Browser generations prevent a cancelled request settling over a newly started job.
+- **Storage-release qualification:** usage counters and execution slots release immediately. Storage capacity releases through `mark_storage_cleanup_succeeded` only after confirmed object deletion, as before. For cancellation during reserved/uploading, cleanup is deferred to the existing 8,100-second upload deadline because signed upload tokens last 7,200 seconds and cannot be revoked. This avoids a late upload leaving an unaccounted object. Immediate storage-budget release would violate that invariant and is deliberately not implemented. Cancellation of a processing job schedules cleanup immediately.
+- Cancellation failures return a fixed safe server error. The obsolete `/api/transcribe/executor` spike now returns 410 in every environment so it cannot bypass the hardened lifecycle, accounting, capacity or cancellation checks. Its offline tests and the corresponding historical opt-in assertions were updated accordingly.
+
+## Retry and concurrency design
+
+- Default model is unchanged: `gemini-3.1-pro-preview`. Optional `GEMINI_FALLBACK_MODEL` enables one attempt with the configured fallback after primary retry exhaustion; empty/unset disables it. The model actually used is stored in result metadata and copied into job.model at successful completion.
+- Retry classification: 429/500/503, network errors and abort/timeout errors only. 400/401/403 and other HTTP errors do not retry or fall back; safety/content blocks do neither. Malformed/truncated JSON gets at most one retry globally, then `RESULT_INVALID`. Other segment validation errors retain their existing safe diagnostics and fail without a provider retry.
+- Three primary attempts maximum, each capped at 60,000 ms; optional fallback makes at most four total. SDK retries are explicitly disabled (`attempts: 1`) so the application owns this count. Exponential base is 1,000 ms with equal jitter in [50%,100%]: 500-1,000 ms after attempt one, 1,000-2,000 ms after attempt two, and 2,000-4,000 ms before an eligible fallback. Retry-After seconds or HTTP date is a minimum delay, including fallback. The SDK drops response headers from ApiError, so a custom fetch retains only the retry hint on errors, not URLs, keys, audio, bodies or other headers.
+- Overall application deadline remains 235,000 ms inside the 300-second route and lease. A next attempt is permitted only if its full 60,000-ms ceiling plus 15,000-ms persistence margin and any backoff fit. Otherwise `PROVIDER_BUDGET_EXHAUSTED` is persisted. Waiting, download and retries share this budget. Existing manual retry eligibility and its 7,200-second audio retention window remain unchanged.
+- Global concurrency is configured in the singleton `transcription_execution_config.concurrency_limit`, default 4 (allowed 1-64). A database row is preferable to per-instance environment variables because every executor must use the same current cap atomically.
+- `acquire_transcription_slot` locks that singleton before counting/inserting slots, then verifies the processing job's owner lease. Job ID is unique in the slot table. Extra executors publish waiting and poll for capacity every 1,000 ms; they start automatically in the same invocation once a slot frees. Waiting is capped at 60,000 ms, then fails with `SLOT_WAIT_TIMEOUT` and the existing manual retry option. There is no FIFO fairness guarantee.
+- Success/failure/cancel/recovery terminal transitions delete the slot through a trigger; executor finally also releases its own slot. Slots expire with the existing 300-second job lease; a taker removes expired slots even before Cron recovery. A killed invocation is bounded by lease expiry plus the existing recovery Cron cadence (configured every five minutes in migration 20261003000001), not by the in-process 60-second waiting timer. Actual Cron health is an owner check.
+- New tables have RLS enabled, client/public grants revoked, and service-role-only RPC grants with empty search_path. Historical migrations were not edited. Security patterns were checked against the [Supabase RLS guide](https://supabase.com/docs/guides/database/postgres/row-level-security) and the installed client/SDK types. The changelog markdown fetch was unavailable through the web tool; no new Supabase SDK API was introduced.
+
+## Segment and word timing
+
+- Segment validation and timing remain authoritative and unchanged: non-negative, non-overlapping, minimum 0.3-second segments, maximum end audio duration +0.25 seconds. The response schema now optionally includes words `{text,start,end}` with absolute numeric seconds; segments retain MM:SS strings before normalization.
+- Word tokens follow the existing document whitespace-token definition. Model words must be present, have exactly one matching text token each, finite positive-length intervals, non-negative/non-overlapping monotonic timing and lie entirely inside their segment. Word tolerance is zero; invalid entries cause estimation, not job failure.
+- Missing/wrong-count/non-monotonic/out-of-bounds/zero/negative words are estimated by segment duration weighted by Unicode grapheme count using Intl.Segmenter (minimum weight one). Sinhala, English and mixed strings are covered. Segment start/end are never changed to accommodate words.
+- Job results retain words and cue `timingSource: model|estimated`. Browser parsing revalidates words; document import maps model to existing `TimedWord.timingSource = provider` and estimated to existing `approximate`. The saved document remains version 17; no saved field or document migration is needed. The Word timing panel shows only the requested plain-text estimated-cue note. Timing-engine, renderer and exporter behavior were not changed.
+
+## Quotas and rate limiting
+
+- No new per-user quotas, quota UI or quota changes. Existing `daily_job_limit` and `daily_audio_byte_limit` allow NULL and were seeded NULL by 20261015064700; existing reserve SQL checks them only when non-NULL. The new wrapper delegates to that logic and does not set either field. Their hosted values were not queried.
+- Existing rate limiting remains five new reservation attempts per user per rolling 60 seconds; same-key replays are excluded. This allows five starts per minute, comfortably above sequential four-minute transcription workflows. Rapid repeated cancel/new-start churn can still hit the existing rate limit, and the shared storage budget can still deny reservations; cancellation frees the active-job slot, not those safeguards. The one-active-job rule is unchanged.
+
+## Local verification (no external service/provider/database execution)
+
+- `npm run typecheck`: PASS, including the updated owner gate.
+- `npm run lint`: PASS.
+- `npx vitest run --maxWorkers=2 --reporter=dot`: PASS, 127 files passed / 6 skipped; 1,478 tests passed / 53 skipped. Worker cap: 2. Live flags were not enabled; skipped live suites remain skipped. Focused final transcription/API rerun: 19 files / 226 tests passed.
+- `npx playwright test tests/transcription-flow.spec.ts tests/editor-shell.spec.ts tests/transitions.spec.ts tests/export-options.spec.ts tests/export-proof.spec.ts tests/template-readability.spec.ts --workers=2 --reporter=line`: PASS, all 68. This includes all four export-options tests. Final transcription-flow rerun after progress handling changes: all 4 passed. Auth is the existing local stub; transcription routes/uploads are mocked.
+- `npx playwright test --config=playwright.production.config.ts tests/visual-shell.spec.ts tests/csp-violations.spec.ts --workers=2 --reporter=line`: PASS, production build and all 19 tests (18 visual shell + 1 enforced production CSP gate).
+- No snapshots were updated. Export-options, template/readability and every other baseline PNG are unchanged. Therefore no new changed snapshot awaits approval; any earlier pending approvals remain pending. Any subsequent owner-requested transcription UI snapshot changes must be labelled **PENDING owner approval**.
+- Coverage includes browser preflight; reserve declarations; actual long/large/mismatched WAV rejection; wrong upload metadata; cancel route states/idempotent final-state forwarding; in-flight abort and late-result discard; bounded waiting; four mocked running jobs/fifth waiting and automatic start; retry classification/jitter/Retry-After/budget/fallback/malformed JSON; timing validation/provenance and grapheme estimation. Static SQL contracts check RLS/grants, singleton locking before count, expiry reclamation, terminal slot release, once-only usage release and durable cleanup. Mock/static tests do not prove PostgreSQL lock races or hosted counter accounting; those checks are explicitly pending below.
+- Export-proof writes a tracked scratch MP4 during testing; it was restored to its original HEAD bytes after verification and is not part of these changes.
+
+## Migration and exact owner commands (NOT RUN)
+
+Only new migration: `supabase/migrations/20261026070409_phase4_stage_a_hardening.sql`. Review/apply it before deploying the matching application. It creates execution config/slots, adds declaration/progress fields and cancelled, and adds/replaces the scoped lifecycle functions and terminal-release trigger. It is written idempotently, but no PostgreSQL execution or double-application test was performed.
+
+From the repository root, against the intended already-linked project:
+
+```powershell
+npx supabase migration list --linked
+npx supabase db push --linked --dry-run --skip-vault
+# Confirm that only the intended migration is pending before running:
+npx supabase db push --linked --skip-vault
+```
+
+CLI flags were verified using local `db push --help`. Do not put passwords, connection strings or secret values into commands, reports or commits. `--skip-vault` prevents unrelated vault updates. If the project is not already linked, link it deliberately to the intended project first.
+
+To change the cap later, an owner with database privileges can run:
+
+```sql
+update public.transcription_execution_config set concurrency_limit = 4 where singleton;
+```
+
+Do not change the nullable daily limits. Confirm they remain NULL and confirm the existing recovery/cleanup schedules are healthy before hosted acceptance.
+
+## Owner live acceptance (NOT RUN)
+
+1. Apply/review the new migration and deploy the matching code. Check function/table grants, RLS, initial cap=4, nullable daily limits, existing bucket limit/MIME, and Cron health. Reapply the migration to a disposable database to verify idempotence; exercise simultaneous SQL acquires there to verify no double-take.
+2. Prepare each existing `tests/fixtures/fixture_4min_N.wav` plus `fixture_4min_N.wav.source.json` for N=1..5. Sidecars contain actual original source-video metadata: `{"sourceBytes":12345678,"sourceType":"video/mp4","durationSeconds":240}` (numbers are an example only; use the real source size/duration). The gate now fails closed if a sidecar is missing/invalid and does not invent source facts. Ensure WAV duration matches the source within 0.25 s. Keep fixture audio and source metadata local.
+3. With the gate's existing environment prerequisites and five fixture pairs prepared, explicitly opt in and run `npm run test:executor:gate` with `RUN_LIVE_DB_TESTS=1` and `RUN_EXECUTOR_GATE=1` set in the owner shell. Do not paste secret values into evidence. The gate still requires HTTP 200/completed responses, correct region/timings, settled cleanup and restored capacity; polled completion is diagnostic only. Unset live opt-ins afterward.
+4. Start four jobs simultaneously from four team accounts and observe four slots; start a fifth from another account and observe waiting, then automatic execution when a slot frees. Repeat simultaneous last-slot acquisition, provider failure, cancellation and killed-invocation/lease-expiry scenarios. Verify slots/counters and pending cleanup after each. Test the 60-second wait timeout. The existing per-user active-job rule prevents doing this with one account.
+5. Cancel a reserved/uploading job and a mid-Gemini job; repeat cancellation, race completion, and cancel already finished jobs. Verify cancelled rows never receive results, counters release once, a new job is immediately allowed under the unchanged rate/storage safeguards, slots release, and cleanup settles after its appropriate deadline. For a cross-invocation cancellation, a remote provider request may continue until its deadline; its result must be discarded.
+6. Use a real video longer than 240.25 seconds, one larger than 150,000,000 bytes, and an unsupported type; confirm browser messages. Bypass the browser with small declarations and long/large/wrong uploaded audio; confirm distinct server error codes, terminal failure, cleanup and no provider invocation. Original video size/type cannot be proven from a WAV-only upload; that remains the architecture limitation above.
+7. Check real Sinhala/English/mixed results, preserved segment times, valid provider word times, estimated missing-word note and saved/reloaded provenance. Exercise provider throttling/recovery and configured/unset fallback in a controlled owner environment; confirm actual model metadata.
+
+Stop boundary: Stage B has not started. Hosted readiness is not established by this local evidence.
+
+## Complete changed-file inventory
+
+Feature commit (32 files):
+
+- `app/api/transcribe/executor/route.test.ts`
+- `app/api/transcribe/executor/route.ts`
+- `app/api/transcription/jobs/[jobId]/cancel/route.test.ts`
+- `app/api/transcription/jobs/[jobId]/cancel/route.ts`
+- `app/api/transcription/reservations/route.ts`
+- `components/editor/EditorClient.tsx`
+- `components/editor/WordTimingControls.tsx`
+- `lib/captions/document.ts`
+- `lib/transcription/audioLimits.test.ts`
+- `lib/transcription/audioLimits.ts`
+- `lib/transcription/captionResult.test.ts`
+- `lib/transcription/captionResult.ts`
+- `lib/transcription/client.test.ts`
+- `lib/transcription/client.ts`
+- `lib/transcription/executor.test.ts`
+- `lib/transcription/executor.ts`
+- `lib/transcription/executorTiming.ts`
+- `lib/transcription/hardeningMigration.test.ts`
+- `lib/transcription/jobStatus.ts`
+- `lib/transcription/providerRetry.test.ts`
+- `lib/transcription/providerRetry.ts`
+- `lib/transcription/reservation.test.ts`
+- `lib/transcription/reservation.ts`
+- `lib/transcription/safeTranscriptionError.ts`
+- `lib/transcription/supabaseExecutor.test.ts`
+- `lib/transcription/supabaseExecutor.ts`
+- `lib/transcription/wordTiming.test.ts`
+- `lib/transcription/wordTiming.ts`
+- `supabase/migrations/20261026070409_phase4_stage_a_hardening.sql`
+- `tests/platform-spike.test.ts`
+- `tests/transcription-executor-gate.spec.ts`
+- `tests/transcription-flow.spec.ts`
+
+Documentation commit: `Test/evidence/phase4_stageA.md` and the one-line pointer in `Test/evidence/phase3_status.md`.
