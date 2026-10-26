@@ -10,6 +10,7 @@ import {
   hasApproximateTiming,
   migrateProjectDocument,
   recalculateApproximateWords,
+  updateCueTextPreservingManualTiming,
   resolveCaptionHighlight,
   resolveWordTiming,
   resolveCaptionStyle,
@@ -70,6 +71,22 @@ function legacyHighlight(highlight: CaptionHighlightSettings) {
 }
 
 describe("caption project document", () => {
+  it("preserves manual intervals for same-token text changes and resets changed token counts", () => {
+    const manualCue = cue({
+      words: cue().words.map((word) => ({ ...word, timingSource: "manual" as const })),
+    });
+    const typo = updateCueTextPreservingManualTiming(manualCue, "hello edited");
+    expect(typo.manualTimingReset).toBe(false);
+    expect(typo.cue.words.map((word) => [word.text, word.startMs, word.endMs, word.timingSource]))
+      .toEqual([
+        ["hello", 1_000, 1_500, "manual"],
+        ["edited", 1_500, 2_000, "manual"],
+      ]);
+    const changed = updateCueTextPreservingManualTiming(manualCue, "hello added world");
+    expect(changed.manualTimingReset).toBe(true);
+    expect(changed.cue.words.map((word) => word.timingSource))
+      .toEqual(["approximate", "approximate", "approximate"]);
+  });
   it("converts sentence-level transcription results without regrouping", () => {
     const cues = fromTranscriptionResult(
       [

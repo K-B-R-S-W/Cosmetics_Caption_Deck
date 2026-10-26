@@ -148,6 +148,25 @@ describe("regroupCues", () => {
     expect(words[2].endMs).toBeLessThanOrEqual(result.document.cues[0].endMs);
   });
 
+  it.each(["auto", 2, 3, 4, 5] as const)(
+    "preserves manual word times and speech gaps in %s mode",
+    (mode) => {
+      const source = cueFromWords(
+        "manual-gap",
+        ["one", "two", "three", "four", "five"],
+        0,
+        150,
+        100,
+        "manual",
+      );
+      const original = source.words.map((word) => ({ ...word }));
+      const result = successful([source], mode, 2_000);
+      expect(result.document.cues.flatMap((cue) => cue.words)).toEqual(original);
+      expect(result.document.cues.flatMap((cue) => cue.words)
+        .every((word) => word.timingSource === "manual")).toBe(true);
+    },
+  );
+
   it("is idempotent for the same mode and stable when switching modes", () => {
     const source = createProjectDocument({
       cues: [cueFromWords("source", ["one", "two", "three", "four", "five", "six"], 0, 300)],

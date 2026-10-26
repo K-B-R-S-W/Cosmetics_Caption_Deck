@@ -275,5 +275,16 @@ describe("Timeline interactions", () => {
     fireEvent.click(screen.getByRole("button", { name: "Shortcuts" }));
     expect(screen.getByText("Ctrl/Cmd + Z")).toBeInTheDocument();
     expect(screen.getByText("Ctrl + Y or Ctrl/Cmd + Shift + Z")).toBeInTheDocument();
+    expect(screen.getByText("Word chip Left / Right")).toBeInTheDocument();
+    expect(screen.getByText("Word drag + Shift")).toBeInTheDocument();
+    expect(screen.getByText("Word drag + Alt")).toBeInTheDocument();
+  });
+
+  it("keeps the word timing lane mounted and follows caption selection", () => {
+    const { rerender, props } = renderTimeline();
+    expect(screen.getByText("Select a caption to edit its word timing.")).toBeVisible();
+    rerender(<Timeline {...props} selectedCueId="b" zoom={4} />);
+    expect(screen.getByText("Automatic · 1 word")).toBeVisible();
+    expect(screen.getByRole("button", { name: /Beta, start 1\.200 seconds/ })).toBeVisible();
   });
 });

@@ -47,6 +47,70 @@ function reduce(
 }
 
 describe("caption command history", () => {
+  it("freezes every word on the first manual edit and coalesces one interaction", () => {
+    const source = cue("cue-1", 0, 1_000, "one two");
+    source.words = source.words.map((word) => ({ ...word, timingSource: "provider" }));
+    const first = reduce(state([source]),
+      { type: "setWordTiming", cueId: source.id, wordId: source.words[0].id,
+        edit: { type: "resize-end", timeMs: 450 }, interactionId: "drag" },
+      { type: "setWordTiming", cueId: source.id, wordId: source.words[0].id,
+        edit: { type: "resize-end", timeMs: 460 }, interactionId: "drag" },
+    );
+    expect(first.past).toHaveLength(1);
+    expect(first.present.cues[0].words.every((word) => word.timingSource === "manual")).toBe(true);
+    expect(first.present.cues[0].words[0].endMs).toBe(460);
+    const undone = captionEditorReducer(first, { type: "undo" });
+    expect(undone.present.cues[0].words.every((word) => word.timingSource === "provider")).toBe(true);
+    expect(captionEditorReducer(undone, { type: "redo" }).present.cues[0].words[0].endMs).toBe(460);
+  });
+
+  it("resets manual words evenly and no-ops when no manual timing exists", () => {
+    const source = cue("cue-1", 0, 1_000, "one two");
+    source.words = source.words.map((word, index) => ({
+      ...word,
+      startMs: index === 0 ? 0 : 700,
+      endMs: index === 0 ? 600 : 1_000,
+      timingSource: "manual",
+    }));
+    const reset = reduce(state([source]), { type: "resetCueWordTimes", cueId: source.id });
+    expect(reset.present.cues[0].words.map((word) => [word.startMs, word.endMs, word.timingSource]))
+      .toEqual([[0, 500, "approximate"], [500, 1_000, "approximate"]]);
+    expect(reset.past).toHaveLength(1);
+    expect(reduce(state(), { type: "resetCueWordTimes", cueId: "cue-1" }).past).toHaveLength(0);
+  });
+
+  it("rejects an invalid manual word edit without changing the document", () => {
+    const initial = state([cue("cue-1", 0, 1_000, "one two")]);
+    const rejected = reduce(initial, { type: "setWordTiming", cueId: "cue-1",
+      wordId: initial.present.cues[0].words[0].id, edit: { type: "move", deltaMs: -1 } });
+    expect(rejected.present).toBe(initial.present);
+    expect(rejected.notice?.code).toBe("WORD_EDIT_REJECTED");
+  });
+
+  it.each([
+    ["ක්‍රියාත්මකව", "ක්‍රියාත්මකම"],
+    ["English words", "English edits"],
+    ["සිංහල mixed", "සිංහල edited"],
+  ])("keeps manual timing for same-token typo fixes: %s", (before, after) => {
+    const source = cue("cue-1", 0, 1_000, before);
+    source.words = source.words.map((word) => ({ ...word, timingSource: "manual" }));
+    const timing = source.words.map((word) => [word.startMs, word.endMs]);
+    const edited = reduce(state([source]), { type: "updateCueText", cueId: source.id,
+      text: after, at: 1 });
+    expect(edited.present.cues[0].words.map((word) => [word.startMs, word.endMs])).toEqual(timing);
+    expect(edited.present.cues[0].words.every((word) => word.timingSource === "manual")).toBe(true);
+  });
+
+  it("resets manual timing when token count changes and returns a notice", () => {
+    const source = cue("cue-1", 0, 1_000, "one two");
+    source.words = source.words.map((word) => ({ ...word, timingSource: "manual" }));
+    const edited = reduce(state([source]), { type: "updateCueText", cueId: source.id,
+      text: "one added two", at: 1 });
+    expect(edited.notice?.code).toBe("WORD_TIMING_RESET_AFTER_TEXT_EDIT");
+    expect(edited.present.cues[0].words.every((word) => word.timingSource === "approximate"))
+      .toBe(true);
+    expect(edited.present.cues[0].words.map((word) => word.text)).toEqual(["one", "added", "two"]);
+  });
   it("sets, coalesces, undoes, redoes and resets word timing", () => {
     const initial = state();
     const first = reduce(initial,
@@ -96,6 +160,54 @@ describe("caption command history", () => {
     const deleted = reduce(imported, { type: "deleteCue", cueId: source.id });
     expect(captionEditorReducer(deleted, { type: "undo" }).present.cues[0].wordTimingOverride)
       .toEqual(source.wordTimingOverride);
+  });
+
+  it("preserves manual words through boundary split, merge, duplicate and delete undo", () => {
+    const source = cue("manual", 0, 1_000, "one two");
+    source.words = source.words.map((word) => ({ ...word, timingSource: "manual" }));
+    const initialWords = structuredClone(source.words);
+    const split = reduce(state([source]), { type: "splitCue", cueId: source.id,
+      playheadMs: 500, newCueId: "right", newWordIdPrefix: "right-word" });
+    expect(split.present.cues.flatMap((item) => item.words)).toEqual(initialWords);
+    const merged = reduce(split, { type: "mergeWithNext", cueId: source.id });
+    expect(merged.present.cues[0].words).toEqual(initialWords);
+
+    const duplicated = reduce(state([source]),
+      { type: "setVideoDuration", durationMs: 2_000 },
+      { type: "duplicateCue", cueId: source.id, newCueId: "copy", newWordIdPrefix: "copy" });
+    const copy = duplicated.present.cues.find((item) => item.id === "copy")!;
+    expect(copy.words.every((word) => word.timingSource === "manual")).toBe(true);
+    expect(copy.words.map((word) => [word.startMs, word.endMs])).toEqual([[1_000, 1_500], [1_500, 2_000]]);
+    const deleted = reduce(duplicated, { type: "deleteCue", cueId: source.id });
+    expect(captionEditorReducer(deleted, { type: "undo" }).present.cues
+      .find((item) => item.id === source.id)?.words).toEqual(initialWords);
+  });
+
+  it("makes single-cue and range move/resize mappings identical for provider and manual words", () => {
+    for (const timingSource of ["provider", "manual"] as const) {
+      const source = cue(`cue-${timingSource}`, 1_000, 2_000, "one two");
+      source.words = source.words.map((word) => ({ ...word, timingSource }));
+      const base = reduce(state([source]), { type: "setVideoDuration", durationMs: 4_000 });
+      const moved = reduce(base, { type: "moveCue", cueId: source.id, deltaMs: 200 });
+      const rangeMoved = reduce(base, { type: "shiftCues", cueIds: [source.id], deltaMs: 200 });
+      expect(moved.present.cues[0].words).toEqual(rangeMoved.present.cues[0].words);
+      const nudged = reduce(base, { type: "nudgeCue", cueId: source.id, deltaMs: 30 });
+      const rangeNudged = reduce(base, { type: "shiftCues", cueIds: [source.id], deltaMs: 30 });
+      expect(nudged.present.cues[0].words).toEqual(rangeNudged.present.cues[0].words);
+      const resized = reduce(base, { type: "setCueTiming", cueId: source.id,
+        startMs: 1_100, endMs: 2_300 });
+      const rangeResized = reduce(base, { type: "stretchCues", firstCueId: source.id,
+        lastCueId: source.id, newStartMs: 1_100, newEndMs: 2_300 });
+      expect(resized.present.cues[0].words).toEqual(rangeResized.present.cues[0].words);
+      const edgeResized = reduce(base, { type: "resizeCue", cueId: source.id,
+        edge: "end", timeMs: 2_300 });
+      const rangeEdgeResized = reduce(base, { type: "stretchCues", firstCueId: source.id,
+        lastCueId: source.id, newStartMs: 1_000, newEndMs: 2_300 });
+      expect(edgeResized.present.cues[0].words).toEqual(rangeEdgeResized.present.cues[0].words);
+      const reset = reduce(resized, { type: "resetCueTiming", cueId: source.id });
+      expect(reset.present.cues[0].words.map((word) => [word.startMs, word.endMs]))
+        .toEqual(source.words.map((word) => [word.startMs, word.endMs]));
+    }
   });
 
   it("combines a range retime, cue highlight override and render-only word timing", () => {

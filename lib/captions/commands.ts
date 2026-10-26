@@ -2,6 +2,7 @@ import {
   DEFAULT_HIGHLIGHT_SETTINGS,
   MINIMUM_CUE_DURATION_MS,
   recalculateApproximateWords,
+  updateCueTextPreservingManualTiming,
   validateDocument,
   type CaptionCue,
   type CaptionGlobalStyle,
@@ -34,6 +35,13 @@ import {
   restoreRangeCueTiming,
   type RangeTimingErrorCode,
 } from "./rangeTiming";
+import { affineTimeMapper, retimeCue } from "./wordTimeMapping";
+import {
+  freezeWordTiming,
+  planWordEdit,
+  type WordTimingEdit,
+  type WordEditIssue,
+} from "./wordEditing";
 
 export const CAPTION_HISTORY_LIMIT = 200;
 export const DEFAULT_NEW_CUE_DURATION_MS = 2_000;
@@ -53,6 +61,8 @@ export type CaptionCommandNoticeCode =
   | "NO_ORIGINAL_TIMING"
   | "RANGE_TIMING_APPLIED"
   | "RANGE_TIMING_RESET"
+  | "WORD_EDIT_REJECTED"
+  | "WORD_TIMING_RESET_AFTER_TEXT_EDIT"
   | RangeTimingErrorCode;
 
 export type CaptionCommandNotice = Readonly<{
@@ -87,6 +97,11 @@ type WordTimingEditMarker = Readonly<{
   cueId?: string;
   interactionId: string;
 }>;
+type ManualWordEditMarker = Readonly<{
+  cueId: string;
+  wordId: string;
+  interactionId: string;
+}>;
 type TransitionEditMarker = Readonly<{
   scope: "global" | "cue";
   cueId?: string;
@@ -103,6 +118,7 @@ export type CaptionEditorState = Readonly<{
   lastStyleEdit: StyleEditMarker | null;
   lastHighlightEdit: HighlightEditMarker | null;
   lastWordTimingEdit: WordTimingEditMarker | null;
+  lastManualWordEdit: ManualWordEditMarker | null;
   lastTransitionEdit: TransitionEditMarker | null;
   styleConfigurationOutcome: StyleConfigurationOutcome | null;
 }>;
@@ -210,6 +226,14 @@ export type CaptionCommand =
       interactionId?: string;
     }>
   | Readonly<{ type: "resetCueWordTiming"; cueId: string }>
+  | Readonly<{
+      type: "setWordTiming";
+      cueId: string;
+      wordId: string;
+      edit: WordTimingEdit;
+      interactionId?: string;
+    }>
+  | Readonly<{ type: "resetCueWordTimes"; cueId: string }>
   | Readonly<{
       type: "setGlobalTransition";
       transition: CaptionTransition;
@@ -319,6 +343,7 @@ export function createCaptionEditorState(
     lastStyleEdit: null,
     lastHighlightEdit: null,
     lastWordTimingEdit: null,
+    lastManualWordEdit: null,
     lastTransitionEdit: null,
     styleConfigurationOutcome: null,
   };
@@ -353,6 +378,8 @@ function notice(
                       ? "This caption cannot be split safely on word boundaries. Shorten the long word or edit the caption manually."
                       : code === "NO_ORIGINAL_TIMING"
                         ? "There is no original timing to restore for this caption."
+                      : code === "WORD_TIMING_RESET_AFTER_TEXT_EDIT"
+                        ? "Word timing for this caption was reset because its words changed."
           : "That edit was not applied because it would create invalid caption timing.";
   return { code, message };
 }
@@ -448,6 +475,7 @@ function commit(
     styleEdit?: StyleEditMarker;
     highlightEdit?: HighlightEditMarker;
     wordTimingEdit?: WordTimingEditMarker;
+    manualWordEdit?: ManualWordEditMarker;
     transitionEdit?: TransitionEditMarker;
     coalesce?: boolean;
     validate?: boolean;
@@ -471,6 +499,7 @@ function commit(
     lastStyleEdit: options.styleEdit ?? null,
     lastHighlightEdit: options.highlightEdit ?? null,
     lastWordTimingEdit: options.wordTimingEdit ?? null,
+    lastManualWordEdit: options.manualWordEdit ?? null,
     lastTransitionEdit: options.transitionEdit ?? null,
   };
 }
@@ -530,16 +559,13 @@ function moveCue(
   deltaMs: number,
 ): CaptionEditorState {
   if (!Number.isFinite(deltaMs)) return reject(state, "TIME_NOT_FINITE");
-  return replaceCue(state, cueId, (cue) => recalculateApproximateWords({
-    ...cue,
-    originalTiming: cue.originalTiming ?? {
-      startMs: cue.startMs,
-      endMs: cue.endMs,
-    },
-  }, {
-    startMs: Math.round(cue.startMs + deltaMs),
-    endMs: Math.round(cue.endMs + deltaMs),
-  }));
+  const roundedDelta = Math.round(deltaMs);
+  return replaceCue(state, cueId, (cue) => retimeCue(
+    cue,
+    cue.startMs + roundedDelta,
+    cue.endMs + roundedDelta,
+    (timeMs) => timeMs + roundedDelta,
+  ));
 }
 
 function setCueTiming(
@@ -559,16 +585,14 @@ function setCueTiming(
   ) {
     return { ...state, notice: null };
   }
-  return replaceCue(state, cueId, (cue) => recalculateApproximateWords({
-    ...cue,
-    originalTiming: cue.originalTiming ?? {
-      startMs: cue.startMs,
-      endMs: cue.endMs,
-    },
-  }, {
-    startMs: Math.round(startMs),
-    endMs: Math.round(endMs),
-  }));
+  const nextStart = Math.round(startMs);
+  const nextEnd = Math.round(endMs);
+  return replaceCue(state, cueId, (cue) => retimeCue(
+    cue,
+    nextStart,
+    nextEnd,
+    affineTimeMapper(cue.startMs, cue.endMs, nextStart, nextEnd),
+  ));
 }
 
 function autoSplitLongCue(
@@ -618,6 +642,35 @@ function splitCue(
     return reject(state, "SPLIT_NOT_AVAILABLE");
   }
   const result = replaceCue(state, command.cueId, (cue) => {
+    const exactBoundaryIndex = cue.words.findIndex((word, index) =>
+      index < cue.words.length - 1 && word.endMs === splitMs &&
+      cue.words[index + 1].startMs === splitMs
+    );
+    if (exactBoundaryIndex >= 0 && cue.words.some((word) => word.timingSource === "manual")) {
+      const leftManualWords = cue.words.slice(0, exactBoundaryIndex + 1).map((word) => ({ ...word }));
+      const rightManualWords = cue.words.slice(exactBoundaryIndex + 1).map((word) => ({ ...word }));
+      const common = {
+        ...cue,
+        originalTiming: undefined,
+        highlightOverride: cue.highlightOverride ? cloneHighlight(cue.highlightOverride) : undefined,
+        wordTimingOverride: cue.wordTimingOverride ? cloneWordTiming(cue.wordTimingOverride) : undefined,
+      };
+      return [
+        {
+          ...common,
+          text: leftManualWords.map((word) => word.text).join(" "),
+          endMs: splitMs,
+          words: leftManualWords,
+        },
+        {
+          ...common,
+          id: command.newCueId,
+          text: rightManualWords.map((word) => word.text).join(" "),
+          startMs: splitMs,
+          words: rightManualWords,
+        },
+      ];
+    }
     const leftWords: string[] = [];
     const rightWords: string[] = [];
     for (const word of cue.words) {
@@ -690,8 +743,7 @@ function duplicateCue(
     gap.startMs,
     Math.min(source.endMs, gap.endMs - sourceDuration),
   );
-  let wordSequence = 0;
-  const duplicate = recalculateApproximateWords({
+  const duplicateBase = {
     ...source,
     originalTiming: undefined,
     highlightOverride: source.highlightOverride
@@ -703,8 +755,20 @@ function duplicateCue(
     id: command.newCueId,
     startMs,
     endMs: startMs + sourceDuration,
-    words: [],
-  }, {}, () => `${command.newWordIdPrefix}-${++wordSequence}`);
+  };
+  let wordSequence = 0;
+  const duplicate = source.words.some((word) => word.timingSource === "manual")
+    ? {
+      ...duplicateBase,
+      words: source.words.map((word) => ({
+        ...word,
+        id: `${command.newWordIdPrefix}-${++wordSequence}`,
+        startMs: word.startMs + startMs - source.startMs,
+        endMs: word.endMs + startMs - source.startMs,
+      })),
+    }
+    : recalculateApproximateWords({ ...duplicateBase, words: [] }, {},
+      () => `${command.newWordIdPrefix}-${++wordSequence}`);
   return commit(state, {
     ...state.present,
     cues: [...state.present.cues, duplicate].sort(
@@ -787,7 +851,8 @@ export function captionEditorReducer(
         return reject(state, "CAPTION_TEXT_TOO_LONG");
       }
       const cues = [...state.present.cues];
-      cues[index] = recalculateApproximateWords(cues[index], { text: command.text });
+      const textUpdate = updateCueTextPreservingManualTiming(cues[index], command.text);
+      cues[index] = textUpdate.cue;
       const coalesce = Boolean(
         state.lastTextEdit &&
         state.lastTextEdit.cueId === command.cueId &&
@@ -800,6 +865,9 @@ export function captionEditorReducer(
         {
           coalesce,
           textEdit: { cueId: command.cueId, at: command.at },
+          notice: textUpdate.manualTimingReset
+            ? notice("WORD_TIMING_RESET_AFTER_TEXT_EDIT")
+            : null,
         },
       );
     }
@@ -831,9 +899,7 @@ export function captionEditorReducer(
       if (cue.startMs === originalTiming.startMs && cue.endMs === originalTiming.endMs) {
         return reject(state, "NO_ORIGINAL_TIMING");
       }
-      return replaceCue(state, command.cueId, (item) =>
-        recalculateApproximateWords(item, originalTiming)
-      );
+      return replaceCue(state, command.cueId, restoreRangeCueTiming);
     }
     case "shiftCues": {
       const plan = planShift(
@@ -913,17 +979,16 @@ export function captionEditorReducer(
     }
     case "resizeCue":
       if (!Number.isFinite(command.timeMs)) return reject(state, "TIME_NOT_FINITE");
-      return replaceCue(state, command.cueId, (cue) =>
-        recalculateApproximateWords({
-          ...cue,
-          originalTiming: cue.originalTiming ?? {
-            startMs: cue.startMs,
-            endMs: cue.endMs,
-          },
-        }, command.edge === "start"
-          ? { startMs: Math.round(command.timeMs) }
-          : { endMs: Math.round(command.timeMs) })
-      );
+      return replaceCue(state, command.cueId, (cue) => {
+        const nextStart = command.edge === "start" ? Math.round(command.timeMs) : cue.startMs;
+        const nextEnd = command.edge === "end" ? Math.round(command.timeMs) : cue.endMs;
+        return retimeCue(
+          cue,
+          nextStart,
+          nextEnd,
+          affineTimeMapper(cue.startMs, cue.endMs, nextStart, nextEnd),
+        );
+      });
     case "splitCue":
       return splitCue(state, command);
     case "mergeWithNext": {
@@ -938,13 +1003,18 @@ export function captionEditorReducer(
         return reject(state, "CAPTION_TEXT_TOO_LONG");
       }
       let sequence = 0;
-      const merged = recalculateApproximateWords({
+      const hasManualWords = [...cue.words, ...next.words]
+        .some((word) => word.timingSource === "manual");
+      const mergedBase = {
         ...cue,
         originalTiming: undefined,
         endMs: next.endMs,
         text: mergedText,
-        words: [],
-      }, {}, () => `${cue.id}-merge-${++sequence}`);
+      };
+      const merged = hasManualWords
+        ? { ...mergedBase, words: [...cue.words, ...next.words].map((word) => ({ ...word })) }
+        : recalculateApproximateWords({ ...mergedBase, words: [] }, {},
+          () => `${cue.id}-merge-${++sequence}`);
       return commit(state, {
         ...state.present,
         cues: [
@@ -1193,6 +1263,43 @@ export function captionEditorReducer(
         cues: state.present.cues.map((item) => item.id === cue.id
           ? { ...item, wordTimingOverride: undefined }
           : item),
+      });
+    }
+    case "setWordTiming": {
+      const cue = state.present.cues.find((item) => item.id === command.cueId);
+      if (!cue) return reject(state, "CUE_NOT_FOUND");
+      const plan = planWordEdit(cue, command.wordId, command.edit);
+      const firstError: WordEditIssue | undefined = plan.errors[0];
+      if (firstError) return rejectWithMessage(state, "WORD_EDIT_REJECTED", firstError.message);
+      const manualWordEdit = command.interactionId
+        ? { cueId: cue.id, wordId: command.wordId, interactionId: command.interactionId }
+        : undefined;
+      const coalesce = Boolean(
+        manualWordEdit && state.lastManualWordEdit &&
+        state.lastManualWordEdit.cueId === cue.id &&
+        state.lastManualWordEdit.wordId === command.wordId &&
+        state.lastManualWordEdit.interactionId === manualWordEdit.interactionId,
+      );
+      return commit(state, {
+        ...state.present,
+        cues: state.present.cues.map((item) => item.id === cue.id
+          ? { ...item, words: freezeWordTiming(plan.words) }
+          : item),
+      }, { coalesce, manualWordEdit });
+    }
+    case "resetCueWordTimes": {
+      const cue = state.present.cues.find((item) => item.id === command.cueId);
+      if (!cue) return reject(state, "CUE_NOT_FOUND");
+      if (!cue.words.some((word) => word.timingSource === "manual")) {
+        return { ...state, notice: null };
+      }
+      const approximate = recalculateApproximateWords({
+        ...cue,
+        words: cue.words.map((word) => ({ ...word, timingSource: "approximate" })),
+      });
+      return commit(state, {
+        ...state.present,
+        cues: state.present.cues.map((item) => item.id === cue.id ? approximate : item),
       });
     }
     case "setGlobalTransition": {

@@ -1,5 +1,7 @@
 export * from "./document";
 export * from "./wordTiming";
+export * from "./wordEditing";
+export * from "./wordTimeMapping";
 export * from "./commands";
 export * from "./snapping";
 export * from "./srt";

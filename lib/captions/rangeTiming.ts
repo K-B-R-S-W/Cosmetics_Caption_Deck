@@ -1,8 +1,8 @@
 import {
   MINIMUM_CUE_DURATION_MS,
   type CaptionCue,
-  type TimedWord,
 } from "./document";
+import { affineTimeMapper, retimeCue } from "./wordTimeMapping";
 
 export type RangeTimingErrorCode =
   | "NON_FINITE_INPUT"
@@ -86,39 +86,6 @@ function resolveRange(cues: readonly CaptionCue[], rangeIds: readonly string[]):
     };
   }
   return { ok: true, value: { startIndex, endIndex, range: cues.slice(startIndex, endIndex + 1) } };
-}
-
-function approximateWord(word: TimedWord, index: number, count: number, cue: CaptionCue): TimedWord {
-  const duration = cue.endMs - cue.startMs;
-  return {
-    ...word,
-    startMs: cue.startMs + Math.round(duration * index / count),
-    endMs: cue.startMs + Math.round(duration * (index + 1) / count),
-  };
-}
-
-function retimeCue(
-  cue: CaptionCue,
-  startMs: number,
-  endMs: number,
-  mapTime: (timeMs: number) => number,
-): CaptionCue {
-  const next = {
-    ...cue,
-    originalTiming: cue.originalTiming ?? { startMs: cue.startMs, endMs: cue.endMs },
-    startMs,
-    endMs,
-  };
-  return {
-    ...next,
-    words: cue.words.map((word, index) => word.timingSource === "approximate"
-      ? approximateWord(word, index, cue.words.length, next)
-      : {
-        ...word,
-        startMs: mapTime(word.startMs),
-        endMs: mapTime(word.endMs),
-      }),
-  };
 }
 
 function warningsFor(cues: readonly CaptionCue[]): RangeTimingIssue<"READING_SPEED_REVIEW">[] {
@@ -261,7 +228,7 @@ export function planStretch(
       summary,
     };
   }
-  const mapTime = (timeMs: number) => Math.round(newStartMs + (timeMs - oldStartMs) * scale);
+  const mapTime = affineTimeMapper(oldStartMs, oldEndMs, newStartMs, newEndMs);
   const plannedRange = range.map((cue) => retimeCue(
     cue,
     mapTime(cue.startMs),
@@ -288,16 +255,10 @@ export function planStretch(
 export function restoreRangeCueTiming(cue: CaptionCue): CaptionCue {
   if (!cue.originalTiming) return cue;
   const original = cue.originalTiming;
-  const currentDuration = cue.endMs - cue.startMs;
-  const originalDuration = original.endMs - original.startMs;
-  const mapTime = (timeMs: number) => currentDuration > 0
-    ? Math.round(original.startMs + (timeMs - cue.startMs) * originalDuration / currentDuration)
-    : original.startMs;
-  const restored = { ...cue, startMs: original.startMs, endMs: original.endMs };
-  return {
-    ...restored,
-    words: cue.words.map((word, index) => word.timingSource === "approximate"
-      ? approximateWord(word, index, cue.words.length, restored)
-      : { ...word, startMs: mapTime(word.startMs), endMs: mapTime(word.endMs) }),
-  };
+  return retimeCue(
+    cue,
+    original.startMs,
+    original.endMs,
+    affineTimeMapper(cue.startMs, cue.endMs, original.startMs, original.endMs),
+  );
 }

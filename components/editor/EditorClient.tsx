@@ -34,6 +34,7 @@ import {
 import { TransitionInspector } from "@/components/editor/TransitionInspector";
 import { LegacyExportConfirmation } from "@/components/editor/LegacyExportConfirmation";
 import { ExportOptionsDialog } from "@/components/editor/ExportOptionsDialog";
+import { RetranscriptionConfirmation } from "@/components/editor/RetranscriptionConfirmation";
 import { InspectorPanel } from "@/components/ui/InspectorPanel";
 import { Tabs } from "@/components/ui/Tabs";
 import { Button } from "@/components/ui/Button";
@@ -85,14 +86,17 @@ import {
   createDuplicateCueCommand,
   createProjectDocument,
   createSplitCueCommand,
+  countManualTimingCaptions,
   fromTranscriptionResult,
   getHistoryShortcut,
   resolveCaptionStyle,
   resolveCaptionPosition,
+  resolveWordTiming,
   toRenderCaptions,
   type CaptionCommand,
   type CaptionCommandNotice,
   type RegroupMode,
+  type TimedWord,
 } from "@/lib/captions";
 
 type TranscriptionUiState = "idle" | "uploading" | "transcribing" | "done" | "failed";
@@ -156,6 +160,11 @@ export function EditorClient({
   const [isPickingRangeEnd, setIsPickingRangeEnd] = useState(false);
   const [rangePreview, setRangePreview] = useState<RangeTimingPreview | null>(null);
   const rangePreviewFrameRef = useRef<number | null>(null);
+  const [wordPreview, setWordPreview] = useState<Readonly<{
+    cueId: string;
+    words: readonly TimedWord[];
+  }> | null>(null);
+  const wordPreviewFrameRef = useRef<number | null>(null);
   const [exportNotice, setExportNotice] = useState<{
     type: "success" | "warning" | "error";
     message: string;
@@ -165,6 +174,9 @@ export function EditorClient({
   const [retryJob, setRetryJob] = useState<string | null>(null);
   const [transcriptionErrorMessage, setTranscriptionErrorMessage] =
     useState(GENERIC_TRANSCRIPTION_ERROR_MESSAGE);
+  const [pendingTranscriptionResult, setPendingTranscriptionResult] = useState<
+    Extract<TranscriptionResult, { status: "completed" }> | null
+  >(null);
 
   const [fontStatus, setFontStatus] = useState<"loading" | "loaded" | "error">(
     "loading",
@@ -178,6 +190,10 @@ export function EditorClient({
     createCaptionEditorState,
   );
   const captionDocument = captionState.present;
+  const captionDocumentRef = useRef(captionDocument);
+  useEffect(() => {
+    captionDocumentRef.current = captionDocument;
+  }, [captionDocument]);
   const rangeIds = useMemo(() => {
     if (!rangeSelection) return [];
     if (rangeSelection.sourceIds.some((id) =>
@@ -222,13 +238,21 @@ export function EditorClient({
     [captionDocument, forceUnicodeRendering],
   );
   const previewCaptions = useMemo(
-    () => toRenderCaptions(
-      rangePreview && rangePreview.plan.errors.length === 0
+    () => {
+      const rangeDocument = rangePreview && rangePreview.plan.errors.length === 0
         ? { ...captionDocument, cues: [...rangePreview.plan.cues] }
-        : captionDocument,
-      { forceUnicodeRendering },
-    ),
-    [captionDocument, rangePreview, forceUnicodeRendering],
+        : captionDocument;
+      const previewDocument = wordPreview
+        ? {
+          ...rangeDocument,
+          cues: rangeDocument.cues.map((cue) => cue.id === wordPreview.cueId
+            ? { ...cue, words: [...wordPreview.words] }
+            : cue),
+        }
+        : rangeDocument;
+      return toRenderCaptions(previewDocument, { forceUnicodeRendering });
+    },
+    [captionDocument, rangePreview, wordPreview, forceUnicodeRendering],
   );
   const style = useMemo<RenderStyle>(() => ({
     ...captionDocument.globalStyle,
@@ -514,9 +538,30 @@ export function EditorClient({
     });
   }, []);
 
+  const updateWordPreview = useCallback((
+    cueId: string,
+    words: readonly TimedWord[] | null,
+  ) => {
+    if (wordPreviewFrameRef.current !== null) {
+      cancelAnimationFrame(wordPreviewFrameRef.current);
+      wordPreviewFrameRef.current = null;
+    }
+    if (words === null) {
+      setWordPreview(null);
+      return;
+    }
+    wordPreviewFrameRef.current = requestAnimationFrame(() => {
+      wordPreviewFrameRef.current = null;
+      setWordPreview({ cueId, words });
+    });
+  }, []);
+
   useEffect(() => () => {
     if (rangePreviewFrameRef.current !== null) {
       cancelAnimationFrame(rangePreviewFrameRef.current);
+    }
+    if (wordPreviewFrameRef.current !== null) {
+      cancelAnimationFrame(wordPreviewFrameRef.current);
     }
   }, []);
 
@@ -703,20 +748,30 @@ export function EditorClient({
     exportAbortRef.current?.abort();
   };
 
-  const applyTranscriptionResult = useCallback((result: TranscriptionResult) => {
-    if (result.status === "completed") {
+  const commitCompletedTranscription = useCallback((
+    result: Extract<TranscriptionResult, { status: "completed" }>,
+  ) => {
       dispatchCaption({
         type: "loadTranscription",
         cues: fromTranscriptionResult(result.captions),
       });
       setTranscriptionState("done");
       setRetryJob(null);
+  }, []);
+
+  const applyTranscriptionResult = useCallback((result: TranscriptionResult) => {
+    if (result.status === "completed") {
+      if (countManualTimingCaptions(captionDocumentRef.current.cues) > 0) {
+        setPendingTranscriptionResult(result);
+        return;
+      }
+      commitCompletedTranscription(result);
       return;
     }
     setTranscriptionState("failed");
     setTranscriptionErrorMessage(GENERIC_TRANSCRIPTION_ERROR_MESSAGE);
     setRetryJob(result.retryAvailable ? result.jobId : null);
-  }, []);
+  }, [commitCompletedTranscription]);
 
   useEffect(() => {
     if (!projectId || transcriptionResumeProjectRef.current === projectId) return;
@@ -1011,6 +1066,22 @@ export function EditorClient({
             onDuplicateCue={(cueId) => applyTimingCommand(
               createDuplicateCueCommand(cueId),
             )}
+            wordTiming={resolveWordTiming(captionDocument, captionDocument.cues.find(
+              (cue) => cue.id === captionDocument.selectedCueId,
+            ))}
+            onPreviewWordTiming={updateWordPreview}
+            onSetWordTiming={(cueId, wordId, edit, interactionId) =>
+              applyTimingCommand({
+                type: "setWordTiming",
+                cueId,
+                wordId,
+                edit,
+                interactionId,
+              })?.message ?? null}
+            onResetCueWordTimes={(cueId) => applyTimingCommand({
+              type: "resetCueWordTimes",
+              cueId,
+            })}
             waveformStatus={waveformState}
             waveformProgress={waveformProgress}
             waveformPeaks={waveformPeaks}
@@ -1330,6 +1401,19 @@ export function EditorClient({
           </Button>
         </div>
       </ModalDialog>
+      <RetranscriptionConfirmation
+        isOpen={pendingTranscriptionResult !== null}
+        manualCaptionCount={countManualTimingCaptions(captionDocument.cues)}
+        onCancel={() => {
+          setPendingTranscriptionResult(null);
+          setTranscriptionState("done");
+        }}
+        onReplace={() => {
+          if (!pendingTranscriptionResult) return;
+          commitCompletedTranscription(pendingTranscriptionResult);
+          setPendingTranscriptionResult(null);
+        }}
+      />
       <LegacyExportConfirmation
         isOpen={legacyExportConfirmOpen}
         characters={legacyWarningCharacters}

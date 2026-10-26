@@ -1,9 +1,28 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { signInForTest } from "./helpers/auth";
 
 const EDITOR_URL = "http://localhost:3000/editor";
 const FORBIDDEN_REMOTE_HOST =
   /(?:^|\.)(?:supabase\.co|supabase\.com|googleapis\.com)$|gemini/i;
+
+async function dragPointer(
+  page: Page,
+  target: Locator,
+  pointerId: number,
+  fromX: number,
+  toX: number,
+  modifiers: Readonly<{ shiftKey?: boolean; altKey?: boolean }> = {},
+) {
+  await target.dispatchEvent("pointerdown", {
+    pointerId, clientX: fromX, button: 0, ...modifiers,
+  });
+  await page.evaluate(({ id, x, shift, alt }) => window.dispatchEvent(new PointerEvent("pointermove", {
+    pointerId: id, clientX: x, shiftKey: shift, altKey: alt, bubbles: true,
+  })), { id: pointerId, x: toX, shift: modifiers.shiftKey ?? false, alt: modifiers.altKey ?? false });
+  await page.evaluate(({ id, x, shift, alt }) => window.dispatchEvent(new PointerEvent("pointerup", {
+    pointerId: id, clientX: x, shiftKey: shift, altKey: alt, bubbles: true,
+  })), { id: pointerId, x: toX, shift: modifiers.shiftKey ?? false, alt: modifiers.altKey ?? false });
+}
 
 test.beforeEach(async ({ page }, testInfo) => {
   if (!testInfo.title.includes("signed-out")) await signInForTest(page);
@@ -60,6 +79,215 @@ test("timeline selection, keyboard navigation, and transport stay synchronized",
     String(startBefore + 30),
   );
 });
+
+test("word strip keyboard edits coalesce, undo, redo and reset", async ({ page }) => {
+  await page.goto(EDITOR_URL);
+  await page.waitForSelector('.cd-editor-root[data-font-status="loaded"]');
+  await page.locator("input.cd-hidden-file-input").setInputFiles("tests/fixtures/sample.mp4");
+  await page.getByRole("button", { name: /Caption 1:/ }).click();
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    await page.getByRole("button", { name: "Zoom in timeline" }).click();
+  }
+
+  const strip = page.locator(".cd-word-strip");
+  const firstEnd = strip.getByRole("slider", { name: /End boundary for Welcome/ });
+  const originalEnd = Number(await firstEnd.getAttribute("aria-valuenow"));
+  await firstEnd.focus();
+  await firstEnd.press("Shift+ArrowLeft");
+  await firstEnd.press("Shift+ArrowLeft");
+  await expect(strip).toHaveAttribute("data-timing", "manual");
+  await expect(firstEnd).toHaveAttribute("aria-valuenow", String(originalEnd - 200));
+
+  await page.getByRole("button", { name: "Undo" }).first().click();
+  await expect(firstEnd).toHaveAttribute("aria-valuenow", String(originalEnd));
+  await page.getByRole("button", { name: "Redo" }).first().click();
+  await expect(firstEnd).toHaveAttribute("aria-valuenow", String(originalEnd - 200));
+  await strip.getByRole("button", { name: "Reset word timing" }).click();
+  await expect(strip).toHaveAttribute("data-timing", "automatic");
+  await page.getByRole("button", { name: "Undo" }).first().click();
+  await expect(strip).toHaveAttribute("data-timing", "manual");
+
+  const firstWord = strip.getByRole("button", { name: /Welcome, start/ });
+  await firstWord.press("Enter");
+  await expect(page.locator(".cd-transport-time span").first()).toContainText("0:00");
+});
+
+test("word strip pointer drag commits once and Escape restores the preview", async ({ page }) => {
+  await page.goto(EDITOR_URL);
+  await page.waitForSelector('.cd-editor-root[data-font-status="loaded"]');
+  await page.locator("input.cd-hidden-file-input").setInputFiles("tests/fixtures/sample.mp4");
+  await page.getByRole("button", { name: /Caption 1:/ }).click();
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    await page.getByRole("button", { name: "Zoom in timeline" }).click();
+  }
+  const strip = page.locator(".cd-word-strip");
+  const firstEnd = strip.getByRole("slider", { name: /End boundary for Welcome/ });
+  const before = Number(await firstEnd.getAttribute("aria-valuenow"));
+  await firstEnd.dispatchEvent("pointerdown", {
+    pointerId: 11, clientX: 100, button: 0, shiftKey: true, altKey: true,
+  });
+  await page.waitForTimeout(100);
+  await page.evaluate(() => window.dispatchEvent(new PointerEvent("pointermove", {
+    pointerId: 11, clientX: 88, shiftKey: true, altKey: true, bubbles: true,
+  })));
+  await page.waitForTimeout(100);
+  await page.evaluate(() => window.dispatchEvent(new PointerEvent("pointerup", {
+    pointerId: 11, clientX: 88, shiftKey: true, altKey: true, bubbles: true,
+  })));
+  await expect(firstEnd).not.toHaveAttribute("aria-valuenow", String(before));
+  await expect(strip).toHaveAttribute("data-timing", "manual");
+
+  const firstBody = strip.getByRole("button", { name: /Welcome, start/ });
+  const firstChip = firstBody.locator("..");
+  const beforeMove = Number(await firstChip.getAttribute("data-start-ms"));
+  await dragPointer(page, firstBody, 13, 100, 104, { altKey: true });
+  await expect(firstChip).not.toHaveAttribute("data-start-ms", String(beforeMove));
+
+  const firstStart = strip.getByRole("slider", { name: "Start boundary for Welcome" });
+  const beforeStartResize = Number(await firstStart.getAttribute("aria-valuenow"));
+  await dragPointer(page, firstStart, 14, 100, 102, { altKey: true });
+  await expect(firstStart).not.toHaveAttribute("aria-valuenow", String(beforeStartResize));
+
+  const lastEnd = strip.getByRole("slider", { name: "End boundary for Cosmetics.lk" });
+  const beforeEndResize = Number(await lastEnd.getAttribute("aria-valuenow"));
+  await dragPointer(page, lastEnd, 15, 100, 98, { altKey: true });
+  await expect(lastEnd).not.toHaveAttribute("aria-valuenow", String(beforeEndResize));
+
+  const changed = Number(await firstEnd.getAttribute("aria-valuenow"));
+  await firstEnd.dispatchEvent("pointerdown", {
+    pointerId: 12, clientX: 100, button: 0, altKey: true,
+  });
+  await page.waitForTimeout(100);
+  await page.evaluate(() => window.dispatchEvent(new PointerEvent("pointermove", {
+    pointerId: 12, clientX: 92, altKey: true, bubbles: true,
+  })));
+  await page.waitForTimeout(100);
+  await page.keyboard.press("Escape");
+  await page.evaluate(() => window.dispatchEvent(new PointerEvent("pointerup", {
+    pointerId: 12, clientX: 92, altKey: true, bubbles: true,
+  })));
+  await expect(firstEnd).toHaveAttribute("aria-valuenow", String(changed));
+});
+
+test("word strip exposes keyboard handles and offset-speed ghost guidance", async ({ page }) => {
+  await page.goto(EDITOR_URL);
+  await page.waitForSelector('.cd-editor-root[data-font-status="loaded"]');
+  await page.getByRole("button", { name: /Caption 1:/ }).click();
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    await page.getByRole("button", { name: "Zoom in timeline" }).click();
+  }
+  const strip = page.locator(".cd-word-strip");
+  const firstWord = strip.getByRole("button", { name: /Welcome, start/ });
+  await firstWord.focus();
+  await page.keyboard.press("Tab");
+  await expect(strip.getByRole("slider", { name: "Start boundary for Welcome" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(strip.getByRole("slider", { name: "End boundary for Welcome" })).toBeFocused();
+
+  await page.getByRole("tab", { name: "Display" }).click();
+  await page.getByLabel("Offset (ms)", { exact: true }).fill("100");
+  await expect(strip.getByText(
+    "Word offset or speed is active; edits are saved before it is applied.",
+  )).toBeVisible();
+  await expect(strip.locator(".cd-word-chip-ghost")).toHaveCount(3);
+});
+
+test("word strip completes move, edge resize and linked-boundary edits from the keyboard", async ({ page }) => {
+  await page.goto(EDITOR_URL);
+  await page.waitForSelector('.cd-editor-root[data-font-status="loaded"]');
+  await page.getByRole("button", { name: /Caption 1:/ }).click();
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    await page.getByRole("button", { name: "Zoom in timeline" }).click();
+  }
+  const strip = page.locator(".cd-word-strip");
+  const firstEnd = strip.getByRole("slider", { name: "End boundary for Welcome" });
+  await firstEnd.press("Shift+ArrowLeft");
+  const firstWord = strip.getByRole("button", { name: /Welcome, start/ });
+  const firstChip = firstWord.locator("..");
+  const movedStart = Number(await firstChip.getAttribute("data-start-ms"));
+  await firstWord.press("ArrowRight");
+  await expect(firstChip).toHaveAttribute("data-start-ms", String(movedStart + 10));
+  const firstStart = strip.getByRole("slider", { name: "Start boundary for Welcome" });
+  const resizedStart = Number(await firstStart.getAttribute("aria-valuenow"));
+  await firstStart.press("ArrowRight");
+  await expect(firstStart).toHaveAttribute("aria-valuenow", String(resizedStart + 10));
+  const lastEnd = strip.getByRole("slider", { name: "End boundary for Cosmetics.lk" });
+  const resizedEnd = Number(await lastEnd.getAttribute("aria-valuenow"));
+  await lastEnd.press("ArrowLeft");
+  await expect(lastEnd).toHaveAttribute("aria-valuenow", String(resizedEnd - 10));
+  await expect(strip.locator(".cd-word-strip-error")).toContainText(/start .* ms.*end .* ms/u);
+
+  await strip.getByRole("button", { name: "Reset word timing" }).click();
+  const linkedEnd = strip.getByRole("slider", { name: "End boundary for Welcome" });
+  const nextStart = strip.getByRole("slider", { name: "Start boundary for to" });
+  const linkedBefore = Number(await linkedEnd.getAttribute("aria-valuenow"));
+  await linkedEnd.press("ArrowLeft");
+  await expect(linkedEnd).toHaveAttribute("aria-valuenow", String(linkedBefore - 10));
+  await expect(nextStart).toHaveAttribute("aria-valuenow", String(linkedBefore - 10));
+});
+
+test("word strip snaps to playhead and neighboring words and reports golden waveform edges", async ({ page }) => {
+  await page.goto(EDITOR_URL);
+  await page.waitForSelector('.cd-editor-root[data-font-status="loaded"]');
+  await page.locator("input.cd-hidden-file-input").setInputFiles("tests/fixtures/sample.mp4");
+  await page.getByRole("button", { name: /Caption 2:/ }).click();
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    await page.getByRole("button", { name: "Zoom in timeline" }).click();
+  }
+  await expect(page.locator('[data-waveform-status="ready"]')).toBeVisible();
+  const strip = page.locator(".cd-word-strip");
+  const moveOnly = async (target: Locator, pointerId: number, fromX: number, toX: number,
+    modifiers: Readonly<{ altKey?: boolean }> = {}) => {
+    await target.dispatchEvent("pointerdown", { pointerId, clientX: fromX, button: 0, ...modifiers });
+    await page.evaluate(({ id, x, alt }) => window.dispatchEvent(new PointerEvent("pointermove", {
+      pointerId: id, clientX: x, altKey: alt, bubbles: true,
+    })), { id: pointerId, x: toX, alt: modifiers.altKey ?? false });
+  };
+
+  const firstStart = strip.getByRole("slider", { name: /^Start boundary for / }).first();
+  await moveOnly(firstStart, 40, 100, 102);
+  await expect(strip.getByText("Snapped to playhead.")).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  const firstEnd = strip.getByRole("slider", { name: /^End boundary for / }).first();
+  const firstChipForSnap = strip.locator(".cd-word-chip").first();
+  const secondChipForSnap = strip.locator(".cd-word-chip").nth(1);
+  const firstStartMs = Number(await firstChipForSnap.getAttribute("data-start-ms"));
+  const firstEndMs = Number(await firstChipForSnap.getAttribute("data-end-ms"));
+  const secondEndMs = Number(await secondChipForSnap.getAttribute("data-end-ms"));
+  const firstBox = await firstChipForSnap.boundingBox();
+  expect(firstBox).not.toBeNull();
+  const pixelsPerMs = firstBox!.width / (firstEndMs - firstStartMs);
+  await moveOnly(firstEnd, 41, 100, 100 + (secondEndMs - firstEndMs) * pixelsPerMs - 2);
+  await expect(strip.getByText("Snapped to neighbor.")).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  const edges = (await strip.getAttribute("data-speech-edges"))
+    ?.split(",").filter(Boolean).map(Number) ?? [];
+  expect(edges).toEqual([0, 18_368]);
+
+  await moveOnly(firstEnd, 42, 100, 102, { altKey: true });
+  await expect(strip.getByText(/Snapped to/u)).toHaveCount(0);
+  await page.keyboard.press("Escape");
+});
+
+for (const theme of ["light", "dark"] as const) {
+  test(`word timing strip visual ${theme}`, async ({ page }) => {
+    await page.addInitScript((value) => localStorage.setItem("captiondeck-theme", value), theme);
+    await page.goto(EDITOR_URL);
+    await page.waitForSelector('.cd-editor-root[data-font-status="loaded"]');
+    await page.locator("input.cd-hidden-file-input").setInputFiles("tests/fixtures/sample.mp4");
+    await page.getByRole("button", { name: /Caption 2:/ }).click();
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      await page.getByRole("button", { name: "Zoom in timeline" }).click();
+    }
+    await expect(page.locator('[data-waveform-status="ready"]')).toBeVisible();
+    await expect(page.locator(".cd-timeline-viewport")).toHaveScreenshot(
+      `word-timing-strip-${theme}.png`,
+      { animations: "disabled", caret: "hide", maxDiffPixelRatio: 0.002 },
+    );
+  });
+}
 
 test("range selection previews and applies one undoable timing edit", async ({ page }) => {
   await page.goto(EDITOR_URL);

@@ -407,8 +407,8 @@
   background-color: var(--surface-1);
   border-top: 1px solid var(--border);
   padding: var(--sp-2) var(--sp-4);
-  min-height: 156px;
-  max-height: 240px;
+  min-height: 244px;
+  max-height: 340px;
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -520,7 +520,7 @@
   color-scheme: light dark;
   overflow-x: scroll;
   overflow-y: hidden;
-  min-height: 88px;
+  min-height: 176px;
   border: 1px solid var(--border);
   border-radius: var(--r-sm);
   background: var(--input);
@@ -546,7 +546,7 @@
   position: relative;
   width: max(100%, var(--cd-timeline-width, 100%));
   min-width: 100%;
-  height: 72px;
+  height: 160px;
 }
 .cd-timeline-waveform {
   position: absolute;
@@ -594,6 +594,181 @@
   position: absolute;
   inset: 28px 0 0;
   z-index: 1;
+}
+.cd-word-strip {
+  position: absolute;
+  inset: 72px 0 auto;
+  min-height: 88px;
+  border-top: 1px solid var(--border);
+  background: var(--surface-1);
+  z-index: 2;
+}
+.cd-word-strip-header {
+  height: 32px;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding-inline: var(--sp-2);
+  color: var(--text-secondary);
+  font-size: var(--fs-caption);
+  white-space: nowrap;
+}
+.cd-word-strip-header strong {
+  color: var(--text-primary);
+}
+.cd-word-reset-reason {
+  color: var(--text-tertiary);
+}
+.cd-word-strip-header .cd-btn {
+  margin-inline-start: var(--sp-2);
+}
+.cd-word-strip-empty,
+.cd-word-strip-zoom,
+.cd-word-strip-note,
+.cd-word-strip-error {
+  margin: 0;
+  padding-inline: var(--sp-2);
+  color: var(--text-tertiary);
+  font-size: var(--fs-caption);
+}
+.cd-word-strip-empty,
+.cd-word-strip-zoom {
+  line-height: 42px;
+}
+.cd-word-strip-note {
+  position: absolute;
+  top: 30px;
+  left: 0;
+  z-index: 4;
+  background: var(--surface-1);
+}
+.cd-word-strip-error {
+  position: absolute;
+  left: var(--sp-2);
+  top: 70px;
+  min-height: 1lh;
+  color: var(--danger);
+  white-space: nowrap;
+}
+.cd-word-strip-lane {
+  position: relative;
+  height: 42px;
+  border-top: 1px solid var(--border-soft);
+}
+.cd-word-chip,
+.cd-word-chip-ghost {
+  position: absolute;
+  left: var(--cd-word-left, 0);
+  width: var(--cd-word-width, 0);
+  top: 4px;
+  height: 32px;
+  border-radius: var(--r-sm);
+}
+.cd-word-chip {
+  display: flex;
+  align-items: stretch;
+  min-width: 0;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-primary);
+  overflow: visible;
+}
+.cd-word-chip-ghost {
+  top: 8px;
+  height: 24px;
+  border: 1px dashed var(--text-tertiary);
+  background: var(--accent-wash);
+  opacity: 0.55;
+  pointer-events: none;
+}
+.cd-word-chip-selected {
+  border-color: var(--accent);
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+.cd-word-chip-blocked {
+  border-style: dashed;
+  border-color: var(--danger);
+  background: var(--danger-wash);
+}
+.cd-word-chip-body {
+  min-width: 0;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  padding: var(--sp-1) var(--sp-2);
+  cursor: grab;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: inherit;
+  font-size: var(--fs-caption);
+  touch-action: none;
+}
+.cd-word-chip-body:active {
+  cursor: grabbing;
+}
+.cd-word-chip-body:focus-visible,
+.cd-word-handle:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.cd-word-handle {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  width: 10px;
+  border-radius: var(--r-sm);
+  cursor: ew-resize;
+  touch-action: none;
+}
+.cd-word-handle::after {
+  content: "";
+  position: absolute;
+  inset: 6px 4px;
+  border-left: 2px solid var(--border-strong);
+}
+.cd-word-handle-start {
+  left: -5px;
+}
+.cd-word-handle-end {
+  right: -5px;
+}
+.cd-word-snap-indicator {
+  position: absolute;
+  inset: 0 auto 0 var(--cd-word-snap-left, 0);
+  width: 2px;
+  background: var(--accent);
+  z-index: 5;
+  pointer-events: none;
+}
+.cd-word-snap-indicator span {
+  position: absolute;
+  left: var(--sp-1);
+  top: var(--sp-1);
+  width: max-content;
+  padding: var(--sp-1) var(--sp-2);
+  border: 1px solid var(--accent);
+  border-radius: var(--r-sm);
+  background: var(--surface-1);
+  color: var(--text-primary);
+  font-size: var(--fs-caption);
+}
+@media (max-width: 640px) {
+  .cd-word-strip-header {
+    gap: var(--sp-2);
+  }
+  .cd-word-strip-header span {
+    max-width: 11rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cd-word-chip,
+  .cd-word-chip-ghost {
+    transition: none;
+  }
 }
 .cd-timeline-cue {
   position: absolute;
