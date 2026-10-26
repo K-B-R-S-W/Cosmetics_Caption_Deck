@@ -12,11 +12,18 @@ import React, {
 
 import { Button } from "@/components/ui/Button";
 import { ModalDialog } from "@/components/ui/ModalDialog";
-import type { CaptionCue } from "@/lib/captions";
+import {
+  DEFAULT_WORD_TIMING,
+  type CaptionCue,
+  type CaptionWordTiming,
+  type TimedWord,
+  type WordTimingEdit,
+} from "@/lib/captions";
 import type { SilenceRegion, WaveformPeaks } from "@/lib/media/waveform";
 import { silenceEdges } from "@/lib/media/waveform";
 import { WaveformCanvas } from "./WaveformCanvas";
 import { CaptionTimingEditor } from "./CaptionTimingEditor";
+import { WordStrip } from "./WordStrip";
 import {
   previewTimelineDrag,
   type TimelineDragMode,
@@ -139,6 +146,15 @@ type TimelineProps = Readonly<{
   onSplitCue: (cueId: string) => void;
   onMergeCue: (cueId: string) => void;
   onDuplicateCue: (cueId: string) => void;
+  wordTiming?: CaptionWordTiming;
+  onPreviewWordTiming?: (cueId: string, words: readonly TimedWord[] | null) => void;
+  onSetWordTiming?: (
+    cueId: string,
+    wordId: string,
+    edit: WordTimingEdit,
+    interactionId?: string,
+  ) => string | null;
+  onResetCueWordTimes?: (cueId: string) => void;
   waveformStatus?: "idle" | "loading" | "ready" | "error";
   waveformProgress?: number;
   waveformPeaks?: WaveformPeaks | null;
@@ -297,6 +313,10 @@ export function Timeline({
   onSplitCue,
   onMergeCue,
   onDuplicateCue,
+  wordTiming = DEFAULT_WORD_TIMING,
+  onPreviewWordTiming = () => undefined,
+  onSetWordTiming = () => null,
+  onResetCueWordTimes = () => undefined,
   waveformStatus = "idle",
   waveformProgress = 0,
   waveformPeaks = null,
@@ -743,6 +763,18 @@ export function Timeline({
               />
             ))}
           </div>
+          <WordStrip
+            cue={selectedCue ?? null}
+            pixelsPerMs={pixelsPerMs}
+            durationMs={durationMs}
+            playheadMs={currentTimeMs}
+            waveformPeaks={waveformPeaks}
+            wordTiming={wordTiming}
+            onSeek={onSeek}
+            onPreview={onPreviewWordTiming}
+            onCommit={onSetWordTiming}
+            onReset={onResetCueWordTimes}
+          />
           <button
             ref={playheadRef}
             type="button"
@@ -777,6 +809,10 @@ export function Timeline({
           <div><dt>D</dt><dd>Duplicate</dd></div>
           <div><dt>Delete</dt><dd>Delete selected caption</dd></div>
           <div><dt>Escape</dt><dd>Cancel drag</dd></div>
+          <div><dt>Word chip Left / Right</dt><dd>Move word 10 ms (Shift: 100 ms)</dd></div>
+          <div><dt>Word boundary Left / Right</dt><dd>Resize or move shared boundary (Shift: one side)</dd></div>
+          <div><dt>Word drag + Shift</dt><dd>Move only one side of a shared boundary</dd></div>
+          <div><dt>Word drag + Alt</dt><dd>Temporarily disable snapping</dd></div>
           <div><dt>Ctrl/Cmd + Z</dt><dd>Undo</dd></div>
           <div><dt>Ctrl + Y or Ctrl/Cmd + Shift + Z</dt><dd>Redo</dd></div>
         </dl>

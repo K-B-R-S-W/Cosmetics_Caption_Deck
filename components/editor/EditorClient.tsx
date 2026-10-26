@@ -91,10 +91,12 @@ import {
   getHistoryShortcut,
   resolveCaptionStyle,
   resolveCaptionPosition,
+  resolveWordTiming,
   toRenderCaptions,
   type CaptionCommand,
   type CaptionCommandNotice,
   type RegroupMode,
+  type TimedWord,
 } from "@/lib/captions";
 
 type TranscriptionUiState = "idle" | "uploading" | "transcribing" | "done" | "failed";
@@ -158,6 +160,11 @@ export function EditorClient({
   const [isPickingRangeEnd, setIsPickingRangeEnd] = useState(false);
   const [rangePreview, setRangePreview] = useState<RangeTimingPreview | null>(null);
   const rangePreviewFrameRef = useRef<number | null>(null);
+  const [wordPreview, setWordPreview] = useState<Readonly<{
+    cueId: string;
+    words: readonly TimedWord[];
+  }> | null>(null);
+  const wordPreviewFrameRef = useRef<number | null>(null);
   const [exportNotice, setExportNotice] = useState<{
     type: "success" | "warning" | "error";
     message: string;
@@ -231,13 +238,21 @@ export function EditorClient({
     [captionDocument, forceUnicodeRendering],
   );
   const previewCaptions = useMemo(
-    () => toRenderCaptions(
-      rangePreview && rangePreview.plan.errors.length === 0
+    () => {
+      const rangeDocument = rangePreview && rangePreview.plan.errors.length === 0
         ? { ...captionDocument, cues: [...rangePreview.plan.cues] }
-        : captionDocument,
-      { forceUnicodeRendering },
-    ),
-    [captionDocument, rangePreview, forceUnicodeRendering],
+        : captionDocument;
+      const previewDocument = wordPreview
+        ? {
+          ...rangeDocument,
+          cues: rangeDocument.cues.map((cue) => cue.id === wordPreview.cueId
+            ? { ...cue, words: [...wordPreview.words] }
+            : cue),
+        }
+        : rangeDocument;
+      return toRenderCaptions(previewDocument, { forceUnicodeRendering });
+    },
+    [captionDocument, rangePreview, wordPreview, forceUnicodeRendering],
   );
   const style = useMemo<RenderStyle>(() => ({
     ...captionDocument.globalStyle,
@@ -523,9 +538,30 @@ export function EditorClient({
     });
   }, []);
 
+  const updateWordPreview = useCallback((
+    cueId: string,
+    words: readonly TimedWord[] | null,
+  ) => {
+    if (wordPreviewFrameRef.current !== null) {
+      cancelAnimationFrame(wordPreviewFrameRef.current);
+      wordPreviewFrameRef.current = null;
+    }
+    if (words === null) {
+      setWordPreview(null);
+      return;
+    }
+    wordPreviewFrameRef.current = requestAnimationFrame(() => {
+      wordPreviewFrameRef.current = null;
+      setWordPreview({ cueId, words });
+    });
+  }, []);
+
   useEffect(() => () => {
     if (rangePreviewFrameRef.current !== null) {
       cancelAnimationFrame(rangePreviewFrameRef.current);
+    }
+    if (wordPreviewFrameRef.current !== null) {
+      cancelAnimationFrame(wordPreviewFrameRef.current);
     }
   }, []);
 
@@ -1030,6 +1066,22 @@ export function EditorClient({
             onDuplicateCue={(cueId) => applyTimingCommand(
               createDuplicateCueCommand(cueId),
             )}
+            wordTiming={resolveWordTiming(captionDocument, captionDocument.cues.find(
+              (cue) => cue.id === captionDocument.selectedCueId,
+            ))}
+            onPreviewWordTiming={updateWordPreview}
+            onSetWordTiming={(cueId, wordId, edit, interactionId) =>
+              applyTimingCommand({
+                type: "setWordTiming",
+                cueId,
+                wordId,
+                edit,
+                interactionId,
+              })?.message ?? null}
+            onResetCueWordTimes={(cueId) => applyTimingCommand({
+              type: "resetCueWordTimes",
+              cueId,
+            })}
             waveformStatus={waveformState}
             waveformProgress={waveformProgress}
             waveformPeaks={waveformPeaks}
