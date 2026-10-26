@@ -179,7 +179,7 @@ suite("Phase 2 — Platform Spike & Executor Gate", () => {
       expect(res.status).toBe(410);
     });
 
-    it("returns HTTP 410 for the retired spike in production", async () => {
+    it("returns HTTP 403 for the retired spike in production", async () => {
       const savedEnv = process.env.VERCEL_ENV;
       process.env.VERCEL_ENV = "production";
       try {
@@ -190,7 +190,7 @@ suite("Phase 2 — Platform Spike & Executor Gate", () => {
           body: JSON.stringify({ jobId: "00000000-0000-0000-0000-000000000000" }),
         });
         const res = await executorRoute(req);
-        expect(res.status).toBe(410);
+        expect(res.status).toBe(403);
         const json = await res.json();
         expect(json.errorCode).toBe("SPIKE_EXECUTOR_DISABLED");
       } finally {

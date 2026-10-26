@@ -58,7 +58,7 @@ export function getPreviewEnvironmentProbeFailure(
   if (response.status === 403) {
     return "Executor gate refused to run: PREVIEW_URL resolves to a Production deployment.";
   }
-  if (response.status === 401 || response.status === 500) return null;
+  if (response.status === 410 || response.status === 401 || response.status === 500) return null;
   if (response.status === 404) {
     return "Preview environment probe failed: PREVIEW_URL is wrong or the existing spike route is not deployed.";
   }
