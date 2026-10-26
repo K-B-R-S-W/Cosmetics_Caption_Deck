@@ -1,8 +1,10 @@
+import { resolveTranscribedWords, type TranscribedTiming } from "./wordTiming";
+
 export type CaptionCue = Readonly<{
   s: number;
   e: number;
   t: string;
-}>;
+}> & TranscribedTiming;
 
 export type ValidatedCaptionResult = Readonly<{
   version: 1;
@@ -297,7 +299,7 @@ export function validateCaptionResult(
       return invalidCue("TEXT_TOO_LONG");
     }
     previousEnd = end;
-    return { s: start, e: end, t: captionText };
+    return { s: start, e: end, t: captionText, ...resolveTranscribedWords(captionText, start, end, record.words) };
   });
 
   return { version: 1, captions };

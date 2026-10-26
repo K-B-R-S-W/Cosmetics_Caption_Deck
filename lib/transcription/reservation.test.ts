@@ -47,6 +47,7 @@ describe("parseReservationRequest", () => {
         projectId: PROJECT_ID,
         expectedAudioBytes: 7_680_124,
         idempotencyKey: REQUEST_KEY,
+      source: { sourceBytes: 100, sourceType: "video/mp4", durationSeconds: 2 },
         audioPath: "another-user/another-project/stolen/audio",
         ownerId: "attacker",
         model: "request-controlled-model",
@@ -55,6 +56,7 @@ describe("parseReservationRequest", () => {
       projectId: PROJECT_ID,
       expectedAudioBytes: 7_680_124,
       idempotencyKey: REQUEST_KEY,
+      source: { sourceBytes: 100, sourceType: "video/mp4", durationSeconds: 2 },
     });
   });
 
@@ -93,7 +95,21 @@ describe("reserveTranscriptionUpload", () => {
     projectId: PROJECT_ID,
     expectedAudioBytes: 7_680_124,
     idempotencyKey: REQUEST_KEY,
+      source: { sourceBytes: 100, sourceType: "video/mp4", durationSeconds: 2 },
   };
+
+  it.each([
+    [{ sourceBytes: 150_000_001, sourceType: "video/mp4", durationSeconds: 1 }, "VIDEO_TOO_LARGE"],
+    [{ sourceBytes: 100, sourceType: "video/mp4", durationSeconds: 241 }, "VIDEO_TOO_LONG"],
+    [{ sourceBytes: 100, sourceType: "video/avi", durationSeconds: 1 }, "VIDEO_TYPE_INVALID"],
+    [undefined, "VIDEO_TYPE_INVALID"],
+  ])("rejects source declarations before reserving %#", async (source, code) => {
+    const deps = dependencies();
+    const result = await reserveTranscriptionUpload({ ...request, source }, USER_ID, DEFAULT_GEMINI_MODEL, deps);
+    expect(result.body.errorCode).toBe(code);
+    expect(deps.reserveJob).not.toHaveBeenCalled();
+    expect(deps.createSignedUploadToken).not.toHaveBeenCalled();
+  });
 
   it("mints a token only after a committed reservation and returns its exact path", async () => {
     const deps = dependencies();
@@ -109,6 +125,7 @@ describe("reserveTranscriptionUpload", () => {
       projectId: PROJECT_ID,
       expectedAudioBytes: 7_680_124,
       idempotencyKey: REQUEST_KEY,
+      source: { sourceBytes: 100, sourceType: "video/mp4", durationSeconds: 2 },
       model: DEFAULT_GEMINI_MODEL,
     });
     expect(deps.createSignedUploadToken).toHaveBeenCalledWith(PATH);

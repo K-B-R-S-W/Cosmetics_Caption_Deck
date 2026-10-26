@@ -1,4 +1,5 @@
 import type { RenderCaption, RenderStyle } from "@/lib/renderer/canvasRenderer";
+import { resolveTranscribedWords, type TranscribedTiming } from "@/lib/transcription/wordTiming";
 import {
   DEFAULT_WORD_TIMING,
   isValidWordTiming,
@@ -556,7 +557,7 @@ export type TranscriptionCaption = Readonly<{
   s: number;
   e: number;
   t: string;
-}>;
+}> & Partial<TranscribedTiming>;
 
 type IdFactory = () => string;
 
@@ -659,7 +660,12 @@ export function fromTranscriptionResult(
       words: [],
       sourceSentenceId: `sentence-${index + 1}`,
     };
-    return recalculateApproximateWords(cue, {}, createId);
+    if (!caption.words) return recalculateApproximateWords(cue, {}, createId);
+    const timing = resolveTranscribedWords(caption.t, caption.s, caption.e, caption.timingSource === "model" ? caption.words : undefined);
+    return { ...cue, words: timing.words.map((word) => ({
+      id: createId(), text: word.text, startMs: word.start * 1_000, endMs: word.end * 1_000,
+      timingSource: timing.timingSource === "model" ? "provider" as const : "approximate" as const,
+    })) };
   });
 }
 

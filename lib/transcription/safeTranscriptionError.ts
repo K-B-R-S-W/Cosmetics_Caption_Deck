@@ -14,6 +14,8 @@ export type TranscriptionFailureStage =
   | "cleanup";
 
 export type TranscriptionPublicErrorCode =
+  | "VIDEO_TOO_LONG" | "AUDIO_TOO_LARGE" | "MEDIA_MISMATCH" | "SLOT_WAIT_TIMEOUT"
+  | "PROVIDER_BUDGET_EXHAUSTED" | "PROVIDER_BLOCKED"
   | "TRANSCRIPTION_CLAIM_FAILED"
   | "AUDIO_DOWNLOAD_FAILED"
   | "AUDIO_INVALID"

@@ -140,7 +140,7 @@ suite("Phase 2 — Platform Spike & Executor Gate", () => {
   });
 
   describe("1. Security: Secrets, Fail-Closed Routes & Exact Matching", () => {
-    it("fails closed with HTTP 500 when SPIKE_SECRET is not configured on the server", async () => {
+    it("returns HTTP 410 for the retired spike without a configured secret", async () => {
       const saved = process.env.SPIKE_SECRET;
       delete process.env.SPIKE_SECRET;
       try {
@@ -149,26 +149,26 @@ suite("Phase 2 — Platform Spike & Executor Gate", () => {
           body: JSON.stringify({ jobId: "00000000-0000-0000-0000-000000000000" }),
         });
         const res = await executorRoute(req);
-        expect(res.status).toBe(500);
+        expect(res.status).toBe(410);
         const json = await res.json();
-        expect(json.error).toContain("SPIKE_SECRET is not configured");
+        expect(json.errorCode).toBe("SPIKE_EXECUTOR_DISABLED");
       } finally {
         process.env.SPIKE_SECRET = saved;
       }
     });
 
-    it("rejects unauthorized request without SPIKE_SECRET header with HTTP 401", async () => {
+    it("returns HTTP 410 for the retired spike without a secret header", async () => {
       const req = new NextRequest("http://localhost:3000/api/transcribe/executor", {
         method: "POST",
         body: JSON.stringify({ jobId: "00000000-0000-0000-0000-000000000000" }),
       });
       const res = await executorRoute(req);
-      expect(res.status).toBe(401);
+      expect(res.status).toBe(410);
       const json = await res.json();
-      expect(json.error).toContain("Unauthorized");
+      expect(json.errorCode).toBe("SPIKE_EXECUTOR_DISABLED");
     });
 
-    it("rejects request with partial / substring / wrong SPIKE_SECRET with HTTP 401 (exact match required)", async () => {
+    it("returns HTTP 410 for the retired spike regardless of the secret header", async () => {
       const currentSecret = process.env.SPIKE_SECRET || randomSpikeSecret;
       const req = new NextRequest("http://localhost:3000/api/transcribe/executor", {
         method: "POST",
@@ -176,10 +176,10 @@ suite("Phase 2 — Platform Spike & Executor Gate", () => {
         body: JSON.stringify({ jobId: "00000000-0000-0000-0000-000000000000" }),
       });
       const res = await executorRoute(req);
-      expect(res.status).toBe(401);
+      expect(res.status).toBe(410);
     });
 
-    it("returns HTTP 403 when VERCEL_ENV is 'production'", async () => {
+    it("returns HTTP 410 for the retired spike in production", async () => {
       const savedEnv = process.env.VERCEL_ENV;
       process.env.VERCEL_ENV = "production";
       try {
@@ -190,9 +190,9 @@ suite("Phase 2 — Platform Spike & Executor Gate", () => {
           body: JSON.stringify({ jobId: "00000000-0000-0000-0000-000000000000" }),
         });
         const res = await executorRoute(req);
-        expect(res.status).toBe(403);
+        expect(res.status).toBe(410);
         const json = await res.json();
-        expect(json.error).toContain("disabled in Production");
+        expect(json.errorCode).toBe("SPIKE_EXECUTOR_DISABLED");
       } finally {
         if (savedEnv !== undefined) {
           process.env.VERCEL_ENV = savedEnv;

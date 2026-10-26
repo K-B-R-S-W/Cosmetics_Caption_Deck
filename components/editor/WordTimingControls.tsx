@@ -74,6 +74,9 @@ export function WordTimingControls({
   return (
     <section className="cd-word-timing" aria-labelledby="cd-word-timing-heading">
       <h3 id="cd-word-timing-heading" className="cd-word-timing-heading">Word timing</h3>
+      {cue?.words.some((word) => word.timingSource === "approximate") && (
+        <p className="cd-helper-text">Word timing is estimated for this cue.</p>
+      )}
       {scope === "global" ? (
         <p className="cd-helper-text">Applies to captions without a word-timing override. {overrideCount} cue{overrideCount === 1 ? "" : "s"} overridden.</p>
       ) : cue?.wordTimingOverride ? (

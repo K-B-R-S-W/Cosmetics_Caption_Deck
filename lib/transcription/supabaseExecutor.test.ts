@@ -66,7 +66,7 @@ describe("createSupabaseExecutorDependencies", () => {
       }],
       config: expect.objectContaining({
         thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-        httpOptions: { timeout: 225_000 },
+        httpOptions: { timeout: 225_000, retryOptions: { attempts: 1 }, fetch: expect.any(Function) },
         responseMimeType: "application/json",
         responseSchema: {
           type: Type.ARRAY,
@@ -76,6 +76,7 @@ describe("createSupabaseExecutorDependencies", () => {
               start: { type: Type.STRING },
               end: { type: Type.STRING },
               text: { type: Type.STRING },
+              words: { type: Type.ARRAY, items: { type: Type.OBJECT, properties: { text: { type: Type.STRING }, start: { type: Type.NUMBER }, end: { type: Type.NUMBER } }, required: ["text", "start", "end"] } },
             },
             required: ["start", "end", "text"],
             propertyOrdering: ["start", "end", "text"],

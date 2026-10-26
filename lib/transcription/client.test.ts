@@ -40,8 +40,8 @@ function completedJob() {
       result_document: {
         version: 1,
         captions: [
-          { s: 0, e: 1.5, t: "Hello" },
-          { s: 1.6, e: 3, t: "World" },
+          { s: 0, e: 1.5, t: "Hello", timingSource: "estimated", words: [{ text: "Hello", start: 0, end: 1.5 }] },
+          { s: 1.6, e: 3, t: "World", timingSource: "estimated", words: [{ text: "World", start: 1.6, end: 3 }] },
         ],
       },
       retryAvailable: false,
@@ -57,6 +57,7 @@ function video(): File {
 
 function dependencies(fetchMock: ReturnType<typeof vi.fn>): TranscriptionClientDependencies {
   return {
+    readDuration: async () => 3,
     fetch: fetchMock as typeof fetch,
     extractAudio: vi.fn().mockResolvedValue(
       new Blob([new Uint8Array(100)], { type: "audio/wav" }),
@@ -205,6 +206,19 @@ describe("resumeLatestTranscription", () => {
 });
 
 describe("transcribeVideo", () => {
+  it.each([
+    ["video/mp4", 150_000_001, 1, "VIDEO_TOO_LARGE"],
+    ["video/mp4", 100, 241, "VIDEO_TOO_LONG"],
+    ["video/avi", 100, 1, "VIDEO_TYPE_INVALID"],
+  ])("rejects invalid source media before extraction/upload %#", async (type, size, duration, code) => {
+    const file = new File([new Uint8Array(1)], "video", { type });
+    Object.defineProperty(file,"size",{ value: size });
+    const deps = { ...dependencies(vi.fn()), readDuration: async () => duration };
+    await expect(transcribeVideo({ video: file, projectId: PROJECT_ID },deps)).rejects.toMatchObject({ code });
+    expect(deps.extractAudio).not.toHaveBeenCalled();
+    expect(deps.fetch).not.toHaveBeenCalled();
+    expect(deps.uploadAudio).not.toHaveBeenCalled();
+  });
   it("loads captions from polling after a normal finalize response", async () => {
     const fetchMock = vi.fn(async (input: string | URL | Request) => {
       const url = String(input);
@@ -226,8 +240,8 @@ describe("transcribeVideo", () => {
       status: "completed",
       jobId: JOB_ID,
       captions: [
-        { s: 0, e: 1.5, t: "Hello" },
-        { s: 1.6, e: 3, t: "World" },
+        { s: 0, e: 1.5, t: "Hello", timingSource: "estimated", words: [{ text: "Hello", start: 0, end: 1.5 }] },
+        { s: 1.6, e: 3, t: "World", timingSource: "estimated", words: [{ text: "World", start: 1.6, end: 3 }] },
       ],
     });
     expect(progress.mock.calls).toEqual([["uploading"], ["transcribing"]]);
@@ -283,6 +297,7 @@ describe("transcribeVideo", () => {
       { ...dependencies(fetchMock), logFailure },
     )).resolves.toEqual({
       status: "failed",
+      errorCode: "PROVIDER_FAILED",
       jobId: JOB_ID,
       retryAvailable: true,
     });

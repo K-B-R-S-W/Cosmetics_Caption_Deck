@@ -9,6 +9,7 @@ import { execFileSync } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { sourceLimitCode, type SourceDeclaration } from "@/lib/transcription/audioLimits";
 
 import {
   getPreviewEnvironmentProbeFailure,
@@ -22,7 +23,7 @@ const FIXTURES = [1, 2, 3, 4, 5].map(
   (number) => `fixture_4min_${number}.wav`,
 );
 const ACTIVE_STATUSES = ["reserved", "uploading", "queued", "processing"];
-const TERMINAL_STATUSES = new Set(["completed", "failed", "timed_out", "expired"]);
+const TERMINAL_STATUSES = new Set(["completed", "failed", "timed_out", "expired", "cancelled"]);
 const BUCKET = "transcription-audio";
 const JOB_POLL_INTERVAL_MS = 5_000;
 const JOB_POLL_TIMEOUT_MS = 240_000;
@@ -574,10 +575,20 @@ test("five authenticated production executor runs meet the deployed gate", async
       try {
         const fixturePath = path.resolve("tests/fixtures", fixture);
         const audio = await fs.readFile(fixturePath);
+        // The gate uploads extracted WAV, not its original video. Require real
+        // source metadata from the owner rather than inventing source facts.
+        let source: SourceDeclaration;
+        try {
+          source = JSON.parse(await fs.readFile(`${fixturePath}.source.json`, "utf8")) as SourceDeclaration;
+          if (!source || sourceLimitCode(source)) throw new Error("INVALID_SOURCE_DECLARATION");
+        } catch {
+          throw new GateAbort("Executor fixtures require valid source metadata sidecars (.wav.source.json).");
+        }
         const reservation = await page.request.post("/api/transcription/reservations", {
           data: {
             projectId,
             expectedAudioBytes: audio.byteLength,
+            source,
             idempotencyKey: crypto.randomUUID(),
           },
           timeout: 30_000,

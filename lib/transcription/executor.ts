@@ -10,6 +10,8 @@ import {
   type ValidatedCaptionResult,
 } from "./captionResult";
 import { EXECUTOR_TIMING } from "./executorTiming";
+import { DURATION_TOLERANCE_SECONDS, MAX_TRANSCRIPTION_SECONDS, MAX_TRANSCRIPTION_AUDIO_BYTES } from "./audioLimits";
+import { abortableSleep, PROVIDER_RETRY, ProviderBlockedError, ProviderBudgetError, RetryableJsonError, withProviderRetry } from "./providerRetry";
 import {
   safeTranscriptionError,
   type TranscriptionFailureStage,
@@ -32,7 +34,7 @@ export function buildTranscriptionPrompt(audioDurationSeconds: number): string {
     MMSS_TIMESTAMP_INSTRUCTION,
   );
   return `${mmssPrompt} The audio is exactly ${audioDurationSeconds} seconds long. ` +
-    `No timestamp may exceed ${audioDurationSeconds} seconds.`;
+    `No timestamp may exceed ${audioDurationSeconds} seconds. Include words for every segment: [{"text":"word","start":0.0,"end":0.5}], with numeric absolute seconds and one entry per whitespace-delimited word.`;
 }
 
 function parseMmSsTimestamp(value: unknown): number | null {
@@ -116,6 +118,15 @@ export type FailureRow = Readonly<{
 type RpcResult<T> = Promise<{ data: T | null; error: unknown | null }>;
 
 export interface ExecutorDependencies {
+  rejectUpload?: (userId: string, jobId: string, errorCode: string) => Promise<void>;
+  acquireSlot?: (jobId: string, leaseOwner: string) => Promise<"acquired" | "waiting" | "cancelled" | "lost">;
+  releaseSlot?: (jobId: string, leaseOwner: string) => Promise<void>;
+  progress?: (jobId: string, leaseOwner: string, phase: "running" | "retrying", attempt: number) => Promise<boolean>;
+  isCancelled?: (jobId: string) => Promise<boolean>;
+  declaredDuration?: (jobId: string) => Promise<number | null>;
+  fallbackModel?: string;
+  sleep?: typeof abortableSleep;
+  random?: () => number;
   claim: (input: {
     mode: ExecutionMode;
     userId: string;
@@ -124,7 +135,7 @@ export interface ExecutorDependencies {
   }) => RpcResult<ClaimRow>;
   download: (path: string, signal: AbortSignal) => Promise<Blob>;
   generate: (input: {
-    model: AllowedGeminiModel;
+    model: string;
     audioBase64: string;
     prompt: string;
     signal: AbortSignal;
@@ -166,7 +177,7 @@ class ExecutionFailure extends Error {
 }
 
 type PartialExecutionStats = {
-  model?: AllowedGeminiModel;
+  model?: string;
   downloadMs?: number;
   geminiMs?: number;
   parseMs?: number;
@@ -185,6 +196,8 @@ function isAllowedModel(value: unknown): value is AllowedGeminiModel {
 
 function claimResponse(row: ClaimRow): ExecutorResponse | null {
   switch (row.outcome_code) {
+    case "CANCELLED":
+      return { status: 200, body: { success: true, status: "cancelled" } };
     case "ALREADY_COMPLETED":
       return {
         status: 200,
@@ -209,6 +222,8 @@ function claimResponse(row: ClaimRow): ExecutorResponse | null {
       return { status: 422, body: { error: "Audio is not available", errorCode: "AUDIO_NOT_AVAILABLE" } };
     case "AUDIO_TYPE_INVALID":
     case "AUDIO_SIZE_INVALID":
+    case "AUDIO_TOO_LARGE":
+    case "MEDIA_MISMATCH":
       return { status: 422, body: { error: "Audio is invalid", errorCode: row.outcome_code } };
     default:
       return null;
@@ -255,6 +270,7 @@ async function persistFailure(
   const failureWriteStarted = now();
   let persisted: Awaited<ReturnType<ExecutorDependencies["fail"]>>;
   try {
+    if (await dependencies.isCancelled?.(jobId)) return { status: 200, body: { status: "cancelled" } };
     persisted = await dependencies.fail({
       jobId,
       leaseOwner,
@@ -317,12 +333,21 @@ export async function executeTranscriptionJob(
     () => overallController.abort(new Error("OVERALL_DEADLINE")),
     EXECUTOR_TIMING.overallDeadlineMs,
   );
+  let checkingCancellation = false;
+  const cancellationTimer = dependencies.isCancelled ? setInterval(() => {
+    if (checkingCancellation) return;
+    checkingCancellation = true;
+    void dependencies.isCancelled!(input.jobId).then((cancelled) => {
+      if (cancelled) overallController.abort(new Error("CANCELLED"));
+    }).catch(() => undefined).finally(() => { checkingCancellation = false; });
+  }, 1_000) : undefined;
+  const stopTimers = () => { clearTimeout(overallTimer); clearInterval(cancellationTimer); };
 
   let claim: Awaited<ReturnType<ExecutorDependencies["claim"]>>;
   try {
     claim = await dependencies.claim({ ...input, leaseOwner });
   } catch (error) {
-    clearTimeout(overallTimer);
+    stopTimers();
     return {
       status: 500,
       body: {
@@ -332,7 +357,7 @@ export async function executeTranscriptionJob(
     };
   }
   if (claim.error || !claim.data) {
-    clearTimeout(overallTimer);
+    stopTimers();
     return {
       status: 500,
       body: {
@@ -342,7 +367,10 @@ export async function executeTranscriptionJob(
     };
   }
   if (claim.data.outcome_code !== "CLAIMED") {
-    clearTimeout(overallTimer);
+    stopTimers();
+    if (["AUDIO_TYPE_INVALID", "AUDIO_SIZE_INVALID", "AUDIO_TOO_LARGE", "MEDIA_MISMATCH"].includes(claim.data.outcome_code)) {
+      await dependencies.rejectUpload?.(input.userId, input.jobId, claim.data.outcome_code);
+    }
     return claimResponse(claim.data) ?? {
       status: 500,
       body: {
@@ -357,7 +385,7 @@ export async function executeTranscriptionJob(
   const model = claim.data.claimed_model;
   if (isAllowedModel(model)) stats.model = model;
   if (!path || !Number.isSafeInteger(expectedBytes) || !isAllowedModel(model)) {
-    clearTimeout(overallTimer);
+    stopTimers();
     return persistFailure(
       input.jobId,
       leaseOwner,
@@ -369,6 +397,15 @@ export async function executeTranscriptionJob(
   }
 
   try {
+    const waitStarted = now();
+    while (dependencies.acquireSlot) {
+      const slot = await dependencies.acquireSlot(input.jobId, leaseOwner);
+      if (slot === "acquired") break;
+      if (slot === "cancelled") return { status: 200, body: { status: "cancelled" } };
+      if (slot === "lost") return { status: 409, body: { errorCode: "LEASE_LOST" } };
+      if (now() - waitStarted >= PROVIDER_RETRY.waitingMs) throw new ExecutionFailure("SLOT_WAIT_TIMEOUT", "claim", null);
+      await (dependencies.sleep ?? abortableSleep)(PROVIDER_RETRY.slotPollMs, overallController.signal);
+    }
     const downloadStarted = now();
     let audioBlob: Blob;
     let audioBuffer: ArrayBuffer;
@@ -383,29 +420,53 @@ export async function executeTranscriptionJob(
 
     let wav;
     try {
+      if (audioBuffer.byteLength > MAX_TRANSCRIPTION_AUDIO_BYTES) throw new ExecutionFailure("AUDIO_TOO_LARGE", "download", null);
+      if (audioBuffer.byteLength !== expectedBytes) throw new ExecutionFailure("MEDIA_MISMATCH", "download", null);
       wav = validatePcmWav(audioBuffer, expectedBytes as number);
+      if (wav.durationSeconds > MAX_TRANSCRIPTION_SECONDS + DURATION_TOLERANCE_SECONDS) throw new ExecutionFailure("VIDEO_TOO_LONG", "download", null);
+      const declared = await dependencies.declaredDuration?.(input.jobId);
+      if (declared != null && Math.abs(wav.durationSeconds - declared) > DURATION_TOLERANCE_SECONDS) throw new ExecutionFailure("MEDIA_MISMATCH", "download", null);
     } catch (error) {
+      if (error instanceof ExecutionFailure) throw error;
       throw new ExecutionFailure("AUDIO_INVALID", "download", error);
     }
 
     const geminiStarted = now();
     let providerResponse: { text: string; finishReason?: string };
     try {
-      providerResponse = await dependencies.generate({
-        model,
-        audioBase64: Buffer.from(wav.bytes).toString("base64"),
-        prompt: buildTranscriptionPrompt(wav.durationSeconds),
-        signal: overallController.signal,
-        timeoutMs: EXECUTOR_TIMING.geminiDeadlineMs,
+      const retried = await withProviderRetry({
+        model, fallbackModel: dependencies.fallbackModel,
+        deadline: totalStarted + EXECUTOR_TIMING.overallDeadlineMs,
+        signal: overallController.signal, now, sleep: dependencies.sleep, random: dependencies.random,
+        onRetry: async (attempt) => {
+          if (dependencies.progress && !await dependencies.progress(input.jobId, leaseOwner, "retrying", attempt)) throw new Error("LEASE_LOST");
+        },
+        run: async (attemptModel, timeoutMs) => {
+          const response = await dependencies.generate({
+            model: attemptModel,
+            audioBase64: Buffer.from(wav.bytes).toString("base64"),
+            prompt: buildTranscriptionPrompt(wav.durationSeconds),
+            signal: overallController.signal,
+            timeoutMs,
+          });
+          if (response.finishReason && !["STOP", "MAX_TOKENS"].includes(response.finishReason)) throw new ProviderBlockedError("PROVIDER_BLOCKED");
+          if (response.finishReason === "MAX_TOKENS") throw new RetryableJsonError("OUTPUT_TRUNCATED");
+          try { JSON.parse(response.text.trim().replace(/^```(?:json)?\s*([\s\S]*?)\s*```$/i, "$1")); }
+          catch { throw new RetryableJsonError("JSON_PARSE"); }
+          return response;
+        },
       });
+      providerResponse = retried.value;
+      stats.model = retried.model;
     } catch (error) {
       stats.geminiMs = duration(now, geminiStarted);
       const timedOut = overallController.signal.aborted ||
         (error instanceof Error && /abort|timeout/i.test(error.name));
       throw new ExecutionFailure(
-        timedOut ? "PROVIDER_TIMEOUT" : "PROVIDER_FAILED",
-        "gemini",
+        error instanceof ProviderBudgetError ? "PROVIDER_BUDGET_EXHAUSTED" : error instanceof ProviderBlockedError ? "PROVIDER_BLOCKED" : error instanceof RetryableJsonError ? "RESULT_INVALID" : timedOut ? "PROVIDER_TIMEOUT" : "PROVIDER_FAILED",
+        error instanceof RetryableJsonError ? "parse" : "gemini",
         error,
+        error instanceof RetryableJsonError ? { reason: error.message } : undefined,
       );
     }
     stats.geminiMs = duration(now, geminiStarted);
@@ -452,7 +513,7 @@ export async function executeTranscriptionJob(
 
     const dbStarted = now();
     const metadata = {
-      model,
+      model: stats.model,
       attempt: claim.data.claimed_attempt_count,
       audio: {
         bytes: wav.bytes.byteLength,
@@ -469,6 +530,7 @@ export async function executeTranscriptionJob(
     };
     let completed: Awaited<ReturnType<ExecutorDependencies["complete"]>>;
     try {
+      if (await dependencies.isCancelled?.(input.jobId)) return { status: 200, body: { status: "cancelled" } };
       completed = await dependencies.complete({
         jobId: input.jobId,
         leaseOwner,
@@ -508,7 +570,7 @@ export async function executeTranscriptionJob(
         metadata: completed.data.stored_metadata ?? metadata,
         cleanupPending: cleanup.cleanupPending,
         stats: {
-          model,
+          model: stats.model,
           downloadMs: stats.downloadMs,
           geminiMs: stats.geminiMs,
           parseMs: stats.parseMs,
@@ -531,6 +593,7 @@ export async function executeTranscriptionJob(
       totalStarted,
     );
   } finally {
-    clearTimeout(overallTimer);
+    stopTimers();
+    try { await dependencies.releaseSlot?.(input.jobId, leaseOwner); } catch { /* lease expiry is the durable fallback */ }
   }
 }

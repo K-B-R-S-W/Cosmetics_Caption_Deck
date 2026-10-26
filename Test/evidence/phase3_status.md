@@ -1,5 +1,7 @@
 # Phase 3 status
 
+Phase 4 Stage A transcription hardening is locally implemented/verified; hosted acceptance and the documented WAV-only/source-proof and cleanup qualifications remain in [phase4_stageA.md](phase4_stageA.md). Stage B has not started.
+
 Updated 2026-10-25 for the Phase 3.6 additions. Pieces 3.1-3.5 remain **COMPLETE**. Phase 3.6 Stages 1, 2A-2D and 2F are **DONE** with owner-approved snapshots. Stage 2E-2 retains 113 enabled legacy binaries after the owner's seven-font rejection decision, with per-font owner review and refreshed Fonts snapshots still pending. Stage 2G is implemented and locally verified, with its light/dark export-dialog snapshots pending owner approval. Stages 3A and 3B are implemented and locally verified, and their refreshed Transitions snapshots were owner-approved on 2026-10-25. Stage 3C is implemented and locally verified, with its refreshed Transitions snapshots pending owner approval. Stage 4a-1 and 4a-2 are implemented and locally verified, with refreshed Display/Templates/Presets snapshots pending owner approval. Stages 4b-1a, 4b-1b and 4b-2 are implemented and locally verified; their refreshed timing snapshots await owner approval.
 
 Stage 3A transition expansion is implemented and locally verified; the two refreshed Transitions inspector snapshots were owner-approved on 2026-10-25. See `Test/evidence/transitions_3a.md`.
