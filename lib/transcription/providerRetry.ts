@@ -9,7 +9,7 @@ export function isRetryableProviderError(error: unknown): boolean {
   if (error instanceof ProviderBlockedError) return false;
   if (error instanceof RetryableJsonError) return true;
   const status = extractSafeUpstreamStatus(error);
-  if (status !== undefined) return [429, 500, 503].includes(status);
+  if (status !== undefined) return [429, 500, 502, 503, 504].includes(status);
   return error instanceof Error && (error instanceof TypeError || /AbortError|TimeoutError|NetworkError/.test(error.name)
     || /^(ECONNRESET|ETIMEDOUT|EAI_AGAIN|ENOTFOUND)$/.test(String((error as Error & { code?: string }).code)));
 }
@@ -40,6 +40,7 @@ export async function withProviderRetry<T>(input: {
   model: string; fallbackModel?: string; deadline: number; signal: AbortSignal;
   run: (model: string, timeoutMs: number) => Promise<T>;
   onRetry?: (attempt: number) => Promise<void>;
+  onAttempt?: (attempt: number, fallback: boolean) => void;
   now?: () => number; sleep?: typeof abortableSleep; random?: () => number;
 }): Promise<{ value: T; model: string; attempts: number }> {
   const now = input.now ?? performance.now.bind(performance);
@@ -54,7 +55,10 @@ export async function withProviderRetry<T>(input: {
       if (input.deadline - now() < PROVIDER_RETRY.attemptMs + PROVIDER_RETRY.marginMs) throw new ProviderBudgetError("PROVIDER_BUDGET_EXHAUSTED");
       attempts++;
       if (attempts > 1) await input.onRetry?.(attempts);
-      try { return { value: await input.run(models[modelIndex], PROVIDER_RETRY.attemptMs), model: models[modelIndex], attempts }; }
+      try {
+        input.onAttempt?.(attempts, modelIndex > 0);
+        return { value: await input.run(models[modelIndex], PROVIDER_RETRY.attemptMs), model: models[modelIndex], attempts };
+      }
       catch (error) {
         lastError = error;
         if (input.signal.aborted || !isRetryableProviderError(error)) throw error;

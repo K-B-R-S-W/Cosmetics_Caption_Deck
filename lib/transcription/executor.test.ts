@@ -67,6 +67,31 @@ function dependencies(overrides: Partial<ExecutorDependencies> = {}): ExecutorDe
 describe("executeTranscriptionJob", () => {
   beforeEach(() => vi.spyOn(console, "error").mockImplementation(() => undefined));
 
+  it.each([undefined, "backup"])("records exhausted 504 diagnostics with fallback %s", async (fallbackModel) => {
+    const deps = dependencies({ fallbackModel, sleep: async () => undefined, generate: vi.fn().mockRejectedValue({ status: 504, body: "private provider body", url: "private URL" }) });
+    const response = await executeTranscriptionJob({ mode: "initial", userId: "user", jobId: "job" }, deps);
+    const expected = { providerStatus: 504, providerAttempts: fallbackModel ? 4 : 3, fallbackTried: Boolean(fallbackModel) };
+    expect(response.body).toMatchObject({ errorCode: "PROVIDER_FAILED", ...expected });
+    expect(deps.fail).toHaveBeenCalledWith(expect.objectContaining({ errorCode: "PROVIDER_FAILED" }));
+    expect(deps.generate).toHaveBeenCalledTimes(expected.providerAttempts);
+    expect(console.error).toHaveBeenCalledWith("[transcription-executor] request failed", expect.objectContaining(expected));
+    expect(JSON.stringify([response.body, vi.mocked(deps.fail).mock.calls, vi.mocked(console.error).mock.calls])).not.toContain("private");
+  });
+
+  it("persists budget exhaustion after only two slow 504s, without starting a third attempt", async () => {
+    let now = 0;
+    const deps = dependencies({ now: () => now, random: () => 0,
+      download: async () => { now += 65_000; return pcmWavBlob(); },
+      sleep: async (delay) => { now += delay; },
+      generate: vi.fn().mockImplementation(async ({ timeoutMs }) => { expect(timeoutMs).toBe(60_000); now += timeoutMs; throw { status: 504 }; }),
+    });
+    const response = await executeTranscriptionJob({ mode: "initial", userId: "user", jobId: "job" }, deps);
+    expect(response.body).toMatchObject({ errorCode: "PROVIDER_BUDGET_EXHAUSTED", providerStatus: 504, providerAttempts: 2, fallbackTried: false });
+    expect(deps.fail).toHaveBeenCalledWith(expect.objectContaining({ errorCode: "PROVIDER_BUDGET_EXHAUSTED" }));
+    expect(deps.generate).toHaveBeenCalledTimes(2);
+    expect(now).toBeLessThan(235_000);
+  });
+
   it("waits for capacity, retries automatically and releases the slot", async () => {
     const deps = dependencies({
       acquireSlot: vi.fn().mockResolvedValueOnce("waiting").mockResolvedValue("acquired"),

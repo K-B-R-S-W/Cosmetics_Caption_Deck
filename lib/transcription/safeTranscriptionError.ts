@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { readProviderFailureDiagnostics, type ProviderFailureDiagnostics } from "./providerFailureDiagnostics";
 
 import {
   TRANSCRIPTION_VALIDATION_REASONS,
@@ -40,7 +41,7 @@ export type SafeTranscriptionError = Readonly<{
   maxEnd?: number;
   endPastDurationCount?: number;
   endsNonDecreasing?: boolean;
-}>;
+}> & Partial<ProviderFailureDiagnostics>;
 
 export type TranscriptionValidationDiagnostics = Readonly<{
   reason?: unknown;
@@ -89,7 +90,10 @@ export function safeTranscriptionError(
   internalError: unknown,
   correlationId: string = randomUUID(),
   validationDiagnostics?: TranscriptionValidationDiagnostics,
+  providerDiagnostics?: ProviderFailureDiagnostics,
 ): SafeTranscriptionError {
+  const providerFailure = (errorCode === "PROVIDER_FAILED" || errorCode === "PROVIDER_TIMEOUT" || errorCode === "PROVIDER_BUDGET_EXHAUSTED")
+    ? readProviderFailureDiagnostics(providerDiagnostics) : undefined;
   const upstreamStatus = extractSafeUpstreamStatus(internalError);
   const reason = errorCode === "RESULT_INVALID" &&
       typeof validationDiagnostics?.reason === "string" &&
@@ -143,6 +147,7 @@ export function safeTranscriptionError(
     errorCode,
     stage,
     internalErrorType,
+    ...providerFailure,
     ...(upstreamStatus === undefined ? {} : { upstreamStatus }),
     ...(reason === undefined ? {} : { reason }),
     ...(cueIndex === undefined ? {} : { cueIndex }),
@@ -161,6 +166,7 @@ export function safeTranscriptionError(
     errorCode,
     correlationId,
     stage,
+    ...providerFailure,
     ...(upstreamStatus === undefined ? {} : { upstreamStatus }),
     ...(reason === undefined ? {} : { reason }),
     ...(cueIndex === undefined ? {} : { cueIndex }),
