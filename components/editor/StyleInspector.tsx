@@ -99,6 +99,7 @@ function paintPreviewSource(
 
 export function TemplatePreviewCanvas({
   animateWords = false,
+  halfSweepPreview = false,
   configuration,
   frame = "product-shelf",
   fontReadinessKey,
@@ -106,6 +107,7 @@ export function TemplatePreviewCanvas({
   sampleText = CAPTION_TEMPLATE_SAMPLE,
 }: Readonly<{
   animateWords?: boolean;
+  halfSweepPreview?: boolean;
   configuration: ProjectStyleConfiguration;
   frame?: TemplatePreviewFrame;
   fontReadinessKey?: string | number;
@@ -155,6 +157,12 @@ export function TemplatePreviewCanvas({
       canvas.height,
     );
     const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+    // Sweep tiles and the gallery share a fixed partial fill, independent of RAF
+    // and reduced motion, so both base and swept colors remain reviewable.
+    if (halfSweepPreview && configuration.highlight.mode === "sweep") {
+      draw(cueDurationSeconds * 0.5);
+      return;
+    }
     if (!animateWords || reducedMotion) {
       draw(1.1);
       return;
@@ -171,7 +179,7 @@ export function TemplatePreviewCanvas({
     };
     animationFrame = window.requestAnimationFrame(animate);
     return () => window.cancelAnimationFrame(animationFrame);
-  }, [animateWords, configuration, fontReadinessKey, frame, sampleText]);
+  }, [animateWords, configuration, fontReadinessKey, frame, halfSweepPreview, sampleText]);
   return <canvas ref={canvasRef} width={560} height={180} className="cd-style-preview" aria-label={label} />;
 }
 
@@ -636,7 +644,7 @@ function TemplatesPane({
           }}
         >
           <span className="cd-template-card-header"><strong>{template.name}</strong><span aria-hidden="true">{selected ? "✓" : ""}</span></span>
-          <TemplatePreviewCanvas animateWords configuration={template} sampleText={sampleText} label={`${template.name} preview: ${sampleText}`} />
+          <TemplatePreviewCanvas animateWords halfSweepPreview={template.highlight.mode === "sweep"} configuration={template} sampleText={sampleText} label={`${template.name} preview: ${sampleText}`} />
           <span className="cd-template-description">{template.description}</span>
           <span className="cd-template-proposed">Proposed colors</span>
           {appliedState && <span className="cd-template-proposed">{appliedState}</span>}
@@ -652,7 +660,7 @@ function TemplatesPane({
                 setColorTemplateId(template.id);
                 applyRoles(variant.roles);
               }}
-            ><input className="cd-template-swatch" type="color" value={variant.roles.accent} aria-hidden="true" tabIndex={-1} readOnly /></button>)}
+            ><input className="cd-template-swatch" type="color" value={template.highlight.mode === "sweep" ? variant.roles.highlight : variant.roles.accent} aria-hidden="true" tabIndex={-1} readOnly /></button>)}
           </div>
         </article>;
       })}

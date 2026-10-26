@@ -911,8 +911,7 @@ for (const theme of ["light", "dark"] as const) {
     for (const section of ["Templates", "Styles", "Fonts", "Presets"] as const) {
       if (section !== "Templates") await sectionControl.getByText(section, { exact: true }).click();
       if (section === "Templates") {
-        await page.getByRole("button", { name: "Apply CaptionDeck Sunlit Marker template" })
-          .scrollIntoViewIfNeeded();
+        await page.locator(".cd-template-card").last().scrollIntoViewIfNeeded();
       }
       if (section === "Fonts") {
         await expect(page.getByRole("radiogroup", { name: "English font" })).toBeVisible();
@@ -958,14 +957,40 @@ test("the expanded template catalog scrolls to every built-in template", async (
   await page.getByRole("tab", { name: "Styles" }).click();
 
   const grid = page.locator(".cd-template-grid");
-  await expect(grid.locator(".cd-template-card")).toHaveCount(30);
+  await expect(grid.locator(".cd-template-card")).toHaveCount(32);
   expect(await grid.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true);
 
   const lastTemplate = page.getByRole("button", {
-    name: "Apply CaptionDeck Sunlit Marker template",
+    name: "Apply CaptionDeck Voice Sweep Box template",
   });
   await lastTemplate.scrollIntoViewIfNeeded();
   await expect(lastTemplate).toBeVisible();
+});
+
+test("Voice Sweep templates, variants and reset preserve the keyboard path", async ({ page }) => {
+  await page.goto(EDITOR_URL);
+  await page.waitForSelector('.cd-editor-root[data-font-status="loaded"]');
+  for (const name of ["CaptionDeck Voice Sweep", "CaptionDeck Voice Sweep Box"]) {
+    await page.getByRole("tab", { name: "Styles", exact: true }).click();
+    const apply = page.getByRole("button", { name: `Apply ${name} template`, exact: true });
+    await apply.scrollIntoViewIfNeeded();
+    await apply.focus();
+    await page.keyboard.press("Enter");
+    await expect(apply).toHaveAttribute("aria-pressed", "true");
+    const variant = page.getByRole("button", { name: `Apply Rose colors to ${name}`, exact: true });
+    await variant.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByLabel("highlight", { exact: true })).toHaveValue("#ff5d9e");
+    await page.getByRole("button", { name: "Reset template colors" }).focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByLabel("highlight", { exact: true })).toHaveValue(name.endsWith("Box") ? "#ff8a3d" : "#f5c542");
+    await page.getByRole("tab", { name: "Display", exact: true }).click();
+    await expect(page.getByRole("radio", { name: "Sweep", exact: true })).toBeChecked();
+    await expect(page.getByRole("checkbox", { name: "Match caption fill" })).toBeChecked();
+    await expect(page.getByRole("checkbox", { name: "Keep completed words filled" })).toBeChecked();
+    await expect(page.getByRole("radio", { name: "Left to right", exact: true })).toBeChecked();
+    await expect(page.getByLabel(/Edge softness:/)).toHaveValue(name.endsWith("Box") ? "0.1" : "0.05");
+  }
 });
 
 test("shell actions make no Supabase or Gemini requests", async ({ page }) => {

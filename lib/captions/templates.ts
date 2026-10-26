@@ -40,7 +40,9 @@ export type CaptionTemplateId =
   | "crimson-gold-pop"
   | "midnight-neon"
   | "cream-classic"
-  | "sunlit-marker";
+  | "sunlit-marker"
+  | "voice-sweep"
+  | "voice-sweep-box";
 
 export type BuiltinCaptionTemplate = ProjectStyleConfiguration & Readonly<{
   id: CaptionTemplateId;
@@ -153,7 +155,7 @@ const base = {
   colorApproval: "proposed" as const,
 };
 
-const TEMPLATE_CONFIGURATIONS: readonly Omit<BuiltinCaptionTemplate,
+const ORIGINAL_TEMPLATE_CONFIGURATIONS: readonly Omit<BuiltinCaptionTemplate,
   "colorRoles" | "colorVariants">[] = [
   {
     ...base,
@@ -802,6 +804,64 @@ const TEMPLATE_CONFIGURATIONS: readonly Omit<BuiltinCaptionTemplate,
   },
 ];
 
+// Stage 4c additions are separate so the original 30 configurations stay byte-identical.
+const SWEEP_TEMPLATE_CONFIGURATIONS: typeof ORIGINAL_TEMPLATE_CONFIGURATIONS = [
+  {
+    ...base,
+    id: "voice-sweep",
+    name: "CaptionDeck Voice Sweep",
+    description: "White words fill with warm gold as the voice moves through the caption.",
+    style: makeStyle({
+      fontFamily: "noto-sans-sinhala",
+      fillColor: PROPOSED_TEMPLATE_COLORS.white,
+      outlineColor: PROPOSED_TEMPLATE_COLORS.black,
+      outlineWidthEm: 0.18,
+      shadowBlurEm: 0,
+      background: { mode: "none" },
+    }),
+    highlight: makeHighlight({ mode: "sweep", sweptColor: PROPOSED_TEMPLATE_COLORS.gold,
+      baseColor: null, keepFilled: true, direction: "ltr", featherEm: 0.05 }),
+    position: { ...DEFAULT_CAPTION_POSITION, y: 0.76 },
+    grouping: 3,
+    transition: { effect: "fade", entranceDurationMs: 420, speed: 1 },
+  },
+  {
+    ...base,
+    id: "voice-sweep-box",
+    name: "CaptionDeck Voice Sweep Box",
+    description: "An orange voice-following fill on a dark rounded pill for busy footage.",
+    style: makeStyle({
+      fontFamily: "noto-sans-sinhala",
+      fillColor: PROPOSED_TEMPLATE_COLORS.white,
+      outlineColor: PROPOSED_TEMPLATE_COLORS.black,
+      outlineWidthEm: 0.14,
+      shadowBlurEm: 0,
+      background: { mode: "pill", color: PROPOSED_TEMPLATE_COLORS.black,
+        opacity: 0.9, paddingEm: 0.4, radiusEm: 0.32 },
+    }),
+    highlight: makeHighlight({ mode: "sweep", sweptColor: PROPOSED_TEMPLATE_COLORS.orange,
+      baseColor: null, keepFilled: true, direction: "ltr", featherEm: 0.1 }),
+    position: { ...DEFAULT_CAPTION_POSITION, y: 0.78 },
+    grouping: 4,
+    transition: { effect: "soft-rise", entranceDurationMs: 480, speed: 1 },
+  },
+];
+
+const TEMPLATE_CONFIGURATIONS = [...ORIGINAL_TEMPLATE_CONFIGURATIONS, ...SWEEP_TEMPLATE_CONFIGURATIONS];
+
+/** Proposed sweep colors: >=1.5:1 against white base text and >=4.5:1
+ * against the black outline and worst-case white footage under the 90% black pill.
+ * Never reuse the ordinary palettes, whose Mono variant has white-on-white highlight.
+ */
+const SWEEP_VARIANT_COLORS = [
+  ["Amber", PROPOSED_TEMPLATE_COLORS.orange],
+  ["Rose", PROPOSED_TEMPLATE_COLORS.pink],
+  ["Mint", PROPOSED_TEMPLATE_COLORS.teal],
+  ["Sky", PROPOSED_TEMPLATE_COLORS.cyan],
+  ["Coral", PROPOSED_TEMPLATE_COLORS.red],
+  ["Blush", PROPOSED_TEMPLATE_COLORS.softPink],
+] as const;
+
 const VARIANT_PALETTES = [
   ["Copper", "#F8F2EA", "#DCAF86", "#BA8152", "#DCAF86", "#BA8152", "#241A14", "#241A14"],
   ["Teal", "#FFFFFF", "#B8FFF4", "#20C7B0", "#20C7B0", "#20C7B0", "#102B2A", "#102B2A"],
@@ -818,7 +878,8 @@ function originalColorRoles(
     text: template.style.fillColor,
     textSecond: template.style.textFill.stops.at(-1) ?? template.style.fillColor,
     accent: template.style.firstWordAccentColor ?? template.style.fillColor,
-    highlight: template.highlight.activeWordTextColor,
+    highlight: template.highlight.mode === "sweep"
+      ? template.highlight.sweptColor : template.highlight.activeWordTextColor,
     glow: template.style.glow.color,
     outline: template.style.outlineColor,
     box: template.style.background.color,
@@ -826,6 +887,14 @@ function originalColorRoles(
 }
 
 function variantsFor(templateId: string): readonly TemplateColorVariant[] {
+  if (templateId === "voice-sweep" || templateId === "voice-sweep-box") {
+    return SWEEP_VARIANT_COLORS.map(([name, highlight], index) => ({
+      id: `${templateId}-${index + 1}`, name,
+      roles: { text: PROPOSED_TEMPLATE_COLORS.white, textSecond: PROPOSED_TEMPLATE_COLORS.white,
+        accent: PROPOSED_TEMPLATE_COLORS.white, highlight, glow: PROPOSED_TEMPLATE_COLORS.black,
+        outline: PROPOSED_TEMPLATE_COLORS.black, box: PROPOSED_TEMPLATE_COLORS.black },
+    }));
+  }
   return VARIANT_PALETTES.map(([
     name, text, textSecond, accent, highlight, glow, outline, box,
   ], index) => ({
@@ -866,6 +935,7 @@ export function recolorConfiguration(
     },
     highlight: {
       ...configuration.highlight,
+      ...(configuration.highlight.mode === "sweep" ? { sweptColor: roles.highlight } : {}),
       activeWordTextColor: roles.highlight,
       activeWordBox: {
         ...configuration.highlight.activeWordBox,

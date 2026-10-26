@@ -93,6 +93,27 @@ function savedPreset(name = "Saved look"): CaptionPresetDto {
 }
 
 describe("StyleInspector", () => {
+  it.each(["voice-sweep", "voice-sweep-box"] as const)("renders %s tiles/gallery at a fixed half sweep with explicit word timing", (id) => {
+    const canvasContext = { fillRect: vi.fn(), fillStyle: "" } as unknown as CanvasRenderingContext2D;
+    vi.mocked(HTMLCanvasElement.prototype.getContext).mockReturnValue(canvasContext);
+    const template = getBuiltinCaptionTemplate(id);
+    for (const animateWords of [true, false]) {
+      vi.clearAllMocks();
+      vi.stubGlobal("requestAnimationFrame", vi.fn());
+      const { unmount } = render(<TemplatePreviewCanvas halfSweepPreview animateWords={animateWords}
+        configuration={template} label="Half-swept sample" />);
+      expect(paintFrame).toHaveBeenCalledTimes(1);
+      const args = vi.mocked(paintFrame).mock.calls[0];
+      expect(args[4]).toBe(1.5);
+      expect(args[5][0].highlight).toEqual(template.highlight);
+      expect(args[5][0].words).toHaveLength(6);
+      expect(args[5][0].words![0]).toMatchObject({ start: 0, end: 0.5 });
+      expect(args[5][0].words![5]).toMatchObject({ start: 2.5, end: 3 });
+      expect(requestAnimationFrame).not.toHaveBeenCalled();
+      unmount();
+    }
+  });
+
   it("animates template-card words through the shared renderer and pauses for reduced motion", () => {
     const callbacks: FrameRequestCallback[] = [];
     vi.stubGlobal("requestAnimationFrame", vi.fn((callback: FrameRequestCallback) => {
@@ -344,7 +365,7 @@ describe("StyleInspector", () => {
 
   it("shows all immutable CaptionDeck templates with proposed colors and the live sample", () => {
     render(<StyleInspector document={documentWithSelection()} dispatch={vi.fn()} />);
-    expect(screen.getAllByText("Proposed colors")).toHaveLength(30);
+    expect(screen.getAllByText("Proposed colors")).toHaveLength(32);
     expect(screen.getByRole("button", { name: /Apply CaptionDeck Clean template/u }))
       .toBeVisible();
     expect(screen.getAllByLabelText(/preview:/u)[0].getAttribute("aria-label"))
@@ -688,7 +709,7 @@ describe("StyleInspector", () => {
     document.documentElement.dataset.theme = theme;
     presetClient.listCaptionPresets.mockResolvedValue([savedPreset()]);
     const { container } = render(<StyleInspector document={documentWithSelection()} dispatch={vi.fn()} />);
-    expect(container.querySelectorAll(".cd-template-card")).toHaveLength(30);
+    expect(container.querySelectorAll(".cd-template-card")).toHaveLength(32);
     fireEvent.click(screen.getByRole("radio", { name: "Presets" }));
     expect(await screen.findByText("Saved look")).toBeVisible();
   });
