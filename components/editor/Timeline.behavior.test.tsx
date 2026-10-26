@@ -41,6 +41,8 @@ function renderTimeline(overrides: Partial<React.ComponentProps<typeof Timeline>
     onMoveCue: vi.fn(),
     onResizeCue: vi.fn(),
     onNudgeCue: vi.fn(),
+    onSetCueTiming: vi.fn(() => null),
+    onResetCueTiming: vi.fn(() => null),
     onSplitCue: vi.fn(),
     onMergeCue: vi.fn(),
     onDuplicateCue: vi.fn(),
@@ -88,6 +90,48 @@ describe("Timeline interactions", () => {
     fireEvent.keyDown(first, { key: " " });
 
     expect(props.onSelectCue).toHaveBeenCalledTimes(2);
+  });
+
+  it("extends a range with Shift-click and Shift+Arrow while a range is active", () => {
+    const { props } = renderTimeline({ selectedCueId: "a", rangeIds: ["a"] });
+    const first = screen.getByRole("button", { name: "Caption 1: Alpha full text" });
+    const second = screen.getByRole("button", { name: /Caption 2:/ });
+
+    fireEvent.click(second, { shiftKey: true });
+    expect(props.onSelectCue).toHaveBeenCalledWith("b", true);
+    fireEvent.keyDown(first, { key: "ArrowRight", shiftKey: true });
+    expect(props.onSelectCue).toHaveBeenCalledWith("b", true);
+    expect(props.onNudgeCue).not.toHaveBeenCalled();
+  });
+
+  it("keeps Shift+Arrow nudge behavior unchanged without an active range", () => {
+    const { props } = renderTimeline({ selectedCueId: "a" });
+    fireEvent.keyDown(screen.getByRole("button", { name: "Caption 1: Alpha full text" }), {
+      key: "ArrowRight",
+      shiftKey: true,
+    });
+    expect(props.onNudgeCue).toHaveBeenCalledWith("a", 300);
+  });
+
+  it("exposes the range menu actions and marks every range cue non-visually", () => {
+    const onRangeToEnd = vi.fn();
+    const onStartRangeBetween = vi.fn();
+    const onClearRange = vi.fn();
+    renderTimeline({
+      selectedCueId: "a",
+      rangeIds: ["a", "b"],
+      onRangeToEnd,
+      onStartRangeBetween,
+      onClearRange,
+    });
+    expect(screen.getByRole("button", { name: "Caption 1: Alpha full text" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: /Caption 2:/ })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(screen.getByRole("button", { name: "From this caption to the end" }));
+    fireEvent.click(screen.getByRole("button", { name: "Between two captions" }));
+    fireEvent.click(screen.getByRole("button", { name: "Clear range" }));
+    expect(onRangeToEnd).toHaveBeenCalledOnce();
+    expect(onStartRangeBetween).toHaveBeenCalledOnce();
+    expect(onClearRange).toHaveBeenCalledOnce();
   });
 
   it("renders the working Step 12 toolbar actions", () => {

@@ -198,6 +198,13 @@ function makeCue(group: WordGroup): CaptionCue {
   const text = group.words.map(({ word }) => word.text).join(" ");
   const cue: CaptionCue = {
     ...source,
+    originalTiming: undefined,
+    highlightOverride: source.highlightOverride
+      ? structuredClone(source.highlightOverride)
+      : undefined,
+    wordTimingOverride: source.wordTimingOverride
+      ? { ...source.wordTimingOverride }
+      : undefined,
     id: `regroup-${group.words[0].word.id}`,
     startMs: group.startMs,
     endMs: group.endMs,

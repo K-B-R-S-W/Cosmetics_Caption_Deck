@@ -1,4 +1,5 @@
 export * from "./document";
+export * from "./wordTiming";
 export * from "./commands";
 export * from "./snapping";
 export * from "./srt";
@@ -8,3 +9,4 @@ export * from "./presets";
 export * from "./templates";
 export * from "./structuralEqual";
 export * from "./textLimits";
+export * from "./rangeTiming";

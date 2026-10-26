@@ -494,6 +494,7 @@ export function applyStyleConfiguration(
           const {
             styleOverrideId: _styleOverrideId,
             styleOverride: _styleOverride,
+            highlightOverride: _highlightOverride,
             transitionOverride: _transitionOverride,
             positionOverride: _positionOverride,
             ...withoutOverrides

@@ -1,18 +1,20 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/Button";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import {
   CAPTION_HIGHLIGHT_COLORS,
   DEFAULT_HIGHLIGHT_SETTINGS,
+  resolveCaptionHighlight,
   type CaptionCommand,
   type CaptionHighlightSettings,
   type ProjectDocument,
   type RegroupMode,
 } from "@/lib/captions";
 import { WordGroupingControl } from "./WordGroupingControl";
+import { WordTimingControls } from "./WordTimingControls";
 
 const SWATCHES = [
   ["Copper", CAPTION_HIGHLIGHT_COLORS.copper],
@@ -27,10 +29,12 @@ export function visibleCueHasApproximateTiming(
   document: ProjectDocument,
   currentTimeMs: number,
 ): boolean {
-  const cue = document.cues.find((item) =>
+  const selectedCue = document.cues.find((item) => item.id === document.selectedCueId);
+  const cue = selectedCue ?? document.cues.find((item) =>
     currentTimeMs >= item.startMs && currentTimeMs < item.endMs
   );
-  return cue?.words.some((word) => word.timingSource === "approximate") ?? false;
+  return Boolean(cue && resolveCaptionHighlight(document, cue).mode !== "off" &&
+    cue.words.some((word) => word.timingSource === "approximate"));
 }
 
 export function DisplayInspector({
@@ -44,12 +48,21 @@ export function DisplayInspector({
   wordGrouping: RegroupMode | null;
   onWordGroupingChange: (mode: RegroupMode) => void;
 }>) {
+  const [scope, setScope] = useState<"global" | "selected">("global");
   const interactionId = useRef<string | undefined>(undefined);
-  const highlight = document.highlight;
+  const selectedCue = document.cues.find((cue) => cue.id === document.selectedCueId);
+  const effectiveScope = scope === "selected" && !selectedCue ? "global" : scope;
+  const highlight = resolveCaptionHighlight(
+    document,
+    effectiveScope === "selected" ? selectedCue : undefined,
+  );
+  const overrideCount = document.cues.filter((cue) => cue.highlightOverride).length;
   const update = (
     next: CaptionHighlightSettings,
     interaction = interactionId.current,
-  ) => dispatch({ type: "setHighlight", highlight: next, interactionId: interaction });
+  ) => dispatch(effectiveScope === "selected" && selectedCue
+    ? { type: "setCueHighlight", cueId: selectedCue.id, highlight: next, interactionId: interaction }
+    : { type: "setHighlight", highlight: next, interactionId: interaction });
   const updateBox = (
     changes: Partial<CaptionHighlightSettings["activeWordBox"]>,
     interaction = interactionId.current,
@@ -68,6 +81,24 @@ export function DisplayInspector({
 
   return (
     <div className="cd-panel-section cd-display-inspector">
+      <SegmentedControl
+        options={[{ value: "global", label: "Global" }, { value: "selected", label: "Selected cue" }]}
+        value={effectiveScope}
+        onChange={setScope}
+        name="caption-highlight-scope"
+        size="sm"
+        ariaLabel="Caption highlight scope"
+      />
+      {!selectedCue && scope === "selected" && (
+        <p className="cd-panel-desc" role="status">Select a caption to edit its caption overrides.</p>
+      )}
+      {effectiveScope === "global" ? (
+        <p className="cd-helper-text">Applies to all captions without an override. {overrideCount} cue{overrideCount === 1 ? "" : "s"} overridden.</p>
+      ) : selectedCue?.highlightOverride ? (
+        <p className="cd-helper-text" role="status">This cue uses a highlight override.</p>
+      ) : (
+        <p className="cd-helper-text">This cue currently uses the Global highlight settings.</p>
+      )}
       <div className="cd-control-group">
         <span className="cd-control-label">Highlight mode</span>
         <SegmentedControl
@@ -82,8 +113,6 @@ export function DisplayInspector({
           onChange={(mode) => update({ ...highlight, mode }, undefined)}
         />
       </div>
-      <p className="cd-helper-text">Applies to all captions.</p>
-
       {highlight.mode === "active-word" ? (
         <div className="cd-highlight-settings" data-testid="active-word-settings">
           <fieldset className="cd-highlight-mode">
@@ -156,7 +185,7 @@ export function DisplayInspector({
               onChange={(event) => update({ ...highlight, keepFilled: event.target.checked }, undefined)} />
             <span>Keep completed words filled</span>
           </label>
-          <RangeControl label="Edge softness" value={highlight.featherEm} min={0} max={1} step={0.05}
+          <RangeControl label="Edge softness" value={Math.min(highlight.featherEm, 0.5)} min={0} max={0.5} step={0.05}
             events={sliderEvents} onChange={(featherEm) => update({ ...highlight, featherEm })} />
           <p className="cd-helper-text">
             Sweep follows word timing. Legacy-font words fill as one unit so key sequences are never split.
@@ -164,10 +193,18 @@ export function DisplayInspector({
         </div>
       ) : null}
 
-      <Button size="sm" variant="secondary" onClick={() => dispatch({ type: "resetHighlight" })}
-        disabled={JSON.stringify(highlight) === JSON.stringify(DEFAULT_HIGHLIGHT_SETTINGS)}>
-        Reset highlight settings
+      <Button size="sm" variant="secondary" onClick={() => dispatch(
+        effectiveScope === "selected" && selectedCue
+          ? { type: "resetCueHighlight", cueId: selectedCue.id }
+          : { type: "resetHighlight" },
+      )}
+        disabled={effectiveScope === "selected"
+          ? !selectedCue?.highlightOverride
+          : JSON.stringify(highlight) === JSON.stringify(DEFAULT_HIGHLIGHT_SETTINGS)}>
+        Reset {effectiveScope === "selected" ? "selected cue" : "highlight settings"}
       </Button>
+      <WordTimingControls document={document} selectedCue={selectedCue}
+        scope={effectiveScope} highlightMode={highlight.mode} dispatch={dispatch} />
       <WordGroupingControl value={wordGrouping} disabled={document.cues.length === 0}
         onChange={onWordGroupingChange} />
     </div>

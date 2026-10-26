@@ -6,6 +6,7 @@ import {
 } from "./commands";
 import {
   DEFAULT_GLOBAL_STYLE,
+  DEFAULT_HIGHLIGHT_SETTINGS,
   createProjectDocument,
   fromTranscriptionResult,
 } from "./document";
@@ -35,6 +36,7 @@ function editedDocumentFixture(kind: "edited" | "merged" | "split" | "imported" 
       text: "one two three four edited",
       words: [...baseCues[0].words, ...baseCues[1].words],
       styleOverride: { fillColor: "#123456" },
+      highlightOverride: { ...DEFAULT_HIGHLIGHT_SETTINGS, mode: "sweep" as const },
     }]
     : kind === "split"
       ? [
@@ -257,6 +259,7 @@ describe("ProjectStylePreset", () => {
     const cue = {
       ...cues[0],
       styleOverride: { fillColor: "#123456" },
+      highlightOverride: { ...DEFAULT_HIGHLIGHT_SETTINGS, mode: "sweep" as const },
       transitionOverride: { effect: "fade" as const, entranceDurationMs: 300, speed: 1 },
       positionOverride: { x: 0.25, y: 0.4, clampToFrame: true, snapToSafeZone: false },
     };
@@ -265,6 +268,7 @@ describe("ProjectStylePreset", () => {
 
     expect(applyStyleConfiguration(document, configuration).cues[0]).toMatchObject({
       styleOverride: cue.styleOverride,
+      highlightOverride: cue.highlightOverride,
       transitionOverride: cue.transitionOverride,
       positionOverride: cue.positionOverride,
     });
@@ -272,6 +276,8 @@ describe("ProjectStylePreset", () => {
       .not.toHaveProperty("styleOverride");
     expect(applyStyleConfiguration(document, configuration, true).cues[0])
       .not.toHaveProperty("positionOverride");
+    expect(applyStyleConfiguration(document, configuration, true).cues[0])
+      .not.toHaveProperty("highlightOverride");
   });
 
   it("applies a template or preset as one exact undo step", () => {
@@ -352,7 +358,7 @@ describe("ProjectStylePreset", () => {
     });
   });
 
-  it("applies only template style and transition to one selected cue as one undo step", () => {
+  it("applies only template style, highlight and transition to one selected cue as one undo step", () => {
     let idSequence = 0;
     const cues = fromTranscriptionResult(
       [{ s: 0, e: 1, t: "one two" }, { s: 1, e: 2, t: "three four" }],
@@ -381,6 +387,7 @@ describe("ProjectStylePreset", () => {
     expect(applied.present.transition).toEqual(original.transition);
     expect(applied.present.cues[0]).toMatchObject({
       styleOverride: configuration.style,
+      highlightOverride: configuration.highlight,
       transitionOverride: configuration.transition,
     });
     expect(applied.present.cues[1]).toEqual(original.cues[1]);

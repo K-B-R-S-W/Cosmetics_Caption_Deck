@@ -138,6 +138,37 @@ describe("DisplayInspector", () => {
     expect(sliderCommands[1].interactionId).toBe(sliderCommands[0].interactionId);
   });
 
+  it("edits and resets a selected cue override with accessible scope controls", () => {
+    const dispatch = vi.fn();
+    const cues = fromTranscriptionResult([{ s: 0, e: 1, t: "Selected cue" }], () => "selected-id");
+    const document = createProjectDocument({ cues, selectedCueId: cues[0].id });
+    render(<DisplayInspector document={document} dispatch={dispatch}
+      wordGrouping="auto" onWordGroupingChange={vi.fn()} />);
+    const selectedScope = screen.getByRole("radio", { name: "Selected cue" });
+    selectedScope.focus();
+    fireEvent.click(selectedScope);
+    expect(selectedScope).toBeChecked();
+    expect(screen.getByText("This cue currently uses the Global highlight settings.")).toBeVisible();
+    fireEvent.click(screen.getByRole("radio", { name: "Sweep" }));
+    expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({
+      type: "setCueHighlight",
+      cueId: cues[0].id,
+      highlight: expect.objectContaining({ mode: "sweep" }),
+    }));
+  });
+
+  it("caps the softness control at 0.5 without changing a stored higher value", () => {
+    const document = createProjectDocument({
+      highlight: { ...createProjectDocument().highlight, mode: "sweep", featherEm: 0.8 },
+    });
+    render(<DisplayInspector document={document} dispatch={vi.fn()}
+      wordGrouping="auto" onWordGroupingChange={vi.fn()} />);
+    const softness = screen.getByLabelText(/Edge softness:/u);
+    expect(softness).toHaveAttribute("max", "0.5");
+    expect(softness).toHaveValue("0.5");
+    expect(document.highlight.featherEm).toBe(0.8);
+  });
+
   it("identifies approximate timing only for the visible cue", () => {
     const document = createProjectDocument({
       cues: fromTranscriptionResult([
@@ -155,5 +186,11 @@ describe("DisplayInspector", () => {
     expect(visibleCueHasApproximateTiming(document, 500)).toBe(true);
     expect(visibleCueHasApproximateTiming(document, 1_500)).toBe(false);
     expect(visibleCueHasApproximateTiming(document, 2_500)).toBe(false);
+    document.selectedCueId = document.cues[0].id;
+    document.cues[0].highlightOverride = {
+      ...document.highlight,
+      mode: "off",
+    };
+    expect(visibleCueHasApproximateTiming(document, 500)).toBe(false);
   });
 });

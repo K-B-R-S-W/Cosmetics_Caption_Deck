@@ -10,6 +10,8 @@ import {
   hasApproximateTiming,
   migrateProjectDocument,
   recalculateApproximateWords,
+  resolveCaptionHighlight,
+  resolveWordTiming,
   resolveCaptionStyle,
   resolveCaptionPosition,
   toRenderCaptions,
@@ -639,6 +641,89 @@ describe("caption project document", () => {
     expect(validateDocument(document, 3_000).errors).toContainEqual({
       code: "HIGHLIGHT_SETTING_INVALID",
     });
+  });
+
+  it("resolves cue highlight overrides before global settings and renders the resolved value", () => {
+    const override = {
+      ...DEFAULT_HIGHLIGHT_SETTINGS,
+      mode: "sweep" as const,
+      sweptColor: "#123456",
+      activeWordBox: { ...DEFAULT_HIGHLIGHT_SETTINGS.activeWordBox },
+    };
+    const overriddenCue = cue({ highlightOverride: override });
+    const document = createProjectDocument({ cues: [overriddenCue] });
+    expect(resolveCaptionHighlight(document, overriddenCue)).toBe(override);
+    expect(resolveCaptionHighlight(document, cue({ id: "plain" }))).toBe(document.highlight);
+    expect(toRenderCaptions(document)[0].highlight).toBe(override);
+  });
+
+  it("rejects an invalid per-cue highlight override", () => {
+    const invalidCue = cue({
+      highlightOverride: {
+        ...DEFAULT_HIGHLIGHT_SETTINGS,
+        featherEm: 1.01,
+      },
+    });
+    expect(validateDocument(createProjectDocument({ cues: [invalidCue] }), 3_000).errors)
+      .toContainEqual({ code: "HIGHLIGHT_SETTING_INVALID", cueId: invalidCue.id });
+  });
+
+  it("migrates v14 documents without adding cue overrides or changing render output", () => {
+    const current = createProjectDocument({ cues: [cue()] });
+    const versionFourteen = { ...current, version: 14 as const };
+    const before = toRenderCaptions(current);
+    const migrated = migrateProjectDocument(versionFourteen);
+    expect(migrated.version).toBe(PROJECT_DOCUMENT_VERSION);
+    expect(migrated.cues[0].highlightOverride).toBeUndefined();
+    expect(toRenderCaptions(migrated)).toEqual(before);
+  });
+
+  it("migrates v15 through v17 without changing render output", () => {
+    const current = createProjectDocument({ cues: [cue()] });
+    const { version: _version, ...documentFields } = current;
+    const versionFifteen = { ...documentFields, version: 15 as const };
+    const before = toRenderCaptions(current);
+    const migrated = migrateProjectDocument(versionFifteen);
+    expect(migrated.version).toBe(PROJECT_DOCUMENT_VERSION);
+    expect(migrated.cues[0].originalTiming).toBeUndefined();
+    expect(toRenderCaptions(migrated)).toEqual(before);
+  });
+
+  it("migrates v16 to v17 with default word timing and identical render output", () => {
+    const current = createProjectDocument({ cues: [cue()] });
+    const { version: _version, wordTiming: _wordTiming, ...documentFields } = current;
+    const versionSixteen = { ...documentFields, version: 16 as const };
+    const before = toRenderCaptions(current);
+    const migrated = migrateProjectDocument(versionSixteen);
+    expect(migrated.version).toBe(PROJECT_DOCUMENT_VERSION);
+    expect(migrated.wordTiming).toEqual({ offsetMs: 0, speed: 1 });
+    expect(toRenderCaptions(migrated)).toEqual(before);
+  });
+
+  it("resolves cue word timing and maps only renderer words without rewriting stored words", () => {
+    const source = cue({ wordTimingOverride: { offsetMs: 100, speed: 1 } });
+    const originalWords = structuredClone(source.words);
+    const document = createProjectDocument({
+      cues: [source, cue({ id: "plain", wordTimingOverride: undefined })],
+      wordTiming: { offsetMs: -100, speed: 1 },
+    });
+    expect(resolveWordTiming(document, source)).toEqual({ offsetMs: 100, speed: 1 });
+    expect(resolveWordTiming(document, document.cues[1])).toEqual({ offsetMs: -100, speed: 1 });
+    expect(toRenderCaptions(document)[0].words).toEqual([
+      { text: "hello", start: 1.1, end: 1.6 },
+      { text: "world", start: 1.6, end: 2 },
+    ]);
+    expect(source.words).toEqual(originalWords);
+  });
+
+  it("rejects invalid global and per-cue word timing", () => {
+    const invalidGlobal = createProjectDocument({ wordTiming: { offsetMs: 501, speed: 1 } });
+    expect(validateDocument(invalidGlobal, 3_000).errors).toContainEqual({
+      code: "WORD_TIMING_INVALID",
+    });
+    const invalidCue = cue({ wordTimingOverride: { offsetMs: 0, speed: 0.79 } });
+    expect(validateDocument(createProjectDocument({ cues: [invalidCue] }), 3_000).errors)
+      .toContainEqual({ code: "WORD_TIMING_INVALID", cueId: invalidCue.id });
   });
 
   it("rejects invalid global and per-cue transition settings", () => {

@@ -11,6 +11,11 @@ import {
   type ProjectDocument,
   type RegroupMode,
 } from "./document";
+import {
+  DEFAULT_WORD_TIMING,
+  normalizeWordTiming,
+  type CaptionWordTiming,
+} from "./wordTiming";
 import { regroupCues, type RegroupErrorCode } from "./regroup";
 import {
   DEFAULT_CAPTION_TRANSITION,
@@ -22,6 +27,13 @@ import {
   type ProjectStyleConfiguration,
 } from "./presets";
 import { validateCaptionTextLimit } from "./textLimits";
+import { proposeLongCaptionSplit } from "./textLimits";
+import {
+  planShift,
+  planStretch,
+  restoreRangeCueTiming,
+  type RangeTimingErrorCode,
+} from "./rangeTiming";
 
 export const CAPTION_HISTORY_LIMIT = 200;
 export const DEFAULT_NEW_CUE_DURATION_MS = 2_000;
@@ -36,7 +48,12 @@ export type CaptionCommandNoticeCode =
   | "INVALID_ZOOM"
   | "REGROUP_UNCHANGED"
   | "STYLE_CONFIGURATION_INVALID"
-  | "CAPTION_TEXT_TOO_LONG";
+  | "CAPTION_TEXT_TOO_LONG"
+  | "LONG_CAPTION_SPLIT_UNAVAILABLE"
+  | "NO_ORIGINAL_TIMING"
+  | "RANGE_TIMING_APPLIED"
+  | "RANGE_TIMING_RESET"
+  | RangeTimingErrorCode;
 
 export type CaptionCommandNotice = Readonly<{
   code: CaptionCommandNoticeCode;
@@ -60,7 +77,16 @@ type StyleEditMarker = Readonly<{
   property: keyof CaptionGlobalStyle;
   interactionId: string;
 }>;
-type HighlightEditMarker = Readonly<{ interactionId: string }>;
+type HighlightEditMarker = Readonly<{
+  scope: "global" | "cue";
+  cueId?: string;
+  interactionId: string;
+}>;
+type WordTimingEditMarker = Readonly<{
+  scope: "global" | "cue";
+  cueId?: string;
+  interactionId: string;
+}>;
 type TransitionEditMarker = Readonly<{
   scope: "global" | "cue";
   cueId?: string;
@@ -76,6 +102,7 @@ export type CaptionEditorState = Readonly<{
   lastTextEdit: TextEditMarker | null;
   lastStyleEdit: StyleEditMarker | null;
   lastHighlightEdit: HighlightEditMarker | null;
+  lastWordTimingEdit: WordTimingEditMarker | null;
   lastTransitionEdit: TransitionEditMarker | null;
   styleConfigurationOutcome: StyleConfigurationOutcome | null;
 }>;
@@ -99,6 +126,22 @@ export type CaptionCommand =
       timeMs: number;
     }>
   | Readonly<{ type: "nudgeCue"; cueId: string; deltaMs: number }>
+  | Readonly<{
+      type: "setCueTiming";
+      cueId: string;
+      startMs: number;
+      endMs: number;
+    }>
+  | Readonly<{ type: "resetCueTiming"; cueId: string }>
+  | Readonly<{ type: "shiftCues"; cueIds: readonly string[]; deltaMs: number }>
+  | Readonly<{
+      type: "stretchCues";
+      firstCueId: string;
+      lastCueId: string;
+      newStartMs: number;
+      newEndMs: number;
+    }>
+  | Readonly<{ type: "resetCuesTiming"; cueIds: readonly string[] }>
   | Readonly<{
       type: "splitCue";
       cueId: string;
@@ -141,6 +184,32 @@ export type CaptionCommand =
       interactionId?: string;
     }>
   | Readonly<{ type: "resetHighlight" }>
+  | Readonly<{
+      type: "setCueHighlight";
+      cueId: string;
+      highlight: CaptionHighlightSettings;
+      interactionId?: string;
+    }>
+  | Readonly<{
+      type: "autoSplitLongCue";
+      cueId: string;
+      newCueIds: readonly string[];
+      newWordIdPrefixes: readonly string[];
+    }>
+  | Readonly<{ type: "resetCueHighlight"; cueId: string }>
+  | Readonly<{
+      type: "setGlobalWordTiming";
+      wordTiming: CaptionWordTiming;
+      interactionId?: string;
+    }>
+  | Readonly<{ type: "resetGlobalWordTiming" }>
+  | Readonly<{
+      type: "setCueWordTiming";
+      cueId: string;
+      wordTiming: CaptionWordTiming;
+      interactionId?: string;
+    }>
+  | Readonly<{ type: "resetCueWordTiming"; cueId: string }>
   | Readonly<{
       type: "setGlobalTransition";
       transition: CaptionTransition;
@@ -249,6 +318,7 @@ export function createCaptionEditorState(
     lastTextEdit: null,
     lastStyleEdit: null,
     lastHighlightEdit: null,
+    lastWordTimingEdit: null,
     lastTransitionEdit: null,
     styleConfigurationOutcome: null,
   };
@@ -279,6 +349,10 @@ function notice(
                   ? "That template or preset contains invalid settings and was not applied."
                   : code === "CAPTION_TEXT_TOO_LONG"
                     ? "Shorten this caption to 200 Unicode code points and 100 grapheme clusters or fewer."
+                    : code === "LONG_CAPTION_SPLIT_UNAVAILABLE"
+                      ? "This caption cannot be split safely on word boundaries. Shorten the long word or edit the caption manually."
+                      : code === "NO_ORIGINAL_TIMING"
+                        ? "There is no original timing to restore for this caption."
           : "That edit was not applied because it would create invalid caption timing.";
   return { code, message };
 }
@@ -329,6 +403,43 @@ function pushPast(
     : next;
 }
 
+function rejectWithMessage(
+  state: CaptionEditorState,
+  code: CaptionCommandNoticeCode,
+  message: string,
+): CaptionEditorState {
+  return { ...state, notice: { code, message } };
+}
+
+export function createAutoSplitLongCueCommand(
+  cueId: string,
+  pieceCount: number,
+): CaptionCommand {
+  return {
+    type: "autoSplitLongCue",
+    cueId,
+    newCueIds: Array.from(
+      { length: Math.max(0, pieceCount - 1) },
+      () => createCaptionId("cue"),
+    ),
+    newWordIdPrefixes: Array.from(
+      { length: Math.max(0, pieceCount) },
+      () => createCaptionId("word"),
+    ),
+  };
+}
+
+function cloneHighlight(highlight: CaptionHighlightSettings): CaptionHighlightSettings {
+  return {
+    ...highlight,
+    activeWordBox: { ...highlight.activeWordBox },
+  };
+}
+
+function cloneWordTiming(wordTiming: CaptionWordTiming): CaptionWordTiming {
+  return { ...wordTiming };
+}
+
 function commit(
   state: CaptionEditorState,
   document: ProjectDocument,
@@ -336,6 +447,7 @@ function commit(
     textEdit?: TextEditMarker;
     styleEdit?: StyleEditMarker;
     highlightEdit?: HighlightEditMarker;
+    wordTimingEdit?: WordTimingEditMarker;
     transitionEdit?: TransitionEditMarker;
     coalesce?: boolean;
     validate?: boolean;
@@ -358,6 +470,7 @@ function commit(
     lastTextEdit: options.textEdit ?? null,
     lastStyleEdit: options.styleEdit ?? null,
     lastHighlightEdit: options.highlightEdit ?? null,
+    lastWordTimingEdit: options.wordTimingEdit ?? null,
     lastTransitionEdit: options.transitionEdit ?? null,
   };
 }
@@ -417,9 +530,76 @@ function moveCue(
   deltaMs: number,
 ): CaptionEditorState {
   if (!Number.isFinite(deltaMs)) return reject(state, "TIME_NOT_FINITE");
-  return replaceCue(state, cueId, (cue) => recalculateApproximateWords(cue, {
+  return replaceCue(state, cueId, (cue) => recalculateApproximateWords({
+    ...cue,
+    originalTiming: cue.originalTiming ?? {
+      startMs: cue.startMs,
+      endMs: cue.endMs,
+    },
+  }, {
     startMs: Math.round(cue.startMs + deltaMs),
     endMs: Math.round(cue.endMs + deltaMs),
+  }));
+}
+
+function setCueTiming(
+  state: CaptionEditorState,
+  cueId: string,
+  startMs: number,
+  endMs: number,
+): CaptionEditorState {
+  if (!Number.isFinite(startMs) || !Number.isFinite(endMs)) {
+    return reject(state, "TIME_NOT_FINITE");
+  }
+  const existing = state.present.cues.find((cue) => cue.id === cueId);
+  if (!existing) return reject(state, "CUE_NOT_FOUND");
+  if (
+    Math.round(startMs) === existing.startMs &&
+    Math.round(endMs) === existing.endMs
+  ) {
+    return { ...state, notice: null };
+  }
+  return replaceCue(state, cueId, (cue) => recalculateApproximateWords({
+    ...cue,
+    originalTiming: cue.originalTiming ?? {
+      startMs: cue.startMs,
+      endMs: cue.endMs,
+    },
+  }, {
+    startMs: Math.round(startMs),
+    endMs: Math.round(endMs),
+  }));
+}
+
+function autoSplitLongCue(
+  state: CaptionEditorState,
+  command: Extract<CaptionCommand, { type: "autoSplitLongCue" }>,
+): CaptionEditorState {
+  const source = state.present.cues.find((cue) => cue.id === command.cueId);
+  if (!source) return reject(state, "CUE_NOT_FOUND");
+  const proposal = proposeLongCaptionSplit(source);
+  if (!proposal.ok || proposal.pieces.length < 2) {
+    return reject(state, "LONG_CAPTION_SPLIT_UNAVAILABLE");
+  }
+  if (
+    command.newCueIds.length !== proposal.pieces.length - 1 ||
+    command.newWordIdPrefixes.length !== proposal.pieces.length
+  ) {
+    return reject(state, "LONG_CAPTION_SPLIT_UNAVAILABLE");
+  }
+  return replaceCue(state, command.cueId, (cue) => proposal.pieces.map((piece, index) => {
+    let wordSequence = 0;
+    const { originalTiming: _originalTiming, ...withoutOriginalTiming } = cue;
+    return recalculateApproximateWords({
+      ...withoutOriginalTiming,
+      highlightOverride: cue.highlightOverride ? cloneHighlight(cue.highlightOverride) : undefined,
+      wordTimingOverride: cue.wordTimingOverride ? cloneWordTiming(cue.wordTimingOverride) : undefined,
+      id: index === 0 ? cue.id : command.newCueIds[index - 1],
+      startMs: piece.startMs,
+      endMs: piece.endMs,
+      text: piece.text,
+      words: [],
+    }, {}, () => `${command.newWordIdPrefixes[index]}-${++wordSequence}`);
   }));
 }
 
@@ -463,12 +643,18 @@ function splitCue(
     let rightSequence = 0;
     const left = recalculateApproximateWords({
       ...cue,
+      originalTiming: undefined,
+      highlightOverride: cue.highlightOverride ? cloneHighlight(cue.highlightOverride) : undefined,
+      wordTimingOverride: cue.wordTimingOverride ? cloneWordTiming(cue.wordTimingOverride) : undefined,
       text: leftWords.join(" "),
       endMs: splitMs,
       words: [],
     }, {}, () => `${cue.id}-split-${++leftSequence}`);
     const right = recalculateApproximateWords({
       ...cue,
+      originalTiming: undefined,
+      highlightOverride: cue.highlightOverride ? cloneHighlight(cue.highlightOverride) : undefined,
+      wordTimingOverride: cue.wordTimingOverride ? cloneWordTiming(cue.wordTimingOverride) : undefined,
       id: command.newCueId,
       text: rightWords.join(" "),
       startMs: splitMs,
@@ -507,6 +693,13 @@ function duplicateCue(
   let wordSequence = 0;
   const duplicate = recalculateApproximateWords({
     ...source,
+    originalTiming: undefined,
+    highlightOverride: source.highlightOverride
+      ? cloneHighlight(source.highlightOverride)
+      : undefined,
+    wordTimingOverride: source.wordTimingOverride
+      ? cloneWordTiming(source.wordTimingOverride)
+      : undefined,
     id: command.newCueId,
     startMs,
     endMs: startMs + sourceDuration,
@@ -573,6 +766,12 @@ export function captionEditorReducer(
     case "importSrt": {
       const cues = command.cues.map((cue) => ({
         ...cue,
+        highlightOverride: cue.highlightOverride
+          ? cloneHighlight(cue.highlightOverride)
+          : undefined,
+        wordTimingOverride: cue.wordTimingOverride
+          ? cloneWordTiming(cue.wordTimingOverride)
+          : undefined,
         words: cue.words.map((word) => ({ ...word })),
       }));
       return commit(state, {
@@ -622,10 +821,106 @@ export function captionEditorReducer(
       return moveCue(state, command.cueId, command.deltaMs);
     case "nudgeCue":
       return moveCue(state, command.cueId, command.deltaMs);
+    case "setCueTiming":
+      return setCueTiming(state, command.cueId, command.startMs, command.endMs);
+    case "resetCueTiming": {
+      const cue = state.present.cues.find((item) => item.id === command.cueId);
+      if (!cue) return reject(state, "CUE_NOT_FOUND");
+      if (!cue.originalTiming) return reject(state, "NO_ORIGINAL_TIMING");
+      const originalTiming = cue.originalTiming;
+      if (cue.startMs === originalTiming.startMs && cue.endMs === originalTiming.endMs) {
+        return reject(state, "NO_ORIGINAL_TIMING");
+      }
+      return replaceCue(state, command.cueId, (item) =>
+        recalculateApproximateWords(item, originalTiming)
+      );
+    }
+    case "shiftCues": {
+      const plan = planShift(
+        state.present.cues,
+        command.cueIds,
+        command.deltaMs,
+        historyDuration(state, state.present),
+      );
+      if (plan.errors[0]) {
+        return rejectWithMessage(state, plan.errors[0].code, plan.errors[0].message);
+      }
+      if (plan.summary.deltaMs === 0) return { ...state, notice: null };
+      return commit(
+        state,
+        { ...state.present, cues: [...plan.cues] },
+        { notice: {
+          code: "RANGE_TIMING_APPLIED",
+          message: `${plan.summary.cueCount} captions shifted as one edit.`,
+        } },
+      );
+    }
+    case "stretchCues": {
+      const plan = planStretch(
+        state.present.cues,
+        command.firstCueId,
+        command.lastCueId,
+        command.newStartMs,
+        command.newEndMs,
+        historyDuration(state, state.present),
+      );
+      if (plan.errors[0]) {
+        return rejectWithMessage(state, plan.errors[0].code, plan.errors[0].message);
+      }
+      if (plan.summary.scale === 1 && plan.summary.newStartMs === plan.summary.oldStartMs) {
+        return { ...state, notice: null };
+      }
+      return commit(
+        state,
+        { ...state.present, cues: [...plan.cues] },
+        { notice: {
+          code: "RANGE_TIMING_APPLIED",
+          message: `${plan.summary.cueCount} captions stretched or compressed as one edit.`,
+        } },
+      );
+    }
+    case "resetCuesTiming": {
+      const requested = new Set(command.cueIds);
+      let restored = 0;
+      let skipped = 0;
+      const cues = state.present.cues.map((cue) => {
+        if (!requested.has(cue.id)) return cue;
+        if (!cue.originalTiming || (
+          cue.startMs === cue.originalTiming.startMs &&
+          cue.endMs === cue.originalTiming.endMs
+        )) {
+          skipped += 1;
+          return cue;
+        }
+        restored += 1;
+        return restoreRangeCueTiming(cue);
+      });
+      if (restored === 0) {
+        return rejectWithMessage(
+          state,
+          "NO_ORIGINAL_TIMING",
+          `${skipped} selected caption${skipped === 1 ? " has" : "s have"} no changed original timing to restore.`,
+        );
+      }
+      return commit(
+        state,
+        { ...state.present, cues },
+        { notice: {
+          code: "RANGE_TIMING_RESET",
+          message: `${restored} caption${restored === 1 ? "" : "s"} restored; ${skipped} skipped without changed original timing.`,
+        } },
+      );
+    }
     case "resizeCue":
       if (!Number.isFinite(command.timeMs)) return reject(state, "TIME_NOT_FINITE");
       return replaceCue(state, command.cueId, (cue) =>
-        recalculateApproximateWords(cue, command.edge === "start"
+        recalculateApproximateWords({
+          ...cue,
+          originalTiming: cue.originalTiming ?? {
+            startMs: cue.startMs,
+            endMs: cue.endMs,
+          },
+        }, command.edge === "start"
           ? { startMs: Math.round(command.timeMs) }
           : { endMs: Math.round(command.timeMs) })
       );
@@ -645,6 +940,7 @@ export function captionEditorReducer(
       let sequence = 0;
       const merged = recalculateApproximateWords({
         ...cue,
+        originalTiming: undefined,
         endMs: next.endMs,
         text: mergedText,
         words: [],
@@ -661,6 +957,8 @@ export function captionEditorReducer(
     }
     case "duplicateCue":
       return duplicateCue(state, command);
+    case "autoSplitLongCue":
+      return autoSplitLongCue(state, command);
     case "removeAllCues":
       return state.present.cues.length === 0
         ? { ...state, notice: null }
@@ -801,28 +1099,102 @@ export function captionEditorReducer(
     }
     case "setHighlight": {
       const highlightEdit = command.interactionId
-        ? { interactionId: command.interactionId }
+        ? { scope: "global" as const, interactionId: command.interactionId }
         : undefined;
       const coalesce = Boolean(
         highlightEdit && state.lastHighlightEdit &&
+        state.lastHighlightEdit.scope === "global" &&
         state.lastHighlightEdit.interactionId === highlightEdit.interactionId,
       );
       return commit(state, {
         ...state.present,
-        highlight: {
-          ...command.highlight,
-          activeWordBox: { ...command.highlight.activeWordBox },
-        },
+        highlight: cloneHighlight(command.highlight),
       }, { coalesce, highlightEdit });
     }
     case "resetHighlight":
       return commit(state, {
         ...state.present,
-        highlight: {
-          ...DEFAULT_HIGHLIGHT_SETTINGS,
-          activeWordBox: { ...DEFAULT_HIGHLIGHT_SETTINGS.activeWordBox },
-        },
+        highlight: cloneHighlight(DEFAULT_HIGHLIGHT_SETTINGS),
       });
+    case "setCueHighlight": {
+      const cue = state.present.cues.find((item) => item.id === command.cueId);
+      if (!cue) return reject(state, "CUE_NOT_FOUND");
+      const highlightEdit = command.interactionId
+        ? { scope: "cue" as const, cueId: cue.id, interactionId: command.interactionId }
+        : undefined;
+      const coalesce = Boolean(
+        highlightEdit && state.lastHighlightEdit &&
+        state.lastHighlightEdit.scope === "cue" &&
+        state.lastHighlightEdit.cueId === cue.id &&
+        state.lastHighlightEdit.interactionId === highlightEdit.interactionId,
+      );
+      return commit(state, {
+        ...state.present,
+        cues: state.present.cues.map((item) => item.id === cue.id
+          ? { ...item, highlightOverride: cloneHighlight(command.highlight) }
+          : item),
+      }, { coalesce, highlightEdit });
+    }
+    case "resetCueHighlight": {
+      const cue = state.present.cues.find((item) => item.id === command.cueId);
+      if (!cue) return reject(state, "CUE_NOT_FOUND");
+      if (!cue.highlightOverride) return { ...state, notice: null };
+      return commit(state, {
+        ...state.present,
+        cues: state.present.cues.map((item) => item.id === cue.id
+          ? { ...item, highlightOverride: undefined }
+          : item),
+      });
+    }
+    case "setGlobalWordTiming": {
+      const wordTimingEdit = command.interactionId
+        ? { scope: "global" as const, interactionId: command.interactionId }
+        : undefined;
+      const coalesce = Boolean(
+        wordTimingEdit && state.lastWordTimingEdit &&
+        state.lastWordTimingEdit.scope === "global" &&
+        state.lastWordTimingEdit.interactionId === wordTimingEdit.interactionId,
+      );
+      return commit(state, {
+        ...state.present,
+        wordTiming: normalizeWordTiming(command.wordTiming),
+      }, { coalesce, wordTimingEdit });
+    }
+    case "resetGlobalWordTiming":
+      return state.present.wordTiming.offsetMs === DEFAULT_WORD_TIMING.offsetMs &&
+          state.present.wordTiming.speed === DEFAULT_WORD_TIMING.speed
+        ? { ...state, notice: null }
+        : commit(state, { ...state.present, wordTiming: { ...DEFAULT_WORD_TIMING } });
+    case "setCueWordTiming": {
+      const cue = state.present.cues.find((item) => item.id === command.cueId);
+      if (!cue) return reject(state, "CUE_NOT_FOUND");
+      const wordTimingEdit = command.interactionId
+        ? { scope: "cue" as const, cueId: cue.id, interactionId: command.interactionId }
+        : undefined;
+      const coalesce = Boolean(
+        wordTimingEdit && state.lastWordTimingEdit &&
+        state.lastWordTimingEdit.scope === "cue" &&
+        state.lastWordTimingEdit.cueId === cue.id &&
+        state.lastWordTimingEdit.interactionId === wordTimingEdit.interactionId,
+      );
+      return commit(state, {
+        ...state.present,
+        cues: state.present.cues.map((item) => item.id === cue.id
+          ? { ...item, wordTimingOverride: normalizeWordTiming(command.wordTiming) }
+          : item),
+      }, { coalesce, wordTimingEdit });
+    }
+    case "resetCueWordTiming": {
+      const cue = state.present.cues.find((item) => item.id === command.cueId);
+      if (!cue) return reject(state, "CUE_NOT_FOUND");
+      if (!cue.wordTimingOverride) return { ...state, notice: null };
+      return commit(state, {
+        ...state.present,
+        cues: state.present.cues.map((item) => item.id === cue.id
+          ? { ...item, wordTimingOverride: undefined }
+          : item),
+      });
+    }
     case "setGlobalTransition": {
       const transitionEdit = command.interactionId
         ? {
@@ -955,6 +1327,7 @@ export function captionEditorReducer(
           ? {
             ...cue,
             styleOverride: structuredClone(command.configuration.style),
+            highlightOverride: structuredClone(command.configuration.highlight),
             transitionOverride: structuredClone(command.configuration.transition),
           }
           : cue),

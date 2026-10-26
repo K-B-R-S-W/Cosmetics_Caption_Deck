@@ -61,6 +61,116 @@ test("timeline selection, keyboard navigation, and transport stay synchronized",
   );
 });
 
+test("range selection previews and applies one undoable timing edit", async ({ page }) => {
+  await page.goto(EDITOR_URL);
+  await page.waitForSelector('.cd-editor-root[data-font-status="loaded"]');
+  await page.locator("input.cd-hidden-file-input").setInputFiles("tests/fixtures/sample.mp4");
+  const first = page.getByRole("button", { name: /Caption 1:/ });
+  const second = page.getByRole("button", { name: /Caption 2:/ });
+  await first.click();
+  await second.click({ modifiers: ["Shift"] });
+
+  await expect(page.getByRole("heading", { name: "Range timing" })).toBeVisible();
+  await expect(page.getByText(/2 captions selected/)).toBeVisible();
+  await expect(first).toHaveAttribute("aria-pressed", "true");
+  await expect(second).toHaveAttribute("aria-pressed", "true");
+  const firstStart = Number(await first.getAttribute("data-start-ms"));
+  const secondStart = Number(await second.getAttribute("data-start-ms"));
+
+  await page.getByRole("button", { name: "100 ms" }).click();
+  await expect(page.locator(".cd-timeline-cue-ghost")).toHaveCount(2);
+  await expect(first).toHaveAttribute("data-start-ms", String(firstStart + 100));
+  await page.getByRole("button", { name: "Cancel preview" }).click();
+  await expect(first).toHaveAttribute("data-start-ms", String(firstStart));
+
+  await page.getByRole("button", { name: "100 ms" }).click();
+  await page.getByRole("button", { name: "Apply" }).click();
+  await expect(first).toHaveAttribute("data-start-ms", String(firstStart + 100));
+  await expect(second).toHaveAttribute("data-start-ms", String(secondStart + 100));
+  await expect(page.getByRole("region", { name: "Range timing" }).getByRole("status"))
+    .toContainText("2 captions shifted as one edit");
+  await page.getByRole("button", { name: "Undo" }).first().click();
+  await expect(first).toHaveAttribute("data-start-ms", String(firstStart));
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("heading", { name: "Range timing" })).toHaveCount(0);
+});
+
+test("range disappears when one of its source cues is deleted", async ({ page }) => {
+  await page.goto(EDITOR_URL);
+  await page.waitForSelector('.cd-editor-root[data-font-status="loaded"]');
+  const first = page.getByRole("button", { name: /Caption 1:/ });
+  const second = page.getByRole("button", { name: /Caption 2:/ });
+  await first.click();
+  await second.click({ modifiers: ["Shift"] });
+  await expect(page.getByRole("heading", { name: "Range timing" })).toBeVisible();
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Range timing" })).toHaveCount(0);
+});
+
+for (const theme of ["light", "dark"] as const) {
+  test(`range timing visual ${theme}`, async ({ page }) => {
+    await page.addInitScript((value) => localStorage.setItem("captiondeck-theme", value), theme);
+    await page.goto(EDITOR_URL);
+    await page.waitForSelector('.cd-editor-root[data-font-status="loaded"]');
+    await page.locator("input.cd-hidden-file-input").setInputFiles("tests/fixtures/sample.mp4");
+    await page.getByRole("button", { name: /Caption 1:/ }).click();
+    await page.getByRole("button", { name: /Caption 2:/ }).click({ modifiers: ["Shift"] });
+    await page.getByRole("button", { name: "30 ms", exact: true }).click();
+    await expect(page.locator(".cd-range-timing-panel")).toHaveScreenshot(
+      `range-timing-${theme}.png`,
+      { animations: "disabled", caret: "hide", maxDiffPixelRatio: 0.002 },
+    );
+  });
+}
+
+test("selected caption timing fields commit, cancel, step, and reset accessibly", async ({ page }) => {
+  await page.goto(EDITOR_URL);
+  await page.waitForSelector('.cd-editor-root[data-font-status="loaded"]');
+  await page.getByRole("button", { name: /Caption 1:/ }).click();
+
+  const start = page.getByLabel("Caption start time");
+  const end = page.getByLabel("Caption end time");
+  await expect(start).toHaveValue("0.000");
+  await start.fill("0.100");
+  await start.press("Escape");
+  await expect(start).toHaveValue("0.000");
+
+  await start.press("ArrowUp");
+  await expect(start).toHaveValue("0.030");
+  await end.fill("2.400");
+  await end.press("Enter");
+  await expect(page.getByRole("button", { name: "Reset timing" })).toBeEnabled();
+  await page.getByRole("button", { name: "Reset timing" }).click();
+  await expect(start).toHaveValue("0.000");
+  await expect(end).toHaveValue("2.500");
+  await expect(page.getByRole("button", { name: "Reset timing" })).toBeDisabled();
+});
+
+test("long caption auto-split previews and applies as one undo step", async ({ page }) => {
+  await page.goto(EDITOR_URL);
+  await page.waitForSelector('.cd-editor-root[data-font-status="loaded"]');
+  await page.locator("input.cd-hidden-file-input").setInputFiles("tests/fixtures/sample.mp4");
+  await expect(page.getByRole("button", { name: "Import SRT" })).toBeEnabled();
+  const longText = Array.from({ length: 51 }, () => "a").join(" ");
+  await page.getByLabel("Choose SRT file").setInputFiles({
+    name: "long.srt",
+    mimeType: "application/x-subrip",
+    buffer: Buffer.from(`1\n00:00:00,000 --> 00:00:03,000\n${longText}\n`, "utf8"),
+  });
+  await page.getByRole("dialog", { name: "Preview Unicode SRT import" })
+    .getByRole("button", { name: "Replace existing captions" }).click();
+  await expect(page.getByText("This caption has 101 characters. The limit is 100.", { exact: false }))
+    .toBeVisible();
+  await page.getByRole("button", { name: "Auto-split long caption" }).click();
+  const dialog = page.getByRole("dialog", { name: "Auto-split long caption" });
+  await expect(dialog.getByRole("listitem")).toHaveCount(2);
+  await dialog.getByRole("button", { name: "Apply split" }).click();
+  await expect(page.locator(".cd-caption-item")).toHaveCount(2);
+  await page.getByRole("button", { name: "Undo" }).first().click();
+  await expect(page.locator(".cd-caption-item")).toHaveCount(1);
+  await expect(page.locator(".cd-caption-input")).toHaveValue(longText);
+});
+
 test("Remove All confirms once and restores all captions with one undo", async ({
   page,
 }) => {
@@ -192,6 +302,10 @@ for (const theme of ["light", "dark"] as const) {
       `caption-display-inspector-${theme}.png`,
       { animations: "disabled", caret: "hide", maxDiffPixelRatio: 0.002 },
     );
+    await expect(page.locator(".cd-word-timing")).toHaveScreenshot(
+      `caption-word-timing-${theme}.png`,
+      { animations: "disabled", caret: "hide", maxDiffPixelRatio: 0.002 },
+    );
   });
 
   test(`display sweep inspector visual ${theme}`, async ({ page }) => {
@@ -228,9 +342,16 @@ test("Display owns the single grouping control and supports keyboard swatch sele
 }) => {
   await page.goto(EDITOR_URL);
   await page.waitForSelector('.cd-editor-root[data-font-status="loaded"]');
+  await page.getByRole("button", { name: /Caption 1:/ }).click();
   await expect(page.getByRole("radiogroup", { name: "Word grouping" }))
     .toHaveCount(0);
   await page.getByRole("tab", { name: "Display" }).click();
+  const selectedScope = page.getByRole("radio", { name: "Selected cue" });
+  await selectedScope.focus();
+  await selectedScope.press("Space");
+  await expect(selectedScope).toBeChecked();
+  await expect(page.getByText("This cue currently uses the Global highlight settings."))
+    .toBeVisible();
   await expect(page.getByRole("radiogroup", { name: "Word grouping" }))
     .toHaveCount(1);
   const green = page.getByRole("button", { name: "Green active-word color" });
