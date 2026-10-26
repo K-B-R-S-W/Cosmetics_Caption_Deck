@@ -64,6 +64,14 @@ describe("production executor preflight", () => {
 });
 
 describe("Preview environment probe", () => {
+  it("accepts the closed non-production spike response", () => {
+    expect(getPreviewEnvironmentProbeFailure({
+      status: 410,
+      body: JSON.stringify({ errorCode: "SPIKE_EXECUTOR_DISABLED", error: "Use the authenticated transcription flow." }),
+      contentType: "application/json",
+    })).toBeNull();
+  });
+
   it("accepts Preview-only spike authentication outcomes", () => {
     expect(getPreviewEnvironmentProbeFailure({ status: 401, body: "unauthorized" })).toBeNull();
     expect(getPreviewEnvironmentProbeFailure({ status: 500, body: "not configured" })).toBeNull();
@@ -71,7 +79,7 @@ describe("Preview environment probe", () => {
 
   it("refuses a Production deployment and diagnoses protection or missing routes", () => {
     expect(getPreviewEnvironmentProbeFailure({ status: 403, body: "disabled" }))
-      .toContain("refused to run");
+      .toBe("Executor gate refused to run: PREVIEW_URL resolves to a Production deployment.");
     expect(getPreviewEnvironmentProbeFailure({ status: 404, body: "missing" }))
       .toContain("not deployed");
     expect(getPreviewEnvironmentProbeFailure({
@@ -79,6 +87,16 @@ describe("Preview environment probe", () => {
       body: "<html>protected</html>",
       contentType: "text/html",
     })).toContain("Deployment Protection");
+    expect(getPreviewEnvironmentProbeFailure({
+      status: 410,
+      body: "<html>protected</html>",
+      contentType: "text/html",
+    })).toContain("Deployment Protection");
+  });
+
+  it("retains the diagnosis for other unexpected statuses", () => {
+    expect(getPreviewEnvironmentProbeFailure({ status: 502, body: "private response" }))
+      .toBe("Preview environment probe failed: unexpected HTTP 502.");
   });
 
   it("separates edge and function regions", () => {

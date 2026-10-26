@@ -152,3 +152,9 @@ Feature commit (32 files):
 - `tests/transcription-flow.spec.ts`
 
 Documentation commit: `Test/evidence/phase4_stageA.md` and the one-line pointer in `Test/evidence/phase3_status.md`.
+
+## Follow-up: restore the gate environment discriminator (2026-10-26)
+
+Stage A's unconditional 410 response removed the gate's Production/Preview discriminator and caused the Preview probe to fail with unexpected HTTP 410. The closed spike now returns 403 when VERCEL_ENV is production and 410 otherwise, retaining the same SPIKE_EXECUTOR_DISABLED JSON body and Cache-Control: no-store. It still performs no database or Gemini work. The Preview probe accepts 410, retains legacy 401/500 acceptance for older deployments, and preserves Production refusal, HTML protection, 404 and other-status diagnostics. Route/probe unit tests and the historical platform-spike Production assertion were updated.
+
+Offline verification: `npm run typecheck` and `npm run lint` passed. The affected Vitest files passed (14 tests passed, 20 skipped; the platform-spike live suite remained skipped). `npx vitest run --maxWorkers=2 --reporter=dot` passed: 127 files passed / 6 skipped; 1,480 tests passed / 53 skipped. The live executor gate was not run locally. No live tests, SQL, Gemini calls, deployment or secret output occurred. Existing untracked fixture files were left untouched.
