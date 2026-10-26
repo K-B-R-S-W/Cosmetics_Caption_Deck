@@ -43,11 +43,13 @@ export function TemplateReadabilityGallery() {
           <section className="cd-template-review-card" key={template.id}>
             <h2>{template.name}</h2>
             <p>{template.description}</p>
+            {template.highlight.mode === "sweep" && <p>Voice sweep shown partway through the words; colors are proposed.</p>}
             <div className="cd-template-review-frames">
               {REVIEW_FRAMES.map((frame) => (
                 <figure key={frame.id}>
                   <TemplatePreviewCanvas
                     configuration={template}
+                    halfSweepPreview={template.highlight.mode === "sweep"}
                     frame={frame.id}
                     fontReadinessKey={fontStatus}
                     sampleText={CAPTION_TEMPLATE_SAMPLE}

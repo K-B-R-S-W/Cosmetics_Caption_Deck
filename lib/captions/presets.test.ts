@@ -396,7 +396,7 @@ describe("ProjectStylePreset", () => {
 });
 
 describe("built-in CaptionDeck templates", () => {
-  it("contains exactly the 30 immutable, proposed-color Unicode templates", () => {
+  it("contains exactly the 32 immutable, proposed-color Unicode templates", () => {
     expect(BUILTIN_CAPTION_TEMPLATES.map((template) => template.id)).toEqual([
       "default",
       "clean-white",
@@ -428,6 +428,8 @@ describe("built-in CaptionDeck templates", () => {
       "midnight-neon",
       "cream-classic",
       "sunlit-marker",
+      "voice-sweep",
+      "voice-sweep-box",
     ]);
     for (const template of BUILTIN_CAPTION_TEMPLATES) {
       expect(template.colorApproval).toBe("proposed");
@@ -454,12 +456,12 @@ describe("built-in CaptionDeck templates", () => {
       "soft-editorial", "mint-aura", "crimson-gold-pop", "midnight-neon",
       "cream-classic", "sunlit-marker",
     ]);
-    for (const template of BUILTIN_CAPTION_TEMPLATES) {
+    for (const template of BUILTIN_CAPTION_TEMPLATES.slice(0, 30)) {
       expect(template.highlight.mode).toBe(
         activeWordTemplates.has(template.id) ? "active-word" : "off",
       );
     }
-    expect(BUILTIN_CAPTION_TEMPLATES.some((template) => template.highlight.mode === "sweep"))
+    expect(BUILTIN_CAPTION_TEMPLATES.slice(0, 30).some((template) => template.highlight.mode === "sweep"))
       .toBe(false);
   });
 
@@ -485,7 +487,7 @@ describe("built-in CaptionDeck templates", () => {
   });
 
   it("builds every Stage 2C template from gradient, glow, accent, and word-block settings", () => {
-    const stage2cTemplates = BUILTIN_CAPTION_TEMPLATES.slice(18);
+    const stage2cTemplates = BUILTIN_CAPTION_TEMPLATES.slice(18, 30);
     expect(stage2cTemplates).toHaveLength(12);
     for (const template of stage2cTemplates) {
       expect(template.style.textFill.mode, template.name).toBe("linear-gradient");
