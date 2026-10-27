@@ -1,6 +1,6 @@
 # Phase 3 status
 
-Phase 5 Stage A Part 1 audit and proposed foundations plan: [phase5_stageA.md](phase5_stageA.md) (2026-10-27; docs only, Part 2 not implemented).
+Phase 5 Stage A foundations: [phase5_stageA.md](phase5_stageA.md) (2026-10-27; Part 2 implemented offline, migration and live acceptance NOT RUN).
 
 Phase 4 is **CLOSED by owner decision** (owner-reported), with open items: accuracy gate not scored; alternatives and confidence not built; Step 1 partial; Step 4 not run (owner-deferred until all phases are complete, mandatory before production release); server-side bypass checks not run; Step 7 provenance/timing accuracy not evidenced. See [phase4_stageA.md](phase4_stageA.md) for the closeout and exceptions. Stage B is not defined in the repository.
 

@@ -77,5 +77,10 @@ export async function withSupabaseSession(
 
   for (const cookie of pendingCookies) response.cookies.set(...cookie);
   cacheHeaders.forEach((value, name) => response.headers.set(name, value));
+  // Apply after SDK headers: refresh and no-refresh responses must never enter
+  // a shared or browser HTTP cache. Keep unrelated SDK headers and cookies.
+  response.headers.set("Cache-Control", "private, no-store, max-age=0");
+  response.headers.set("CDN-Cache-Control", "no-store");
+  response.headers.set("Vercel-CDN-Cache-Control", "no-store");
   return response;
 }

@@ -49,6 +49,7 @@ suite("Supabase Database Schema & Tenant Isolation", () => {
 
   let userAId: string;
   let userBId: string;
+  const uploadedPaths = new Set<string>();
   const userAEmail = `test_tenant_a_${Date.now()}@captiondeck.local`;
   const userBEmail = `test_tenant_b_${Date.now()}@captiondeck.local`;
   const testPassword = "TestPassword123!Safe";
@@ -101,6 +102,10 @@ suite("Supabase Database Schema & Tenant Isolation", () => {
 
   afterAll(async () => {
     if (!adminClient) return;
+    if (uploadedPaths.size)
+      await adminClient.storage
+        .from("transcription-audio")
+        .remove([...uploadedPaths]);
     if (userAId) {
       await adminClient.from("projects").delete().eq("owner_id", userAId);
       await adminClient.auth.admin.deleteUser(userAId);
@@ -112,14 +117,23 @@ suite("Supabase Database Schema & Tenant Isolation", () => {
   }, 30000);
 
   it("ensures unauthenticated (anon) client cannot read from or write to any table or storage bucket", async () => {
-    const { data: anonProfiles } = await anonClient.from("profiles").select("*");
-    expect(anonProfiles).toEqual([]);
+    const { data: anonProfiles, error: anonProfilesError } = await anonClient
+      .from("profiles")
+      .select("*");
+    expect(anonProfiles).toBeNull();
+    expect(anonProfilesError?.code).toBe("42501");
 
-    const { data: anonProjects } = await anonClient.from("projects").select("*");
-    expect(anonProjects).toEqual([]);
+    const { data: anonProjects, error: anonProjectsError } = await anonClient
+      .from("projects")
+      .select("*");
+    expect(anonProjects).toBeNull();
+    expect(anonProjectsError?.code).toBe("42501");
 
-    const { data: anonUsage } = await anonClient.from("user_usage_daily").select("*");
-    expect(anonUsage).toEqual([]);
+    const { data: anonUsage, error: anonUsageError } = await anonClient
+      .from("user_usage_daily")
+      .select("*");
+    expect(anonUsage).toBeNull();
+    expect(anonUsageError?.code).toBe("42501");
 
     const { data: anonJobs, error: anonJobsError } = await anonClient
       .from("transcription_jobs")
@@ -127,17 +141,21 @@ suite("Supabase Database Schema & Tenant Isolation", () => {
     expect(anonJobs === null || anonJobs.length === 0).toBe(true);
     if (anonJobs === null) expect(anonJobsError).not.toBeNull();
 
-    const { data: anonPresets } = await anonClient.from("caption_presets").select("*");
-    expect(anonPresets).toEqual([]);
+    const { data: anonPresets, error: anonPresetsError } = await anonClient
+      .from("caption_presets")
+      .select("*");
+    expect(anonPresets).toBeNull();
+    expect(anonPresetsError?.code).toBe("42501");
 
     const { error: anonInsertProjectErr } = await anonClient
       .from("projects")
       .insert({ title: "Anon Project" });
     expect(anonInsertProjectErr).not.toBeNull();
 
-    const { data: anonDownload, error: anonDownloadErr } = await anonClient.storage
-      .from("transcription-audio")
-      .download("any/file.wav");
+    const { data: anonDownload, error: anonDownloadErr } =
+      await anonClient.storage
+        .from("transcription-audio")
+        .download("any/file.wav");
     expect(anonDownload).toBeNull();
     expect(anonDownloadErr).not.toBeNull();
 
@@ -148,22 +166,28 @@ suite("Supabase Database Schema & Tenant Isolation", () => {
   });
 
   it("denies anonymous, authenticated self, and authenticated cross-user profile inserts", async () => {
-    const { error: anonInsertError } = await anonClient.from("profiles").insert({
-      id: randomUUID(),
-      display_name: "Anonymous insert must fail",
-    });
+    const { error: anonInsertError } = await anonClient
+      .from("profiles")
+      .insert({
+        id: randomUUID(),
+        display_name: "Anonymous insert must fail",
+      });
     expect(anonInsertError?.code).toBe("42501");
 
-    const { error: selfInsertError } = await userAClient.from("profiles").insert({
-      id: userAId,
-      display_name: "Self insert must fail",
-    });
+    const { error: selfInsertError } = await userAClient
+      .from("profiles")
+      .insert({
+        id: userAId,
+        display_name: "Self insert must fail",
+      });
     expect(selfInsertError?.code).toBe("42501");
 
-    const { error: crossUserInsertError } = await userAClient.from("profiles").insert({
-      id: userBId,
-      display_name: "Cross-user insert must fail",
-    });
+    const { error: crossUserInsertError } = await userAClient
+      .from("profiles")
+      .insert({
+        id: userBId,
+        display_name: "Cross-user insert must fail",
+      });
     expect(crossUserInsertError?.code).toBe("42501");
   });
 
@@ -197,11 +221,12 @@ suite("Supabase Database Schema & Tenant Isolation", () => {
 
     expect(profileBViewingA).toEqual([]);
 
-    const { data: updateAProfileByB, error: updateAProfileByBErr } = await userBClient
-      .from("profiles")
-      .update({ display_name: "Defaced by B" })
-      .eq("id", userAId)
-      .select();
+    const { data: updateAProfileByB, error: updateAProfileByBErr } =
+      await userBClient
+        .from("profiles")
+        .update({ display_name: "Defaced by B" })
+        .eq("id", userAId)
+        .select();
 
     expect(updateAProfileByB).toEqual([]);
     expect(updateAProfileByBErr).toBeNull();
@@ -216,13 +241,11 @@ suite("Supabase Database Schema & Tenant Isolation", () => {
   });
 
   it("enforces tenant isolation and owner spoofing prevention on projects", async () => {
-    const { error: spoofOwnerErr } = await userBClient
-      .from("projects")
-      .insert({
-        owner_id: userAId,
-        title: "User B Spoofing User A",
-        caption_document: { version: 1, cues: [] },
-      });
+    const { error: spoofOwnerErr } = await userBClient.from("projects").insert({
+      owner_id: userAId,
+      title: "User B Spoofing User A",
+      caption_document: { version: 1, cues: [] },
+    });
 
     expect(spoofOwnerErr).not.toBeNull();
 
@@ -247,21 +270,49 @@ suite("Supabase Database Schema & Tenant Isolation", () => {
 
     expect(userBList).toEqual([]);
 
-    const { data: updateData } = await userBClient
+    const { data: updateData, error: updateError } = await userBClient
       .from("projects")
       .update({ title: "Hacked by B" })
       .eq("id", projectA.id)
       .select();
 
+    expect(updateError).toBeNull();
     expect(updateData).toEqual([]);
 
-    const { data: deleteData } = await userBClient
+    const { data: deleteData, error: deleteError } = await userBClient
       .from("projects")
       .delete()
       .eq("id", projectA.id)
       .select();
 
-    expect(deleteData).toEqual([]);
+    expect(deleteData).toBeNull();
+    expect(deleteError?.code).toBe("42501");
+    const victim = await adminClient
+      .from("projects")
+      .select("title,owner_id")
+      .eq("id", projectA.id)
+      .single();
+    expect(victim.error).toBeNull();
+    expect(victim.data).toEqual({
+      title: "User A Confidential Video",
+      owner_id: userAId,
+    });
+    const ownDelete = await userAClient
+      .from("projects")
+      .delete()
+      .eq("id", projectA.id)
+      .select("id");
+    expect(ownDelete.error?.code).toBe("42501");
+    expect(ownDelete.data).toBeNull();
+    expect(
+      (
+        await adminClient
+          .from("projects")
+          .select("id")
+          .eq("id", projectA.id)
+          .single()
+      ).data?.id,
+    ).toBe(projectA.id);
 
     const { data: projectB, error: createBErr } = await userBClient
       .from("projects")
@@ -280,7 +331,14 @@ suite("Supabase Database Schema & Tenant Isolation", () => {
       .update({ owner_id: userAId })
       .eq("id", projectB.id);
 
-    expect(transferOwnerErr).not.toBeNull();
+    expect(transferOwnerErr?.code).toBe("42501");
+    const stillOwned = await adminClient
+      .from("projects")
+      .select("owner_id")
+      .eq("id", projectB.id)
+      .single();
+    expect(stillOwned.error).toBeNull();
+    expect(stillOwned.data?.owner_id).toBe(userBId);
   });
 
   it("enforces tenant isolation on caption_presets", async () => {
@@ -303,6 +361,35 @@ suite("Supabase Database Schema & Tenant Isolation", () => {
       .eq("id", presetA.id);
 
     expect(bPresets).toEqual([]);
+    const foreignUpdate = await userBClient
+      .from("caption_presets")
+      .update({ name: "Foreign edit" })
+      .eq("id", presetA.id)
+      .select("id");
+    expect(foreignUpdate.error).toBeNull();
+    expect(foreignUpdate.data).toEqual([]);
+    const foreignDelete = await userBClient
+      .from("caption_presets")
+      .delete()
+      .eq("id", presetA.id)
+      .select("id");
+    expect(foreignDelete.error).toBeNull();
+    expect(foreignDelete.data).toEqual([]);
+    const transfer = await userAClient
+      .from("caption_presets")
+      .update({ owner_id: userBId })
+      .eq("id", presetA.id);
+    expect(transfer.error?.code).toBe("42501");
+    const unchanged = await adminClient
+      .from("caption_presets")
+      .select("name,owner_id")
+      .eq("id", presetA.id)
+      .single();
+    expect(unchanged.error).toBeNull();
+    expect(unchanged.data).toEqual({
+      name: "A's Style Preset",
+      owner_id: userAId,
+    });
   });
 
   it("enforces read-only daily usage isolation and prevents direct client writes", async () => {
@@ -446,9 +533,10 @@ suite("Supabase Database Schema & Tenant Isolation", () => {
 
     expect(directUploadBErr).not.toBeNull();
 
-    const { data: signedUploadData, error: signedUploadErr } = await adminClient.storage
-      .from("transcription-audio")
-      .createSignedUploadUrl(filePathA);
+    const { data: signedUploadData, error: signedUploadErr } =
+      await adminClient.storage
+        .from("transcription-audio")
+        .createSignedUploadUrl(filePathA);
 
     expect(signedUploadErr).toBeNull();
     expect(signedUploadData?.signedUrl).toBeDefined();
@@ -461,6 +549,7 @@ suite("Supabase Database Schema & Tenant Isolation", () => {
       });
 
     expect(uploadViaTokenErr).toBeNull();
+    uploadedPaths.add(filePathA);
 
     const { data: bDownload, error: bDownloadErr } = await userBClient.storage
       .from("transcription-audio")
@@ -469,13 +558,76 @@ suite("Supabase Database Schema & Tenant Isolation", () => {
     expect(bDownload).toBeNull();
     expect(bDownloadErr).not.toBeNull();
 
-    const { data: adminDownload, error: adminDownloadErr } = await adminClient.storage
-      .from("transcription-audio")
-      .download(filePathA);
+    const { data: adminDownload, error: adminDownloadErr } =
+      await adminClient.storage.from("transcription-audio").download(filePathA);
 
     expect(adminDownloadErr).toBeNull();
     expect(adminDownload).toBeDefined();
 
+    for (const client of [userAClient, userBClient]) {
+      const listed = await client.storage
+        .from("transcription-audio")
+        .list(`${userAId}/proj/job`);
+      expect(listed.error !== null || (listed.data ?? []).length === 0).toBe(
+        true,
+      );
+      const updated = await client.storage
+        .from("transcription-audio")
+        .update(filePathA, Buffer.from("overwrite"), {
+          contentType: "audio/wav",
+        });
+      expect(updated.error).not.toBeNull();
+      const upserted = await client.storage
+        .from("transcription-audio")
+        .upload(filePathA, Buffer.from("upsert"), {
+          contentType: "audio/wav",
+          upsert: true,
+        });
+      expect(upserted.error).not.toBeNull();
+      const removed = await client.storage
+        .from("transcription-audio")
+        .remove([filePathA]);
+      expect(removed.error !== null || (removed.data ?? []).length === 0).toBe(
+        true,
+      );
+      const retained = await adminClient.storage
+        .from("transcription-audio")
+        .download(filePathA);
+      expect(retained.error).toBeNull();
+      expect(Buffer.from(await retained.data!.arrayBuffer())).toEqual(
+        dummyAudioBuffer,
+      );
+    }
     await adminClient.storage.from("transcription-audio").remove([filePathA]);
+    uploadedPaths.delete(filePathA);
+  });
+
+  it("denies internal tables, hidden job columns and direct sequence Data API access", async () => {
+    for (const client of [anonClient, userAClient, userBClient]) {
+      for (const table of [
+        "cleanup_run_history",
+        "transcription_reservation_config",
+        "transcription_storage_capacity",
+        "transcription_reservation_attempts",
+        "transcription_execution_config",
+        "transcription_execution_slots",
+      ]) {
+        const result = await client.from(table).select("*");
+        expect(result.data, table).toBeNull();
+        expect(result.error?.code, table).toBe("42501");
+      }
+      const hidden = await client
+        .from("transcription_jobs")
+        .select("audio_path,lease_owner,cleanup_claim_token,result_document");
+      expect(hidden.data).toBeNull();
+      expect(hidden.error?.code).toBe("42501");
+      // REST denial is only a Data API assertion. Actual sequence ACLs/effective
+      // privileges are reported by phase5_stage_a_readonly.sql, not proven here.
+      const sequence = await client
+        .from("transcription_reservation_attempts_id_seq")
+        .select("*");
+      expect(sequence.data).toBeNull();
+      expect(sequence.error).not.toBeNull();
+    }
   });
 });
