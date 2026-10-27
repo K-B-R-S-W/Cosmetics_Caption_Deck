@@ -533,3 +533,7 @@ No Stage 5B login/reset work, dashboard, project document loading/autosave, revi
 Final staged-document verification: text encoding and committed-secret guards passed 3/3 across two files after the implementation evidence was appended. Final scope check found exactly the 18 approved files and no changes to the original Part 1 text (Git-normalized), protected executor sources, existing migrations or reserved live fixture suites.
 
 Commit split: `d211907` contains production guards/cache headers, the unapplied migration and operator README. The second commit, `test: Phase 5 Stage A negative-access and SQL-contract tests`, contains offline/opt-in test changes, the unrun verification asset and evidence/status documentation; no production source changes are hidden in that test/evidence commit.
+
+## Post-apply (owner-reported, 2026-10-27)
+
+The owner reports that migration `20261027052751` was applied to the linked project, the migration list showed local and remote parity, transcription still worked, and the opt-in suites `tests/reservation-live.test.ts` and `tests/tenant-isolation.test.ts` passed 22 of 22 against the migrated database. The post-apply catalog verification report is still pending owner output. These statements are owner-reported and were not independently verified in this documentation audit.
