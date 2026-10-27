@@ -110,11 +110,21 @@ describe("current API boundary contracts", () => {
       }
     };
     walk("app/api");
-    expect(routes).toHaveLength(10);
+    expect(routes).toHaveLength(12);
     for (const file of routes.filter(
       (p) => !p.replaceAll("\\", "/").includes("/transcribe/executor/"),
     )) {
       const source = fs.readFileSync(file, "utf8");
+      if (file.replaceAll("\\", "/").includes("/api/projects/")) {
+        expect(source, file).toContain("return projectHandler");
+        expect(source, file).toMatch(
+          /export const (?:GET|POST|PATCH) = create/,
+        );
+        const guard = fs.readFileSync("lib/projects/projectHttp.ts", "utf8");
+        expect(guard).toContain("withVerifiedUser<C>(handler, verify)");
+        expect(guard).toContain("await verified(request, context)");
+        continue;
+      }
       expect(source, file).toContain("withVerifiedUser");
       expect(source, file).toMatch(/return withVerifiedUser/);
       expect(source, file).toMatch(
