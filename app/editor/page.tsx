@@ -1,5 +1,8 @@
+import { notFound } from "next/navigation";
 import { EditorClient } from "@/components/editor/EditorClient";
-import { requireVerifiedUser } from "@/lib/auth/session";
+import { requirePageUser } from "@/lib/auth/protectedPage";
+import { ProjectNotFoundError } from "@/lib/auth/projectAccess";
+import { requireSessionOwnedProject } from "@/lib/projects/projectAccessServer";
 
 export const dynamic = "force-dynamic";
 
@@ -8,10 +11,25 @@ export default async function EditorPage({
 }: {
   searchParams: Promise<{ project?: string | string[] }>;
 }) {
-  const user = await requireVerifiedUser();
   const project = (await searchParams).project;
-  return <EditorClient
-    projectId={typeof project === "string" ? project : undefined}
-    userEmail={user.email ?? "Signed-in account"}
-  />;
+  const target =
+    typeof project === "string"
+      ? `/editor?${new URLSearchParams({ project })}`
+      : "/editor";
+  const user = await requirePageUser(target);
+  if (Array.isArray(project)) notFound();
+  if (project !== undefined) {
+    try {
+      await requireSessionOwnedProject(project, user.id);
+    } catch (error) {
+      if (!(error instanceof ProjectNotFoundError)) throw error;
+      notFound();
+    }
+  }
+  return (
+    <EditorClient
+      projectId={project}
+      userEmail={user.email ?? "Signed-in account"}
+    />
+  );
 }

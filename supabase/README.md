@@ -65,31 +65,23 @@ supabase functions deploy cleanup-expired-media --no-verify-jwt
 
 ---
 
-## 4. Vercel Preview Environment (`SPIKE_SECRET`)
+## 4. Disabled spike and production privileged clients
 
-The Supabase project is hosted in `ap-south-1`. CaptionDeck functions are
-pinned to Vercel's matching Mumbai region, `bom1`, through `vercel.json` to
-avoid an unnecessary cross-region database and Storage hop.
+`/api/transcribe/executor` is disabled in **every** environment: POST returns
+403 in production and 410 elsewhere. Setting `SPIKE_SECRET` does not enable it.
+Historical platform-spike instructions and fixtures below are archival; use the
+authenticated reservation/finalize/status/retry/cancel flow for current work.
 
-The Platform Spike executor route (`/api/transcribe/executor`) is strictly disabled in Production (`process.env.VERCEL_ENV === "production"`).
+`SUPABASE_SERVICE_ROLE_KEY` is a server-only production credential, not merely a
+migration/test credential. Current server routes and preset repositories use
+`lib/supabase/admin.ts`; the transcription dependency adapter uses its privileged
+RPC client; cleanup uses its Edge environment credential after checking
+`CLEANUP_SECRET`. Never expose it through NEXT_PUBLIC variables, browser clients,
+client components or logs. Session clients use the publishable key and RLS.
+Server handlers must verify users and ownership before privileged access.
 
-In your Vercel Project Settings:
-1. Navigate to **Settings** -> **Environment Variables**.
-2. Add `SPIKE_SECRET`:
-   - Value: `<YOUR_RANDOM_SPIKE_SECRET>`
-   - Environments: **Preview** only (uncheck Production and Development).
-3. Add `GEMINI_MODEL` for Preview with an allowlisted model identifier. The
-   default is `gemini-3.1-pro-preview` when the variable is absent or invalid.
-4. If Vercel Deployment Protection is active on Preview, configure:
-   - `VERCEL_AUTOMATION_BYPASS_SECRET`: `<YOUR_AUTOMATION_BYPASS_SECRET>`
-
-`SPIKE_SECRET` must never be enabled for the Production environment. The
-executor also rejects requests when `VERCEL_ENV` is `production`.
-
-To switch the spike model, change `GEMINI_MODEL` in the Vercel Preview
-environment to an allowlisted value and redeploy the Preview. The executor
-never accepts a model from its request body. Keep the deployed model and the
-model reported by the five-fixture gate together in the evidence record.
+The existing executor gate can require its historical SPIKE_SECRET variable
+for configuration compatibility; that does not reactivate the disabled route.
 
 ---
 
@@ -508,3 +500,73 @@ Record migration parity, every verification row, the live-suite result and
 cleanup confirmation before treating saved presets as deployed. No service
 role credential is used by the browser; preset routes verify the user and keep
 administrative access server-only.
+
+
+## 12. Phase 5 Stage A foundations (offline implementation; migration not applied)
+
+Migration: `migrations/20261027052751_phase5_stage_a_foundations.sql`.
+The migration adds legacy-safe project metadata/schema fields and constraints,
+normalizes table/column/identity-sequence privileges, and removes direct browser
+project DELETE. It preserves existing owner RLS, auth-trigger privileges and all
+existing function definitions/EXECUTE grants. No cloud video/export bucket or
+retained-export table is introduced. The editor now verifies a supplied project
+ID on the server, but does not load/save documents or implement autosave.
+
+Service-role direct grants reflect real consumers, including live fixture
+cleanup: projects SELECT/INSERT/DELETE; presets/jobs/usage CRUD; cleanup history
+SELECT/INSERT; reservation config/capacity SELECT/UPDATE; reservation attempts
+SELECT/INSERT/DELETE plus identity-sequence USAGE/SELECT. No direct service-role
+rights are needed on profiles or execution config/slots: existing definer RPCs
+and auth triggers execute with their existing trusted owners. Browser roles
+have no operational-table/sequence access. Browser-owned project deletion stays
+disabled until cleanup-aware deletion exists; never replace that with raw
+cascading deletion that loses job cleanup paths and reserved-byte accounting.
+
+### Owner apply and verify (written only; not run by the agent)
+
+Review the exact migration and the evidence consumer inventory before applying.
+In the intended linked project, inspect migration parity and run the SELECT-only
+`verification/phase5_stage_a_readonly.sql` through Dashboard SQL Editor before
+and after application. The report includes policies/USING/WITH CHECK, effective
+table/column/sequence privileges, FK indexes, constraint validation, function
+security, all buckets/Storage policies and incompatible-project counts. It
+contains no row content, decrypted Vault values or mutating statements.
+Unknown policies/grantees, unsafe internal/column grants and constraint/index
+drift fail the migration; inspect the cause rather than bypassing the preflight.
+Known historical Supabase default grants on original tables are deliberately
+normalized, not treated as permission to remove arbitrary custom grants.
+
+```powershell
+npx supabase --help
+npx supabase db push --help
+npx supabase migration list --help
+npx supabase migration list --linked
+npx supabase db push --linked --dry-run
+# STOP if anything except the reviewed foundations migration is pending.
+# Inspect the read-only verification report, invalid counts and owner backup.
+npx supabase db push --linked
+npx supabase migration list --linked
+# Run verification/phase5_stage_a_readonly.sql again in Dashboard SQL Editor.
+```
+
+Do not apply with invalid legacy data; no migration coerces existing documents
+or invents fingerprints. Plan a low-activity window for validation/index locks;
+the transaction uses a five-second lock timeout. Do not replay DDL on the live
+project as an idempotence test. Database application and live acceptance require
+separate owner action. SQL text contracts are not database execution proof.
+
+### Dashboard-only staff account checklist
+
+Keep public sign-up and anonymous sign-ins disabled. The owner creates/invites
+staff through Supabase Dashboard; there is no in-app administrator console.
+Verify Site URL/redirect allowlist and email delivery configuration there.
+Invitation/recovery completion UX belongs to Stage 5B; do not promise it is
+implemented by these foundations. Existing login/password and header sign-out
+remain the current application flow.
+
+For deactivation, revoke sessions/disable access using Dashboard controls first;
+existing access-token lifetime must be considered. Before deleting an account,
+inventory its jobs/objects, stop or finish active work and complete media cleanup
+and capacity release. Account/project cascades do not delete Storage objects.
+Do not delete the account to bypass the staged cleanup-aware deletion workflow.
+Never paste credentials into documentation or command transcripts.
