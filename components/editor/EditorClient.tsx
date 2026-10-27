@@ -1264,7 +1264,7 @@ export function EditorClient({
                         {transcriptionState === "retrying" && `Transcription is taking another attempt (${providerAttempt}). Please keep this page open.`}
                         {transcriptionState === "cancelled" && "Transcription cancelled. You can start a new job."}
                         {transcriptionState === "done" &&
-                          "Transcription complete. Captions are ready to review."}
+                          "Transcription complete. This is a draft, so please review and correct the captions before exporting."}
                         {transcriptionState === "failed" &&
                           transcriptionErrorMessage}
                         {transcriptionState === "failed" && retryJob && (

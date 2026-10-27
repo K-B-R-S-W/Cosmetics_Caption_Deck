@@ -232,7 +232,7 @@ The broader Phase 4 accuracy release gate remains **OPEN**: CER/WER, exact gloss
 
 Owner-reported decision, not independently verified here: Phase 4 is closed as an owner-accepted state with the exceptions below. The owner judged real-world transcription accuracy as about 90% correct during manual review and acceptable. This is **NOT a measured CER/WER score**. The section 9 accuracy release gate was **NOT RUN**: five scored runs against a human-approved mixed Sinhala/English transcript, median CER <= 15%, worst run <= 25%, 100% glossary exact match, and >= 95% of boundaries within +/-150 ms. This is an owner-accepted exception, not an accuracy-gate pass. The plan's thresholds and latency requirements are unchanged.
 
-Transcription must remain presented as a draft requiring manual review. Read-only inspection found that `components/editor/EditorClient.tsx:1267` says "Transcription complete. Captions are ready to review." It invites review but does not explicitly label the result as a draft or say manual review is required. That wording gap is recorded here; no application code was changed.
+2026-10-27: Commit `fix: label transcription result as a draft needing review` closes the wording gap: the completion message now reads "Transcription complete. This is a draft, so please review and correct the captions before exporting." No other behavior changed; the same element, role/aria-live behavior, styling and display conditions are retained.
 
 ### Not built, deferred (not shipped)
 
