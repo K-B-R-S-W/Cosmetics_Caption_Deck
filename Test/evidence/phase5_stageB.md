@@ -415,3 +415,26 @@ await ctx.close();
 Final staged validation: typecheck/lint pass; existing text-encoding, committed-secret, client/server-import and Auth-stub boundary guards pass **9/9 across 4 files**. git diff --check and staged whitespace checks pass. Scope is exactly 21 allowlisted files; this evidence append preserves all prior content. All Part 2A production files, styles/tokens, original snapshot/config files, real env files and run scripts have no diff.
 
 Commit split: `a6a38b8` (`feat: Phase 5 Stage B recovery pages and forms`) contains the pages/components, login link/footer, shared copy and README. The second commit, `test: Phase 5 Stage B recovery tests and stub`, contains offline tests, synthetic stub, authored-only functional/visual specs and this evidence append; it contains no production source changes.
+
+
+## Part 2B-fix - recovery spec assertions and visual config placement
+
+Owner-authorized fixes only, following `a6a38b8` / `9d63b46`:
+
+1. The bad-link spec always asserts the URL does not contain token_hash. It asserts absence of the token value only when token.length > 7, avoiding the literal invalid fixture colliding with reason=invalid. All other bad-link behavior is unchanged.
+2. Functional-spec alerts now use `.cd-login-error-summary`; success status uses `.cd-login-card [role="status"]`. Assertions retain their focus/copy meanings and cannot select Next's global development route announcer.
+3. The production-CSP config includes auth-recovery-visual.spec.ts in testMatch; the default config excludes it through testIgnore. New package script test:visual:auth targets only that spec under the existing production-CSP config. No existing script, timeout, project, expect option, threshold, snapshot name, mask, visual spec or PNG changed. The runner was inspected as source only: it starts the same test-only Auth stub and overrides the public Supabase URL and publishable key. Neither runner was modified or executed.
+
+Owner invocation (written only; NOT RUN):
+
+- Functional: use the **VS Code Testing panel** on `tests/auth-recovery.spec.ts` under the default config; run its counter-dependent checks in isolation as previously documented.
+- Visual: `npm run test:visual:auth` (existing production-CSP runner, separate new auth visuals).
+
+The four existing login images and all 24 new auth images listed above remain **PENDING owner review**. No baseline was generated, compared, updated or approved in this fix. After production-config placement, Playwright may include the existing production-csp project suffix in the new baseline paths; screenshot names/options in the visual spec remain unchanged and no files were renamed by the agent.
+
+Next loads .env.local automatically in both runners on the owner's machine. The runners override the Supabase URL and publishable key to point at the local stub, and the new auth pages do not use any other server secret, but other env values from .env.local are present in the test server process. Hardening the runners to ignore .env.local is a separate, unscheduled change.
+
+NOT RUN: browser, Playwright (including discovery/listing), either runner/server/stub, production build/start, live test, SQL/database, Supabase CLI, Dashboard, email, Gemini, deployment, push or snapshot operation. The agent did not open/read/print .env.local or Test/.env. Offline Vitest uses the existing env-safe method: strip every RUN_ variable in the child process, envDir:false and maxWorkers:2. No guard, allowlist or file outside this fix's five paths changed.
+
+
+Part 2B-fix verification: `npm run typecheck` PASS; `npm run lint` PASS; related offline Vitest 6 files / 61 passed / 0 skipped / 0 failed. Full two-worker Vitest: **143 files passed, 6 skipped, 149 total; 1,753 passed, 54 skipped, 0 failed, 1,808 total**, 49.97 seconds. Delta against the 1,753/54 baseline: **zero**. Test invocation used the installed Vitest Node API with run:true, watch:false, maxWorkers:2 and Vite envDir:false after stripping every RUN_ variable from the child process. No browser spec was executed. git diff --check and staged whitespace checks PASS. Static comparison confirms the only package change is the new script, the only config changes are the two regex alternations, and the evidence change is append-only. Exactly the five approved paths changed.

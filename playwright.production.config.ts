@@ -2,7 +2,7 @@ import { defineConfig } from "@playwright/test";
 
 export default defineConfig({
   testDir: "./tests",
-  testMatch: /(csp-violations|visual-shell)\.spec\.ts$/,
+  testMatch: /(csp-violations|visual-shell|auth-recovery-visual)\.spec\.ts$/,
   timeout: 120000,
   expect: {
     timeout: 15000,
