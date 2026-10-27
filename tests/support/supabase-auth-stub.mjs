@@ -60,9 +60,84 @@ async function readJson(request) {
   return JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
 }
 
+function session() {
+  return {
+    access_token: accessToken(),
+    refresh_token: "captiondeck-test-refresh-token",
+    token_type: "bearer",
+    expires_in: 3600,
+    expires_at: Math.floor(Date.now() / 1000) + 3600,
+    user: user(),
+  };
+}
+
 export function startSupabaseAuthStub() {
+  let verifyCount = 0;
   const server = http.createServer(async (request, response) => {
     const url = new URL(request.url ?? "/", AUTH_STUB_URL);
+
+    // Synthetic counters and Auth outcomes only. This module is not imported
+    // by production; callers start it solely through existing mock runners.
+    if (request.method === "GET" && url.pathname === "/__test/verify-count") {
+      const count = verifyCount;
+      if (url.searchParams.get("reset") === "1") verifyCount = 0;
+      return sendJson(response, 200, {
+        count: url.searchParams.get("reset") === "1" ? 0 : count,
+      });
+    }
+    if (request.method === "POST" && url.pathname === "/auth/v1/recover") {
+      const body = await readJson(request);
+      if (body.email === "rate-limited@captiondeck.test")
+        return sendJson(response, 429, {
+          code: "over_email_send_rate_limit",
+          message: "stub rate limit",
+        });
+      if (body.email === "network-error@captiondeck.test")
+        return sendJson(response, 503, {
+          code: "unexpected_failure",
+          message: "stub unavailable",
+        });
+      return sendJson(response, 200, {});
+    }
+    if (request.method === "POST" && url.pathname === "/auth/v1/verify") {
+      verifyCount += 1;
+      const body = await readJson(request);
+      const valid =
+        (body.type === "recovery" &&
+          body.token_hash === "rec_valid_0123456789abcdef") ||
+        (body.type === "invite" &&
+          body.token_hash === "inv_valid_0123456789abcdef");
+      if (body.token_hash === "rec_network_0123456789abcdef")
+        return sendJson(response, 503, {
+          code: "unexpected_failure",
+          message: "stub unavailable",
+        });
+      if (!valid)
+        return sendJson(response, 403, {
+          code: "otp_expired",
+          message: "stub expired, used or invalid link",
+        });
+      return sendJson(response, 200, session());
+    }
+    if (request.method === "PUT" && url.pathname === "/auth/v1/user") {
+      if (!(request.headers.authorization ?? "").startsWith("Bearer ey"))
+        return sendJson(response, 401, {
+          code: "bad_jwt",
+          message: "stub missing token",
+        });
+      const body = await readJson(request);
+      if (body.password === "WeakPassword123!")
+        return sendJson(response, 422, {
+          code: "weak_password",
+          message: "stub weak password",
+        });
+      if (body.password === "SamePassword123!")
+        return sendJson(response, 422, {
+          code: "same_password",
+          message: "stub same password",
+        });
+      return sendJson(response, 200, user());
+    }
 
     if (request.method === "POST" && url.pathname === "/auth/v1/token") {
       const body = await readJson(request);

@@ -315,3 +315,103 @@ Part 2A is backend logic and tests only. The email templates are documentation d
 Final staged checks: existing encoding/committed-secret guards passed 3/3 after all new files and evidence were staged; git diff --check and staged whitespace checks pass. Scope audit confirms exactly the 19 Part 2A allowlisted files and append-only evidence changes. No untracked/outside-allowlist change remains.
 
 Commit split: `241beec` (`feat: Phase 5 Stage B recovery logic and confirmation route`) contains only the seven production auth files. The second commit, `test: Phase 5 Stage B recovery tests and selector fixes`, contains the tests, edit-only Playwright selector fixes and the two append-only evidence updates; it contains no production source changes.
+
+
+## Part 2B - recovery pages, forms, test authorship and README
+
+Baseline: `d4f3ad1`, after Part 2A's `241beec`. The owner-authorized Part 2B overrides supersede the earlier sealed-cookie/secret/origin/next/GET-staging proposal. No Part 2A production source changed. The existing verified-page guard and password actions remain the security boundary; no migration, RLS/grant change, new environment variable or proof cookie is introduced.
+
+### Owner decisions implemented
+
+- Public `/auth/continue` is a force-dynamic server page. It accepts only single string token_hash/type values that pass the existing transport-safety validator, then renders a plain POST form to `/auth/confirm` with only hidden token_hash/type inputs. Rendering does not call Auth or consume a token. Invalid/missing/array input redirects to link-error with only reason=invalid and an allowlisted purpose when available. The tiny client ContinueButton has no secret or purpose props and uses useFormStatus for its pending label/status.
+- `/auth/set-password` uses unchanged requirePageUser("/auth/set-password"), shows the verified account email and always uses the neutral Set your password heading. Success clears both password states, removes the inputs and shows the existing success copy with a normal /editor anchor for full navigation. It does not use recoveryTitle, purpose props or successSignInRequired. Back to sign in invokes the existing local signOut action and uses the existing generic failure/retry pattern.
+- Public forgot-password remains available even to signed-in users. It uses the existing reset action/copy/cooldown helper, a uniform accepted view and a client-only countdown; rejected action calls use generic failure copy. Local refs block duplicate submission. No address, password or token is written to browser storage.
+- Link-error restricts both reason/purpose to their enums; invalid query combinations collapse to invalid/no purpose and are never echoed. Recovery/unknown variants offer Request a new link; invalid invite directs the recipient to the owner; network always offers login/new-link actions and no Retry button.
+- New pages reuse the existing logo/card/theme/input/button classes, same show/hide and focus-summary patterns, role=status for pending/success and aria associations. Every new page is force-dynamic with noindex/nofollow metadata, local-only assets and no inline style/script. Login itself is not refactored: only the Forgot password link and exact access footer change.
+
+### Files changed and CSS
+
+- `lib/auth/authPageCopy.ts` and `.test.ts`: exact Continue/link-error copy; back/new-link strings reference passwordState exports rather than duplicating them.
+- `components/auth/AuthFrame.tsx`: shared server-rendered logo, 48px local image/alt, theme corner, card and heading wrapper. No existing login markup is moved into it.
+- `app/forgot-password/page.tsx` and `components/auth/ForgotPasswordForm.tsx` / `.test.tsx`: public page, email validation/summary focus, accepted/cooldown, rejected/pending and duplicate-submit behavior.
+- `app/auth/continue/page.tsx` and `components/auth/ContinueButton.tsx` / `.test.tsx`: server-only hidden fields and no-prop pending button, with no verification on rendering.
+- `app/auth/set-password/page.tsx` and `components/auth/SetPasswordForm.tsx` / `.test.tsx`: verified email, neutral heading, new-password/confirmation validation, show/hide/unique IDs, safe provider/expired errors, success field clearing/full-navigation and sign-out secondary action.
+- `app/auth/link-error/page.tsx`: safe invalid/network/invite variants and links.
+- `app/login/page.tsx`: link between form/footer and exact owner-approved footer wording only.
+- `tests/auth-recovery-pages.test.ts`: offline server rendering, single-value/array validation, no-Auth Continue behavior, unchanged server-guard redirect, verified email and non-echoing link errors. `tests/phase5-route-protection.test.ts`: dynamic/noindex/auth-page assertions; existing ten-route API inventory assertion unchanged.
+- `tests/support/supabase-auth-stub.mjs`: synthetic recover/verify/password-user handlers, current session response shape and global resettable verify counter. Existing runners remain unchanged and no stub server was started. Fixtures use fixed synthetic hashes/passwords only; no external network, real Auth credential or mail integration.
+- `tests/auth-recovery.spec.ts`: authored functional keyboard/theme/reset/Continue/error/password/counter/origin checks, no screenshots. The counter is global to the synthetic server, so run this serial file in isolation from other verification specs with one owner-controlled worker. The real Continue click is authored, not executed by this agent.
+- `tests/auth-recovery-visual.spec.ts`: authored six state captures in both themes/desktop-mobile, independently named; no existing PNG/config/mask/threshold modified. The new accepted-state capture fixes Date locally to keep its countdown stable, without masking product UI. No image generated.
+- `supabase/README.md`: supersedes temporary-password/deferred-invite instructions with Dashboard-first create/invite/disable/recover procedures; exact Part 2A SiteURL/continue templates, stable Preview Site URL for this test project and separate production project at Phase 6, minimum 12 and plan-dependent leaked-password protection, owner-to-confirm policy/delivery settings and explicit real-browser/live recovery checklist. Templates must wait until pages are deployed. No extra flow-secret/origin variable or dropped-design redirect allowlist requirement remains.
+- This evidence document: append-only owner decisions, validation, expected screenshots and NOT RUN status. Stage A evidence is unchanged in this part.
+
+**CSS classes added: NONE.** No app/styles.css, design-token, component-style or font change was necessary. Existing semantic elements and cd-login-* classes cover the new composition.
+
+### Expected existing login differences - not captured or approved
+
+The Forgot password link and revised footer WILL affect these existing approved baselines; no agent approval or replacement is implied:
+
+- `tests/visual-shell.spec.ts-snapshots/login-light-desktop-production-csp-win32.png` - EXPECTED CHANGE; PENDING owner review/replacement authorization.
+- `tests/visual-shell.spec.ts-snapshots/login-dark-desktop-production-csp-win32.png` - EXPECTED CHANGE; PENDING owner review/replacement authorization.
+- `tests/visual-shell.spec.ts-snapshots/login-light-mobile-production-csp-win32.png` - EXPECTED CHANGE; PENDING owner review/replacement authorization.
+- `tests/visual-shell.spec.ts-snapshots/login-dark-mobile-production-csp-win32.png` - EXPECTED CHANGE; PENDING owner review/replacement authorization.
+
+### New visual candidates - all PENDING owner approval
+
+Each name below is the new screenshot name passed by the authored spec (Playwright adds its platform suffix on disk). No baseline exists from this implementation run:
+
+- `auth-recovery-forgot-idle-light-desktop.png` - PENDING owner approval; NOT CAPTURED.
+- `auth-recovery-forgot-idle-light-mobile.png` - PENDING owner approval; NOT CAPTURED.
+- `auth-recovery-forgot-idle-dark-desktop.png` - PENDING owner approval; NOT CAPTURED.
+- `auth-recovery-forgot-idle-dark-mobile.png` - PENDING owner approval; NOT CAPTURED.
+- `auth-recovery-forgot-accepted-light-desktop.png` - PENDING owner approval; NOT CAPTURED.
+- `auth-recovery-forgot-accepted-light-mobile.png` - PENDING owner approval; NOT CAPTURED.
+- `auth-recovery-forgot-accepted-dark-desktop.png` - PENDING owner approval; NOT CAPTURED.
+- `auth-recovery-forgot-accepted-dark-mobile.png` - PENDING owner approval; NOT CAPTURED.
+- `auth-recovery-continue-recovery-light-desktop.png` - PENDING owner approval; NOT CAPTURED.
+- `auth-recovery-continue-recovery-light-mobile.png` - PENDING owner approval; NOT CAPTURED.
+- `auth-recovery-continue-recovery-dark-desktop.png` - PENDING owner approval; NOT CAPTURED.
+- `auth-recovery-continue-recovery-dark-mobile.png` - PENDING owner approval; NOT CAPTURED.
+- `auth-recovery-link-error-light-desktop.png` - PENDING owner approval; NOT CAPTURED.
+- `auth-recovery-link-error-light-mobile.png` - PENDING owner approval; NOT CAPTURED.
+- `auth-recovery-link-error-dark-desktop.png` - PENDING owner approval; NOT CAPTURED.
+- `auth-recovery-link-error-dark-mobile.png` - PENDING owner approval; NOT CAPTURED.
+- `auth-recovery-set-password-idle-light-desktop.png` - PENDING owner approval; NOT CAPTURED.
+- `auth-recovery-set-password-idle-light-mobile.png` - PENDING owner approval; NOT CAPTURED.
+- `auth-recovery-set-password-idle-dark-desktop.png` - PENDING owner approval; NOT CAPTURED.
+- `auth-recovery-set-password-idle-dark-mobile.png` - PENDING owner approval; NOT CAPTURED.
+- `auth-recovery-set-password-success-light-desktop.png` - PENDING owner approval; NOT CAPTURED.
+- `auth-recovery-set-password-success-light-mobile.png` - PENDING owner approval; NOT CAPTURED.
+- `auth-recovery-set-password-success-dark-desktop.png` - PENDING owner approval; NOT CAPTURED.
+- `auth-recovery-set-password-success-dark-mobile.png` - PENDING owner approval; NOT CAPTURED.
+
+### NOT RUN / operational and acceptance boundaries
+
+No browser, Playwright (including discovery/listing), dev/production server, stub server, live test, SQL/database connection, Supabase CLI, Dashboard action, email sending, Gemini call, deployment, push, snapshot capture/comparison/update/approval or external-asset request. The VS Code extension's owner-run browser checks remain pending. Neither passing jsdom/SSR tests nor authoring a real-click test proves actual Origin/Fetch Metadata, useFormStatus/native navigation behavior, cookie persistence, SMTP delivery, actual TokenHash format or hosted password/session policy.
+
+No .env.local/Test/.env read, new env variable, config/run-script change, Part 2A production edit, protected-page guard change, existing login component refactor, migration or renderer/exporter/template/font/timing/transcription edit occurred. Do not apply the new email templates before deploying these pages and performing the separate owner acceptance. No live readiness or visual approval is claimed.
+
+
+### Offline results and count delta
+
+- `npm run typecheck`: PASS, exit 0. This includes type-checking the authored Playwright specs without executing them.
+- `npm run lint`: PASS, exit 0.
+- New/affected Vitest: **6 files, 61 passed, 0 skipped, 0 failed**.
+- Full two-worker Vitest: **143 files passed, 6 skipped, 149 total; 1,753 tests passed, 54 skipped, 0 failed, 1,808 total**, 70.57 seconds. Relative to Part 2A's 1,703/54, **+50 passing cases / no skip delta**: copy 2, ContinueButton 2, ForgotPasswordForm 9, SetPasswordForm 13, auth-recovery-pages 19, existing route-protection additions 5. The five new Vitest files account for the file-count increase from 144 to 149. New Playwright specs are not included in these counts and were NOT RUN.
+- Initial targeted result was 59 passes and 2 new-test failures. The new form tests' beforeEach arrows returned mock functions, which this Vitest version treated as cleanup callbacks. After the rejection-case tests those callbacks rejected a second time. Braced hooks now return nothing; the full rejection/copy assertions remain intact. No production behavior or existing test/threshold was weakened to make them pass.
+- Package scripts, config and live-env loaders were inspected first. The test runner removed every RUN_ opt-in by name without printing values and used Vite envDir:false, run:true, watch:false and maxWorkers:2 (the same worker cap as --maxWorkers=2). No .env.local/Test/.env was loaded. The six opted-in live/paid suites remained skipped.
+
+```javascript
+import { startVitest } from 'vitest/node';
+for (const key of Object.keys(process.env)) {
+  if (key.startsWith('RUN_')) delete process.env[key];
+}
+const ctx = await startVitest([], {
+  run: true, watch: false, maxWorkers: 2, reporters: ['dot'], silent: true,
+}, { envDir: false });
+await ctx.close();
+```
+
+Final staged validation: typecheck/lint pass; existing text-encoding, committed-secret, client/server-import and Auth-stub boundary guards pass **9/9 across 4 files**. git diff --check and staged whitespace checks pass. Scope is exactly 21 allowlisted files; this evidence append preserves all prior content. All Part 2A production files, styles/tokens, original snapshot/config files, real env files and run scripts have no diff.
+
+Commit split: `a6a38b8` (`feat: Phase 5 Stage B recovery pages and forms`) contains the pages/components, login link/footer, shared copy and README. The second commit, `test: Phase 5 Stage B recovery tests and stub`, contains offline tests, synthetic stub, authored-only functional/visual specs and this evidence append; it contains no production source changes.
