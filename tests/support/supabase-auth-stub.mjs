@@ -89,13 +89,15 @@ export function startSupabaseAuthStub() {
       const body = await readJson(request);
       if (body.email === "rate-limited@captiondeck.test")
         return sendJson(response, 429, {
-          code: "over_email_send_rate_limit",
-          message: "stub rate limit",
+          code: 429,
+          error_code: "over_email_send_rate_limit",
+          msg: "stub rate limit",
         });
       if (body.email === "network-error@captiondeck.test")
         return sendJson(response, 503, {
-          code: "unexpected_failure",
-          message: "stub unavailable",
+          code: 503,
+          error_code: "unexpected_failure",
+          msg: "stub unavailable",
         });
       return sendJson(response, 200, {});
     }
@@ -109,32 +111,37 @@ export function startSupabaseAuthStub() {
           body.token_hash === "inv_valid_0123456789abcdef");
       if (body.token_hash === "rec_network_0123456789abcdef")
         return sendJson(response, 503, {
-          code: "unexpected_failure",
-          message: "stub unavailable",
+          code: 503,
+          error_code: "unexpected_failure",
+          msg: "stub unavailable",
         });
       if (!valid)
         return sendJson(response, 403, {
-          code: "otp_expired",
-          message: "stub expired, used or invalid link",
+          code: 403,
+          error_code: "otp_expired",
+          msg: "stub expired, used or invalid link",
         });
       return sendJson(response, 200, session());
     }
     if (request.method === "PUT" && url.pathname === "/auth/v1/user") {
       if (!(request.headers.authorization ?? "").startsWith("Bearer ey"))
         return sendJson(response, 401, {
-          code: "bad_jwt",
-          message: "stub missing token",
+          code: 401,
+          error_code: "bad_jwt",
+          msg: "stub missing token",
         });
       const body = await readJson(request);
       if (body.password === "WeakPassword123!")
         return sendJson(response, 422, {
-          code: "weak_password",
-          message: "stub weak password",
+          code: 422,
+          error_code: "weak_password",
+          msg: "stub weak password",
         });
       if (body.password === "SamePassword123!")
         return sendJson(response, 422, {
-          code: "same_password",
-          message: "stub same password",
+          code: 422,
+          error_code: "same_password",
+          msg: "stub same password",
         });
       return sendJson(response, 200, user());
     }
