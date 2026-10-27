@@ -148,3 +148,24 @@ describe("current API boundary contracts", () => {
     expect(requireVerifiedUser).not.toHaveBeenCalled();
   });
 });
+
+describe("recovery page boundary declarations", () => {
+  it.each([
+    "app/forgot-password/page.tsx",
+    "app/auth/continue/page.tsx",
+    "app/auth/set-password/page.tsx",
+    "app/auth/link-error/page.tsx",
+  ])("keeps %s dynamic and unindexed", async (file) => {
+    const page = await import(/* @vite-ignore */ path.resolve(file));
+    expect(page.dynamic).toBe("force-dynamic");
+    expect(page.metadata.robots).toEqual({ index: false, follow: false });
+  });
+  it("keeps token input server-rendered and set-password guarded without changing the API inventory", () => {
+    const confirmation = fs.readFileSync("app/auth/continue/page.tsx", "utf8");
+    expect(confirmation).not.toMatch(/["']use client["']/);
+    expect(confirmation).toContain('action="/auth/confirm"');
+    expect(confirmation).not.toContain("verifyLink(");
+    const setup = fs.readFileSync("app/auth/set-password/page.tsx", "utf8");
+    expect(setup).toContain('requirePageUser("/auth/set-password")');
+  });
+});

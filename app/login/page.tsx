@@ -58,11 +58,19 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
 
           <LoginForm redirectTo={redirectTo} />
 
+          <p className="cd-login-help">
+            <a
+              href="/forgot-password"
+              className="cd-btn cd-btn-ghost cd-btn-sm"
+            >
+              Forgot password?
+            </a>
+          </p>
+
           <footer className="cd-login-footer">
             <p className="cd-login-help">
               Access is restricted to authorized Cosmetics.lk media staff.
-              Contact your administrator if you need account access or a
-              password reset.
+              Contact your administrator if you need access.
             </p>
           </footer>
         </div>

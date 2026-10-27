@@ -55,6 +55,11 @@ async function safe(response: Response) {
   expect(response.headers.get("location") ?? "").not.toMatch(
     /token_hash|next=|evil/,
   );
+  const location = response.headers.get("location");
+  if (location) {
+    expect(location).toMatch(/^\/(?!\/)/);
+    expect(location).not.toMatch(/https?:|app\.invalid|localhost|127\.0\.0\.1/);
+  }
   expect(await response.text()).toBe("");
 }
 describe("POST-only email confirmation", () => {
@@ -71,9 +76,7 @@ describe("POST-only email confirmation", () => {
         ),
       );
       expect(response.status).toBe(303);
-      expect(response.headers.get("location")).toBe(
-        "https://app.invalid/auth/set-password",
-      );
+      expect(response.headers.get("location")).toBe("/auth/set-password");
       expect(verify).toHaveBeenCalledExactlyOnceWith({
         token_hash: token,
         type,
@@ -99,8 +102,56 @@ describe("POST-only email confirmation", () => {
     async (headers, allowed) => {
       const response = await POST(request(undefined, headers));
       expect(verify).toHaveBeenCalledTimes(allowed ? 1 : 0);
-      expect(new URL(response.headers.get("location")!).pathname).toBe(
-        allowed ? "/auth/set-password" : "/auth/link-error",
+      expect(
+        new URL(response.headers.get("location")!, "https://app.invalid")
+          .pathname,
+      ).toBe(allowed ? "/auth/set-password" : "/auth/link-error");
+      await safe(response);
+    },
+  );
+  it.each([
+    [{ Host: "127.0.0.1:3100", Origin: "http://127.0.0.1:3100" }, true],
+    [
+      {
+        Host: "127.0.0.1:3100",
+        Origin: "http://foreign.invalid",
+        "Sec-Fetch-Site": "same-origin",
+      },
+      false,
+    ],
+    [
+      {
+        Host: "127.0.0.1:3100",
+        Origin: "http://127.0.0.1:3100",
+        "Sec-Fetch-Site": "cross-site",
+      },
+      false,
+    ],
+    [{ Host: "bad/host:3100", Origin: "http://localhost:3100" }, true],
+    [{ Host: "bad/host:3100", Origin: "http://bad/host:3100" }, false],
+    [
+      {
+        "X-Forwarded-Host": "foreign.invalid",
+        Origin: "http://foreign.invalid",
+      },
+      false,
+    ],
+  ] as const)(
+    "compares bounded Host without using it for redirects %j",
+    async (headers, allowed) => {
+      const response = await POST(
+        new NextRequest("http://localhost:3100/auth/confirm", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/x-www-form-urlencoded",
+            ...headers,
+          },
+          body: new URLSearchParams({ token_hash: token, type: "recovery" }),
+        }),
+      );
+      expect(verify).toHaveBeenCalledTimes(allowed ? 1 : 0);
+      expect(response.headers.get("location")).toBe(
+        allowed ? "/auth/set-password" : "/auth/link-error?reason=invalid",
       );
       await safe(response);
     },
@@ -120,9 +171,10 @@ describe("POST-only email confirmation", () => {
     "rejects missing/duplicate/invalid/oversized form data before Auth",
     async (body) => {
       const response = await POST(request(body));
-      expect(new URL(response.headers.get("location")!).pathname).toBe(
-        "/auth/link-error",
-      );
+      expect(
+        new URL(response.headers.get("location")!, "https://app.invalid")
+          .pathname,
+      ).toBe("/auth/link-error");
       expect(createServerClient).not.toHaveBeenCalled();
       await safe(response);
     },
@@ -136,7 +188,7 @@ describe("POST-only email confirmation", () => {
       });
       const response = await POST(request());
       expect(response.headers.get("location")).toBe(
-        "https://app.invalid/auth/link-error?reason=invalid&purpose=recovery",
+        "/auth/link-error?reason=invalid&purpose=recovery",
       );
       await safe(response);
     },
@@ -145,7 +197,7 @@ describe("POST-only email confirmation", () => {
     verify.mockRejectedValue(new Error("private"));
     const response = await POST(request());
     expect(response.headers.get("location")).toBe(
-      "https://app.invalid/auth/link-error?reason=network&purpose=recovery",
+      "/auth/link-error?reason=network&purpose=recovery",
     );
     await safe(response);
   });
@@ -209,9 +261,7 @@ describe("POST-only email confirmation", () => {
             "&type=recovery",
         ),
       );
-      expect(response.headers.get("location")).toBe(
-        "https://app.invalid/login",
-      );
+      expect(response.headers.get("location")).toBe("/login");
       expect(verify).not.toHaveBeenCalled();
       await safe(response);
     },

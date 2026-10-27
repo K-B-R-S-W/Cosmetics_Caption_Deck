@@ -146,103 +146,179 @@ committed; it is covered by `.gitignore`.
 
 ---
 
-## 8. Step 5 staff account administration
+## 8. Staff account administration and password recovery (Phase 5 Stage B)
 
-The named account owner is **Ravindu Sankalpa (Super Admin)**. Step 5 supports
-only administrator-created email/password users. Public sign-up, invitations,
-self-service recovery, social login, and anonymous login are not application
-features in this phase.
+This section supersedes the historical Step 5 instructions that deferred invites
+or suggested distributing temporary passwords through a separate Admin API
+process. The owner administers accounts in Supabase Dashboard; CaptionDeck has
+no administrator console, public registration, magic-link login, credits or
+billing interface. Do not delete/recreate a user to reset a password.
 
-### Project Auth settings
+### Deployment prerequisites and Auth settings (owner tasks)
 
-In the Supabase Dashboard, open **Authentication > Providers > Email** and keep
-**Allow new users to sign up** disabled. In the Auth general configuration,
-keep **Allow anonymous sign-ins** disabled. Supabase documents that disabling
-new-user sign-up still permits existing users to sign in.
+Do not apply the email templates below until the recovery pages and POST
+confirmation handler are deployed at the configured Site URL. The pages and
+mocked specs were authored offline; real recovery/invitation acceptance is NOT
+established by unit tests.
 
-The browser and user-scoped SSR clients use only
-`NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`. Keep that variable configured locally
-and for the required Vercel environments. `SUPABASE_SERVICE_ROLE_KEY` remains a
-separate server-only credential and must never be exposed through a
-`NEXT_PUBLIC_` variable or browser bundle.
+1. For this development/test project, set **Authentication > URL Configuration >
+   Site URL** to the stable Preview app origin, with no application subpath or
+   trailing slash. Confirm the actual host in the owner's deployment records;
+   no host is guessed here. Use a separate production Supabase project and
+   production Site URL at Phase 6. Do not change a production project's Site URL
+   to test a local branch.
+2. Keep Email/password enabled, public sign-up disabled and anonymous sign-ins
+   disabled. Invitations are owner-initiated through Dashboard. App reset
+   requests call resetPasswordForEmail without redirectTo; the custom templates
+   below explicitly use SiteURL. No extra app-origin/flow-secret setting, sealed/setup cookie, next parameter
+   or additional env setting is required.
+3. No redirect-allowlist entry is introduced solely for this SiteURL/token-hash
+   flow. Review any existing Redirect URLs for other legitimate integrations
+   without broadening them. Whether an existing unrelated integration needs
+   entries is **owner to confirm**. The template's SiteURL determines the email
+   destination; an allowlist does not select a local/Preview host for it.
+4. Set the Dashboard password minimum to **12 characters**. Review strength and
+   secure-password-change requirements, and enable leaked-password protection
+   if the project's plan offers it (availability/settings: **owner to confirm**).
+   The new-password form uses a 12-character minimum and 1,024-character upper
+   bound; existing sign-in password validation remains unchanged. Auth is the
+   authority for additional password/reauthentication rules.
+5. Configure a suitable custom SMTP provider, verified sender and From address
+   for staff invitations/reset volume. Confirm delivery, suppression/spam and
+   project/provider rate limits. Disable tracking/link rewriting for Auth
+   emails. Supabase's built-in sender is not a production delivery guarantee;
+   current restrictions and actual project settings are **owner to confirm**.
+6. Record recovery/invite token expiry, JWT/session lifetime, secure password
+   change/reauthentication settings and available revocation controls. Do not
+   change global session policy merely to satisfy a mocked test.
 
-### Create a user
+### Reset Password email template (owner to apply after deployment)
 
-1. Open **Authentication > Users** in the Supabase Dashboard.
-2. Choose **Add user > Create new user**.
-3. Enter the staff member's email and a temporary password, then create the
-   account. Communicate the temporary password through a separate secure
-   channel.
-4. Confirm that the `handle_new_user` trigger created the matching
-   `public.profiles` row before granting the staff member access to CaptionDeck.
+Subject: `Reset your CaptionDeck password`
 
-Do not use **Send invitation** for Step 5. CaptionDeck does not yet provide the
-invite callback and password-setup flow; invitations are deferred to Phase 5.
-
-### Reset an admin-created user's password
-
-Supabase's documented reset mechanism that does not require a recovery page is
-the server-only Admin API:
-
-```ts
-await supabase.auth.admin.updateUserById(userId, {
-  password: "<NEW_TEMPORARY_PASSWORD>",
-});
+```html
+<h2>Reset your CaptionDeck password</h2>
+<p>Use this link to choose a new password for CaptionDeck.</p>
+<p><a href="{{ .SiteURL }}/auth/continue?token_hash={{ .TokenHash }}&amp;type=recovery">Reset password</a></p>
+<p>If you did not request this, you can ignore this email.</p>
 ```
 
-Run this only from a trusted, temporary administrative process whose Supabase
-client holds the service-role credential. Never run it in CaptionDeck browser
-code, paste the credential into a browser console, or commit the temporary
-password. Check and handle the returned `error`, communicate the new temporary
-password securely, and remove the temporary process when finished. A
-user-facing recovery/change-password flow and forced replacement of temporary
-passwords remain Phase 5 work.
+### Invite user email template (owner to apply after deployment)
 
-Do not delete and recreate the user as a password-reset procedure. In this
-schema, deleting `auth.users` cascades to `public.profiles`; profile deletion
-then cascades to owned `projects`, `usage_ledger`, `transcription_jobs`, and
-`export_jobs`. Supabase also notes that user deletion can be blocked while the
-user owns Storage objects. Updating the existing Auth user's password is the
-least destructive supported procedure.
+Subject: `You are invited to CaptionDeck`
 
-### Disable access
-
-Use the Dashboard action for the user under **Authentication > Users** to ban
-the account (or use the server-only Admin API's `ban_duration` field). A ban
-blocks new sign-ins but does not immediately invalidate an access token that
-has already been issued. That token may remain usable until its expiry; the
-Supabase default JWT lifetime is one hour. The lifetime can be shortened under
-**Authentication > Sessions**, with the documented trade-off that very short
-lifetimes increase refresh load and clock-skew failures.
-
-Immediate revocation checks for sensitive operations, a staff allowlist, and
-the full account administration/recovery workflow are Phase 5 items. Until
-then, disabling an account must be treated as taking full effect no later than
-the access-token expiry window.
-
-### Session enforcement and offline/live verification
-
-CaptionDeck stores user sessions in cookies through `@supabase/ssr`. The proxy
-uses `getClaims()` only as an optimistic redirect and token-refresh layer.
-Protected pages and Route Handlers use the shared authoritative `getUser()`
-guard; authorization never trusts user-editable metadata or `getSession()`.
-Authenticated pages are dynamically rendered so responses that read or refresh
-cookies are not shared through a cache.
-
-The normal Playwright suites use the test-only local Auth stub started by the
-Playwright server runners. No application module imports that stub. To run the
-destructive live lifecycle test deliberately in PowerShell, use:
-
-```powershell
-$env:RUN_LIVE_DB_TESTS='1'
-npm run test:auth:live
+```html
+<h2>You are invited to CaptionDeck</h2>
+<p>Your Cosmetics.lk administrator invited you to CaptionDeck.</p>
+<p><a href="{{ .SiteURL }}/auth/continue?token_hash={{ .TokenHash }}&amp;type=invite">Set your password</a></p>
+<p>If you were not expecting this invitation, contact your administrator.</p>
 ```
 
-Only the exact value `1` opts in. The live test creates and deletes its own
-test user, checks sign-in, `/editor`, sign-out, loss of access, and rejection of
-public sign-up. Run it only against the intended development project after
-reviewing its configured environment variable names; plain `npm test` never
-runs it.
+There is no next parameter. TokenHash is a bearer credential with a bounded
+transport-safety check, not a promised hex format; Auth verifyOtp performs real
+validation. GET /auth/continue only renders a server-side hidden-input form.
+The explicit Continue click posts token_hash/type to /auth/confirm, which checks
+Origin/Fetch Metadata, verifies the token, writes session cookies and redirects
+to /auth/set-password. No client component receives the link credentials as
+props. GET /auth/confirm redirects to login without consuming a token.
+
+Form pages use Referrer-Policy same-origin; confirmation responses use
+no-referrer. A matching explicit Origin is accepted. Absent or literal-null
+Origin requires Sec-Fetch-Site same-origin; mismatched Origin and cross-site
+metadata fail without Auth work. The owner must validate this through a real
+browser click rather than assuming a request-level mock proves it.
+
+### Create or invite staff (Dashboard-only checklist)
+
+1. Verify staff identity/address and the intended development/test project.
+   Confirm the stable Preview pages, Site URL/templates and SMTP are ready.
+2. Open Authentication > Users and use the supported Add user/Invite action.
+   Prefer an invitation so the user sets their own password. If creating an
+   account directly, send the user a recovery email through Dashboard so they
+   choose their own password; do not build an in-app admin operation.
+3. The recipient opens the invitation, clicks Continue and sees the verified
+   account email on Set your password. Have them set a password and use Continue
+   to editor (a full navigation). No purpose-specific heading or setup proof
+   is required; the existing verified session is the password page's boundary.
+4. Record the outcome without passwords, token hashes, cookie values or raw
+   email links. Existing Auth triggers provision profiles; no client profile
+   insertion or new SQL is needed. Confirm public sign-up remains disabled.
+
+### Disable staff access
+
+1. Identify the correct account and use Dashboard's supported ban/disable
+   control. Revoke sessions with the Dashboard facilities available to this
+   project. Exact action names and availability are **owner to confirm**.
+2. Record the remaining JWT/access window; ban/sign-out is not a blanket
+   promise of instantaneous invalidation of every issued access token. Validate
+   the protected-route behavior under separately authorized live acceptance.
+3. Preserve account/project/job rows and pending Storage cleanup. Deleting an
+   account cascades database rows and does not itself delete Storage objects;
+   cleanup-aware deletion is separate Stage 5C/5F work.
+
+### Recover or force-reset an existing account
+
+1. Verify the requester and account privately; the public reset form must not
+   reveal whether an address exists. For suspected compromise, coordinate
+   disable/revocation and re-enablement through the owner first.
+2. Use the Dashboard password-recovery/reset-email action, with the Reset
+   Password template above. App /forgot-password sends the same accepted
+   response for every syntactically valid email, including provider failures;
+   accepted does not promise mail delivery. Its countdown is client courtesy,
+   not an authoritative provider rate limiter.
+3. The user opens the fresh email link, clicks Continue, confirms the displayed
+   email, and submits matching new-password fields. The action independently
+   calls getUser before updateUser. Auth remains authoritative for strength,
+   expiration and secure-password-change errors.
+4. Confirm new-password sign-in and actual old-session behavior. Do not claim
+   forced-change-at-next-login, global revocation, MFA completion or recovery-only
+   password mutation: these are not implemented by the verified-session form.
+5. Expired/reused recovery links offer Request a new link. Expired invitations
+   direct the user to ask the owner for a new invitation. Send a new email via
+   the same Dashboard procedure; do not copy a stale token or delete the user.
+
+### Owner-run LIVE recovery/invitation acceptance (NOT RUN by the agent)
+
+Use only the intended non-production project and designated staff test address.
+Do not include live token URLs, email contents with credentials, passwords or
+cookies in screenshots, console output, traces or chat. Configure platform
+logging/redaction appropriately; clean redirects do not erase initial access
+logs. No automatic live-mail suite is added by this offline UI stage.
+
+- Verify custom SMTP delivery, correct subject/sender and real link shape:
+  SiteURL/auth/continue with token_hash and exactly recovery or invite, no next.
+- Open recovery and invitation emails in a fresh browser with no initiating
+  PKCE verifier. GET/prefetch must not consume the link. Perform an actual
+  keyboard/pointer Continue click and check real Origin/Fetch Metadata behavior.
+- Verify redirect to a clean /auth/set-password URL, every session cookie
+  persists, and the displayed email is the intended account. Check reload and
+  subsequent protected access, not merely a successful verifyOtp response.
+- Exercise scanner/prefetch behavior, expired links, used-link reuse, invalid
+  hashes, network failure and requests from a foreign origin. Do not assume
+  synthetic token acceptance establishes provider-issued hash compatibility.
+- Check short/mismatched/weak/reused passwords and actual configured strength,
+  leaked-password and secure-password-change/reauthentication behavior. Do not
+  weaken hosted policy to make a mock pass.
+- After success, verify cleared fields, full navigation to /editor, sign-in
+  with the new password, and real old-session behavior. If Auth invalidates the
+  current session, normal protected navigation may lead to login; do not claim
+  that saving failed simply because a later navigation requires authentication.
+- Confirm signed-out setup denial, header sign-out and public signup denial.
+  Review every new screen in light/dark, keyboard-only and small viewport modes.
+  All new/changed visuals remain PENDING owner approval until explicitly accepted.
+
+### Owner-run mocked browser specs (author only here)
+
+The VS Code Playwright extension can run `tests/auth-recovery.spec.ts` and
+`tests/auth-recovery-visual.spec.ts` using the existing default configuration
+and test-only Auth stub. The functional file is serial; run counter-dependent
+functional tests in isolation (one worker, without concurrent verification
+specs) because verify-count is global to that mock server. Do not use production
+credentials or connect the synthetic stub to a real project. No scripts or
+Playwright config were changed by this work. The visual file defines 24 new
+candidate images and captures none until the owner runs it. Existing login
+baselines will also differ after adding Forgot password; do not mask the new
+link or relax thresholds to hide the difference.
 
 ---
 
@@ -557,16 +633,10 @@ separate owner action. SQL text contracts are not database execution proof.
 
 ### Dashboard-only staff account checklist
 
-Keep public sign-up and anonymous sign-ins disabled. The owner creates/invites
-staff through Supabase Dashboard; there is no in-app administrator console.
-Verify Site URL/redirect allowlist and email delivery configuration there.
-Invitation/recovery completion UX belongs to Stage 5B; do not promise it is
-implemented by these foundations. Existing login/password and header sign-out
-remain the current application flow.
-
-For deactivation, revoke sessions/disable access using Dashboard controls first;
-existing access-token lifetime must be considered. Before deleting an account,
-inventory its jobs/objects, stop or finish active work and complete media cleanup
-and capacity release. Account/project cascades do not delete Storage objects.
-Do not delete the account to bypass the staged cleanup-aware deletion workflow.
-Never paste credentials into documentation or command transcripts.
+The current Dashboard-first create/invite/disable/recovery process, Site URL
+policy and Phase 5B templates are in section 8 above. The older instruction to
+defer invitation completion is superseded by the authored Stage 5B pages, whose
+browser/live behavior and visual acceptance still require owner verification.
+Keep public sign-up disabled; no new environment setting or redirect design
+from the abandoned sealed-flow proposal is required. Keep cleanup precautions
+before account deletion and preserve the Stage 5A least-privilege boundaries.
