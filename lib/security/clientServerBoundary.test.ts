@@ -42,7 +42,11 @@ function inspect(sources: Sources, resolve: Resolver) {
       seen.add(file);
       const source = sources.get(file);
       if (source === undefined || hasDirective(source, "use server")) return;
-      if (file.replaceAll("\\", "/").endsWith("lib/supabase/admin.ts")) {
+      if (
+        ["lib/supabase/admin.ts", "lib/auth/passwordServer.ts"].some((suffix) =>
+          file.replaceAll("\\", "/").endsWith(suffix),
+        )
+      ) {
         violations.push(chain.join(" -> "));
         return;
       }
@@ -123,6 +127,15 @@ describe("client/server import boundary", () => {
       inspect(sources, (s) =>
         s === "bridge" ? "bridge.ts" : "lib/supabase/admin.ts",
       ).violations,
+    ).toHaveLength(1);
+  });
+  it("rejects recovery-server imports from client roots", () => {
+    const sources = new Map([
+      ["client.ts", '"use client"; import "recovery";'],
+      ["lib/auth/passwordServer.ts", 'import "server-only";'],
+    ]);
+    expect(
+      inspect(sources, () => "lib/auth/passwordServer.ts").violations,
     ).toHaveLength(1);
   });
   it("honors server actions and both forms of type-only import/export", () => {

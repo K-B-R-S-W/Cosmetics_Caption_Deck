@@ -23,7 +23,14 @@ export function sanitizeRedirectTarget(
 
   const parsed = new URL(decoded, "https://captiondeck.invalid");
   if (parsed.origin !== "https://captiondeck.invalid") return FALLBACK_REDIRECT;
-  if (parsed.pathname === "/login" || parsed.pathname.startsWith("/login/")) {
+  if (
+    parsed.pathname === "/login" ||
+    parsed.pathname.startsWith("/login/") ||
+    parsed.pathname === "/forgot-password" ||
+    parsed.pathname.startsWith("/forgot-password/") ||
+    parsed.pathname === "/auth" ||
+    parsed.pathname.startsWith("/auth/")
+  ) {
     return FALLBACK_REDIRECT;
   }
 

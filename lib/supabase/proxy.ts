@@ -14,6 +14,7 @@ type PendingCookie = Parameters<NextResponse["cookies"]["set"]>;
 export function isProtectedPagePath(pathname: string): boolean {
   return (
     pathname === "/editor" ||
+    pathname === "/auth/set-password" ||
     pathname.startsWith("/projects/") ||
     pathname === "/projects"
   );
@@ -25,6 +26,14 @@ export function shouldHandleSupabaseSession(pathname: string): boolean {
   if (pathname.startsWith("/_next/")) return false;
   if (pathname === "/favicon.ico" || /\.[^/]+$/.test(pathname)) return false;
   return true;
+}
+
+function pathnameNeedsAuthReferrerProtection(pathname: string): boolean {
+  return (
+    pathname === "/forgot-password" ||
+    pathname === "/auth" ||
+    pathname.startsWith("/auth/")
+  );
 }
 
 export async function withSupabaseSession(
@@ -82,5 +91,19 @@ export async function withSupabaseSession(
   response.headers.set("Cache-Control", "private, no-store, max-age=0");
   response.headers.set("CDN-Cache-Control", "no-store");
   response.headers.set("Vercel-CDN-Cache-Control", "no-store");
+  if (pathnameNeedsAuthReferrerProtection(request.nextUrl.pathname)) {
+    const formPages = [
+      "/forgot-password",
+      "/auth/continue",
+      "/auth/set-password",
+      "/auth/link-error",
+    ];
+    response.headers.set(
+      "Referrer-Policy",
+      formPages.includes(request.nextUrl.pathname)
+        ? "same-origin"
+        : "no-referrer",
+    );
+  }
   return response;
 }

@@ -232,3 +232,86 @@ No questions reopen the settled email/password, disabled sign-up, no-magic-link,
 No application code/test/migration creation or edit; no Part 2 implementation. No tests (offline or live), typecheck, lint, build, dev/production server, browser/Playwright, snapshot capture/comparison/update/approval, SQL, database connection, Supabase CLI, Dashboard operation, email delivery, Gemini call, deployment or push. `.env.local` and `Test/.env` were not opened. `phase5_after.txt` was left untouched and excluded from the commit; its externally changed staging was preserved.
 
 Performed: repository/installed SDK/framework documentation reads, official Supabase documentation lookup, these two permitted documentation edits, documentation scope/whitespace checks and the requested docs-only commit. The report proposes a concrete design and Part 2 file inventory; it does not establish hosted reset/invite readiness. **STOP after this report; implementation requires a subsequent instruction.**
+
+
+## Part 2A - recovery logic, routes and tests (offline only)
+
+Implementation baseline: owner removal commit `afde085`, already present as HEAD when work resumed. `phase5_after.txt` was not restored, modified, moved, re-encoded or staged by this agent. The existing partial implementation from `87d7de8` was preserved. Original Part 1 text above remains unchanged; this section records the owner's explicit simplifications and supersedes its more elaborate flow proposal.
+
+### Owner decisions and corrections
+
+- Email links go directly to `/auth/continue?token_hash=...&type=recovery|invite`, with no next parameter. Only POST `/auth/confirm` consumes a hash through verifyOtp. GET/HEAD do not consume tokens; GET on confirm redirects to `/login`. The Continue page, set-password page, forms and account-email display are Part 2B, not implemented here.
+- No sealed flow cookies, flow secret, setup proof, UID/session-ID binding, configured app origin, new environment variables, admin client or database changes. Existing `lib/auth/protectedPage.ts` remains unchanged. The future set-password page requires an existing verified session; the password action re-verifies the current user via getUser before updateUser. This deliberately does not prove a session originated in recovery/invite, and is not a forced-change-at-login or recovery-only password policy.
+- Post-flow intent is the constant `/editor`. This flow ignores extra next/query intent; neither hashes nor arbitrary return paths appear in confirmation redirects. General post-login sanitization now rejects `/forgot-password` and all `/auth/*` paths, retaining existing unsafe-target checks and the `/editor` default.
+- New password validation only: minimum 12 Unicode code points, maximum 1,024 string code units, exact confirmation match, no trimming/normalization. Sign-in validation is unchanged; hosted Auth remains authoritative for strength and reauthentication rules.
+- Reset requests use the existing publishable-key server client and resetPasswordForEmail with only the trimmed email, WITHOUT redirectTo. No user lookup, Host/forwarded-host or provider diagnostic reaches the UI. Every syntactically valid request returns the same accepted state and 60-second UI cooldown, including returned/thrown provider errors and configuration/network failure. This favors non-enumeration and does not promise that an email was sent. The cooldown is not a distributed rate limiter.
+- Owner correction 1: proxy responses for the form HTML paths `/forgot-password`, `/auth/continue`, `/auth/set-password` and `/auth/link-error` use `Referrer-Policy: same-origin`; the confirm handler's responses keep `no-referrer`. Accept an exact matching explicit Origin, or absent/literal-null Origin only with `Sec-Fetch-Site: same-origin`. A mismatched explicit Origin is never overridden; cross-site Fetch Metadata is denied, even with a matching Origin. No Auth client is created for rejected requests. These changes account for real browser Origin/referrer behavior; unit tests can assert the chosen headers/branches but the browser interaction that exposes the issue is only catchable/confirmable in a real-browser test, which is NOT RUN.
+- Owner correction 2: TokenHash is only transport-checked against `/^[A-Za-z0-9_-]{20,200}$/`; verifyOtp is the actual validation. Do not claim that Supabase guarantees SHA-256 hex or a fixed length. Offline tests accept a synthetic pkce_ prefix, shorter 40-character and longer 128-character hex-style examples, and reject whitespace, URLs, controls, arrays, duplicate form values and oversized values. The actual provider-issued shape is only catchable/confirmable through a live link, which is NOT RUN.
+
+### Files and behavior
+
+- `app/auth/actions.ts`: handle both returned and thrown local-scope sign-out failures as fixed SIGN_OUT_FAILED before redirect. New `actions.test.ts` covers returned failure, thrown failure and success redirect.
+- New `lib/auth/passwordState.ts` / `passwordState.test.ts`: typed safe reset/password form results, exported report copy, required/email/length/confirmation validation, constant editor destination and uniform accepted/cooldown helpers for Part 2B forms. No UI is created.
+- New server-only `lib/auth/passwordServer.ts` / `passwordServer.test.ts`: non-enumerating reset request, runtime recovery/invite allowlist, bounded token safety, user-plus-session result requirement, response-cookie adapter for confirmation, verified-user password update and structured safe strength/same-password/session-expiry failure mapping. No session, hash or raw provider message is returned to a form/action.
+- New `app/auth/passwordActions.ts` / `passwordActions.test.ts`: server validation and delegation with safe result unions, confirmation validation and no client-supplied user ID or destination. No proof cookies or new secrets.
+- New `app/auth/confirm/route.ts` / `route.test.ts`: bounded 4,096-byte streaming form reader, strict singular token_hash/type fields, origin/Fetch Metadata checks, safe 303 success/error redirects, copied SDK cookie chunks/removals and headers, explicit no-store on HTTP/CDN caches and no-referrer on every exported method. GET/HEAD never call Auth; PUT/PATCH/DELETE/OPTIONS return safe 405. Extra next is ignored, not forwarded. All redirects are constructed from fixed paths on the request URL's origin; no Host/forwarded-host input is used for mail requests.
+- `lib/auth/redirectTarget.ts` / `redirectTarget.test.ts`: recovery/auth-loop return protection, nine added denial cases, existing safe/unsafe assertions retained.
+- `lib/supabase/proxy.ts` / `proxy.test.ts`: only exact `/auth/set-password` additionally protected; the four public flow routes remain public. HTML form pages use same-origin referrer policy and confirm uses no-referrer, preserving existing refresh/cookie/SDK/CSP and private/no-store behavior. Root proxy.ts and matcher unchanged.
+- `lib/security/clientServerBoundary.test.ts`: guard the new server-only passwordServer module against client import reachability, with an unsafe in-memory fixture; preserve server-action/type-only/dynamic graph checks. No new environment variable or secret module exists.
+- `tests/login-shell.spec.ts` and `tests/auth-live.spec.ts`: edited only to open Account menu and click its Sign out menuitem; the mocked login return target uses `/editor?from=login-test` rather than a malformed/unowned project. No browser, snapshot or threshold change; both specs NOT RUN.
+- This document: append owner changes, final templates, exact checks and limitations. `Test/evidence/phase5_stageA.md`: append only the requested owner-supplied catalog summary and capture-removal provenance. The eight-constraint count in that note is explicitly owner-supplied, not a new independent catalog claim.
+
+### Updated Dashboard templates for Part 2B (written only; NOT applied)
+
+Do not activate these templates until the Continue/set-password/error pages from Part 2B are deployed. They intentionally replace the Part 1 confirm-GET/next templates; Site URL remains owner-controlled.
+
+Reset Password subject: `Reset your CaptionDeck password`
+
+```html
+<h2>Reset your CaptionDeck password</h2>
+<p>Use this link to choose a new password for CaptionDeck.</p>
+<p><a href="{{ .SiteURL }}/auth/continue?token_hash={{ .TokenHash }}&amp;type=recovery">Reset password</a></p>
+<p>If you did not request this, you can ignore this email.</p>
+```
+
+Invite user subject: `You are invited to CaptionDeck`
+
+```html
+<h2>You are invited to CaptionDeck</h2>
+<p>Your Cosmetics.lk administrator invited you to CaptionDeck.</p>
+<p><a href="{{ .SiteURL }}/auth/continue?token_hash={{ .TokenHash }}&amp;type=invite">Set your password</a></p>
+<p>If you were not expecting this invitation, contact your administrator.</p>
+```
+
+No next parameter, PKCE code exchange, provider-format claim or extra secret setting is present. The eventual Continue form submits only token_hash and recovery/invite type to the same-origin POST handler; no GET verifies a token. Tokens are bearer credentials even though the parameter is named token_hash. Real mail URLs can enter browser history or platform access logs; do not claim the offline implementation redacts infrastructure logs or proves end-to-end secrecy.
+
+
+### Offline verification and count reconciliation
+
+- `npm run typecheck`: PASS, exit 0.
+- `npm run lint`: PASS, exit 0.
+- Targeted new/affected tests and unchanged text-encoding/secret guards: **10 files, 172 passed, 0 skipped, 0 failed**.
+- Full Vitest with two workers: **138 files passed, 6 skipped, 144 total; 1,703 tests passed, 54 skipped, 0 failed, 1,758 total**, 53.17 seconds. Against Stage 5A's 1,573/54 baseline, the delta is **+130 passed / +0 skipped**: actions 3, password state 24, password server 41, password actions 9, confirm route 33, redirect denials 9, proxy classification/headers 10, client/server guard fixture 1. No existing test, threshold, opt-in, quota, lease or path assertion was weakened.
+- The first targeted run had 171 passes and one failure in a new Unicode minimum-length fixture: the shell had written the supplementary character as two question marks. The fixture now uses an explicit Unicode escape; this preserves the intended code-point check. The rerun and full suite pass. The earlier guard failure from the now-removed owner capture is documented in Stage A; guards were never edited.
+- Scripts/package and Vitest config were inspected before running tests. Every RUN_ opt-in was removed by name from the test child process without printing its value. The installed Vitest Node API used `run:true`, `watch:false`, `maxWorkers:2` (the same limit as `--maxWorkers=2`) and Vite `envDir:false`, preventing automatic .env.local loading. Real-env loaders in live suites stayed behind their exact opt-in gates.
+
+```javascript
+import { startVitest } from 'vitest/node';
+for (const key of Object.keys(process.env)) {
+  if (key.startsWith('RUN_')) delete process.env[key];
+}
+const ctx = await startVitest([], {
+  run: true, watch: false, maxWorkers: 2, reporters: ['dot'], silent: true,
+}, { envDir: false });
+await ctx.close();
+```
+
+### NOT RUN / remaining boundary
+
+No live/paid tests, SQL, database connection, Supabase CLI, Dashboard action, real email, server, browser, Playwright, snapshot capture/comparison/update/approval, Gemini call, deployment or push. No .env.local/Test/.env reads. No pages/components/CSS/tokens/AuthFrame/README/env-example/stub/migration/RLS/grant/renderer/exporter/font/timing/transcription changes. No new environment variable, sealed/setup cookie, UID/SID binding or change to protectedPage.ts/root proxy matcher. phase5_after.txt remains removed by the owner; it was not restored, manually opened, interpreted or staged by this implementation.
+
+Part 2A is backend logic and tests only. The email templates are documentation drafts; do not apply them until Part 2B supplies the target pages. No end-to-end recovery, browser Origin behavior, actual TokenHash shape, real cookie persistence, mail delivery, hosted strength/session settings or owner visual approval is established by the offline suite. Follow the fixed /editor post-flow target; the set-password page will reuse the existing verified-session guard and display the verified email in Part 2B.
+
+Final staged checks: existing encoding/committed-secret guards passed 3/3 after all new files and evidence were staged; git diff --check and staged whitespace checks pass. Scope audit confirms exactly the 19 Part 2A allowlisted files and append-only evidence changes. No untracked/outside-allowlist change remains.
+
+Commit split: `241beec` (`feat: Phase 5 Stage B recovery logic and confirmation route`) contains only the seven production auth files. The second commit, `test: Phase 5 Stage B recovery tests and selector fixes`, contains the tests, edit-only Playwright selector fixes and the two append-only evidence updates; it contains no production source changes.

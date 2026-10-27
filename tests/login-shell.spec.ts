@@ -118,16 +118,17 @@ for (const [email, copy] of [
 test("successful sign-in uses a safe return path and sign-out removes access", async ({
   page,
 }) => {
-  await page.goto(`${LOGIN_URL}?next=%2Feditor%3Fproject%3Dabc`);
+  await page.goto(`${LOGIN_URL}?next=%2Feditor%3Ffrom%3Dlogin-test`);
   await page.getByLabel("Email address").fill(TEST_AUTH_EMAIL);
   await page.getByLabel("Password", { exact: true }).fill(TEST_AUTH_PASSWORD);
   await page.getByRole("button", { name: "Sign In" }).click();
-  await expect(page).toHaveURL(/\/editor\?project=abc$/);
+  await expect(page).toHaveURL(/\/editor\?from=login-test$/);
 
   await page.goto("/login");
   await expect(page).toHaveURL(/\/editor$/);
 
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.getByRole("button", { name: "Account menu" }).click();
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/login$/);
   await page.goto("/editor");
   await expect(page).toHaveURL(/\/login\?next=%2Feditor$/);
