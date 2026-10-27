@@ -131,6 +131,37 @@ describe("Step 6 atomic reservation migration", () => {
   });
 });
 
+it("preserves the safe-job whitelist after the Phase 5 ACL normalization", () => {
+  const matches = fs
+    .readdirSync(migrationsDirectory)
+    .filter((name) => name.endsWith("_phase5_stage_a_foundations.sql"));
+  expect(matches).toHaveLength(1);
+  const sql = fs
+    .readFileSync(path.join(migrationsDirectory, matches[0]), "utf8")
+    .replace(/--[^\n]*/g, " ")
+    .replace(/\s+/g, " ")
+    .toLowerCase();
+  const safe = sql.match(
+    /grant select\(([^)]+)\) on public[.]transcription_jobs to authenticated/,
+  );
+  expect(safe).not.toBeNull();
+  const original = normalizedSql().match(
+    /grant select \(([^)]+)\) on public[.]transcription_jobs to authenticated/,
+  );
+  expect(safe![1].split(",").map((s) => s.trim())).toEqual(
+    original![1].split(",").map((s) => s.trim()),
+  );
+  expect(sql).toContain(
+    "revoke all privileges on table public.%i from public, anon, authenticated, service_role",
+  );
+  expect(sql).toContain(
+    "revoke select (%s), insert (%s), update (%s), references (%s)",
+  );
+  expect(sql).not.toMatch(
+    /grant select on public[.]transcription_jobs to authenticated/,
+  );
+});
+
 describe("transcription job query safety", () => {
   it("does not use select-star on transcription_jobs in application code", () => {
     const roots = ["app", "components", "lib"];

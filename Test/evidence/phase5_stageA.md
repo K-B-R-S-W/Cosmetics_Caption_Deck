@@ -295,3 +295,241 @@ These are design choices for the next implementation; settled account defaults a
 Performed only: source/document reads, static source/import analysis, official documentation lookup, documentation diff/whitespace/scope checks, and the requested docs-only commit. Official references consulted: [Supabase RLS](https://supabase.com/docs/guides/database/postgres/row-level-security), [Storage access control](https://supabase.com/docs/guides/storage/security/access-control), and [SSR clients](https://supabase.com/docs/guides/auth/server-side/creating-a-client?queryGroups=framework&framework=nextjs). The changelog markdown endpoint could not be read by the web tool (unsupported content type); no implementation API decision relies on it.
 
 **STOP: Part 2 requires a subsequent implementation instruction. No foundation, login, dashboard, persistence or retention feature has been implemented by this audit.**
+
+
+## Implementation (Part 2)
+
+### Owner-approved amendment
+
+The owner amended Part 1 section 4 item 7: reservation config and storage capacity require service-role SELECT/UPDATE; reservation attempts require SELECT/INSERT/DELETE plus identity-sequence USAGE/SELECT. Live fixtures restore config/capacity and seed/prune attempts directly. Browser roles retain no access. The original Part 1 text above is unchanged. The complete inventory additionally removes unneeded direct service-role rights (profiles, execution config/slots, and project UPDATE) as authorized by the owner's instruction to use actual-consumer minimums; no additional direct-write requirements were found.
+
+Migration: `supabase/migrations/20261027052751_phase5_stage_a_foundations.sql`, generated locally by the installed CLI after `migration new --help`. It is NOT APPLIED. CLI update-check metadata briefly changed tracked `supabase/.temp/cli-latest`; that incidental change was restored to baseline and is not in either commit.
+
+### Complete trusted-consumer inventory (before migration authoring)
+
+Search covered app, components, lib, supabase/functions, scripts and all live/offline tests. Entries below are current file/line references after formatting. Static TypeScript call-chain inspection distinguished admin clients from anon/owner/other-user clients; strings/assertions and mocks are not direct database consumers. All live suites remain gated and unrun. scripts/apply-migrations.mjs is an operator database-connection tool, not a service-role Data API consumer; it was read as source and never executed.
+
+#### profiles: service-role none (auth trigger and definer RPCs retain their postgres/auth-admin rights)
+
+No direct trusted table consumer found in any searched source. Existing postgres-owned definer functions remain unchanged; their privileges do not require service-role table grants.
+
+#### projects: service-role SELECT, INSERT, DELETE
+
+- `app/api/transcription/projects/[projectId]/latest-job/route.ts`: 30 select.
+- `tests/platform-spike.test.ts`: 122 insert; 137 delete; 1156 select.
+- `tests/reservation-live.test.ts`: 175 insert; 183 insert; 215 delete.
+- `tests/tenant-isolation.test.ts`: 110 delete; 114 delete; 290 select; 309 select; 335 select.
+- `tests/transcription-executor-gate.spec.ts`: 524 insert; 766 delete.
+- `tests/transcription-executor-live.test.ts`: 153 insert; 167 delete.
+
+#### caption_presets: service-role SELECT, INSERT, UPDATE, DELETE
+
+- `lib/captions/presetServer.ts`: 50 select; 66 insert; 86 select; 97 update; 109 delete; 125 select; 132 select; 145 insert.
+- `tests/caption-presets-live.test.ts`: 88 delete; 92 delete; 143 delete; 158 select.
+- `tests/tenant-isolation.test.ts`: 383 select.
+
+#### transcription_jobs: service-role SELECT, INSERT, UPDATE, DELETE
+
+- `app/api/transcription/jobs/[jobId]/route.ts`: 24 select.
+- `app/api/transcription/projects/[projectId]/latest-job/route.ts`: 41 select.
+- `lib/transcription/supabaseExecutor.ts`: 61 select; 66 select.
+- `tests/platform-spike.test.ts`: 136 delete; 324 insert; 340 insert; 353 update; 362 insert; 378 delete; 388 insert; 431 delete; 447 insert; 466 select; 527 insert; 543 insert; 557 insert; 572 select; 602 select; 618 select; 625 select; 638 delete; 654 insert; 677 update; 701 select; 739 update; 755 select; 770 insert; 811 insert; 847 select; 962 update; 1006 delete; 1030 insert; 1147 select.
+- `tests/reservation-live.test.ts`: 82 update; 103 delete; 225 select; 274 select; 290 select; 328 select; 374 update; 395 select; 413 update; 424 select; 505 select; 604 update; 627 update.
+- `tests/tenant-isolation.test.ts`: 456 insert; 484 insert; 498 update; 503 insert.
+- `tests/transcription-executor-gate.spec.ts`: 360 select; 375 update; 392 select; 408 update; 742 select.
+- `tests/transcription-executor-live.test.ts`: 106 select; 116 delete; 283 select; 304 update; 311 select; 344 update; 354 select.
+
+#### user_usage_daily: service-role SELECT, INSERT, UPDATE, DELETE
+
+- `tests/platform-spike.test.ts`: 138 delete; 440 upsert; 474 select; 497 select; 519 upsert; 609 select; 647 upsert; 717 select; 731 select.
+- `tests/reservation-live.test.ts`: 111 delete; 246 select; 301 select; 344 select; 363 select; 434 select; 482 insert; 510 select.
+- `tests/tenant-isolation.test.ts`: 408 upsert.
+- `tests/transcription-executor-live.test.ts`: 118 delete; 226 select; 244 select; 256 select.
+
+#### cleanup_run_history: service-role SELECT, INSERT
+
+- `supabase/functions/cleanup-expired-media/index.ts`: 154 insert; 179 insert.
+- `tests/platform-spike.test.ts`: 291 select; 416 select; 483 select.
+
+#### transcription_reservation_config: service-role SELECT, UPDATE
+
+- `tests/reservation-live.test.ts`: 115 update; 191 select; 478 update.
+
+#### transcription_storage_capacity: service-role SELECT, UPDATE
+
+- `tests/reservation-live.test.ts`: 119 update; 199 select; 310 select; 353 select; 403 select; 443 select; 492 update; 620 select; 644 select.
+- `tests/transcription-executor-gate.spec.ts`: 506 select; 756 select.
+- `tests/transcription-executor-live.test.ts`: 119 update; 157 select; 376 select; 390 select.
+
+#### transcription_reservation_attempts: service-role SELECT, INSERT, DELETE; identity-sequence USAGE/SELECT
+
+- `tests/reservation-live.test.ts`: 107 delete; 269 select; 451 insert; 460 insert; 469 select.
+- `tests/transcription-executor-live.test.ts`: 117 delete.
+
+#### transcription_execution_config: service-role none (definer RPCs only)
+
+No direct trusted table consumer found in any searched source. Existing postgres-owned definer functions remain unchanged; their privileges do not require service-role table grants.
+
+#### transcription_execution_slots: service-role none (definer RPCs only)
+
+No direct trusted table consumer found in any searched source. Existing postgres-owned definer functions remain unchanged; their privileges do not require service-role table grants.
+
+### Indirect privileged RPC consumers
+
+These callers use existing service-role-only EXECUTE grants; they do not justify widening direct table privileges. SQL function owners/search paths/bodies and all EXECUTE grants are unchanged.
+
+- `app/api/transcription/jobs/[jobId]/cancel/route.ts:7 cancel_transcription_job`.
+- `app/api/transcription/reservations/route.ts:29 reserve_transcription_media`.
+- `lib/transcription/supabaseExecutor.ts:42 reject_transcription_upload`.
+- `lib/transcription/supabaseExecutor.ts:47 acquire_transcription_slot`.
+- `lib/transcription/supabaseExecutor.ts:52 release_transcription_slot`.
+- `lib/transcription/supabaseExecutor.ts:56 set_transcription_progress`.
+- `lib/transcription/supabaseExecutor.ts:136 complete_transcription_job`.
+- `lib/transcription/supabaseExecutor.ts:145 fail_transcription_job`.
+- `lib/transcription/supabaseExecutor.ts:159 mark_storage_cleanup_succeeded`.
+- `lib/transcription/supabaseExecutor.ts:166 mark_storage_cleanup_failed`.
+- `supabase/functions/cleanup-expired-media/index.ts:97 cleanup_expired_jobs`.
+- `supabase/functions/cleanup-expired-media/index.ts:103 claim_pending_storage_cleanup`.
+- `supabase/functions/cleanup-expired-media/index.ts:133 mark_storage_cleanup_succeeded`.
+- `supabase/functions/cleanup-expired-media/index.ts:141 mark_storage_cleanup_failed`.
+- `tests/platform-spike.test.ts:246 trigger_cleanup_edge_function`.
+- `tests/platform-spike.test.ts:287 trigger_cleanup_edge_function`.
+- `tests/platform-spike.test.ts:462 recover_stale_leases`.
+- `tests/platform-spike.test.ts:493 recover_stale_leases`.
+- `tests/platform-spike.test.ts:581 cleanup_expired_jobs`.
+- `tests/platform-spike.test.ts:633 cleanup_expired_jobs`.
+- `tests/platform-spike.test.ts:671 cleanup_expired_jobs`.
+- `tests/platform-spike.test.ts:682 claim_pending_storage_cleanup`.
+- `tests/platform-spike.test.ts:690 mark_storage_cleanup_failed`.
+- `tests/platform-spike.test.ts:726 cleanup_expired_jobs`.
+- `tests/platform-spike.test.ts:743 claim_pending_storage_cleanup`.
+- `tests/platform-spike.test.ts:748 mark_storage_cleanup_succeeded`.
+- `tests/platform-spike.test.ts:789 claim_pending_storage_cleanup`.
+- `tests/platform-spike.test.ts:793 claim_pending_storage_cleanup`.
+- `tests/platform-spike.test.ts:829 claim_pending_storage_cleanup`.
+- `tests/platform-spike.test.ts:837 mark_storage_cleanup_failed`.
+- `tests/reservation-live.test.ts:68 reserve_transcription_job`.
+- `tests/reservation-live.test.ts:324 recover_stale_leases`.
+- `tests/reservation-live.test.ts:361 recover_stale_leases`.
+- `tests/reservation-live.test.ts:382 mark_storage_cleanup_succeeded`.
+- `tests/reservation-live.test.ts:386 mark_storage_cleanup_succeeded`.
+- `tests/reservation-live.test.ts:422 recover_stale_leases`.
+- `tests/reservation-live.test.ts:467 recover_stale_leases`.
+- `tests/reservation-live.test.ts:615 mark_storage_cleanup_failed`.
+- `tests/reservation-live.test.ts:634 mark_storage_cleanup_succeeded`.
+- `tests/reservation-live.test.ts:638 mark_storage_cleanup_succeeded`.
+- `tests/transcription-executor-gate.spec.ts:368 fail_transcription_job`.
+- `tests/transcription-executor-gate.spec.ts:417 mark_storage_cleanup_succeeded`.
+- `tests/transcription-executor-live.test.ts:76 reserve_transcription_job`.
+- `tests/transcription-executor-live.test.ts:98 claim_transcription_job`.
+- `tests/transcription-executor-live.test.ts:214 claim_transcription_job`.
+- `tests/transcription-executor-live.test.ts:220 fail_transcription_job`.
+- `tests/transcription-executor-live.test.ts:237 retry_transcription_job`.
+- `tests/transcription-executor-live.test.ts:249 complete_transcription_job`.
+- `tests/transcription-executor-live.test.ts:271 claim_transcription_job`.
+- `tests/transcription-executor-live.test.ts:275 fail_transcription_job`.
+- `tests/transcription-executor-live.test.ts:289 retry_transcription_job`.
+- `tests/transcription-executor-live.test.ts:300 claim_transcription_job`.
+- `tests/transcription-executor-live.test.ts:307 recover_stale_leases`.
+- `tests/transcription-executor-live.test.ts:319 retry_transcription_job`.
+- `tests/transcription-executor-live.test.ts:324 fail_transcription_job`.
+- `tests/transcription-executor-live.test.ts:336 claim_transcription_job`.
+- `tests/transcription-executor-live.test.ts:339 fail_transcription_job`.
+- `tests/transcription-executor-live.test.ts:349 retry_transcription_job`.
+- `tests/transcription-executor-live.test.ts:366 claim_transcription_job`.
+- `tests/transcription-executor-live.test.ts:369 complete_transcription_job`.
+- `tests/transcription-executor-live.test.ts:380 mark_storage_cleanup_succeeded`.
+- `tests/transcription-executor-live.test.ts:384 mark_storage_cleanup_succeeded`.
+
+Offline route/repository/executor tests inject mocked admin clients or repositories, so they add no real table privileges. Supabase Auth admin create/delete operations in tests/auth-live.spec.ts, tests/tenant-isolation.test.ts and the live fixture suites are Auth API operations; the existing auth trigger provisions profiles with its own owner. Storage signed upload/download/remove operations are Storage API operations; no provider-managed Storage privileges/policies were changed.
+
+Dynamic RPC selection also occurs in `lib/transcription/supabaseExecutor.ts:70-81`: `claim_transcription_job` or `retry_transcription_job` is selected by mode and receives verified user/job/lease IDs. It is not a direct table-grant consumer.
+
+### Project deletion caller inventory
+
+- `tests/platform-spike.test.ts:137 (adminClient; trusted cleanup)`.
+- `tests/reservation-live.test.ts:215 (admin; trusted cleanup)`.
+- `tests/tenant-isolation.test.ts:110 (adminClient; trusted cleanup)`.
+- `tests/tenant-isolation.test.ts:114 (adminClient; trusted cleanup)`.
+- `tests/tenant-isolation.test.ts:282 (userBClient; browser denial assertion)`.
+- `tests/tenant-isolation.test.ts:300 (userAClient; browser denial assertion)`.
+- `tests/transcription-executor-gate.spec.ts:766 (admin; trusted cleanup)`.
+- `tests/transcription-executor-live.test.ts:167 (admin; trusted cleanup)`.
+
+No application UI, lib or script browser project deletion caller exists. The browser call in tenant-isolation is a negative-access assertion; its expected explicit permission denial is updated in the authorized suite. All real fixture cleanup is admin-client deletion. reservation-live.test.ts and transcription-executor-live.test.ts are byte-for-byte unchanged and were not run. The allowlisted tenant-isolation suite was authored as requested, but not run. Its sequence REST denial asserts Data API denial only; actual sequence privilege proof requires the separately authorized catalog verification.
+
+
+### Per-file implementation changes
+
+- `app/editor/page.tsx`: page-auth redirect independent of proxy; supplied project authorization before the client/recovery mounts; non-enumerating not-found; ambiguous IDs denied; force-dynamic and no-project shell preserved.
+- `lib/auth/protectedPage.ts`: server-only verified-user guard with sanitized return target; `protectedPage.test.ts`: own/anon/unsafe-target/unrelated-error coverage with mocks.
+- `lib/projects/projectAccessServer.ts`: request cookie/session-client ownership adapter, explicit id/owner columns and filters, malformed-ID denial, generic backend errors, no second Auth call; `projectAccessServer.test.ts`: owned/missing/foreign/backend/invalid-ID behavior.
+- `lib/auth/projectAccess.test.ts`: existing denial and success tests additionally assert exact caller-ID forwarding.
+- `lib/supabase/proxy.ts`: private/no-store headers for refresh and no-refresh continuations/redirects; existing cookie/SDK-header/CSP continuation and matcher behavior retained. `proxy.test.ts`: SDK-mocked propagation and signed-out/excluded-path regressions.
+- `lib/security/clientServerBoundary.test.ts`: TypeScript-resolved import/re-export/dynamic graph, parsed directive prologues (including comments), server-action/type-only boundaries, public-secret-name detection and unsafe in-memory fixtures. No real env files read by the guard.
+- `tests/phase5-route-protection.test.ts`: offline page integration and existing route-export/auth/no-store/disabled-spike contracts; no server/browser, document hydration or executor work.
+- Generated foundations migration: additive nullable fingerprint/schema version and draft/ready status, guarded constraints with counts-only invalid-data preflight, NOT VALID then VALIDATE, stored constraint-expression fingerprints for repeat-run drift detection, dashboard index with definition check, complete ACL normalization and project DELETE policy removal. Known baseline/default grants are normalized; unexpected policy definitions, grantees, internal/column access or grant options abort. No existing SQL function body or EXECUTE grant changes.
+- `lib/security/phase5FoundationsMigration.test.ts`: nine static contracts for constraints/legacy/null handling, policies, ACLs, safe job columns, service consumers and read-only verification. `lib/security/reservationMigration.test.ts`: one added final-chain safe-column assertion; existing assertions preserved.
+- `tests/tenant-isolation.test.ts`: one new skipped live test for internal/hidden/sequence Data API denials; existing tests extended with explicit privilege errors, unchanged victim checks, browser project DELETE denial, owner-transfer and preset mutation denial, Storage list/update/upsert/delete and unchanged-object assertions. Cleanup remains admin. No live execution. The reserved live fixture suites were not changed.
+- `supabase/verification/phase5_stage_a_readonly.sql`: SELECT-only before/after catalog report for all eleven tables, raw/effective table/column/sequence privileges, RLS/predicates, FK/index coverage, constraint validity, function security, bucket/policy inventory and invalid-project counts. Optional new columns use JSON row projection so the asset can run before migration. NOT RUN.
+- `supabase/README.md`: current disabled-spike and production privileged-client descriptions, application/verification sequence and Dashboard account/invitation/deactivation/cleanup checklist.
+- This evidence document: append-only implementation/amendment, complete consumer/deletion inventory, checks and NOT RUN record. `phase3_status.md`: only the existing Phase 5 pointer line changes.
+
+### Owner application commands (copied from Part 1; NOT RUN)
+
+```powershell
+# Discover installed syntax before running an operational command.
+npx supabase --help
+npx supabase db push --help
+npx supabase migration list --help
+
+# Confirm the intended linked project through existing non-secret owner records.
+# Do not print access tokens, connection strings or environment values.
+npx supabase migration list --linked
+npx supabase db push --linked --dry-run
+# STOP if anything other than the reviewed foundations migration is pending.
+# Run phase5_stage_a_readonly.sql in Dashboard SQL Editor before applying;
+# review ACL drift and invalid-row counts, then take an owner-managed backup.
+npx supabase db push --linked
+npx supabase migration list --linked
+# Run the same SELECT-only verification file again in Dashboard SQL Editor.
+```
+
+No remote Supabase CLI command, SQL verification, database application, Edge invocation or deployment was performed. Before the owner applies, review legacy counts, unknown grants/policies and backup; do not override preflight failures or apply other pending migrations. True SQL syntax, idempotence and hosted privileges remain unverified by execution.
+
+
+### Offline gates and count reconciliation
+
+- `npm run typecheck`: PASS (exit 0).
+- `npm run lint`: PASS (exit 0).
+- New/affected targeted Vitest: 8 files, 74 passed, 0 skipped, 0 failed. The first targeted attempt had one newly added whitespace-normalization assertion failure; trimming the normalized SQL fixed the new test without changing any existing assertion.
+- Full offline Vitest: **133 files passed, 6 skipped, 139 total; 1,573 tests passed, 54 skipped, 0 failed, 1,628 total**, 75.02 seconds, `maxWorkers: 2`.
+- Compared with the supplied 1,527 passed / 53 skipped baseline: **+46 passing offline cases** (protected page 7, project adapter 8, module graph 4, SQL foundations 9, route/page contracts 11, proxy propagation 6, reservation final-chain 1); **+1 skipped live case** in the allowlisted tenant-isolation suite. Existing tests were extended in place; no unrelated quota, lease or path assertion was removed or weakened.
+- First full attempt: 1,572 passed / 54 skipped / 1 failed. The existing text-encoding guard caught UTF-8 punctuation corrupted during README editing. The README was reconstructed from its original UTF-8 text with the intended edits; the targeted encoding/SQL checks then passed 10/10 and the full suite was rerun successfully. No encoding guard or threshold changed.
+- Final full-suite invocation used Vitest's installed Node API with `run: true`, `watch: false`, `maxWorkers: 2`, dot reporter and `envDir: false` Vite override. This is the same two-worker run option as `--maxWorkers=2`; the override prevents Vite's automatic env-file loading. All RUN_ opt-in names were deleted from the child process without printing their values. Config/scripts and opt-in loaders were inspected first. All six live/paid suites remained skipped.
+
+```javascript
+import { startVitest } from 'vitest/node';
+for (const key of Object.keys(process.env)) {
+  if (key.startsWith('RUN_')) delete process.env[key];
+}
+const ctx = await startVitest([], {
+  run: true, watch: false, maxWorkers: 2, reporters: ['dot'], silent: true,
+}, { envDir: false });
+await ctx.close();
+```
+
+- `git diff --check` and staged whitespace checks: PASS.
+- Original Part 1 text: verified unchanged after Git newline normalization as the prefix of this document before this append-only section. Phase 3 status changed only its existing Phase 5 pointer line.
+- Protected sources and existing migrations: unchanged. In particular reservation-live.test.ts, transcription-executor-live.test.ts, executor.ts and supabaseExecutor.ts have no diff.
+- Playwright: NOT RUN. The normal mocked config starts a dev server and the production config starts a server; browser/server sessions are outside this offline authorization. No snapshot file was changed or approved. Visual snapshot differences were **not assessed**.
+
+### Part 2 NOT RUN and remaining limits
+
+No SQL (including SELECT verification), database connection, migration application/replay/idempotence execution, linked migration listing/push/linking, Supabase Auth/Storage/Cron/Edge operation, live/paid suite, Gemini call, build/dev/production server, browser/Playwright session, snapshot comparison/update/approval, deployment or push. No .env.local/Test/.env file was opened by implementation scripts. Only local CLI help and empty migration generation ran; neither targeted a remote project. SQL contracts and static review are not SQL syntax/runtime or hosted-isolation proof.
+
+No Stage 5B login/reset work, dashboard, project document loading/autosave, revision-increment saving/conflict UI, source replacement, alert delivery, changed retry window/retention rules or cleanup-aware deletion was implemented. Direct browser project deletion is disabled by the unapplied migration; actual hosted grants remain unchanged until the owner applies and verifies it. Existing transcription handlers/RPC function bodies were not changed.
+
+Final staged-document verification: text encoding and committed-secret guards passed 3/3 across two files after the implementation evidence was appended. Final scope check found exactly the 18 approved files and no changes to the original Part 1 text (Git-normalized), protected executor sources, existing migrations or reserved live fixture suites.
+
+Commit split: `d211907` contains production guards/cache headers, the unapplied migration and operator README. The second commit, `test: Phase 5 Stage A negative-access and SQL-contract tests`, contains offline/opt-in test changes, the unrun verification asset and evidence/status documentation; no production source changes are hidden in that test/evidence commit.

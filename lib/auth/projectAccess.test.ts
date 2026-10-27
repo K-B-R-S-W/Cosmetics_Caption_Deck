@@ -27,6 +27,10 @@ describe("requireOwnedProject", () => {
         message: "Project not found",
       }),
     );
+    expect(reader.findOwnedProject).toHaveBeenCalledExactlyOnceWith(
+      "00000000-0000-4000-8000-000000000002",
+      "00000000-0000-4000-8000-000000000001",
+    );
   });
 
   it("returns an owned project", async () => {
@@ -38,5 +42,9 @@ describe("requireOwnedProject", () => {
     await expect(
       requireOwnedProject(reader, project.id, project.owner_id),
     ).resolves.toEqual(project);
+    expect(reader.findOwnedProject).toHaveBeenCalledExactlyOnceWith(
+      project.id,
+      project.owner_id,
+    );
   });
 });
