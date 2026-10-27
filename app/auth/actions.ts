@@ -52,7 +52,13 @@ export async function authenticateWithPassword(
 }
 
 export async function signOut(): Promise<never> {
-  const supabase = await createClient();
-  await supabase.auth.signOut({ scope: "local" });
+  try {
+    const supabase = await createClient();
+    const { error } = await supabase.auth.signOut({ scope: "local" });
+    if (error) throw new Error("SIGN_OUT_FAILED");
+  } catch {
+    // Do not send provider diagnostics or identifiers through a server action.
+    throw new Error("SIGN_OUT_FAILED");
+  }
   redirect("/login");
 }
