@@ -2186,7 +2186,8 @@
 .cd-project-card { display:grid; grid-template-columns:96px minmax(0,1fr) minmax(150px,220px); align-items:center; gap:var(--sp-6); background:var(--surface-1); border:1px solid var(--border); border-radius:var(--r-lg); padding:var(--sp-6); }
 .cd-project-details { min-width:0; }
 .cd-project-details h2 { font-size:var(--fs-h3); margin:0 0 var(--sp-2); overflow-wrap:anywhere; font-family:var(--font-sinhala); }
-.cd-project-details a { color:var(--text-primary); }
+.cd-project-details a { color:var(--text-primary); text-decoration:none; }
+.cd-project-details a:hover { text-decoration:underline; }
 .cd-project-muted { font-size:var(--fs-caption); color:var(--text-secondary); line-height:1.6; margin:var(--sp-2) 0 0; overflow-wrap:anywhere; }
 .cd-project-placeholder { min-height:72px; display:grid; place-items:center; background:var(--surface-2); border:1px solid var(--border-soft); border-radius:var(--r-md); color:var(--text-tertiary); font-size:var(--fs-h2); }
 .cd-project-actions { display:flex; flex-wrap:wrap; gap:var(--sp-2); }
