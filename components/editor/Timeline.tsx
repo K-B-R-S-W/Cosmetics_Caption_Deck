@@ -334,12 +334,18 @@ export function Timeline({
 }: TimelineProps) {
   const [captionZoom, setCaptionZoom] = useState<number | null>(null);
   const zoom = captionZoom ?? documentZoom;
+  const [zoomNotice, setZoomNotice] = useState<{
+    message: string;
+    cueSignature: string;
+    zoom: number;
+    documentZoom: number;
+  } | null>(null);
   const onZoomChange = useCallback((next: number) => {
+    setZoomNotice(null);
     if (captionZoom !== null) setCaptionZoom(next);
     else onDocumentZoomChange(next);
   }, [captionZoom, onDocumentZoomChange]);
   const [previousCaptionView, setPreviousCaptionView] = useState<{ zoom: number; scrollLeft: number } | null>(null);
-  const [zoomNotice, setZoomNotice] = useState("");
   const viewportRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const playheadRef = useRef<HTMLButtonElement>(null);
@@ -369,6 +375,13 @@ export function Timeline({
     [cues, drag, previewCues],
   );
   const selectedCue = cues.find((cue) => cue.id === selectedCueId);
+  const cueSignature = JSON.stringify(selectedCue ? [
+    selectedCue.id, selectedCue.text, selectedCue.startMs, selectedCue.endMs,
+    selectedCue.words, wordTiming.offsetMs, wordTiming.speed,
+  ] : null);
+  const visibleZoomNotice = zoomNotice?.cueSignature === cueSignature
+    && zoomNotice.zoom === zoom && zoomNotice.documentZoom === documentZoom
+    ? zoomNotice.message : "";
   const layouts = useMemo(
     () => layoutTimelineCues(displayCues, zoom),
     [displayCues, zoom],
@@ -806,9 +819,12 @@ export function Timeline({
                 viewport.scrollLeft = scroll;
                 pendingZoomScrollLeft.current = null;
               }
-              setZoomNotice(target.limited
-                ? "Maximum zoom reached. Some words are still too short to edit here."
-                : "Caption zoomed into view.");
+              setZoomNotice({
+                message: target.limited
+                  ? "Maximum zoom reached. Some words are still too short to edit here."
+                  : "Caption zoomed into view.",
+                cueSignature, zoom: next, documentZoom,
+              });
             }}
             onRestoreZoom={previousCaptionView ? () => {
               const previous = previousCaptionView;
@@ -821,9 +837,12 @@ export function Timeline({
                 pendingZoomScrollLeft.current = null;
               }
               setPreviousCaptionView(null);
-              setZoomNotice("Previous zoom and scroll restored.");
+              setZoomNotice({
+                message: "Previous zoom and scroll restored.",
+                cueSignature, zoom: previous.zoom, documentZoom,
+              });
             } : undefined}
-            zoomNotice={zoomNotice}
+            zoomNotice={visibleZoomNotice}
           />
           <button
             ref={playheadRef}

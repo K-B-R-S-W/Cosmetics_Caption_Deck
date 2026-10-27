@@ -182,3 +182,26 @@ for this stage's review, even though their files are unchanged:
 No other snapshot changed. Home, login, scrubber, Fonts, Templates, Presets,
 range timing, caption inspector, top bar and export-options captures passed
 without baseline changes. Automated comparison is not owner visual approval.
+
+## Follow-up: clear stale word-strip zoom notices (2026-10-27)
+
+The caption-zoom notice previously persisted after changing the selected caption,
+its words/timing or timeline zoom, so its text could describe an obsolete view.
+Timeline now stores each zoom/restore notice with the cue text, bounds, words,
+word-timing controls and zoom values it describes, and derives whether it should
+be displayed from the current values. Manual zoom buttons and wheel zoom also
+clear the stored notice directly. No additional effect was added. The caption
+zoom action records its target zoom so its own update preserves the new notice;
+Back to previous zoom still restores zoom/scroll and displays its confirmation.
+
+This is UI-only. captionEditingZoom, zoom limits, WordStrip layout and the data
+model are unchanged. Behavior tests retain the maximum-zoom explanation and
+cover both zoom and restore notices after selection, word text/timing/source,
+split/regroup, cue-bound, offset/speed, button/wheel zoom and external zoom
+changes, plus persistence through the zoom click and unchanged cue rerenders.
+
+Verification: `npm run typecheck` and `npm run lint` passed. Both Timeline test
+files passed (50 tests). Full `npx vitest run --maxWorkers=2 --reporter=dot`
+passed: 128 files passed / 6 skipped; 1,524 tests passed / 53 skipped. No snapshot
+changed or was updated; earlier pending owner approvals remain pending. No live
+tests, SQL, Gemini calls or deployment ran.
