@@ -80,6 +80,11 @@ for (const viewport of viewports) {
             theme,
           );
           await page.evaluate(() => document.fonts.ready);
+          await page.mouse.move(0, 0);
+          await page.evaluate(() => {
+            if (document.activeElement instanceof HTMLElement)
+              document.activeElement.blur();
+          });
           await expect(page).toHaveScreenshot(
             `auth-recovery-${state}-${theme}-${viewport.name}.png`,
             { animations: "disabled", caret: "hide", maxDiffPixelRatio: 0.002 },

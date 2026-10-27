@@ -509,3 +509,9 @@ npm run test:visual:auth: **24 passed**, no failures/skips (24.7 seconds), using
 The only untracked files are the 24 candidates in tests/auth-recovery-visual.spec.ts-snapshots/. Source/test/evidence edits are committed separately from these images. No real env file was opened, read, printed or logged by this agent; the acknowledged existing Next runner env-loading limitation above still applies. SDK/session behavior was exercised only against the local synthetic stub.
 
 NOT RUN: live Supabase, Vercel Preview/hosted behavior, email delivery or template application, SQL/database, Supabase CLI, deployment and push. Owner visual acceptance and the four tracked login baseline updates remain pending; no hosted readiness or visual approval is claimed.
+
+
+## Part 2B-polish
+
+Reused the existing cd-login-form token gap between the unchanged Account paragraph and password form, and moved the mouse to (0, 0) and blurred the active element immediately before each recovery screenshot without changing names/options/thresholds; typecheck, lint, affected Vitest (33 passed across 2 files), full env-safe two-worker Vitest (1,760 passed / 54 skipped, zero baseline delta) and git diff --check pass, with no component-test or CSS edit needed.
+After deleting only the 24 untracked PNG candidates, npm run test:visual:auth reported exactly 24 expected missing-snapshot failures with no other errors, its repeat passed 24/24, and npx playwright test tests/auth-recovery.spec.ts passed 17/17; ports 3000/3100/54329 were clear before each run and after server cleanup, all 24 regenerated PNGs remain untracked/unstaged and PENDING owner approval alongside the four prior login differences, no tracked PNG/config/Part 2A file or real env file was touched, and live Supabase, Vercel, email, SQL, Supabase CLI, deployment, push and other Playwright suites were NOT RUN.

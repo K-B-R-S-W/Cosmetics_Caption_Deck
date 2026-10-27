@@ -11,8 +11,10 @@ export default async function SetPasswordPage() {
   const user = await requirePageUser("/auth/set-password");
   return (
     <AuthFrame title={SET_PASSWORD_COPY.inviteTitle}>
-      <p className="cd-login-help">Account: {user.email}</p>
-      <SetPasswordForm />
+      <div className="cd-login-form">
+        <p className="cd-login-help">Account: {user.email}</p>
+        <SetPasswordForm />
+      </div>
     </AuthFrame>
   );
 }
