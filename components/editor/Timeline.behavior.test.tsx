@@ -70,12 +70,25 @@ describe("Timeline interactions", () => {
   });
 
   it("clamps caption zoom and explains when the minimum chip width is unreachable", () => {
+    const short = { ...cues[1], words: [{ ...cues[1].words[0], endMs: 1_230 }] };
+    renderTimeline({ cues: [short], selectedCueId: short.id });
+    fireEvent.click(screen.getByRole("button", { name: "Zoom to this caption" }));
+    expect(screen.getByLabelText("Timeline zoom")).toHaveTextContent("2400%");
+    expect(screen.getByRole("button", { name: "Zoom in timeline" })).toBeDisabled();
+    expect(screen.getByText("Maximum zoom reached. Some words are still too short to edit here.")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Back to previous zoom" })).toBeVisible();
+  });
+
+  it("zooms 40 ms words fully beyond 8x without a maximum-zoom warning", () => {
     const short = { ...cues[1], words: [{ ...cues[1].words[0], endMs: 1_240 }] };
     renderTimeline({ cues: [short], selectedCueId: short.id });
     fireEvent.click(screen.getByRole("button", { name: "Zoom to this caption" }));
-    expect(screen.getByLabelText("Timeline zoom")).toHaveTextContent("800%");
-    expect(screen.getByText("Maximum zoom reached. Some words are still too short to edit here.")).toBeVisible();
-    expect(screen.getByRole("button", { name: "Back to previous zoom" })).toBeVisible();
+    expect(screen.getByLabelText("Timeline zoom")).toHaveTextContent("2292%");
+    expect(screen.getByText("Caption zoomed into view.")).toBeVisible();
+    expect(screen.queryByText("Maximum zoom reached. Some words are still too short to edit here.")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Zoom in timeline" }));
+    expect(screen.getByLabelText("Timeline zoom")).toHaveTextContent("2400%");
+    expect(screen.getByRole("button", { name: "Zoom in timeline" })).toBeDisabled();
   });
 
   it("keeps the zoom-click notice through its own zoom update and unchanged cue rerenders", () => {

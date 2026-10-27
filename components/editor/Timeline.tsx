@@ -32,7 +32,7 @@ import {
 export const TIMELINE_BASE_PIXELS_PER_SECOND = 48;
 export const TIMELINE_AUTO_SCROLL_IDLE_MS = 1_500;
 export const TIMELINE_MIN_ZOOM = 0.5;
-export const TIMELINE_MAX_ZOOM = 8;
+export const TIMELINE_MAX_ZOOM = 24;
 
 export function captionEditingZoom(cue: CaptionCue, currentZoom: number): { zoom: number; limited: boolean } {
   const shortest = Math.min(...cue.words.map((word) => word.endMs - word.startMs));
