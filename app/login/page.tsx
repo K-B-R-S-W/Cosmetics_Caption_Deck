@@ -59,7 +59,12 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
           <LoginForm redirectTo={redirectTo} />
 
           <p className="cd-login-help">
-            <a href="/forgot-password">Forgot password?</a>
+            <a
+              href="/forgot-password"
+              className="cd-btn cd-btn-ghost cd-btn-sm"
+            >
+              Forgot password?
+            </a>
           </p>
 
           <footer className="cd-login-footer">

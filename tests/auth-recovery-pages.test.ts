@@ -9,6 +9,7 @@ import { verifyLink } from "@/lib/auth/passwordServer";
 import ContinuePage from "@/app/auth/continue/page";
 import SetPasswordPage from "@/app/auth/set-password/page";
 import LinkErrorPage from "@/app/auth/link-error/page";
+import LoginPage from "@/app/login/page";
 import ForgotPasswordPage from "@/app/forgot-password/page";
 import { LINK_ERROR_COPY } from "@/lib/auth/authPageCopy";
 vi.mock("@/lib/auth/session", async (original) => ({
@@ -33,6 +34,9 @@ vi.mock("@/components/auth/SetPasswordForm", () => ({
 vi.mock("@/components/auth/ForgotPasswordForm", () => ({
   ForgotPasswordForm: () => createElement("div", null, "request-form"),
 }));
+vi.mock("@/components/auth/LoginForm", () => ({
+  LoginForm: () => createElement("div", null, "login-form"),
+}));
 const token = "rec_valid_0123456789abcdef";
 beforeEach(() => {
   vi.clearAllMocks();
@@ -54,6 +58,9 @@ describe("recovery server pages", () => {
       expect(html).toContain(`name="token_hash" value="${token}"`);
       expect(html).toContain(`name="type" value="${type}"`);
       expect(html).not.toContain('name="next"');
+      expect(html).toContain(
+        '<a href="/login" class="cd-btn cd-btn-ghost cd-btn-md"',
+      );
       expect(verifyLink).not.toHaveBeenCalled();
       expect(requireVerifiedUser).not.toHaveBeenCalled();
       const form = element.props.children;
@@ -91,6 +98,17 @@ describe("recovery server pages", () => {
     expect(html).toContain("Set your password");
     expect(html).not.toContain("Set a new password");
   });
+  it("keeps Forgot password navigation a small ghost link", async () => {
+    vi.mocked(requireVerifiedUser).mockRejectedValue(
+      new AuthenticationRequiredError(),
+    );
+    const html = renderToStaticMarkup(
+      await LoginPage({ searchParams: Promise.resolve({}) }),
+    );
+    expect(html).toContain(
+      '<a href="/forgot-password" class="cd-btn cd-btn-ghost cd-btn-sm">Forgot password?</a>',
+    );
+  });
   it("keeps forgot-password public even when a session exists", () => {
     const html = renderToStaticMarkup(ForgotPasswordPage());
     expect(html).toContain("request-form");
@@ -107,7 +125,12 @@ describe("recovery server pages", () => {
       await LinkErrorPage({ searchParams: Promise.resolve(params) }),
     );
     expect(html).toContain(LINK_ERROR_COPY.invalid);
-    expect(html).toContain('href="/forgot-password"');
+    expect(html).toContain(
+      '<a href="/forgot-password" class="cd-btn cd-btn-primary cd-btn-md"',
+    );
+    expect(html).toContain(
+      '<a href="/login" class="cd-btn cd-btn-ghost cd-btn-md"',
+    );
     expect(html).not.toContain("unexpected");
     expect(html).not.toContain("&lt;script&gt;");
     expect(html).not.toContain(LINK_ERROR_COPY.invite);
@@ -129,7 +152,12 @@ describe("recovery server pages", () => {
       }),
     );
     expect(html).toContain(LINK_ERROR_COPY.network);
-    expect(html).toContain('href="/forgot-password"');
+    expect(html).toContain(
+      '<a href="/forgot-password" class="cd-btn cd-btn-primary cd-btn-md"',
+    );
+    expect(html).toContain(
+      '<a href="/login" class="cd-btn cd-btn-ghost cd-btn-md"',
+    );
     expect(html).toContain('href="/login"');
     expect(html).not.toContain("<button");
   });

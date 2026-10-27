@@ -30,9 +30,16 @@ export default async function LinkErrorPage({
         {invite && !network ? (
           <p>{LINK_ERROR_COPY.invite}</p>
         ) : (
-          <a href="/forgot-password">{LINK_ERROR_COPY.request}</a>
+          <a
+            href="/forgot-password"
+            className="cd-btn cd-btn-primary cd-btn-md"
+          >
+            {LINK_ERROR_COPY.request}
+          </a>
         )}
-        <a href="/login">{LINK_ERROR_COPY.back}</a>
+        <a href="/login" className="cd-btn cd-btn-ghost cd-btn-md">
+          {LINK_ERROR_COPY.back}
+        </a>
       </div>
     </AuthFrame>
   );

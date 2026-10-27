@@ -37,7 +37,9 @@ export default async function ContinuePage({
         <input type="hidden" name="token_hash" value={input.tokenHash} />
         <input type="hidden" name="type" value={input.type} />
         <ContinueButton />
-        <a href="/login">{CONTINUE_COPY.back}</a>
+        <a href="/login" className="cd-btn cd-btn-ghost cd-btn-md">
+          {CONTINUE_COPY.back}
+        </a>
       </form>
     </AuthFrame>
   );

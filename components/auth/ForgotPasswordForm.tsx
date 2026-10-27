@@ -74,6 +74,9 @@ export function ForgotPasswordForm() {
       noValidate
       onSubmit={submit}
     >
+      {state.status !== "accepted" && (
+        <p className="cd-login-sub">{copy.description}</p>
+      )}
       {(state.status === "validation-error" || state.status === "failure") && (
         <div
           className="cd-login-alert cd-login-error-summary cd-alert-error"
@@ -106,7 +109,7 @@ export function ForgotPasswordForm() {
             <p>{copy.accepted}</p>
           </div>
           {remaining > 0 && (
-            <p>
+            <p className="cd-login-help">
               {copy.cooldown} ({remaining}s)
             </p>
           )}
@@ -129,16 +132,23 @@ export function ForgotPasswordForm() {
           />
           <Button
             type="submit"
+            variant="primary"
             size="lg"
             className="cd-login-submit"
             disabled={pending}
           >
-            {pending ? copy.loading : copy.submit}
+            {pending
+              ? copy.loading
+              : state.status === "failure"
+                ? copy.retry
+                : copy.submit}
           </Button>
         </>
       )}
       {pending && <span role="status">{copy.loading}</span>}
-      <a href="/login">{copy.back}</a>
+      <a href="/login" className="cd-btn cd-btn-ghost cd-btn-md">
+        {copy.back}
+      </a>
     </form>
   );
 }

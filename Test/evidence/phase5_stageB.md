@@ -442,3 +442,70 @@ Part 2B-fix verification: `npm run typecheck` PASS; `npm run lint` PASS; related
 
 Part 2B stub-realism fix: the seven error bodies in the new recover/verify/PUT-user handlers now use numeric HTTP code, string error_code and msg so installed auth-js 2.117.2 can recognize the structured errors, with pre-existing handlers, statuses and fixtures unchanged; typecheck/lint and whitespace checks pass, affected Vitest passes 102/102 across six files and full env-safe two-worker Vitest passes 1,753 with 54 skipped and zero failures across 149 files (zero baseline delta).
 The owner must rerun the full tests/auth-recovery.spec.ts browser spec to verify the weak/same-password and subsequent cases, since no browser, Playwright, server/stub, live test, SQL, CLI, email, deployment or snapshot operation ran here and neither .env.local nor Test/.env was opened.
+
+
+## Part 2B-final - confirm origin, navigation links and recovery visuals
+
+Owner diagnostics found that next start reports request.url on localhost while the browser posts with Origin 127.0.0.1:3100. The previous origin rejection and absolute localhost redirect prevented Continue navigation under production CSP. Confirmation now returns a 303 with a relative Location drawn only from fixed paths and allowlisted reason/purpose values. All SAFE_HEADERS, SDK-header precedence, cookie chunks/removals, non-consuming GET/HEAD and 405 behavior are preserved.
+
+An explicit Origin may match request.url or its protocol plus a bounded Host header. Host is comparison input only: it never builds a URL, redirect or email link, and X-Forwarded-Host is ignored. This is an owner-approved narrow exception to the earlier no-Host-input rule about building emailed URLs. Cross-site Fetch Metadata still always rejects; absent/null Origin requires same-origin Fetch Metadata; explicit mismatch cannot be overridden by Fetch Metadata. Live behavior on Vercel Preview remains unverified.
+
+Both form submits use primary styling and generic failure uses the fixed Try again retry label. Resend remains secondary. Navigation retains native anchors with the existing primary/ghost button classes and sizes; sign-out Back remains a ghost Button with its original action. Existing button CSS already supplies inline-flex centering, no underline, focus ring and hover, so no stylesheet addition was necessary. Forgot-password description now belongs to the non-accepted form state, the h1 remains, and the cooldown paragraph uses an existing zero-margin class.
+
+Offline tests extend the existing route/form/page-component coverage for bounded Host handling, ignored forwarded Host, relative token-free redirects, button variants, retry copy, accepted-description removal and native anchors. The new login-page test initially needed the same child-component isolation as the other server-page tests; a local LoginForm mock fixes the test harness without editing LoginForm or weakening assertions.
+
+### Part 2B-final offline and functional results
+
+- npm run typecheck: PASS; npm run lint: PASS; git diff --check: PASS.
+- Affected Vitest: 5 files, 97 passed, no failures/skips. Full env-safe Vitest: 143 files passed, 6 skipped (149); 1,760 tests passed, 54 skipped, 1,815 reported total, no failures, 77.40 seconds. Delta from 1,753/54: +7 passing cases (6 Host/forwarded-Host cases and 1 login-page component case), no skip delta. Existing cases gain assertions without increasing their counts. RUN_ variables were stripped in the child process, Vite envDir:false and maxWorkers:2 were used.
+- Initial full run: 1,759 passed, 54 skipped, one failure in SetPasswordForm > announces safe failure error because the focus effect had not run when immediately asserted. The assertion now waits for the same required focus; the full rerun passes. No app timing or accessibility behavior changed for this test adjustment.
+- Removed exactly 16 stale untracked auth-recovery-*-production-csp-win32.png candidates after checking every resolved path and confirming no tracked file was selected.
+- npx playwright test tests/auth-recovery.spec.ts: 17 passed (23.1 seconds), no failures/skips.
+- npx playwright test tests/login-shell.spec.ts: 15 passed (23.0 seconds), no failures/skips or assertion edits.
+- Ports 3000, 3100 and 54329 were clear before each browser invocation; both functional runners cleaned up their servers and stub.
+
+### Production-CSP first run and pending images
+
+npx playwright test --config=playwright.production.config.ts: 43 tests, 15 passed, 28 failed, no skipped (1.6 minutes). These are precisely the expected first-run failures: 24 recovery tests report "A snapshot doesn't exist ... writing actual"; four login comparisons differ. The CSP check "enforced production policy has no violations across core routes, 404, login error, and editor export" passes. Visual-shell has 14 passed and only the four login failures below; home, editor and scrubber baselines pass. No unexpected failure, navigation failure or difference outside the four login images occurred. No snapshot-update option was used. The runner/stub exited and all three required ports were clear before the stability invocation.
+
+Each recovery failure is named `recovery <state> <theme>` within desktop 1440x900 or mobile 390x844. The following exact candidate names identify all 24 failed tests by state/theme/viewport. Every candidate is **PENDING owner approval**, deliberately UNTRACKED and uncommitted:
+
+- `auth-recovery-continue-recovery-dark-desktop-production-csp-win32.png` - PENDING owner approval.
+- `auth-recovery-continue-recovery-dark-mobile-production-csp-win32.png` - PENDING owner approval.
+- `auth-recovery-continue-recovery-light-desktop-production-csp-win32.png` - PENDING owner approval.
+- `auth-recovery-continue-recovery-light-mobile-production-csp-win32.png` - PENDING owner approval.
+- `auth-recovery-forgot-accepted-dark-desktop-production-csp-win32.png` - PENDING owner approval.
+- `auth-recovery-forgot-accepted-dark-mobile-production-csp-win32.png` - PENDING owner approval.
+- `auth-recovery-forgot-accepted-light-desktop-production-csp-win32.png` - PENDING owner approval.
+- `auth-recovery-forgot-accepted-light-mobile-production-csp-win32.png` - PENDING owner approval.
+- `auth-recovery-forgot-idle-dark-desktop-production-csp-win32.png` - PENDING owner approval.
+- `auth-recovery-forgot-idle-dark-mobile-production-csp-win32.png` - PENDING owner approval.
+- `auth-recovery-forgot-idle-light-desktop-production-csp-win32.png` - PENDING owner approval.
+- `auth-recovery-forgot-idle-light-mobile-production-csp-win32.png` - PENDING owner approval.
+- `auth-recovery-link-error-dark-desktop-production-csp-win32.png` - PENDING owner approval.
+- `auth-recovery-link-error-dark-mobile-production-csp-win32.png` - PENDING owner approval.
+- `auth-recovery-link-error-light-desktop-production-csp-win32.png` - PENDING owner approval.
+- `auth-recovery-link-error-light-mobile-production-csp-win32.png` - PENDING owner approval.
+- `auth-recovery-set-password-idle-dark-desktop-production-csp-win32.png` - PENDING owner approval.
+- `auth-recovery-set-password-idle-dark-mobile-production-csp-win32.png` - PENDING owner approval.
+- `auth-recovery-set-password-idle-light-desktop-production-csp-win32.png` - PENDING owner approval.
+- `auth-recovery-set-password-idle-light-mobile-production-csp-win32.png` - PENDING owner approval.
+- `auth-recovery-set-password-success-dark-desktop-production-csp-win32.png` - PENDING owner approval.
+- `auth-recovery-set-password-success-dark-mobile-production-csp-win32.png` - PENDING owner approval.
+- `auth-recovery-set-password-success-light-desktop-production-csp-win32.png` - PENDING owner approval.
+- `auth-recovery-set-password-success-light-mobile-production-csp-win32.png` - PENDING owner approval.
+
+The four expected existing visual-shell test failures and image differences, all **PENDING owner approval**; tracked baselines remain untouched:
+
+- desktop 1440x900 > login light: `login-light-desktop-production-csp-win32.png` (17,377 differing pixels).
+- desktop 1440x900 > login dark: `login-dark-desktop-production-csp-win32.png` (17,574 differing pixels).
+- mobile 390x844 > login light: `login-light-mobile-production-csp-win32.png` (10,725 differing pixels).
+- mobile 390x844 > login dark: `login-dark-mobile-production-csp-win32.png` (10,885 differing pixels).
+
+### Stability and final boundaries
+
+npm run test:visual:auth: **24 passed**, no failures/skips (24.7 seconds), using the production-CSP config and the 24 untracked candidates above. This is repeatability evidence, not owner visual approval. All 24 new recovery candidates and all four existing login differences remain **PENDING owner approval**. No tracked PNG/snapshot or visual-spec name, option, mask, threshold or baseline was changed. No update-snapshots option was used. All runner/stub servers exited; ports 3000, 3100 and 54329 were verified clear after the final run, with no unrelated process killed.
+
+The only untracked files are the 24 candidates in tests/auth-recovery-visual.spec.ts-snapshots/. Source/test/evidence edits are committed separately from these images. No real env file was opened, read, printed or logged by this agent; the acknowledged existing Next runner env-loading limitation above still applies. SDK/session behavior was exercised only against the local synthetic stub.
+
+NOT RUN: live Supabase, Vercel Preview/hosted behavior, email delivery or template application, SQL/database, Supabase CLI, deployment and push. Owner visual acceptance and the four tracked login baseline updates remain pending; no hosted readiness or visual approval is claimed.

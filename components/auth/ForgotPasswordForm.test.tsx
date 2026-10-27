@@ -52,9 +52,22 @@ describe("reset request form", () => {
     "network-error@captiondeck.test",
   ])("shows identical accepted copy for %s", async (email) => {
     render(<ForgotPasswordForm />);
+    expect(screen.getByText(copy.description)).toBeVisible();
+    expect(screen.getByRole("button", { name: copy.submit })).toHaveClass(
+      "cd-btn-primary",
+    );
+    expect(screen.getByRole("link", { name: copy.back })).toHaveClass(
+      "cd-btn",
+      "cd-btn-ghost",
+      "cd-btn-md",
+    );
     fill(email);
     fireEvent.click(screen.getByRole("button", { name: copy.submit }));
     expect(await screen.findByText(copy.accepted)).toBeVisible();
+    expect(screen.queryByText(copy.description)).toBeNull();
+    expect(screen.getByRole("button", { name: copy.resend })).toHaveClass(
+      "cd-btn-secondary",
+    );
     expect(screen.getByRole("button", { name: copy.resend })).toBeDisabled();
     expect(requestPasswordResetAction).toHaveBeenCalledWith(email);
   });
@@ -101,6 +114,9 @@ describe("reset request form", () => {
     await waitFor(() => expect(screen.getByRole("alert")).toHaveFocus());
     expect(screen.getByRole("alert")).toHaveTextContent(copy.failure);
     expect(screen.queryByText("private")).toBeNull();
+    expect(screen.getByRole("button", { name: copy.retry })).toHaveClass(
+      "cd-btn-primary",
+    );
   });
   it("uses unique field/error IDs across forms", () => {
     render(

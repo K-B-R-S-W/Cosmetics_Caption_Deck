@@ -15,21 +15,17 @@ const SAFE_HEADERS = {
   "Referrer-Policy": "no-referrer",
 };
 
-function redirect(request: Request, path: string): NextResponse {
-  return NextResponse.redirect(new URL(path, request.url), {
+function redirect(path: string): NextResponse {
+  return new NextResponse(null, {
     status: 303,
-    headers: SAFE_HEADERS,
+    headers: { ...SAFE_HEADERS, Location: path },
   });
 }
 
-function failure(
-  request: Request,
-  type: unknown,
-  reason: "invalid" | "network" = "invalid",
-) {
+function failure(type: unknown, reason: "invalid" | "network" = "invalid") {
   const query = new URLSearchParams({ reason });
   if (isPasswordLinkType(type)) query.set("purpose", type);
-  return redirect(request, `/auth/link-error?${query}`);
+  return redirect(`/auth/link-error?${query}`);
 }
 
 function sameOrigin(request: Request): boolean {
@@ -39,7 +35,15 @@ function sameOrigin(request: Request): boolean {
   if (fetchSite === "cross-site") return false;
   if (origin === null || origin === "null") return fetchSite === "same-origin";
   try {
-    return origin === new URL(request.url).origin;
+    const url = new URL(request.url);
+    const host = request.headers.get("Host");
+    // Host is bounded comparison input only, never a redirect or emailed URL.
+    return (
+      origin === url.origin ||
+      (host !== null &&
+        /^[A-Za-z0-9.\-]{1,253}(:[0-9]{1,5})?$/.test(host) &&
+        origin === `${url.protocol}//${host}`)
+    );
   } catch {
     return false;
   }
@@ -76,7 +80,7 @@ async function readForm(request: Request): Promise<FormData> {
 }
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
-  if (!sameOrigin(request)) return failure(request, undefined);
+  if (!sameOrigin(request)) return failure(undefined);
   let type: unknown;
   try {
     const form = await readForm(request);
@@ -87,7 +91,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       tokenHash: hashes.length === 1 ? hashes[0] : undefined,
       type,
     };
-    if (!isPasswordLinkInput(input)) return failure(request, type);
+    if (!isPasswordLinkInput(input)) return failure(type);
     const pending: { name: string; value: string; options: CookieOptions }[] =
       [];
     const sdkHeaders = new Headers();
@@ -102,9 +106,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
           sdkHeaders.set(name, value);
       },
     });
-    if (result.status !== "verified")
-      return failure(request, type, result.status);
-    const response = redirect(request, "/auth/set-password");
+    if (result.status !== "verified") return failure(type, result.status);
+    const response = redirect("/auth/set-password");
     sdkHeaders.forEach((value, name) => response.headers.set(name, value));
     // SDK headers cannot weaken this route's explicit cache/referrer contract.
     for (const [name, value] of Object.entries(SAFE_HEADERS))
@@ -113,13 +116,13 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       response.cookies.set(cookie.name, cookie.value, cookie.options);
     return response;
   } catch {
-    return failure(request, type);
+    return failure(type);
   }
 }
 
 // Link scanners and speculative navigation must never consume an OTP.
-export async function GET(request: NextRequest) {
-  return redirect(request, "/login");
+export async function GET(_request: NextRequest) {
+  return redirect("/login");
 }
 export const HEAD = GET;
 async function unsupported() {

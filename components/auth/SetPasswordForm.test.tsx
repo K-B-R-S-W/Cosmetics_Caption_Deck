@@ -76,16 +76,32 @@ describe("set password form", () => {
   ] as const)("announces safe %s error", async (status, message) => {
     vi.mocked(updatePasswordAction).mockResolvedValue({ status });
     render(<SetPasswordForm />);
+    expect(screen.getByRole("button", { name: copy.submit })).toHaveClass(
+      "cd-btn-primary",
+    );
+    expect(
+      screen.getByRole("button", { name: RESET_PASSWORD_COPY.back }),
+    ).toHaveClass("cd-btn-ghost");
     fill();
     fireEvent.submit(screen.getByRole("form"));
     await waitFor(() =>
       expect(screen.getByRole("alert")).toHaveTextContent(message),
     );
-    expect(screen.getByRole("alert")).toHaveFocus();
-    if (status === "expired")
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveFocus());
+    if (status === "failure")
+      expect(
+        screen.getByRole("button", { name: RESET_PASSWORD_COPY.retry }),
+      ).toHaveClass("cd-btn-primary");
+    if (status === "expired") {
+      expect(screen.getByRole("link", { name: copy.requestLink })).toHaveClass(
+        "cd-btn",
+        "cd-btn-primary",
+        "cd-btn-md",
+      );
       expect(
         screen.getByRole("link", { name: copy.requestLink }),
       ).toHaveAttribute("href", "/forgot-password");
+    }
   });
   it("maps thrown errors to fixed failure copy", async () => {
     vi.mocked(updatePasswordAction).mockImplementation(async () => {
@@ -126,6 +142,11 @@ describe("set password form", () => {
       expect(screen.queryByLabelText(copy.newPasswordLabel)).toBeNull(),
     );
     expect(original).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: copy.continue })).toHaveClass(
+      "cd-btn",
+      "cd-btn-primary",
+      "cd-btn-md",
+    );
     expect(screen.queryByLabelText(copy.confirmationLabel)).toBeNull();
     expect(screen.getByRole("link", { name: copy.continue })).toHaveAttribute(
       "href",

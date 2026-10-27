@@ -8,10 +8,7 @@ export const metadata: Metadata = { robots: { index: false, follow: false } };
 
 export default function ForgotPasswordPage() {
   return (
-    <AuthFrame
-      title={RESET_PASSWORD_COPY.title}
-      description={RESET_PASSWORD_COPY.description}
-    >
+    <AuthFrame title={RESET_PASSWORD_COPY.title}>
       <ForgotPasswordForm />
     </AuthFrame>
   );

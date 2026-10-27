@@ -99,7 +99,12 @@ export function SetPasswordForm() {
           <h2>{copy.successTitle}</h2>
           <p>{copy.success}</p>
         </div>
-        <a href={PASSWORD_FLOW_DESTINATION}>{copy.continue}</a>
+        <a
+          href={PASSWORD_FLOW_DESTINATION}
+          className="cd-btn cd-btn-primary cd-btn-md"
+        >
+          {copy.continue}
+        </a>
       </div>
     );
 
@@ -181,20 +186,27 @@ export function SetPasswordForm() {
         />
       ))}
       {state.status === "expired" && (
-        <a href="/forgot-password">{copy.requestLink}</a>
+        <a href="/forgot-password" className="cd-btn cd-btn-primary cd-btn-md">
+          {copy.requestLink}
+        </a>
       )}
       <Button
         type="submit"
+        variant="primary"
         size="lg"
         className="cd-login-submit"
         disabled={pending || leaving || state.status === "expired"}
       >
-        {pending ? copy.loading : copy.submit}
+        {pending
+          ? copy.loading
+          : state.status === "failure"
+            ? RESET_PASSWORD_COPY.retry
+            : copy.submit}
       </Button>
       {pending && <span role="status">{copy.loading}</span>}
       <Button
         type="button"
-        variant="secondary"
+        variant="ghost"
         disabled={pending || leaving}
         onClick={back}
       >
