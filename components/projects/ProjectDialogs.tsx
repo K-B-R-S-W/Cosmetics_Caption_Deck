@@ -1,0 +1,123 @@
+"use client";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { ModalDialog } from "@/components/ui/ModalDialog";
+import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
+import {
+  DEFAULT_PROJECT_TITLE,
+  parseTitle,
+  type ProjectSummary,
+} from "@/lib/projects/projectState";
+import { projectMessage } from "@/lib/projects/projectClient";
+export function ProjectDialogs({
+  open,
+  project,
+  onClose,
+  onSubmit,
+}: {
+  open: boolean;
+  project: ProjectSummary | null;
+  onClose: () => void;
+  onSubmit: (title: string) => Promise<void>;
+}) {
+  const [title, setTitle] = useState(project?.title ?? DEFAULT_PROJECT_TITLE),
+    [pending, setPending] = useState(false),
+    [error, setError] = useState<string | null>(null);
+  const busy = useRef(false),
+    summary = useRef<HTMLDivElement>(null),
+    id = useId();
+  useEffect(() => {
+    if (error) summary.current?.focus();
+  }, [error]);
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (busy.current) return;
+    setError(null);
+    let normalized: string;
+    try {
+      normalized = parseTitle(title);
+    } catch (e) {
+      setError(projectMessage(e));
+      return;
+    }
+    busy.current = true;
+    setPending(true);
+    try {
+      await onSubmit(normalized);
+      onClose();
+    } catch (e) {
+      setError(projectMessage(e));
+    } finally {
+      busy.current = false;
+      setPending(false);
+    }
+  }
+  return (
+    <ModalDialog
+      isOpen={open}
+      onClose={() => {
+        if (!busy.current) onClose();
+      }}
+      title={project ? "Rename project" : "New project"}
+      className="cd-project-dialog"
+    >
+      <form
+        className="cd-project-form"
+        onSubmit={submit}
+        aria-busy={pending}
+        noValidate
+      >
+        {!project && (
+          <p>
+            Creates an empty local project. Captions and edits are not saved
+            yet.
+          </p>
+        )}
+        {error && (
+          <div
+            className="cd-project-error"
+            role="alert"
+            ref={summary}
+            tabIndex={-1}
+          >
+            <a
+              href={`#${id}`}
+              onClick={(event) => {
+                event.preventDefault();
+                document.getElementById(id)?.focus();
+              }}
+            >
+              {error}
+            </a>
+          </div>
+        )}
+        <Input
+          id={id}
+          label="Project title"
+          value={title}
+          onChange={(event) => setTitle(event.target.value)}
+          disabled={pending}
+          required
+          error={error ?? undefined}
+        />
+        <div className="cd-project-actions">
+          <Button type="submit" variant="primary" disabled={pending}>
+            {pending
+              ? "Working..."
+              : project
+                ? "Rename project"
+                : "Create project"}
+          </Button>
+          <Button
+            variant="ghost"
+            type="button"
+            disabled={pending}
+            onClick={onClose}
+          >
+            Cancel
+          </Button>
+        </div>
+      </form>
+    </ModalDialog>
+  );
+}

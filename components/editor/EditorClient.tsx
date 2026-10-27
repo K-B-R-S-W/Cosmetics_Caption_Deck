@@ -878,6 +878,7 @@ export function EditorClient({
   return (
     <div className="cd-editor-root" data-font-status={fontStatus}>
       <TopBar
+        hasCaptions={captionState.present.cues.length > 0}
         projectTitle={projectTitle}
         onTitleChange={setProjectTitle}
         canUndo={captionState.past.length > 0}

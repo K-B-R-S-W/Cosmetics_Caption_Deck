@@ -1,0 +1,152 @@
+// @vitest-environment jsdom
+import "@testing-library/jest-dom/vitest";
+import {
+  render,
+  screen,
+  fireEvent,
+  cleanup,
+  waitFor,
+} from "@testing-library/react";
+import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
+import { ProjectsDashboard } from "./ProjectsDashboard";
+import { projectClient, ProjectSignedOut } from "@/lib/projects/projectClient";
+vi.mock("@/lib/projects/projectClient", async (original) => ({
+  ...(await original<typeof import("@/lib/projects/projectClient")>()),
+  projectClient: { list: vi.fn(), create: vi.fn(), rename: vi.fn() },
+}));
+vi.mock("@/components/auth/AccountMenu", () => ({ AccountMenu: () => null }));
+const push = vi.fn(),
+  replace = vi.fn(),
+  refresh = vi.fn();
+const router = { push, replace, refresh };
+vi.mock("next/navigation", () => ({ useRouter: () => router }));
+const project = {
+  id: "11111111-1111-4111-8111-000000000001",
+  title: "Owned title",
+  revision: 1,
+  status: "draft" as const,
+  updatedAt: "2026-10-27T12:00:00Z",
+  source: {},
+};
+Object.defineProperty(HTMLDialogElement.prototype, "showModal", {
+  configurable: true,
+  value() {
+    this.open = true;
+  },
+});
+Object.defineProperty(HTMLDialogElement.prototype, "close", {
+  configurable: true,
+  value() {
+    this.open = false;
+  },
+});
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.mocked(projectClient.list).mockResolvedValue({
+    projects: [project],
+    hasMore: false,
+    nextCursor: null,
+  });
+});
+afterEach(cleanup);
+describe("projects dashboard", () => {
+  it("shows empty state, honest notice and New project", () => {
+    render(
+      <ProjectsDashboard
+        initialPage={{ projects: [], hasMore: false, nextCursor: null }}
+        userEmail="owner"
+      />,
+    );
+    expect(screen.getByRole("heading", { name: "Projects" })).toBeVisible();
+    expect(screen.getByText("No projects yet")).toBeVisible();
+    expect(
+      screen.getByText(
+        "Saving captions to projects is coming soon. Opening a project starts a fresh editor.",
+      ),
+    ).toBeVisible();
+    expect(screen.getByRole("button", { name: "New project" })).toBeVisible();
+  });
+  it("deduplicates pagination rows and uses cursor", async () => {
+    render(
+      <ProjectsDashboard
+        initialPage={{
+          projects: [project],
+          hasMore: true,
+          nextCursor: "cursor",
+        }}
+        userEmail="owner"
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Load more" }));
+    await waitFor(() =>
+      expect(projectClient.list).toHaveBeenCalledWith(
+        "cursor",
+        expect.any(AbortSignal),
+      ),
+    );
+    expect(screen.getAllByRole("link", { name: project.title })).toHaveLength(
+      1,
+    );
+  });
+  it("clears list and redirects on 401", async () => {
+    vi.mocked(projectClient.list).mockRejectedValue(new ProjectSignedOut());
+    render(
+      <ProjectsDashboard
+        initialPage={{ projects: [project], hasMore: false, nextCursor: null }}
+        userEmail="owner"
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Refresh projects" }));
+    await waitFor(() =>
+      expect(replace).toHaveBeenCalledWith("/login?next=%2Fprojects"),
+    );
+    expect(screen.queryByRole("link", { name: project.title })).toBeNull();
+  });
+  it("preserves list on failure with Retry", async () => {
+    vi.mocked(projectClient.list).mockRejectedValue(new Error("private"));
+    render(
+      <ProjectsDashboard
+        initialPage={{ projects: [project], hasMore: false, nextCursor: null }}
+        userEmail="owner"
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Refresh projects" }));
+    expect(await screen.findByRole("alert")).not.toHaveTextContent("private");
+    expect(screen.getByRole("link", { name: project.title })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Retry" })).toBeVisible();
+  });
+  it("hides the previous account list immediately on identity change", () => {
+    const { rerender } = render(
+      <ProjectsDashboard
+        initialPage={{ projects: [project], hasMore: false, nextCursor: null }}
+        userEmail="old"
+      />,
+    );
+    rerender(
+      <ProjectsDashboard
+        initialPage={{ projects: [], hasMore: false, nextCursor: null }}
+        userEmail="new"
+      />,
+    );
+    expect(screen.queryByRole("link", { name: project.title })).toBeNull();
+    expect(refresh).toHaveBeenCalled();
+  });
+  it("creates, refreshes first page and navigates only after success", async () => {
+    vi.mocked(projectClient.create).mockResolvedValue(project);
+    render(
+      <ProjectsDashboard
+        initialPage={{ projects: [], hasMore: false, nextCursor: null }}
+        userEmail="owner"
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "New project" }));
+    fireEvent.submit(document.querySelector("form")!);
+    await waitFor(() =>
+      expect(push).toHaveBeenCalledWith(`/editor?project=${project.id}`),
+    );
+    expect(projectClient.list).toHaveBeenCalledWith(
+      null,
+      expect.any(AbortSignal),
+    );
+  });
+});
