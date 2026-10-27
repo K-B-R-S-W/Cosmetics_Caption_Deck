@@ -127,3 +127,51 @@ describe("session response cache boundary", () => {
     expect(sdk.create).not.toHaveBeenCalled();
   });
 });
+
+describe("recovery page classification and referrer policy", () => {
+  it.each([
+    "/forgot-password",
+    "/auth/continue",
+    "/auth/confirm",
+    "/auth/link-error",
+  ])("keeps %s public", (pathname) => {
+    expect(isProtectedPagePath(pathname)).toBe(false);
+    expect(shouldHandleSupabaseSession(pathname)).toBe(true);
+  });
+  it("protects only the exact new set-password route", () => {
+    expect(isProtectedPagePath("/auth/set-password")).toBe(true);
+    expect(isProtectedPagePath("/auth/other")).toBe(false);
+  });
+  it.each([
+    "/forgot-password",
+    "/auth/continue",
+    "/auth/set-password",
+    "/auth/link-error",
+    "/auth/confirm",
+  ])("preserves safe headers on %s", async (pathname) => {
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://offline.invalid");
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "publishable-test");
+    sdk.create.mockReturnValue({
+      auth: { getClaims: async () => ({ data: null, error: null }) },
+    });
+    const next = vi.fn(() => NextResponse.next());
+    const response = await withSupabaseSession(
+      new NextRequest(`https://offline.invalid${pathname}`),
+      new Headers(),
+      next,
+    );
+    expect(response.headers.get("referrer-policy")).toBe(
+      pathname === "/auth/confirm" ? "no-referrer" : "same-origin",
+    );
+    expect(response.headers.get("cache-control")).toBe(
+      "private, no-store, max-age=0",
+    );
+    expect(next).toHaveBeenCalledTimes(
+      pathname === "/auth/set-password" ? 0 : 1,
+    );
+    if (pathname === "/auth/set-password")
+      expect(new URL(response.headers.get("location")!).pathname).toBe(
+        "/login",
+      );
+  });
+});

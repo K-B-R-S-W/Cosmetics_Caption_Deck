@@ -47,7 +47,8 @@ test("admin-created user can sign in and loses access after sign-out; public sig
     await page.getByRole("button", { name: "Sign In" }).click();
     await expect(page).toHaveURL(/\/editor$/);
 
-    await page.getByRole("button", { name: "Sign out" }).click();
+    await page.getByRole("button", { name: "Account menu" }).click();
+    await page.getByRole("menuitem", { name: "Sign out" }).click();
     await expect(page).toHaveURL(/\/login$/);
     await page.goto("/editor");
     await expect(page).toHaveURL(/\/login\?next=%2Feditor$/);
