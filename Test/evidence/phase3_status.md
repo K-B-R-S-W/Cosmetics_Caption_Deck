@@ -1,8 +1,10 @@
 # Phase 3 status
 
-Phase 4 Stage A transcription hardening is locally implemented/verified; hosted acceptance and the documented WAV-only/source-proof and cleanup qualifications remain in [phase4_stageA.md](phase4_stageA.md). Stage B has not started.
+Phase 5 Stage A Part 1 audit and proposed foundations plan: [phase5_stageA.md](phase5_stageA.md) (2026-10-27; docs only, Part 2 not implemented).
 
-Updated 2026-10-25 for the Phase 3.6 additions. Pieces 3.1-3.5 remain **COMPLETE**. Phase 3.6 Stages 1, 2A-2D and 2F are **DONE** with owner-approved snapshots. Stage 2E-2 retains 113 enabled legacy binaries after the owner's seven-font rejection decision, with per-font owner review and refreshed Fonts snapshots still pending. Stage 2G is implemented and locally verified, with its light/dark export-dialog snapshots pending owner approval. Stages 3A and 3B are implemented and locally verified, and their refreshed Transitions snapshots were owner-approved on 2026-10-25. Stage 3C is implemented and locally verified, with its refreshed Transitions snapshots pending owner approval. Stage 4a-1 and 4a-2 are implemented and locally verified, with refreshed Display/Templates/Presets snapshots pending owner approval. Stages 4b-1a, 4b-1b and 4b-2 are implemented and locally verified; their refreshed timing snapshots await owner approval.
+Phase 4 is **CLOSED by owner decision** (owner-reported), with open items: accuracy gate not scored; alternatives and confidence not built; Step 1 partial; Step 4 not run (owner-deferred until all phases are complete, mandatory before production release); server-side bypass checks not run; Step 7 provenance/timing accuracy not evidenced. See [phase4_stageA.md](phase4_stageA.md) for the closeout and exceptions. Stage B is not defined in the repository.
+
+Updated 2026-10-25 for the Phase 3.6 additions. Pieces 3.1-3.5 remain **COMPLETE**. Phase 3.6 Stages 1, 2A-2D and 2F are **DONE** with owner-approved snapshots. Stage 2E-2 retains 113 enabled legacy binaries after the owner's seven-font rejection decision, with per-font owner review and refreshed Fonts snapshots still pending. Stage 2G is implemented and locally verified, with its light/dark export-dialog snapshots pending owner approval. Stages 3A and 3B are implemented and locally verified, and their refreshed Transitions snapshots were owner-approved on 2026-10-25. Stage 3C is implemented and locally verified, with its refreshed Transitions snapshots pending owner approval. Stage 4a-1 and 4a-2 are implemented and locally verified, with refreshed Display/Templates/Presets snapshots APPROVED by the owner on 2026-10-27 (owner-reported; approval given outside the repo). Stages 4b-1a, 4b-1b and 4b-2 are implemented and locally verified; their refreshed timing snapshots are APPROVED by the owner on 2026-10-27 (owner-reported; approval given outside the repo).
 
 Stage 3A transition expansion is implemented and locally verified; the two refreshed Transitions inspector snapshots were owner-approved on 2026-10-25. See `Test/evidence/transitions_3a.md`.
 
@@ -10,15 +12,15 @@ Stage 3B blur-in and deterministic glitch transitions are implemented and locall
 
 Stage 3C typewriter, word-by-word, and CaptionDeck-defined compact-emphasis transitions are implemented and locally verified; refreshed light/dark Transitions inspector snapshots await owner approval. See `Test/evidence/transitions_3c.md`.
 
-Stage 4a-1 global voice color sweep is implemented and locally verified; document v14 and preset v5 preserve prior active-word behavior, and sweep uses the shared preview/export renderer. Refreshed active-word and sweep Display snapshots await owner approval. See `Test/evidence/sweep_4a1.md`.
+Stage 4a-1 global voice color sweep is implemented and locally verified; document v14 and preset v5 preserve prior active-word behavior, and sweep uses the shared preview/export renderer. Refreshed active-word and sweep Display snapshots are APPROVED by the owner on 2026-10-27 (owner-reported; approval given outside the repo). See `Test/evidence/sweep_4a1.md`.
 
-Stage 4a-2 per-cue highlight and sweep overrides are implemented and locally verified; document v15 resolves complete cue overrides through the unchanged shared renderer, and the Display inspector now supports Global/Selected cue scope. Refreshed Display, Templates, and Presets snapshots await owner approval. See `Test/evidence/sweep_4a2.md`.
+Stage 4a-2 per-cue highlight and sweep overrides are implemented and locally verified; document v15 resolves complete cue overrides through the unchanged shared renderer, and the Display inspector now supports Global/Selected cue scope. Refreshed Display, Templates, and Presets snapshots are APPROVED by the owner on 2026-10-27 (owner-reported; approval given outside the repo). See `Test/evidence/sweep_4a2.md`.
 
-Stage 4b-1a precise single-caption timing, reset-to-original, and the preview-first long-caption helper are implemented and locally verified; refreshed light/dark timeline snapshots await owner approval. See `Test/evidence/timing_4b1a.md`.
+Stage 4b-1a precise single-caption timing, reset-to-original, and the preview-first long-caption helper are implemented and locally verified; refreshed light/dark timeline snapshots are APPROVED by the owner on 2026-10-27 (owner-reported; approval given outside the repo). See `Test/evidence/timing_4b1a.md`.
 
-Stage 4b-1b contiguous range selection, shift, affine stretch/compress, reset-to-original, one-step undo/redo, and renderer-only live preview are implemented and locally verified; refreshed light/dark range and timeline snapshots await owner approval. See `Test/evidence/timing_4b1b.md`.
+Stage 4b-1b contiguous range selection, shift, affine stretch/compress, reset-to-original, one-step undo/redo, and renderer-only live preview are implemented and locally verified; refreshed light/dark range and timeline snapshots are APPROVED by the owner on 2026-10-27 (owner-reported; approval given outside the repo). See `Test/evidence/timing_4b1b.md`.
 
-Stage 4b-2 global and per-caption render-time word timing offset/speed, version 17 migration, shared preview/export mapping, collapse warnings, undo/redo and coalesced controls are implemented and locally verified; new light/dark Word timing snapshots await owner approval. See `Test/evidence/word_timing_4b2.md`.
+Stage 4b-2 global and per-caption render-time word timing offset/speed, version 17 migration, shared preview/export mapping, collapse warnings, undo/redo and coalesced controls are implemented and locally verified; new light/dark Word timing snapshots are APPROVED by the owner on 2026-10-27 (owner-reported; approval given outside the repo). See `Test/evidence/word_timing_4b2.md`.
 
 Stage 2H update: the owner approved all 113 retained legacy fonts on 2026-10-25; this supersedes the historical `owner-pending` / `Needs review` references, while the refreshed Fonts snapshots remain pending. See `Test/evidence/phase3_6_legacy_font_qa.md`.
 
@@ -163,8 +165,8 @@ to Inter and the Noto Sans Sinhala fallback.
 
 Stage 4b-3a word-timing engine evidence: [`word_edit_4b3a.md`](./word_edit_4b3a.md) (implemented and locally verified 2026-10-26; its word-strip UI is now recorded in Stage 4b-3b below).
 
-Stage 4b-3b word-strip evidence: [`word_strip_4b3b.md`](./word_strip_4b3b.md) (implemented and locally verified 2026-10-26; refreshed light/dark snapshots are PENDING owner approval).
+Stage 4b-3b word-strip evidence: [`word_strip_4b3b.md`](./word_strip_4b3b.md) (implemented and locally verified 2026-10-26; refreshed light/dark snapshots are APPROVED by the owner on 2026-10-27 (owner-reported; approval given outside the repo)).
 
-Stage 4b-3c word-timing polish evidence: [`word_timing_polish_4b3c.md`](./word_timing_polish_4b3c.md) (implemented and locally verified 2026-10-26; all listed snapshots are PENDING owner approval).
+Stage 4b-3c word-timing polish evidence: [`word_timing_polish_4b3c.md`](./word_timing_polish_4b3c.md) (implemented and locally verified 2026-10-26; all listed snapshots are APPROVED by the owner on 2026-10-27 (owner-reported; approval given outside the repo)).
 
-Stage 4c Voice Sweep template evidence: [`templates_4c.md`](./templates_4c.md) (32-template catalog locally verified 2026-10-26; proposed colors and four template snapshots are PENDING owner approval).
+Stage 4c Voice Sweep template evidence: [`templates_4c.md`](./templates_4c.md) (32-template catalog locally verified 2026-10-26; proposed colors remain PENDING owner approval; four template snapshots are APPROVED by the owner on 2026-10-27 (owner-reported; approval given outside the repo)).

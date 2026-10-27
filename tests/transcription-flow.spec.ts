@@ -107,7 +107,7 @@ test("Transcribe decodes stereo audio to 16 kHz mono WAV and completes through m
   await expect(page.getByRole("button", { name: "Transcribe Video" })).toBeEnabled();
 
   await page.getByRole("button", { name: "Transcribe Video" }).click();
-  await expect(page.getByText("Transcription complete. Captions are ready to review."))
+  await expect(page.getByText("Transcription complete. This is a draft, so please review and correct the captions before exporting."))
     .toBeVisible({ timeout: 30_000 });
   await expect(page.locator(".cd-caption-input")).toHaveValue("Mocked transcription");
   expect(statusPolls).toBe(2);

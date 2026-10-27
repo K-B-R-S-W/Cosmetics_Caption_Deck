@@ -9,6 +9,7 @@ import { execFileSync } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { readProviderFailureDiagnostics } from "@/lib/transcription/providerFailureDiagnostics";
 import { sourceLimitCode, type SourceDeclaration } from "@/lib/transcription/audioLimits";
 
 import {
@@ -60,6 +61,9 @@ type RunReport = {
   completedViaPoll: boolean;
   stage: string | null;
   upstreamStatus: number | null;
+  providerStatus: number | null;
+  providerAttempts: number | null;
+  fallbackTried: boolean | null;
   reason: string | null;
   cueIndex: number | null;
   cueCount: number | null;
@@ -557,6 +561,9 @@ test("five authenticated production executor runs meet the deployed gate", async
         completedViaPoll: false,
         stage: null,
         upstreamStatus: null,
+        providerStatus: null,
+        providerAttempts: null,
+        fallbackTried: null,
         reason: null,
         cueIndex: null,
         cueCount: null,
@@ -653,6 +660,8 @@ test("five authenticated production executor runs meet the deployed gate", async
         report.errorCode = stringOrNull(responseBody.errorCode);
         report.stage = stringOrNull(responseBody.stage);
         report.upstreamStatus = numberOrNull(responseBody.upstreamStatus);
+        const providerFailure = readProviderFailureDiagnostics(responseBody);
+        if (providerFailure) Object.assign(report, { ...providerFailure, providerStatus: providerFailure.providerStatus ?? null });
         report.reason = stringOrNull(responseBody.reason);
         report.cueIndex = numberOrNull(responseBody.cueIndex);
         report.cueCount = numberOrNull(responseBody.cueCount);

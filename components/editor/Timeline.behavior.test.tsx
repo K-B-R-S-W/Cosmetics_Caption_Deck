@@ -58,22 +58,105 @@ describe("Timeline interactions", () => {
     viewport.scrollLeft = 15;
     fireEvent.click(screen.getByRole("button", { name: "Zoom to this caption" }));
     expect(screen.getByLabelText("Timeline zoom")).toHaveTextContent("306%");
+    expect(screen.getByText("Caption zoomed into view.")).toBeVisible();
     expect(screen.queryByText("Zoom in to edit word timing.")).not.toBeInTheDocument();
     expect(props.onZoomChange).not.toHaveBeenCalled();
     expect(viewport.scrollLeft).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole("button", { name: "Back to previous zoom" }));
     expect(screen.getByLabelText("Timeline zoom")).toHaveTextContent("100%");
     expect(viewport.scrollLeft).toBe(15);
+    expect(screen.getByText("Previous zoom and scroll restored.")).toBeVisible();
     expect(props.onZoomChange).not.toHaveBeenCalled();
   });
 
   it("clamps caption zoom and explains when the minimum chip width is unreachable", () => {
+    const short = { ...cues[1], words: [{ ...cues[1].words[0], endMs: 1_230 }] };
+    renderTimeline({ cues: [short], selectedCueId: short.id });
+    fireEvent.click(screen.getByRole("button", { name: "Zoom to this caption" }));
+    expect(screen.getByLabelText("Timeline zoom")).toHaveTextContent("2400%");
+    expect(screen.getByRole("button", { name: "Zoom in timeline" })).toBeDisabled();
+    expect(screen.getByText("Maximum zoom reached. Some words are still too short to edit here.")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Back to previous zoom" })).toBeVisible();
+  });
+
+  it("zooms 40 ms words fully beyond 8x without a maximum-zoom warning", () => {
     const short = { ...cues[1], words: [{ ...cues[1].words[0], endMs: 1_240 }] };
     renderTimeline({ cues: [short], selectedCueId: short.id });
     fireEvent.click(screen.getByRole("button", { name: "Zoom to this caption" }));
-    expect(screen.getByLabelText("Timeline zoom")).toHaveTextContent("800%");
-    expect(screen.getByText("Maximum zoom reached. Some words are still too short to edit here.")).toBeVisible();
-    expect(screen.getByRole("button", { name: "Back to previous zoom" })).toBeVisible();
+    expect(screen.getByLabelText("Timeline zoom")).toHaveTextContent("2292%");
+    expect(screen.getByText("Caption zoomed into view.")).toBeVisible();
+    expect(screen.queryByText("Maximum zoom reached. Some words are still too short to edit here.")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Zoom in timeline" }));
+    expect(screen.getByLabelText("Timeline zoom")).toHaveTextContent("2400%");
+    expect(screen.getByRole("button", { name: "Zoom in timeline" })).toBeDisabled();
+  });
+
+  it("keeps the zoom-click notice through its own zoom update and unchanged cue rerenders", () => {
+    const { props, rerender } = renderTimeline({ selectedCueId: "b" });
+    fireEvent.click(screen.getByRole("button", { name: "Zoom to this caption" }));
+    expect(screen.getByText("Caption zoomed into view.")).toBeVisible();
+    rerender(<Timeline {...props} currentTimeMs={100} cues={cues.map((cue) => ({
+      ...cue, words: cue.words.map((word) => ({ ...word })),
+    }))} />);
+    expect(screen.getByText("Caption zoomed into view.")).toBeVisible();
+  });
+
+  describe.each(["zoom", "restore"] as const)("%s notice invalidation", (action) => {
+    function showNotice() {
+      const view = renderTimeline({ selectedCueId: "b" });
+      fireEvent.click(screen.getByRole("button", { name: "Zoom to this caption" }));
+      if (action === "restore") fireEvent.click(screen.getByRole("button", { name: "Back to previous zoom" }));
+      const message = action === "restore" ? "Previous zoom and scroll restored." : "Caption zoomed into view.";
+      expect(screen.getByText(message)).toBeVisible();
+      return { ...view, message };
+    }
+
+    it("hides the notice when another caption with words is selected", () => {
+      const { props, rerender, message } = showNotice();
+      const other = { ...cues[0], words: [{ ...cues[1].words[0], id: "a-word", text: "Alpha", startMs: 500, endMs: 1_000 }] };
+      rerender(<Timeline {...props} cues={[other, cues[1]]} selectedCueId="a" />);
+      expect(screen.queryByText(message)).not.toBeInTheDocument();
+    });
+
+    const changes: Array<{ name: string; update: (cue: CaptionCue) => CaptionCue }> = [
+      { name: "word text", update: (cue) => ({ ...cue, words: [{ ...cue.words[0], text: "Edited" }] }) },
+      { name: "word timing", update: (cue) => ({ ...cue, words: [{ ...cue.words[0], startMs: 1_210 }] }) },
+      { name: "split or regrouped words", update: (cue) => ({ ...cue, words: [
+        { ...cue.words[0], endMs: 1_350 },
+        { ...cue.words[0], id: "second-word", text: "second", startMs: 1_350 },
+      ] }) },
+      { name: "timing source", update: (cue) => ({ ...cue, words: [{ ...cue.words[0], timingSource: "manual" }] }) },
+      { name: "cue bounds", update: (cue) => ({ ...cue, startMs: 1_190 }) },
+    ];
+    it.each(changes)("hides the notice after changing $name", ({ update }) => {
+      const { props, rerender, message } = showNotice();
+      rerender(<Timeline {...props} cues={[cues[0], update(cues[1])]} />);
+      expect(screen.queryByText(message)).not.toBeInTheDocument();
+    });
+
+    it.each(["Zoom out timeline", "Zoom in timeline"])("clears the notice on %s", (name) => {
+      const { message } = showNotice();
+      fireEvent.click(screen.getByRole("button", { name }));
+      expect(screen.queryByText(message)).not.toBeInTheDocument();
+    });
+
+    it("clears the notice on wheel zoom", () => {
+      const { container, message } = showNotice();
+      fireEvent.wheel(container.querySelector(".cd-timeline-viewport")!, { deltaY: -100, clientX: 100 });
+      expect(screen.queryByText(message)).not.toBeInTheDocument();
+    });
+
+    it("hides the notice when document zoom changes outside caption zoom", () => {
+      const { props, rerender, message } = showNotice();
+      rerender(<Timeline {...props} zoom={2} />);
+      expect(screen.queryByText(message)).not.toBeInTheDocument();
+    });
+
+    it.each([{ offsetMs: 100, speed: 1 }, { offsetMs: 0, speed: 0.8 }])("hides the notice when word timing controls change to %j", (wordTiming) => {
+      const { props, rerender, message } = showNotice();
+      rerender(<Timeline {...props} wordTiming={wordTiming} />);
+      expect(screen.queryByText(message)).not.toBeInTheDocument();
+    });
   });
 
   it("selects a block and moves the playhead to its start", () => {

@@ -1,6 +1,6 @@
 # Stage 4b-1b — range timing
 
-Status: **IMPLEMENTED AND LOCALLY VERIFIED; refreshed snapshots PENDING owner approval.**
+Status: **IMPLEMENTED AND LOCALLY VERIFIED; refreshed snapshots APPROVED by the owner on 2026-10-27 (owner-reported; approval given outside the repo).**
 
 Date: 2026-10-25  
 Feature commit: `9c51121`
@@ -59,7 +59,7 @@ Timeline playback paint and ordinary cue drag use their previous code paths when
 
 ## Visual review
 
-PENDING (owner approval):
+APPROVED by the owner on 2026-10-27 (owner-reported; approval given outside the repo):
 
 - `tests/editor-shell.spec.ts-snapshots/range-timing-light-win32.png`
 - `tests/editor-shell.spec.ts-snapshots/range-timing-dark-win32.png`

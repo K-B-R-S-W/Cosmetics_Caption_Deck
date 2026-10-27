@@ -1,6 +1,6 @@
 # Stage 4b-2 — word timing offset and speed
 
-Status: **IMPLEMENTED AND LOCALLY VERIFIED; new light/dark snapshots PENDING owner approval.**
+Status: **IMPLEMENTED AND LOCALLY VERIFIED; new light/dark snapshots APPROVED by the owner on 2026-10-27 (owner-reported; approval given outside the repo).**
 
 Date: 2026-10-25  
 Feature commit: `d659423`
@@ -72,7 +72,7 @@ The adjusted mapping did not regress the adapter relative to the inactive identi
 
 ## Visual review
 
-PENDING (owner approval):
+APPROVED by the owner on 2026-10-27 (owner-reported; approval given outside the repo):
 
 - `tests/editor-shell.spec.ts-snapshots/caption-word-timing-light-win32.png`
 - `tests/editor-shell.spec.ts-snapshots/caption-word-timing-dark-win32.png`

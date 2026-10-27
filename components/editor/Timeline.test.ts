@@ -4,6 +4,7 @@ import type { CaptionCue } from "@/lib/captions";
 import {
   isAutoScrollAllowed,
   calculatePointerAnchoredZoom,
+  captionEditingZoom,
   layoutTimelineCues,
   TIMELINE_MAX_ZOOM,
   TIMELINE_MIN_ZOOM,
@@ -17,6 +18,17 @@ function cue(id: string, startMs: number, endMs: number): CaptionCue {
 }
 
 describe("timeline layout", () => {
+  it("fully zooms editable short words beyond the former 8x cap", () => {
+    const short = { ...cue("short", 0, 300), words: [{
+      id: "word", text: "short", startMs: 0, endMs: 40, timingSource: "manual" as const,
+    }] };
+    const result = captionEditingZoom(short, 1);
+    expect(TIMELINE_MAX_ZOOM).toBe(24);
+    expect(result).toEqual({ zoom: 22.917, limited: false });
+    expect(40 * timelinePixelsPerSecond(result.zoom) / 1_000).toBeGreaterThanOrEqual(44);
+    expect(captionEditingZoom({ ...short, words: [{ ...short.words[0], endMs: 30 }] }, 1))
+      .toEqual({ zoom: 24, limited: true });
+  });
   it("positions cue blocks directly from millisecond timing", () => {
     expect(layoutTimelineCues([
       cue("a", 1_000, 2_500),
@@ -76,7 +88,7 @@ describe("timeline layout", () => {
       scrollLeft: 99_999,
       viewportWidth: 500,
       durationMs: 1_000,
-    })).toEqual({ zoom: TIMELINE_MAX_ZOOM, scrollLeft: 0 });
+    })).toEqual({ zoom: 24, scrollLeft: 652 });
     expect(calculatePointerAnchoredZoom({
       zoom: TIMELINE_MIN_ZOOM,
       deltaY: 10_000,
@@ -85,5 +97,30 @@ describe("timeline layout", () => {
       viewportWidth: 500,
       durationMs: 60_000,
     }).zoom).toBe(TIMELINE_MIN_ZOOM);
+  });
+
+  it("keeps four-minute zoom-24 frame calculations within the 13.3 ms work budget", () => {
+    const cues = Array.from({ length: 300 }, (_, index) => cue(`cue-${index}`, index * 800, index * 800 + 300));
+    const measure = (operation: () => void) => {
+      for (let index = 0; index < 20; index++) operation();
+      const samples = Array.from({ length: 120 }, () => {
+        const started = performance.now(); operation(); return performance.now() - started;
+      }).sort((a, b) => a - b);
+      return samples[Math.ceil(samples.length * 0.95) - 1];
+    };
+    const width = 240 * timelinePixelsPerSecond(24);
+    expect(width).toBe(276_480);
+    expect(timelineTicks(240_000, 24)).toHaveLength(241);
+    expect(timelineTicks(240_000, 24)).toHaveLength(timelineTicks(240_000, 8).length);
+    let playhead = 0;
+    const p95Ms = {
+      cueLayout: measure(() => { layoutTimelineCues(cues, 24); }),
+      rulerTicks: measure(() => { timelineTicks(240_000, 24); }),
+      playheadPosition: measure(() => { playhead = Math.max(0, Math.min(240_000, 120_000)) * timelinePixelsPerSecond(24) / 1_000; }),
+      scrollAnchoring: measure(() => { calculatePointerAnchoredZoom({ zoom: 23, deltaY: -100, pointerX: 400, scrollLeft: 120_000, viewportWidth: 800, durationMs: 240_000 }); }),
+    };
+    expect(playhead).toBe(138_240);
+    for (const value of Object.values(p95Ms)) expect(value).toBeLessThan(13.3);
+    console.info("TIMELINE_ZOOM24_WORK", { cues: 300, ticks: 241, contentWidth: width, iterations: 120, p95Ms });
   });
 });

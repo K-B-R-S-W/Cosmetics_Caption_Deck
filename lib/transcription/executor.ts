@@ -13,11 +13,13 @@ import { EXECUTOR_TIMING } from "./executorTiming";
 import { DURATION_TOLERANCE_SECONDS, MAX_TRANSCRIPTION_SECONDS, MAX_TRANSCRIPTION_AUDIO_BYTES } from "./audioLimits";
 import { abortableSleep, PROVIDER_RETRY, ProviderBlockedError, ProviderBudgetError, RetryableJsonError, withProviderRetry } from "./providerRetry";
 import {
+  extractSafeUpstreamStatus,
   safeTranscriptionError,
   type TranscriptionFailureStage,
   type TranscriptionPublicErrorCode,
   type TranscriptionValidationDiagnostics,
 } from "./safeTranscriptionError";
+import type { ProviderFailureDiagnostics } from "./providerFailureDiagnostics";
 
 export const TRANSCRIPTION_PROMPT =
   'Transcribe this audio exactly as spoken (Sinhala in Sinhala script, English words in English). Return ONLY a JSON array [{"start":0.0,"end":2.5,"text":"..."}] in seconds, 1-2 short sentences per item. Return raw JSON without markdown code fences.';
@@ -170,6 +172,7 @@ class ExecutionFailure extends Error {
     readonly stage: TranscriptionFailureStage,
     readonly causeValue: unknown,
     readonly validationDiagnostics?: TranscriptionValidationDiagnostics,
+    readonly providerDiagnostics?: ProviderFailureDiagnostics,
   ) {
     super(publicCode);
     this.name = "ExecutionFailure";
@@ -309,6 +312,7 @@ async function persistFailure(
     failure.causeValue,
     undefined,
     failure.validationDiagnostics,
+    failure.providerDiagnostics,
   );
   return {
     status: failure.publicCode === "PROVIDER_TIMEOUT" ? 504 : 500,
@@ -432,28 +436,37 @@ export async function executeTranscriptionJob(
     }
 
     const geminiStarted = now();
+    let providerAttempts = 0;
+    let fallbackTried = false;
+    let providerStatus: number | undefined;
     let providerResponse: { text: string; finishReason?: string };
     try {
       const retried = await withProviderRetry({
         model, fallbackModel: dependencies.fallbackModel,
         deadline: totalStarted + EXECUTOR_TIMING.overallDeadlineMs,
         signal: overallController.signal, now, sleep: dependencies.sleep, random: dependencies.random,
+        onAttempt: (attempt, fallback) => { providerAttempts = attempt; fallbackTried ||= fallback; },
         onRetry: async (attempt) => {
           if (dependencies.progress && !await dependencies.progress(input.jobId, leaseOwner, "retrying", attempt)) throw new Error("LEASE_LOST");
         },
         run: async (attemptModel, timeoutMs) => {
-          const response = await dependencies.generate({
-            model: attemptModel,
-            audioBase64: Buffer.from(wav.bytes).toString("base64"),
-            prompt: buildTranscriptionPrompt(wav.durationSeconds),
-            signal: overallController.signal,
-            timeoutMs,
-          });
-          if (response.finishReason && !["STOP", "MAX_TOKENS"].includes(response.finishReason)) throw new ProviderBlockedError("PROVIDER_BLOCKED");
-          if (response.finishReason === "MAX_TOKENS") throw new RetryableJsonError("OUTPUT_TRUNCATED");
-          try { JSON.parse(response.text.trim().replace(/^```(?:json)?\s*([\s\S]*?)\s*```$/i, "$1")); }
-          catch { throw new RetryableJsonError("JSON_PARSE"); }
-          return response;
+          try {
+            const response = await dependencies.generate({
+              model: attemptModel,
+              audioBase64: Buffer.from(wav.bytes).toString("base64"),
+              prompt: buildTranscriptionPrompt(wav.durationSeconds),
+              signal: overallController.signal,
+              timeoutMs,
+            });
+            if (response.finishReason && !["STOP", "MAX_TOKENS"].includes(response.finishReason)) throw new ProviderBlockedError("PROVIDER_BLOCKED");
+            if (response.finishReason === "MAX_TOKENS") throw new RetryableJsonError("OUTPUT_TRUNCATED");
+            try { JSON.parse(response.text.trim().replace(/^```(?:json)?\s*([\s\S]*?)\s*```$/i, "$1")); }
+            catch { throw new RetryableJsonError("JSON_PARSE"); }
+            return response;
+          } catch (error) {
+            providerStatus = extractSafeUpstreamStatus(error);
+            throw error;
+          }
         },
       });
       providerResponse = retried.value;
@@ -467,6 +480,9 @@ export async function executeTranscriptionJob(
         error instanceof RetryableJsonError ? "parse" : "gemini",
         error,
         error instanceof RetryableJsonError ? { reason: error.message } : undefined,
+        providerAttempts > 0 && !(error instanceof RetryableJsonError) && !(error instanceof ProviderBlockedError)
+          ? { ...(providerStatus === undefined ? {} : { providerStatus }), providerAttempts, fallbackTried }
+          : undefined,
       );
     }
     stats.geminiMs = duration(now, geminiStarted);

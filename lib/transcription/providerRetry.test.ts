@@ -1,8 +1,25 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { isRetryableProviderError, retryDelayMs, retryAfterMs, RetryableJsonError, ProviderBlockedError, ProviderBudgetError, withProviderRetry } from "./providerRetry";
 afterEach(() => vi.useRealTimers());
-it.each([429,500,503,400,401,403,404,502])("classifies status %s", (status) => {
-  expect(isRetryableProviderError({ status })).toBe([429,500,503].includes(status));
+it.each([429,500,502,503,504,400,401,403,404])("classifies status %s", (status) => {
+  expect(isRetryableProviderError({ status })).toBe([429,500,502,503,504].includes(status));
+});
+it.each([502,504])("retries HTTP %s and recovers on a later attempt", async (status) => {
+  const run = vi.fn().mockRejectedValueOnce({ status }).mockResolvedValue("ok");
+  await expect(withProviderRetry({ ...options(), run, sleep: async () => undefined })).resolves.toEqual({ value: "ok", model: "primary", attempts: 2 });
+  expect(run).toHaveBeenCalledTimes(2);
+  expect(run).toHaveBeenLastCalledWith("primary", 60_000);
+});
+it.each([[65_000, 2], [110_000, 1]])("stops slow 504 attempts within the 235 s budget after %s ms already elapsed", async (elapsed, attempts) => {
+  let now = elapsed;
+  const run = vi.fn().mockImplementation(async (_model, timeoutMs) => { now += timeoutMs; throw { status: 504 }; });
+  const onAttempt = vi.fn();
+  await expect(withProviderRetry({ ...options(), deadline: 235_000, now: () => now, run, onAttempt,
+    sleep: async (delay) => { now += delay; },
+  })).rejects.toBeInstanceOf(ProviderBudgetError);
+  expect(run).toHaveBeenCalledTimes(attempts);
+  expect(onAttempt).toHaveBeenCalledTimes(attempts);
+  expect(now).toBeLessThan(235_000);
 });
 it("only retries network, timeout and malformed JSON failures", () => {
   expect(isRetryableProviderError(new TypeError("fetch failed"))).toBe(true);

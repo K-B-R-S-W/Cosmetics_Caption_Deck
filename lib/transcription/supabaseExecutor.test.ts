@@ -85,7 +85,7 @@ describe("createSupabaseExecutorDependencies", () => {
         maxOutputTokens: TRANSCRIPTION_MAX_OUTPUT_TOKENS,
       }),
     });
-    expect(TRANSCRIPTION_MAX_OUTPUT_TOKENS).toBe(8_192);
+    expect(TRANSCRIPTION_MAX_OUTPUT_TOKENS).toBe(32_768);
     expect(response).toEqual({
       text: "[]",
       finishReason: FinishReason.MAX_TOKENS,
