@@ -3,7 +3,7 @@ import { defineConfig } from "@playwright/test";
 export default defineConfig({
   testDir: "./tests",
   testMatch: /.*\.spec\.ts$/,
-  testIgnore: /(csp-violations|visual-shell|auth-recovery-visual)\.spec\.ts$/,
+  testIgnore: /(csp-violations|visual-shell|auth-recovery-visual|projects-visual)\.spec\.ts$/,
   timeout: 60000,
   use: {
     baseURL: "http://localhost:3000",

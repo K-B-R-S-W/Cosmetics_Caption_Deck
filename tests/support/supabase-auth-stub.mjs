@@ -73,8 +73,129 @@ function session() {
 
 export function startSupabaseAuthStub() {
   let verifyCount = 0;
+  const projectOwner = USER_ID;
+  const seedProjects = (count = 2) =>
+    Array.from({ length: count }, (_, i) => ({
+      id: `11111111-1111-4111-8111-${String(i + 1).padStart(12, "0")}`,
+      owner_id: projectOwner,
+      title:
+        i === 0
+          ? "A long English project title for the weekly media production campaign and review"
+          : i === 1
+            ? "\u0dc3\u0dd2\u0d82\u0dc4\u0dbd ".repeat(12).trim()
+            : `Project ${i + 1}`,
+      updated_at: new Date(
+        Date.UTC(2026, 9, 27, 12, 0, 0) - i * 1000,
+      ).toISOString(),
+      version: 1,
+      status: "draft",
+      source_metadata: {},
+    }));
+  let projects = seedProjects();
+  let projectMode = "populated";
+  let projectSequence = 100;
+
   const server = http.createServer(async (request, response) => {
     const url = new URL(request.url ?? "/", AUTH_STUB_URL);
+
+    // Isolated project fixtures for server-side DAL calls. No production imports.
+    if (request.method === "POST" && url.pathname === "/__test/projects") {
+      const body = await readJson(request);
+      projectMode = body.mode ?? "populated";
+      projects = seedProjects(
+        projectMode === "empty" ? 0 : projectMode === "paged" ? 25 : 2,
+      );
+      return sendJson(response, 200, { ok: true });
+    }
+    if (url.pathname === "/rest/v1/projects" && request.method === "GET") {
+      if (!(request.headers.authorization ?? "").startsWith("Bearer ey"))
+        return sendJson(response, 401, { message: "denied" });
+      if (projectMode === "error")
+        return sendJson(response, 503, { message: "stub unavailable" });
+      const owner = url.searchParams.get("owner_id"),
+        id = url.searchParams.get("id");
+      if (owner !== `eq.${projectOwner}`) return sendJson(response, 200, []);
+      let rows = projects.filter((p) => !id || id === `eq.${p.id}`);
+      const order = url.searchParams.get("order");
+      if (order && order !== "updated_at.desc,id.asc")
+        return sendJson(response, 400, { message: "unsupported order" });
+      rows = [...rows].sort(
+        (a, b) =>
+          b.updated_at.localeCompare(a.updated_at) || a.id.localeCompare(b.id),
+      );
+      const cursor = url.searchParams.get("or");
+      if (cursor) {
+        const match =
+          /^\(updated_at\.lt\.(.+),and\(updated_at\.eq\.(.+),id\.gt\.([0-9a-f-]+)\)\)$/.exec(
+            cursor,
+          );
+        if (!match || match[1] !== match[2])
+          return sendJson(response, 400, { message: "invalid cursor" });
+        rows = rows.filter(
+          (p) =>
+            p.updated_at < match[1] ||
+            (p.updated_at === match[1] && p.id > match[3]),
+        );
+      }
+      const limit = Number(url.searchParams.get("limit") ?? 1);
+      const columns = (url.searchParams.get("select") ?? "id").split(",");
+      return sendJson(
+        response,
+        200,
+        rows
+          .slice(0, limit)
+          .map((p) => Object.fromEntries(columns.map((k) => [k, p[k]]))),
+      );
+    }
+    if (
+      request.method === "POST" &&
+      [
+        "/rest/v1/rpc/create_owned_project",
+        "/rest/v1/rpc/rename_owned_project",
+      ].includes(url.pathname)
+    ) {
+      if (!(request.headers.authorization ?? "").startsWith("Bearer ey"))
+        return sendJson(response, 401, { message: "PROJECT_NOT_FOUND" });
+      const body = await readJson(request);
+      if (projectMode === "error")
+        return sendJson(response, 503, { message: "stub unavailable" });
+      if (url.pathname.endsWith("create_owned_project")) {
+        if (projectMode === "limit" || projects.length >= 100)
+          return sendJson(response, 400, {
+            message: "PROJECT_LIMIT_REACHED",
+            code: "P0001",
+          });
+        const row = {
+          ...seedProjects(1)[0],
+          id: `11111111-1111-4111-8111-${String(++projectSequence).padStart(12, "0")}`,
+          title: body.p_title,
+        };
+        projects.unshift(row);
+        return sendJson(response, 200, [row]);
+      }
+      const row = projects.find(
+        (p) => p.id === body.p_project_id && p.owner_id === projectOwner,
+      );
+      if (!row)
+        return sendJson(response, 400, {
+          message: "PROJECT_NOT_FOUND",
+          code: "P0001",
+        });
+      if (
+        projectMode === "conflict" ||
+        row.version !== body.p_expected_revision
+      )
+        return sendJson(response, 400, {
+          message: "PROJECT_REVISION_CONFLICT",
+          code: "P0001",
+        });
+      if (row.title !== body.p_title) {
+        row.title = body.p_title;
+        row.version++;
+        row.updated_at = "2026-10-28T12:00:00.000Z";
+      }
+      return sendJson(response, 200, [row]);
+    }
 
     // Synthetic counters and Auth outcomes only. This module is not imported
     // by production; callers start it solely through existing mock runners.

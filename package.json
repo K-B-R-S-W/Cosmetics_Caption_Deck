@@ -16,6 +16,7 @@
     "test:executor:gate": "playwright test --config=playwright.executor-live.config.ts",
     "test:csp": "playwright test --config=playwright.production.config.ts tests/csp-violations.spec.ts",
     "test:visual": "playwright test --config=playwright.production.config.ts tests/visual-shell.spec.ts",
+    "test:visual:projects": "playwright test --config=playwright.production.config.ts tests/projects-visual.spec.ts",
     "test:visual:auth": "playwright test --config=playwright.production.config.ts tests/auth-recovery-visual.spec.ts",
     "test:legacy:benchmark": "playwright test tests/legacy-benchmark.spec.ts",
     "test:font:qa": "playwright test --config=playwright.font-qa.config.ts",
