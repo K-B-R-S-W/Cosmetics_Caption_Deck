@@ -1,6 +1,6 @@
 # Stage 4b-1a — precise single-caption timing and long-caption helper
 
-Status: **IMPLEMENTED AND LOCALLY VERIFIED; refreshed timeline snapshots PENDING owner approval.**
+Status: **IMPLEMENTED AND LOCALLY VERIFIED; refreshed timeline snapshots APPROVED by the owner on 2026-10-27 (owner-reported; approval given outside the repo).**
 
 Date: 2026-10-25  
 Feature commit: `0ea2ab9`
@@ -67,7 +67,7 @@ Timeline drag preview and caption paint cost are unchanged: no renderer, paint l
 
 ## Visual review
 
-PENDING (owner approval):
+APPROVED by the owner on 2026-10-27 (owner-reported; approval given outside the repo):
 
 - `tests/editor-shell.spec.ts-snapshots/timeline-light-win32.png`
 - `tests/editor-shell.spec.ts-snapshots/timeline-dark-win32.png`

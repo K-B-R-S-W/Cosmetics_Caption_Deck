@@ -171,7 +171,7 @@ Offline verification: `npm run typecheck` and `npm run lint` passed; affected Vi
 
 ## Follow-up: output-token cap and owner-accepted operational checkpoint (2026-10-27)
 
-This section records existing local gate reports and owner-reported observations. No new live test, SQL/migration, Gemini call or deployment was performed for this documentation closeout. Earlier NOT RUN/PENDING statements are historical implementation-time records; the status table below is the current owner-acceptance summary.
+This section records existing local gate reports and owner-reported observations. No new live test, SQL/migration, Gemini call or deployment was performed for this documentation closeout. Earlier NOT RUN/PENDING statements are historical implementation-time records; the status table below records that checkpoint and is superseded by the Phase 4 closeout below.
 
 ### Commit identity and token-cap fix
 
@@ -225,3 +225,39 @@ Sample limitation: the three post-cap-change reports contain two PROVIDER_FAILED
 | 7. Real transcription, timing and provenance checks | PARTIAL | Real jobs completed and the owner reports a successful three-minute file. Saved/reloaded provenance and ground-truth text/timing accuracy are not evidenced. The two 504 failures and no-fallback policy are owner-reported; configured-fallback testing is not applicable under that policy. |
 
 The broader Phase 4 accuracy release gate remains **OPEN**: CER/WER, exact glossary matches, human-reference boundary scoring within +/-150 ms (including the no-more-than-150-ms-early-end rule), and five scored runs against a human-approved transcript have not been evidenced. Section 9 thresholds and latency requirements are unchanged. **Stage B is not defined in the repository**; this operational checkpoint does not invent a scope or authorize starting it.
+
+## Phase 4 closeout (2026-10-27)
+
+### Owner decision and accuracy exception
+
+Owner-reported decision, not independently verified here: Phase 4 is closed as an owner-accepted state with the exceptions below. The owner judged real-world transcription accuracy as about 90% correct during manual review and acceptable. This is **NOT a measured CER/WER score**. The section 9 accuracy release gate was **NOT RUN**: five scored runs against a human-approved mixed Sinhala/English transcript, median CER <= 15%, worst run <= 25%, 100% glossary exact match, and >= 95% of boundaries within +/-150 ms. This is an owner-accepted exception, not an accuracy-gate pass. The plan's thresholds and latency requirements are unchanged.
+
+Transcription must remain presented as a draft requiring manual review. Read-only inspection found that `components/editor/EditorClient.tsx:1267` says "Transcription complete. Captions are ready to review." It invites review but does not explicitly label the result as a draft or say manual review is required. That wording gap is recorded here; no application code was changed.
+
+### Not built, deferred (not shipped)
+
+- Per-caption alternative-readings redesign and its measurement against ground truth are not built and deferred. Read-only searches of `components/` and `app/` found no reachable production alternative-readings feature, so nothing in production needs removal. `tests/timestamp-experiment.live.test.ts` is an opt-in experiment, not production UI.
+- Provider-backed transcription confidence display is not built and deferred.
+
+### Stage A owner live acceptance at closeout
+
+All statuses and live observations in this table are **owner-reported, not independently verified here**. This table supersedes the earlier checkpoint status table; it does not convert mocked coverage into live acceptance.
+
+| Step | Status | Owner-reported checks and remaining qualification |
+|---|---|---|
+| 1. Migration, deployment, security and Cron checks | PARTIAL | Unchanged from the checkpoint: migration parity/idempotence, grants/RLS, nullable quota values, Cron health and simultaneous SQL acquisition are not evidenced. |
+| 2. Fixtures | DONE | The five fixtures and declaration sidecars were accepted at the existing operational checkpoint; see the preceding follow-up. |
+| 3. Executor gate | DONE (operational checkpoint) | The owner accepted the existing gate results and exceptions documented above, including the clean 5/5 pass. This is not an accuracy-gate pass. |
+| 4. Live concurrency, waiting and lease expiry | NOT RUN | Four simultaneous accounts, fifth-account waiting, last-slot race, 60-second wait timeout and killed-invocation/lease-expiry recovery were not run. The owner deferred these until all phases are complete because project creation is built last. They **must run before any production release**. Slot/concurrency behavior currently has mocked-executor and static SQL-contract coverage only. |
+| 5. Cancellation | PASS for checks run | The UI showed cancelled with captions unchanged; the job row showed status cancelled; a new transcription could start immediately; execution-slot count was 0 afterwards. Cross-invocation/race, repeated-cancel and cancel-after-finished variants were **not separately verified/reported**. |
+| 6. Browser limits | PASS for browser checks; server bypass NOT RUN | A video longer than 4 minutes, a video over 150 MB and an unsupported file type were each rejected with their own message and nothing was transcribed. A 159,781,701-byte MP4 was rejected on Transcribe with "Choose a video no larger than 150 MB." A 200 MB file was also rejected. Adding a video to the editor is not size-checked; the limit applies when transcription starts. Bypassing the browser with small declarations and long/large/wrong audio to exercise server-side checks was **NOT RUN**. |
+| 7. Real results, provenance and fallback | PARTIAL | The owner manually reviewed real Sinhala/English results. Saved/reloaded provenance and ground-truth timing accuracy are not evidenced. Fallback is not configured; Flash models are not permitted. |
+
+### Related editor commits since the checkpoint
+
+- `1afd59e9fbddca26dd6cdf8fcbc69ecfce1bc998` — clear stale word-strip zoom notice; see [word-timing polish evidence](word_timing_polish_4b3c.md).
+- `feb75703c436392d78218c4f6dee84d758efdf6c` — raise timeline max zoom to 2400%: 22.92x is needed for 40 ms words; measured 8x versus 24x showed no regression under the documented comparison rule. See [word-timing polish evidence](word_timing_polish_4b3c.md) for measurements and qualifications.
+
+This documentation closeout ran no tests, live executor gate, SQL/migrations, Gemini calls or deployment. No snapshots or application files changed.
+
+**Phase 4 CLOSED by owner decision (owner-reported)** with these open items: accuracy gate not scored; alternatives and confidence not built; Step 1 partial; Step 4 not run (owner-deferred, must run before production release); server-side bypass checks not run; Step 7 provenance/timing accuracy not evidenced.

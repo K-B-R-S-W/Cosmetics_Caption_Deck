@@ -135,7 +135,7 @@ change timeline zoom, scrolling, playback, or canvas-paint algorithms.
 
 The export-options light/dark snapshots are unchanged.
 
-## Visual evidence — PENDING owner approval
+## Visual evidence — APPROVED by the owner on 2026-10-27 (owner-reported; approval given outside the repo)
 
 New:
 
@@ -150,4 +150,4 @@ Refreshed for the taller timeline lane:
 - `editor-loaded-{light,dark}-{desktop,mobile}-production-csp-win32.png`
 
 No home, login, scrubber, export-options, inspector, or transition snapshot was
-changed. All refreshed Stage 4b-3b images remain **PENDING (owner action)**.
+changed. All refreshed Stage 4b-3b images are **APPROVED by the owner on 2026-10-27 (owner-reported; approval given outside the repo)**.

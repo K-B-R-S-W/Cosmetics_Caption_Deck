@@ -4,7 +4,7 @@ Date: 2026-10-26
 
 Feature commit: `24104aa`
 
-Status: implemented and locally verified; colors and snapshots PENDING owner approval.
+Status: implemented and locally verified; colors PENDING owner approval. Snapshots APPROVED by the owner on 2026-10-27 (owner-reported; approval given outside the repo).
 
 ## Scope and catalog
 
@@ -165,7 +165,7 @@ suite independently verifies MP4 video/audio and comparative caption frames.
   **19/19** without snapshot updates.
 - Live tests, deployments and database actions: not performed.
 
-## Snapshots — PENDING owner approval
+## Snapshots — approved (owner-reported, 2026-10-27)
 
 Only these four template-related files changed:
 
@@ -176,6 +176,7 @@ Only these four template-related files changed:
 - `tests/template-readability.spec.ts-snapshots/caption-template-readability-dark-win32.png`
   — added two half-swept treatments on the four existing review frames.
 
-All four are **PENDING (owner action)**, including approval of the proposed
-colors and real-frame readability. No other snapshot changed. Existing owner
+All four snapshots were **approved by the owner on 2026-10-27** (owner-reported;
+approval given outside the repo). Approval of the proposed colors and real-frame
+readability remains **PENDING (owner action)**. No other snapshot changed. Existing owner
 approvals and unrelated pending items remain as recorded in their evidence.

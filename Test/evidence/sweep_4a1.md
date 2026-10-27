@@ -9,7 +9,7 @@ Stage 4a-1 is **IMPLEMENTED and locally verified**. It adds project-global voice
 color sweep settings only. Per-cue sweep overrides remain explicitly deferred to
 Stage 4a-2, and Stage 4b has not started.
 
-The refreshed Display inspector snapshots are **PENDING owner approval**.
+The refreshed Display inspector snapshots are **APPROVED by the owner on 2026-10-27 (owner-reported; approval given outside the repo)**.
 
 ## Model and migrations
 
@@ -103,7 +103,7 @@ No sweep path was omitted for cost.
 
 ## Snapshot review
 
-The following are **PENDING owner approval**:
+The following are **APPROVED by the owner on 2026-10-27 (owner-reported; approval given outside the repo)**:
 
 - `tests/editor-shell.spec.ts-snapshots/caption-display-inspector-light-win32.png`
 - `tests/editor-shell.spec.ts-snapshots/caption-display-inspector-dark-win32.png`

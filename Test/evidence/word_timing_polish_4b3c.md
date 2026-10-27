@@ -64,7 +64,7 @@ Every current use was checked:
 No other component currently uses this class. Browser tests check the visible
 Highlight and Word timing helpers in both themes for 11 px text, 16.5 px line
 height, and zero block margin. The Display inspector captures were reviewed
-locally for wrapping and spacing; owner approval remains pending.
+locally for wrapping and spacing; owner approval was reported on 2026-10-27 (owner-reported; approval given outside the repo).
 
 ## Slider audit
 
@@ -142,11 +142,11 @@ full Vitest suite separately and passed.
   production visual/CSP run passed 19/19 without updating snapshots.
 - Live tests: not run. No deployment or database action was performed.
 
-## Snapshots — PENDING owner approval
+## Snapshots — APPROVED by the owner on 2026-10-27 (owner-reported; approval given outside the repo)
 
 The following 18 changed files are under
-`tests/editor-shell.spec.ts-snapshots/`. Every light/dark pair remains
-**PENDING (owner action)**:
+`tests/editor-shell.spec.ts-snapshots/`. Every light/dark pair is
+**APPROVED by the owner on 2026-10-27 (owner-reported; approval given outside the repo)**:
 
 - `word-timing-strip-light-win32.png`, `word-timing-strip-dark-win32.png`:
   compact chips, tidy header and footer spacing.
@@ -167,7 +167,7 @@ The following 18 changed files are under
   `caption-transitions-inspector-dark-win32.png`: themed duration/speed sliders.
 
 The following eight existing files under
-`tests/visual-shell.spec.ts-snapshots/` also remain **PENDING (owner action)**
+`tests/visual-shell.spec.ts-snapshots/` are also **APPROVED by the owner on 2026-10-27 (owner-reported; approval given outside the repo)**
 for this stage's review, even though their files are unchanged:
 
 - `editor-empty-light-desktop-production-csp-win32.png`
@@ -203,7 +203,7 @@ changes, plus persistence through the zoom click and unchanged cue rerenders.
 Verification: `npm run typecheck` and `npm run lint` passed. Both Timeline test
 files passed (50 tests). Full `npx vitest run --maxWorkers=2 --reporter=dot`
 passed: 128 files passed / 6 skipped; 1,524 tests passed / 53 skipped. No snapshot
-changed or was updated; earlier pending owner approvals remain pending. No live
+changed or was updated; the listed snapshots were approved by the owner on 2026-10-27 (owner-reported; approval given outside the repo). No live
 tests, SQL, Gemini calls or deployment ran.
 
 ## Follow-up: timeline maximum zoom 2,400% (2026-10-27)
@@ -314,6 +314,6 @@ performance threshold was changed and no performance workaround was added.
 - `npm run typecheck` and `npm run lint` passed. Both Timeline files passed,
   53 tests. Full `npx vitest run --maxWorkers=2 --reporter=dot` passed:
   128 files passed / 6 skipped; 1,527 tests passed / 53 skipped.
-- No snapshot changed, was regenerated or approved. The browser checks were
+- No snapshot changed, was regenerated or approved during these checks. The browser checks were
   focused in-memory harnesses, not Playwright snapshot specs. No live tests,
-  SQL, Gemini calls or deployment ran; earlier pending approvals remain pending.
+  SQL, Gemini calls or deployment ran; the listed snapshots were approved by the owner on 2026-10-27 (owner-reported; approval given outside the repo).

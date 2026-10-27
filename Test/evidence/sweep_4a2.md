@@ -7,7 +7,7 @@ Feature commit: `32bcb9b`
 
 Stage 4a-2 is **IMPLEMENTED and locally verified**. Caption highlight mode and
 all active-word/sweep settings can now be overridden per cue. Stage 4b has not
-started. The refreshed snapshots listed below are **PENDING owner approval**.
+started. The refreshed snapshots listed below are **APPROVED by the owner on 2026-10-27 (owner-reported; approval given outside the repo)**.
 
 ## Model and migration
 
@@ -116,7 +116,7 @@ of 4a-1 and shows no material regression.
 
 ## Snapshot review
 
-The following refreshed baselines are **PENDING owner approval**:
+The following refreshed baselines are **APPROVED by the owner on 2026-10-27 (owner-reported; approval given outside the repo)**:
 
 - `caption-display-inspector-light-win32.png`
 - `caption-display-inspector-dark-win32.png`
