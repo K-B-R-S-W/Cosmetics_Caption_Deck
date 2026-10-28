@@ -276,3 +276,143 @@ A separate createSignOutClient factory buffers all SSR cookie writes in a privat
 Owner clarification: auth invalidation (including another tab's sign-out or a rejected session) is fencing ONLY, never confirmed-success handle erasure. The reconnect integration retains accepted File/object URL and stored handles during sign-out start and failure/Stay; fresh account plus owned-project authorization is mandatory before recovery resumes. Only this tab's successful sign-out callback releases accepted media and erases this account's handles. These integration changes belong to the separate reconnect/UI commit, not this Auth commit.
 
 Verification at this follow-up: typecheck and lint PASS; Auth premise/buffer/action plus reconnect lifecycle/hook target: 50 passed in four files. Full env-safe Vitest: 178 files passed / six skipped (184), 2,510 passed / 54 skipped / zero failures (2,565 reported total), 152.97s; +69 passing versus the 2A-follow-up baseline 2,441, zero deleted tests and zero skip delta. All RUN_ opt-ins removed, envDir:false, maxWorkers:2. The reconnect browser spec then passed all 22 cases, including failed sign-out retaining handles/media and successful cleanup scoped to this account. Its keyboard/mobile focus-return case failed once earlier and passed an isolated run, then this complete run: recorded as INTERMITTENT, with no retries or loosened assertions. The earlier suite emitted 18 passed / two failed; the focused two-case run emitted one passed / one failed (the remaining failure exposed SDK cookie clearing). The UI defers focus restoration until after native dialog removal; the assertions are unchanged. Full final 2B verification and visual findings will be appended separately.
+
+
+## Part 2B - local reconnect lifecycle, timing review and UI
+
+### Owner state, final allowlist and commit split
+
+Owner reports migration 20261028100001 applied and verified after the 2A preflight follow-up; this agent did not independently verify hosted state. This part used local mocked transport only, touched no migration/verification SQL and applied nothing. Starting HEAD was 1bc2d2c with a clean working tree and baseline 2,441 passed / 54 skipped. The requested concrete allowlist, state transitions and preservation plan were sent before implementation. The owner subsequently approved the separate four-file Auth addition documented above, and clarified that session invalidation is fencing only.
+
+Final allowlist versus actual: exactly these 40 source/test/config/evidence paths changed; no undeclared source file was needed. The four new Auth paths are app/auth/actions.ts, app/auth/actions.test.ts, lib/supabase/server.ts and lib/supabase/server.test.ts. Generated screenshots below are review candidates only and are excluded from every commit.
+
+- `Test/evidence/phase5_stageE.md`
+- `app/auth/actions.test.ts`
+- `app/auth/actions.ts`
+- `app/styles.css`
+- `components/editor/EditorClient.persistence.test.tsx`
+- `components/editor/EditorClient.tsx`
+- `components/editor/SourceComparison.test.tsx`
+- `components/editor/SourceComparison.tsx`
+- `components/editor/SourceReconnect.test.tsx`
+- `components/editor/SourceReconnect.tsx`
+- `components/editor/SourceTimingReview.test.tsx`
+- `components/editor/SourceTimingReview.tsx`
+- `components/editor/SrtImportControl.test.tsx`
+- `components/editor/SrtImportControl.tsx`
+- `components/editor/Timeline.test.ts`
+- `components/editor/Timeline.tsx`
+- `components/editor/TopBar.test.tsx`
+- `components/editor/TopBar.tsx`
+- `components/editor/VideoStage.test.tsx`
+- `components/editor/VideoStage.tsx`
+- `components/editor/useSourceReconnect.test.tsx`
+- `components/editor/useSourceReconnect.ts`
+- `lib/media/sourceFingerprint.test.ts`
+- `lib/media/sourceFingerprint.ts`
+- `lib/media/sourceHandleStore.test.ts`
+- `lib/media/sourceHandleStore.ts`
+- `lib/media/sourceProbe.test.ts`
+- `lib/media/sourceProbe.ts`
+- `lib/media/sourceReconnect.test.ts`
+- `lib/media/sourceReconnect.ts`
+- `lib/supabase/server.test.ts`
+- `lib/supabase/server.ts`
+- `playwright.config.ts`
+- `playwright.production.config.ts`
+- `tests/project-persistence-2b2.spec.ts`
+- `tests/project-persistence.spec.ts`
+- `tests/source-reconnect-visual.spec.ts`
+- `tests/source-reconnect.spec.ts`
+- `tests/support/projects-fixtures.ts`
+- `tests/support/supabase-auth-stub.mjs`
+
+Commits: core/handle/probe/fingerprint tests e73e8d3; separate sign-out cookie/Auth proof fix 6665811; UI/editor integration and lifecycle follow-up tests ce1c0da; specs/fixtures and match/ignore wiring cc44b98; this final evidence is the fourth planned reconnect commit. The UI commit includes the callback freshness and invalidation-only fencing refinements to the new coordinator. No amend, rebase or push. No README file was changed: this appended section is the requested evidence/README record.
+
+### State and preservation contracts
+
+- Unavailable: captions/styles/SRT/timing remain editable; Reconnect/picker available; playback, real seeking, frame manipulation and MP4 export unavailable. Empty owned documents explicitly use a two-second new-cue edit range, not an invented video length.
+- Checking: reauthorize account and owned editable project before handle lookup/probing; show Cancel inspection; fence stale authorization, file/probe/fingerprint completions. Abort and timeout dispose the probe input. Candidates allocate no object URL until accepted.
+- Permission-needed: passive recovery only queries permission. Retry access invokes requestPermission synchronously inside the user event, before awaiting reauthorization; denial offers the normal picker. Unsupported File System Access uses the file input through the same comparison path.
+- Comparison: the 2A compareSourceIdentity function is the only classifier. Saved/picked filename, duration, dimensions, container and rotation/codecs are shown; absent values read Unknown. No paths, raw hashes or handles appear. Cancel retains accepted media; Pick another re-enters inspection; Use this file anyway explicitly binds. Passive exact sampled equivalence attaches without changing title, summary, fingerprint, document or dirty/save state; no verified-source claim is made.
+- Timing-review: all cue and word extents are checked before binding a shorter source. Cancel/Pick another remain available. Keep all captions attaches without trimming, shifting or deleting anything, displays unresolved timing and disables MP4 export/out-of-range seeking. Warning entries jump to caption text; retiming/removing outliers clears the warning. A longer video extends real duration only.
+- Attached: accepted File/object URL stay local. Logical document bounds are max(cue and word extent, accepted media duration); real seek/export bounds remain distinct. Playback keyboard handlers use the media gate. Voice Sweep remains a template. Local no-project seek behavior is preserved, including selecting a caption immediately after choosing a file.
+- Session-ended: rejected authorization, invalidation or another tab's sign-out cancel probes and block recovery/media actions, but do NOT erase handles or release accepted media as successful cleanup. Sign-out start discards pending candidates but retains accepted File/URL; failure resumes only after fresh valid account and owned-project checks. Stay leaves everything intact. This tab's confirmed successful sign-out releases accepted media and clears only its account prefix; a handle write completing after success is also removed. Disposal/account/project remount releases accepted resources without erasing persisted handles. Error states retain captions and offer another local choice.
+
+Handle keys are v2:<encoded account>:<encoded project>; legacy project-only keys are never searched/adopted automatically and have a deliberate Forget legacy local access action. Duplicate has a fresh key and starts unavailable. Successful cleanup does not delete another account's handle records. Browser handles are the only persisted local source data; no separate local identity record is introduced. Accepted in-memory identity/File/URL references are released on successful cleanup/disposal; the server's saved fingerprint is project metadata and remains intact on sign-out.
+
+Fingerprint duration rounds to three decimal places before comparison/persistence, with the existing 2A duration tolerance retained. The file summary uses that rounded duration and a safe fallback display name for metadata-unsafe filenames. Confirmed source binding updates summary and fingerprint together without changing captions/title.
+
+Exact source-bind save path: EditorClient supplies sourceFingerprint explicitly; useProjectPersistence sends the existing PUT /api/projects/<owned-id>/document with expectedRevision plus the immutable document/title/summary/fingerprint snapshot. The existing 2A repository selects public.save_owned_project_v2(uuid,integer,jsonb,integer,text,jsonb,jsonb), delegating to its private v2 helper. New editor code does NOT call the legacy six-argument save path. Passive exact recovery sends no PUT. Offline/401/409 retain the local draft and association, and do not rebase or retry against a new revision. Reload latest performs the existing full reload, reauthorization and comparison. Copy captions/SRT/document JSON exclude source identity, File, handles and object URLs.
+
+No document-model, reducer, command, range-timing or WordStrip implementation changed. Timeline and SRT receive explicit logical bounds; SRT parsing/normalization preserves document-only timing beyond the unavailable/shorter media. Preservation tests cover complete caption/word data, timing review, retiming, source-less editing/SRT and seek gating; existing tests remain in place. Existing sentinel-only job replay is retained. Explicit binding advances a local job generation, fences late completed results and pending offers, and requires the old-audio confirmation before applying older results with timing checks. Prior submitted-audio jobs remain visible as unverified; retry is disabled after replacement with an explanatory title. No reconnect side effect cancels/deletes jobs, reservations, storage, cleanup or accounting.
+
+### Offline verification, failures and browser results
+
+Typecheck, lint and git diff --check PASS. Final targeted Vitest including real SDK proof, adapter/action tests, media/identity/editor tests and all four unchanged repository guards: 20 files / 204 passed. Final full env-safe Vitest: 178 files passed / six skipped (184), 2,513 passed / 54 skipped / zero failures (2,568 reported total), 116.12s. Delta versus 2A/follow-up: +72 passing, zero deleted tests, zero skip delta. Every run stripped RUN_ opt-ins, used envDir:false and maxWorkers:2. Guard files/allowlists were not edited.
+
+Mocked functional coverage is 146 distinct cases across source reconnect (22), projects (17), persistence (10), persistence 2B-2 (9), editor-shell (54), login (17) and recovery (17), all observed passing after the corrections below. New reconnect spec passed a complete 22-case run. The first existing-suite run emitted 104 passed / three failed / 17 not run: (1) a dark word-strip playhead image exposed an early local seek suppressed by the new gate; local behavior was restored without changing the spec or baseline; (2) persistence 2B-2 saw a transient browser SyntaxError/login timeout; its full nine-case rerun passed without an assertion change; (3) the persistence upload locator matched the new and old hidden inputs. The new picker now uses its own scoped class, preserving the existing input selector, and the existing persistence case adds the required explicit source confirmation. No assertion was removed. The affected rerun covered all 22 reconnect cases, both persistence suites and the dark word-strip assertion: 42/42 passed. Existing login/recovery/projects and the other 53 editor-shell cases passed in the original run. The keyboard/mobile focus failure remains recorded as INTERMITTENT in the Auth follow-up above, with its isolated and later full-spec passes; no retries or relaxed thresholds were added.
+
+Production-CSP visual invocation ran the new candidate spec plus recovery, persistence, projects and visual-shell, workers=1, NO update flag: 90 passed / 20 failed, all failures being the persistence screenshot expectations below. Per suite: source candidates 24/24 captured; recovery 24/24; projects 24/24; visual-shell 18/18; persistence 0/20 matching the old images. The development editor-states gallery additionally passed 4/4 report-only. Existing editor-shell visuals, including the corrected dark word strip, pass after the isolated correction. No tracked baseline file changed.
+
+The first production visual attempt was interrupted after the new visual cases exposed the HTTP-stub/CSP incompatibility. Production CSP intentionally permits HTTPS Supabase origins, not the local HTTP stub. installSourceVisualAuthBridge in the test fixture intercepts ONLY the SDK's exact local Auth GET user lookup and forwards it through Playwright's Node request to the same local stub, preserving SDK response validation. Other browser requests and application CSP remain unchanged. It is used only by the new visual spec; functional browser tests use the real local HTTP SDK lookup/CORS. This is an explicit visual mock, not proof of hosted CSP/Auth behavior. A duplicate session-ended status line found during visual inspection was removed. The complete visual invocation then captured all new states. No retry setting or screenshot threshold was changed. Next's existing runners automatically load other .env.local values into the owner's test process while overriding the public Supabase URL/key to the local stub; this agent did not manually open/read/print any real env file.
+
+### Visual review inventory - PENDING owner approval
+
+The 20 differing TRACKED editor/persistence expectations are listed exactly below. Differences include the new owned-source panel, document-only SRT availability/logical duration and resulting layout; these old persistence baselines also contain the previously pending Projects text-link removal. That removal predates this task and was not changed here. Baselines remain untouched; expected/actual/diff artifacts are in test-results/project-persistence-visual-*/. No other final tracked visual expectation differed. The initial interrupted run is retained outside Git at the owner's TEMP/ captiondeck-5e-2b-visual-initial directory.
+
+- `tests/project-persistence-visual.spec.ts-snapshots/persistence-conflict-dark-desktop-production-csp-win32.png`
+- `tests/project-persistence-visual.spec.ts-snapshots/persistence-conflict-dark-mobile-production-csp-win32.png`
+- `tests/project-persistence-visual.spec.ts-snapshots/persistence-conflict-light-desktop-production-csp-win32.png`
+- `tests/project-persistence-visual.spec.ts-snapshots/persistence-conflict-light-mobile-production-csp-win32.png`
+- `tests/project-persistence-visual.spec.ts-snapshots/persistence-failed-dark-desktop-production-csp-win32.png`
+- `tests/project-persistence-visual.spec.ts-snapshots/persistence-failed-dark-mobile-production-csp-win32.png`
+- `tests/project-persistence-visual.spec.ts-snapshots/persistence-failed-light-desktop-production-csp-win32.png`
+- `tests/project-persistence-visual.spec.ts-snapshots/persistence-failed-light-mobile-production-csp-win32.png`
+- `tests/project-persistence-visual.spec.ts-snapshots/persistence-offline-dark-desktop-production-csp-win32.png`
+- `tests/project-persistence-visual.spec.ts-snapshots/persistence-offline-dark-mobile-production-csp-win32.png`
+- `tests/project-persistence-visual.spec.ts-snapshots/persistence-offline-light-desktop-production-csp-win32.png`
+- `tests/project-persistence-visual.spec.ts-snapshots/persistence-offline-light-mobile-production-csp-win32.png`
+- `tests/project-persistence-visual.spec.ts-snapshots/persistence-saved-dark-desktop-production-csp-win32.png`
+- `tests/project-persistence-visual.spec.ts-snapshots/persistence-saved-dark-mobile-production-csp-win32.png`
+- `tests/project-persistence-visual.spec.ts-snapshots/persistence-saved-light-desktop-production-csp-win32.png`
+- `tests/project-persistence-visual.spec.ts-snapshots/persistence-saved-light-mobile-production-csp-win32.png`
+- `tests/project-persistence-visual.spec.ts-snapshots/persistence-saving-dark-desktop-production-csp-win32.png`
+- `tests/project-persistence-visual.spec.ts-snapshots/persistence-saving-dark-mobile-production-csp-win32.png`
+- `tests/project-persistence-visual.spec.ts-snapshots/persistence-saving-light-desktop-production-csp-win32.png`
+- `tests/project-persistence-visual.spec.ts-snapshots/persistence-saving-light-mobile-production-csp-win32.png`
+
+The following 24 NEW PNGs are untracked, unstaged and uncommitted in tests/source-reconnect-visual.spec.ts-candidates/. A contact sheet was inspected for local QA; it is not owner visual approval. Mobile comparison content scrolls within the existing dialog. All candidates remain PENDING owner approval:
+
+- `source-compare-mismatch-dark-desktop-production-csp-win32.png`
+- `source-compare-mismatch-dark-mobile-production-csp-win32.png`
+- `source-compare-mismatch-light-desktop-production-csp-win32.png`
+- `source-compare-mismatch-light-mobile-production-csp-win32.png`
+- `source-compare-probable-dark-desktop-production-csp-win32.png`
+- `source-compare-probable-dark-mobile-production-csp-win32.png`
+- `source-compare-probable-light-desktop-production-csp-win32.png`
+- `source-compare-probable-light-mobile-production-csp-win32.png`
+- `source-permission-needed-dark-desktop-production-csp-win32.png`
+- `source-permission-needed-dark-mobile-production-csp-win32.png`
+- `source-permission-needed-light-desktop-production-csp-win32.png`
+- `source-permission-needed-light-mobile-production-csp-win32.png`
+- `source-timing-review-dark-desktop-production-csp-win32.png`
+- `source-timing-review-dark-mobile-production-csp-win32.png`
+- `source-timing-review-light-desktop-production-csp-win32.png`
+- `source-timing-review-light-mobile-production-csp-win32.png`
+- `source-unavailable-dark-desktop-production-csp-win32.png`
+- `source-unavailable-dark-mobile-production-csp-win32.png`
+- `source-unavailable-light-desktop-production-csp-win32.png`
+- `source-unavailable-light-mobile-production-csp-win32.png`
+- `source-unresolved-timing-dark-desktop-production-csp-win32.png`
+- `source-unresolved-timing-dark-mobile-production-csp-win32.png`
+- `source-unresolved-timing-light-desktop-production-csp-win32.png`
+- `source-unresolved-timing-light-mobile-production-csp-win32.png`
+
+### Limits, protected paths and NOT RUN
+
+Real File System Access prompts/permissions, native persisted handles, large/deleted/moved files, real cross-tab/session races, actual provider/storage behavior, live SQL/RLS and real cookie delivery on Vercel remain UNPROVEN offline and belong to Stage 5G. The real SDK proof uses in-memory storage and injected fetch; the browser Auth scenario uses the local stub. Neither establishes live revoke/cookie behavior. Offline tests do not establish hosted deployment readiness or owner visual acceptance.
+
+NOT RUN: live Auth/transcription/provider suites; live Supabase/catalog/SQL queries; Supabase CLI; migration apply/db push; real email; large-file/native-handle acceptance; deployment or push. No tracked PNG, migration, verification SQL, guard/allowlist, shared token, document/renderer model or Projects text-button implementation changed. Only config match/ignore gained the new candidate visual spec; no timeout/project/threshold was changed. Final server teardown and port checks must show 3000, 3100 and 54329 clear. Expected final git status is ONLY the untracked 24-image candidate directory; all source/spec/evidence changes are committed.
+
+Final confirmation: original pre-2B evidence prefix preserved; no SQL or tracked PNG diff; exactly 24 untracked candidate PNGs. All task servers exited and ports 3000, 3100 and 54329 are clear. Post-evidence repository guards: four files / 14 passed.
