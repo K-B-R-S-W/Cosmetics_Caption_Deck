@@ -640,3 +640,18 @@ browser/live behavior and visual acceptance still require owner verification.
 Keep public sign-up disabled; no new environment setting or redirect design
 from the abandoned sealed-flow proposal is required. Keep cleanup precautions
 before account deletion and preserve the Stage 5A least-privilege boundaries.
+
+
+## Phase 5C projects dashboard
+
+Visit `/projects` directly or use Projects in the editor header. Sign-in still defaults to `/editor`; explicit safe return targets are unchanged. The dashboard lists only the verified account's projects, newest updated first (ID ascending for ties), 20 per page through Load more. Each row uses a local placeholder, never a cloud thumbnail or local-file permission request.
+
+New project creates an empty draft record and opens `/editor?project=<id>`. Creates an empty local project. Captions and edits are not saved yet. Saving captions to projects is coming soon. Opening a project starts a fresh editor. Source metadata, when absent, reads Local source not attached. Rename uses the current row revision; a conflict preserves entered text and asks for refresh rather than overwriting another edit. Titles are 1-120 Unicode code points under the shared title rule; the maximum is 100 projects per account. A limit error stays inside the create dialog. There is no rate/idempotency receipt mechanism; the UI disables pending submissions and ignores re-entry.
+
+Delete remains visibly disabled with its cleanup-safety explanation. Duplicate and project loading/saving are deferred to 5D; cleanup-safe Delete is deferred to 5F. There is no source-video upload, transcription start, thumbnail retention or cloud export from the dashboard. Leaving the editor via Projects asks for confirmation when the current caption state has cues; Stay or Escape keeps the user in the editor. Sign-out behavior is unchanged.
+
+The applied Part 2A migration (owner-reported, not independently applied/verified by this agent) moves writes to authenticated create_owned_project and rename_owned_project RPCs and removes direct authenticated INSERT/UPDATE. Keep owner SELECT/RLS and direct DELETE denial. The existing tenant-isolation fixtures require their separately approved 5G transition before using them against that grant model.
+
+Owner checklist: in the intended project's Data API settings, confirm project_private is absent from exposed schemas, including any role/database pgrst.db_schemas overrides. Review the Part 2A SELECT-only verification asset: exactly two public wrappers and two private helpers have authenticated EXECUTE; PUBLIC/anon have none, no other private function is authenticated-callable, helpers have the reviewed owner/empty search_path and independent auth.uid ownership checks, and there are no private-table browser grants. This checklist is written only; no Dashboard, SQL or CLI action was performed in Part 2B.
+
+The functional projects spec and production-CSP projects visuals use isolated local Auth/project fixtures. They do not prove hosted RLS, RPC locking, grants or cleanup accounting. Existing runners inherit process env and Next loads .env.local automatically; the runners override public Supabase URL/key to the local stub. Runner hardening remains separate, and agents must not open real env files. New images and any tracked header differences need separate owner visual review; passing captures do not establish production readiness.

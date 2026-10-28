@@ -272,3 +272,62 @@ The SELECT-only verification asset reports exact four-function existence/owner/s
 No SQL was executed and the migration was not applied. SQL syntax/runtime, RPC return shape/privilege chain, actual catalog/role inheritance and Data API exposure, RLS/direct REST denials, concurrent 99-to-100 creates, advisory-lock serialization, rollback, same-title timestamp behavior and real multi-tab stale revision require later database/Stage 5G checks. Offline mocks and SQL text assertions cannot establish those properties. Hosted Origin/proxy/cache behavior and browser UI remain unverified here; no dashboard or persistence promise is delivered by backend contracts.
 
 NOT RUN: server/stub, browser, Playwright (including listing), build, live suite, SQL/catalog query, Supabase CLI beyond the single authorized local filename command, Gemini, email, Storage operation, deployment and push. No .env.local or Test/.env was opened, printed or loaded by an agent command; no guard/allowlist, existing migration, PNG, protected implementation file or live suite changed.
+
+## Part 2B - dashboard, adapter, account menu and Projects link
+
+Baseline: 5c5cd84. Owner reports the Part 2A migration applied; this agent did not apply/query it. This part adds the verified /projects page with server-loaded owned first page, loading/safe-error boundaries, browser API adapter, cards and create/rename dialogs, shared AccountMenu, and editor Projects link. Sign-in still defaults to /editor. No Duplicate UI/call, enabled Delete, idempotency key/receipt, rate limiter, upload/transcription start, persistence/load/autosave, cloud thumbnail, IndexedDB or permission request is added. Delete stays disabled with adjacent readable text: Available after cleanup-safe deletion is added.
+
+### Approved one-line EditorClient addition
+
+The ONLY EditorClient.tsx diff is `hasCaptions={captionState.present.cues.length > 0}` passed to TopBar. No state, effects, handlers, imports, renderer/exporter/document behavior or EditorClient test changed. TopBar requires the boolean with no default; every test render supplies it. Projects sits outside the account menu: false uses a direct native link; true opens ModalDialog with "Captions in this editor are not saved. Leave anyway?", Leave and Stay. Stay/Escape restore link focus and Leave navigates to /projects. Both prop paths, focus and navigation have unit coverage; the functional spec exercises real header navigation. The existing account-menu logic and sign-out semantics were extracted for reuse without changing behavior.
+
+### UI, adapter and fixture scope
+
+The page verifies the user before data, calls the existing list repository with the verified owner, uses force-dynamic/noindex and keys the dashboard by user ID. Cards have native title links separate from actions, ISO dateTime/readable local time, bounded source summary or "Local source not attached", and decorative local CSS placeholders. Long English/Sinhala titles wrap, actions stay discoverable, dashboard controls have 44px minimum touch targets, and styles append dashboard-scoped layouts using existing tokens without changing fonts/shared buttons/token values.
+
+Dashboard notice: "Saving captions to projects is coming soon. Opening a project starts a fresh editor." Create dialog: "Creates an empty local project. Captions and edits are not saved yet." Successful create refetches the first page before opening the returned owned editor; rename submits the row revision and refetches the first page. Validation/conflict/cap errors preserve input with exact safe copy. A disabled pending submit plus ref blocks re-entry. Paging uses 20-row nextCursor and deduplicates IDs; refresh preserves the same-account list on outage with Retry; 401 clears rows/dialogs before /login?next=%2Fprojects navigation. Account changes/unmount abort pending work, with no singleton list cache.
+
+projectClient uses only same-origin, no-store, JSON API fetch with AbortSignal, fixed PROJECT_COPY error mapping and a distinct 401 signal. No Supabase/admin/server import reaches it. The stub adds isolated owner-filtered REST and create/rename RPC fixtures with one-row result arrays and exact PROJECT_LIMIT_REACHED/PROJECT_REVISION_CONFLICT messages; all original Auth handlers/outcomes were checked byte-for-byte unchanged. Existing authStubBoundary.test.ts and all Part 2A files remain untouched. Config changes only add projects-visual to production-CSP matching/default ignoring; package adds only test:visual:projects. No timeout/project/threshold/existing script changed. README records operations, deferred work, unchanged login destination, write cutover and private-schema exposure checklist.
+
+### Offline checks and delta
+
+Typecheck/lint/whitespace PASS. Targeted Vitest: 7 files / 33 passed, no failures/skips. Full env-safe suite: 155 files passed, 6 skipped (161); **1,921 passed / 54 skipped**, 1,976 reported total, zero failures, 56.69 seconds. Delta from 1,890/54: **+31 passed, zero deleted tests, zero skip delta**. New tests: projectClient 10, ProjectCard 3, ProjectDialogs 4, ProjectsDashboard 6, AccountMenu 2, projects-pages 4 = 29; existing TopBar adds 2 while preserving its original 2. No EditorClient test or other existing test needed edits. Vitest removed every RUN_ opt-in in the child, with envDir:false/run:true/watch:false/maxWorkers:2; no env value was printed. Staged import/Auth-stub/encoding/secret guards pass 11/11 across 4 files. Exact one-line EditorClient and append-only CSS were checked separately.
+
+Initial author checks caught a card ternary syntax error and new-test type annotations; these were corrected inside allowed files. Functional first run: 8 passed / 1 failed in "foreign or missing project IDs are non-enumerating" because the new test expected Next's default 404 copy; the app's existing Page not found heading was present. Only that new assertion was corrected. Final `npx playwright test tests/projects.spec.ts`: **9 passed**, 13.0 seconds.
+
+### Visual capture and repeatability
+
+Five states (empty/populated/create/rename/error), light/dark, desktop 1440x900/mobile 390x844, use fixed local fixtures including long Sinhala/English titles, font readiness, mouse (0,0) and active-element blur immediately before capture. First `npm run test:visual:projects`: **20 expected missing-snapshot failures**, no other errors. Initial repeat: **19 passed / 1 failed**, "mobile > projects error dark", 28,485 differing pixels caused by scroll position after clicking the bottom Refresh control. The new visual spec resets scroll to the top in its pre-capture blur step. Only the two UNTRACKED mobile error candidates were removed after tracking/absolute-path checks; regeneration produced **18 passed / 2 expected missing snapshots**, no other errors. Final repeat: **20 passed**, 18.9 seconds. Names, screenshot options and thresholds are unchanged; no snapshot-update option or tracked PNG write/delete/staging occurred.
+
+All 20 new PNGs are deliberately UNTRACKED/UNSTAGED and **PENDING owner approval**. Passing comparisons show repeatability, not owner approval. Candidate names and remaining results follow below.
+
+`npm run test:visual` was run exactly once, report-only: **18 passed**, 19.2 seconds. No tracked snapshot exceeded its existing threshold, including eight editor full-page variants; this is not a pixel-identity or design-approval claim. No expected image was changed. Existing editor/login-shell results, candidate names and final cleanup checks are recorded below.
+
+Hosted Supabase/RLS/grants/catalog/RPC concurrency and header/cache behavior remain unverified by mocks. Existing runners inherit process env and Next auto-loads .env.local; existing public Supabase overrides still target the local stub. No runner was changed and no real env file or env value was opened/printed. Owner visual review and the separate 5G direct-write fixture compatibility work remain pending. NOT RUN: live Supabase, SQL, Supabase CLI, email, deployment or push.
+
+### Part 2B candidate file names - all PENDING owner approval
+
+- `projects-create-dark-desktop-production-csp-win32.png` - PENDING owner approval.
+- `projects-create-dark-mobile-production-csp-win32.png` - PENDING owner approval.
+- `projects-create-light-desktop-production-csp-win32.png` - PENDING owner approval.
+- `projects-create-light-mobile-production-csp-win32.png` - PENDING owner approval.
+- `projects-empty-dark-desktop-production-csp-win32.png` - PENDING owner approval.
+- `projects-empty-dark-mobile-production-csp-win32.png` - PENDING owner approval.
+- `projects-empty-light-desktop-production-csp-win32.png` - PENDING owner approval.
+- `projects-empty-light-mobile-production-csp-win32.png` - PENDING owner approval.
+- `projects-error-dark-desktop-production-csp-win32.png` - PENDING owner approval.
+- `projects-error-dark-mobile-production-csp-win32.png` - PENDING owner approval.
+- `projects-error-light-desktop-production-csp-win32.png` - PENDING owner approval.
+- `projects-error-light-mobile-production-csp-win32.png` - PENDING owner approval.
+- `projects-populated-dark-desktop-production-csp-win32.png` - PENDING owner approval.
+- `projects-populated-dark-mobile-production-csp-win32.png` - PENDING owner approval.
+- `projects-populated-light-desktop-production-csp-win32.png` - PENDING owner approval.
+- `projects-populated-light-mobile-production-csp-win32.png` - PENDING owner approval.
+- `projects-rename-dark-desktop-production-csp-win32.png` - PENDING owner approval.
+- `projects-rename-dark-mobile-production-csp-win32.png` - PENDING owner approval.
+- `projects-rename-light-desktop-production-csp-win32.png` - PENDING owner approval.
+- `projects-rename-light-mobile-production-csp-win32.png` - PENDING owner approval.
+
+Final existing-spec invocation: `npx playwright test tests/editor-shell.spec.ts tests/login-shell.spec.ts` - **69 passed**, no failures/skips (1.6 minutes): editor-shell 54, login-shell 15. TopBar visuals and account-menu keyboard checks pass unchanged. Tracked snapshot differences flagged across the existing visual/editor comparisons: **none at the existing thresholds**; no tracked baseline was changed or staged. New image acceptance remains the owner's decision.
+
+Ports 3000, 3100 and 54329 were checked free before every invocation and after final runner cleanup; runner-owned servers/stubs exited, no unrelated process was killed. Final allowed tracked edits consist only of this Part 2B list plus the approved single EditorClient prop line; original Part 2A/auth/renderer/migration/verification files, PNGs, guards and live suites have no diff. The only untracked files at handoff are the 20 candidate PNGs in tests/projects-visual.spec.ts-snapshots/. Source/UI/unit tests and specs/fixtures/config/docs/evidence are split into the requested two commits. No live Supabase, SQL, CLI, deployment, push or email operation ran.

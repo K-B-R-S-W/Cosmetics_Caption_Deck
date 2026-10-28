@@ -6,7 +6,24 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { TopBar } from "./TopBar";
 
-afterEach(cleanup);
+const push = vi.fn();
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
+Object.defineProperty(HTMLDialogElement.prototype, "showModal", {
+  configurable: true,
+  value() {
+    this.open = true;
+  },
+});
+Object.defineProperty(HTMLDialogElement.prototype, "close", {
+  configurable: true,
+  value() {
+    this.open = false;
+  },
+});
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+});
 
 describe("TopBar history controls", () => {
   it("enables and disables undo and redo from history state", () => {
@@ -14,6 +31,7 @@ describe("TopBar history controls", () => {
     const onRedo = vi.fn();
     const { rerender } = render(
       <TopBar
+        hasCaptions={false}
         projectTitle="History test"
         canUndo={false}
         canRedo={false}
@@ -27,6 +45,7 @@ describe("TopBar history controls", () => {
 
     rerender(
       <TopBar
+        hasCaptions={false}
         projectTitle="History test"
         canUndo
         canRedo
@@ -42,20 +61,63 @@ describe("TopBar history controls", () => {
   });
 
   it("keeps account actions reachable and restores focus after Escape", () => {
-    render(<TopBar projectTitle="Menu test" userEmail="ravindu@example.com" canExport />);
+    render(
+      <TopBar
+        hasCaptions={false}
+        projectTitle="Menu test"
+        userEmail="ravindu@example.com"
+        canExport
+      />,
+    );
     const account = screen.getByRole("button", { name: "Account menu" });
     fireEvent.click(account);
 
     expect(screen.getByRole("menu", { name: "Account options" })).toBeVisible();
     expect(screen.getByText("ravindu@example.com")).toBeVisible();
-    expect(screen.getByRole("radiogroup", { name: "Interface theme selection" })).toBeVisible();
+    expect(
+      screen.getByRole("radiogroup", { name: "Interface theme selection" }),
+    ).toBeVisible();
     expect(screen.getByRole("menuitem", { name: "Sign out" })).toBeVisible();
     expect(screen.getByRole("button", { name: "Export MP4" })).toBeVisible();
 
     fireEvent.keyDown(screen.getByRole("menu", { name: "Account options" }), {
       key: "Escape",
     });
-    expect(screen.queryByRole("menu", { name: "Account options" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("menu", { name: "Account options" }),
+    ).not.toBeInTheDocument();
     expect(account).toHaveFocus();
+  });
+});
+
+describe("Projects leave confirmation", () => {
+  it("uses a direct native link when no captions exist", () => {
+    render(<TopBar hasCaptions={false} projectTitle="Empty" />);
+    expect(screen.getByRole("link", { name: "Projects" })).toHaveAttribute(
+      "href",
+      "/projects",
+    );
+    fireEvent.click(screen.getByRole("link", { name: "Projects" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+  it("Stay and Escape restore link focus; Leave navigates", async () => {
+    render(<TopBar hasCaptions projectTitle="Captions" />);
+    const link = screen.getByRole("link", { name: "Projects" });
+    fireEvent.click(link);
+    expect(screen.getByRole("dialog")).toHaveTextContent(
+      "Captions in this editor are not saved. Leave anyway?",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Stay" }));
+    expect(link).toHaveFocus();
+    fireEvent.click(link);
+    fireEvent(
+      screen.getByRole("dialog"),
+      new Event("cancel", { bubbles: true, cancelable: true }),
+    );
+    expect(link).toHaveFocus();
+    expect(push).not.toHaveBeenCalled();
+    fireEvent.click(link);
+    fireEvent.click(screen.getByRole("button", { name: "Leave" }));
+    expect(push).toHaveBeenCalledWith("/projects");
   });
 });

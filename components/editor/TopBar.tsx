@@ -1,14 +1,16 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useState } from "react";
 import Link from "next/link";
-import { ThemeToggle } from "../theme/ThemeToggle";
+import { useRouter } from "next/navigation";
+import { AccountMenu } from "../auth/AccountMenu";
+import { ModalDialog } from "../ui/ModalDialog";
 import { Button } from "../ui/Button";
 import { IconButton } from "../ui/IconButton";
-import { SignOutButton } from "../auth/SignOutButton";
 
 export interface TopBarProps {
   projectTitle: string;
+  hasCaptions: boolean;
   onTitleChange?: (title: string) => void;
   canUndo?: boolean;
   canRedo?: boolean;
@@ -24,6 +26,7 @@ export interface TopBarProps {
 
 export function TopBar({
   projectTitle,
+  hasCaptions,
   onTitleChange,
   canUndo = false,
   canRedo = false,
@@ -36,43 +39,8 @@ export function TopBar({
   exportProgressText,
   userEmail = "Signed-in account",
 }: TopBarProps) {
-  const [menuOpen, setMenuOpen] = useState(false);
-  const menuButtonRef = useRef<HTMLButtonElement>(null);
-  const menuRef = useRef<HTMLDivElement>(null);
-  const initials = userEmail === "Signed-in account"
-    ? "CD"
-    : userEmail.split("@")[0].split(/[._\-\s]+/u).filter(Boolean)
-      .slice(0, 2).map((part) => part[0]?.toUpperCase()).join("") || "CD";
-
-  useEffect(() => {
-    if (!menuOpen) return;
-    const first = menuRef.current?.querySelector<HTMLElement>(
-      'input:not(:disabled), button:not(:disabled)',
-    );
-    first?.focus();
-  }, [menuOpen]);
-
-  function closeMenu() {
-    menuButtonRef.current?.focus();
-    setMenuOpen(false);
-  }
-
-  function handleMenuKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
-    if (event.key === "Escape") {
-      event.preventDefault();
-      closeMenu();
-      return;
-    }
-    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
-    event.preventDefault();
-    const items = [...(menuRef.current?.querySelectorAll<HTMLElement>(
-      'input:not(:disabled), button:not(:disabled)',
-    ) ?? [])];
-    const current = items.indexOf(document.activeElement as HTMLElement);
-    const delta = event.key === "ArrowDown" ? 1 : -1;
-    items[(current + delta + items.length) % items.length]?.focus();
-  }
-
+  const router = useRouter();
+  const [leaving, setLeaving] = useState(false);
   return (
     <header className="cd-topbar">
       <div className="cd-topbar-left">
@@ -97,50 +65,93 @@ export function TopBar({
             aria-label="Project title"
           />
         </div>
-
       </div>
 
       <div className="cd-topbar-center" aria-label="Edit history">
         <div className="cd-topbar-history">
-          <IconButton variant="ghost" size="sm" aria-label="Undo" title="Undo (Ctrl/Cmd+Z)" disabled={!canUndo} onClick={onUndo}>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 7v6h6" /><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13" /></svg>
+          <IconButton
+            variant="ghost"
+            size="sm"
+            aria-label="Undo"
+            title="Undo (Ctrl/Cmd+Z)"
+            disabled={!canUndo}
+            onClick={onUndo}
+          >
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M3 7v6h6" />
+              <path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13" />
+            </svg>
           </IconButton>
-          <IconButton variant="ghost" size="sm" aria-label="Redo" title="Redo (Ctrl+Y or Ctrl/Cmd+Shift+Z)" disabled={!canRedo} onClick={onRedo}>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 7v6h-6" /><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3l3 2.7" /></svg>
+          <IconButton
+            variant="ghost"
+            size="sm"
+            aria-label="Redo"
+            title="Redo (Ctrl+Y or Ctrl/Cmd+Shift+Z)"
+            disabled={!canRedo}
+            onClick={onRedo}
+          >
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M21 7v6h-6" />
+              <path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3l3 2.7" />
+            </svg>
           </IconButton>
         </div>
       </div>
 
       <div className="cd-topbar-right">
-        <div className="cd-account-menu-wrap">
-          <button
-            ref={menuButtonRef}
-            type="button"
-            className="cd-account-menu-button"
-            aria-label="Account menu"
-            aria-haspopup="menu"
-            aria-expanded={menuOpen}
-            onClick={() => setMenuOpen((open) => !open)}
+        <Link
+          href="/projects"
+          className="cd-btn cd-btn-ghost cd-btn-sm"
+          onClick={(event) => {
+            if (hasCaptions) {
+              event.preventDefault();
+              event.currentTarget.focus();
+              setLeaving(true);
+            }
+          }}
+        >
+          Projects
+        </Link>
+        <AccountMenu userEmail={userEmail} />
+        <ModalDialog
+          isOpen={leaving}
+          onClose={() => setLeaving(false)}
+          title="Leave editor?"
+        >
+          <p>Captions in this editor are not saved. Leave anyway?</p>
+          <Button
+            variant="primary"
+            onClick={() => {
+              setLeaving(false);
+              router.push("/projects");
+            }}
           >
-            <span aria-hidden="true">{initials}</span>
-          </button>
-          {menuOpen && (
-            <div
-              ref={menuRef}
-              className="cd-account-menu"
-              role="menu"
-              aria-label="Account options"
-              onKeyDown={handleMenuKeyDown}
-            >
-              <p className="cd-account-email">{userEmail}</p>
-              <div className="cd-account-theme" role="none">
-                <span>Theme</span>
-                <ThemeToggle size="sm" showIcons />
-              </div>
-              <SignOutButton menuItem />
-            </div>
-          )}
-        </div>
+            Leave
+          </Button>
+          <Button variant="ghost" onClick={() => setLeaving(false)}>
+            Stay
+          </Button>
+        </ModalDialog>
         {isExporting ? (
           <div className="cd-export-status-wrap">
             {exportProgressText && (
