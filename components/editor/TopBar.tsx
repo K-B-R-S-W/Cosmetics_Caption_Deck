@@ -255,28 +255,32 @@ export function TopBar({
           <p>
             {unsavedProjectChanges === undefined
               ? "Captions in this editor are not saved. Leave anyway?"
-              : "Some changes are not saved yet. Leave anyway?"}
+              : signingOut
+                ? "Some changes are not saved yet. Sign out anyway?"
+                : "Some changes are not saved yet. Leave anyway?"}
           </p>
-          {owned && (
-            <Button
-              variant="primary"
-              disabled={saving}
-              onClick={() => void saveAndFinish()}
-            >
-              {signingOut ? "Save and sign out" : "Save and leave"}
-            </Button>
-          )}
           {leaveMessage && <p role="status">{leaveMessage}</p>}
-          <Button variant="primary" onClick={() => void finish()}>
-            {owned
-              ? signingOut
-                ? "Sign out anyway"
-                : "Leave anyway"
-              : "Leave"}
-          </Button>
-          <Button variant="ghost" onClick={stay}>
-            Stay
-          </Button>
+          <div className="cd-dialog-actions">
+            {owned && (
+              <Button
+                variant="primary"
+                disabled={saving}
+                onClick={() => void saveAndFinish()}
+              >
+                {signingOut ? "Save and sign out" : "Save and leave"}
+              </Button>
+            )}
+            <Button variant="primary" onClick={() => void finish()}>
+              {owned
+                ? signingOut
+                  ? "Sign out anyway"
+                  : "Leave anyway"
+                : "Leave"}
+            </Button>
+            <Button variant="ghost" onClick={stay}>
+              Stay
+            </Button>
+          </div>
         </ModalDialog>
         {isExporting ? (
           <div className="cd-export-status-wrap">

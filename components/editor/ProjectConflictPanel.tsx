@@ -79,10 +79,12 @@ export function ProjectConflictPanel({
           Your unsaved local edits will be discarded. Reload the latest saved
           project?
         </p>
-        <Button onClick={reload}>Reload latest</Button>
-        <Button variant="ghost" onClick={() => setConfirm(false)}>
-          Stay
-        </Button>
+        <div className="cd-dialog-actions">
+          <Button onClick={reload}>Reload latest</Button>
+          <Button variant="ghost" onClick={() => setConfirm(false)}>
+            Stay
+          </Button>
+        </div>
       </ModalDialog>
     </>
   );

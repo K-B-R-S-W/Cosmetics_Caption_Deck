@@ -2228,3 +2228,6 @@
 .cd-project-conflict, .cd-project-transcription-notice { flex:none; padding:var(--sp-3) var(--sp-4); background:var(--surface-1); color:var(--text-primary); border-bottom:1px solid var(--border-soft); }
 .cd-project-conflict p, .cd-project-transcription-notice p { margin:0 0 var(--sp-2); }
 .cd-project-recovery-actions { display:flex; flex-wrap:wrap; gap:var(--sp-2); }
+
+/* Editor confirm dialogs only; preserve shared dialog defaults. */
+.cd-editor-root .cd-dialog-actions { display:flex; flex-wrap:wrap; gap:var(--sp-3); align-items:center; margin-top:var(--sp-3); }

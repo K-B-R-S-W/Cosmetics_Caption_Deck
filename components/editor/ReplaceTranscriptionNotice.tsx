@@ -37,17 +37,19 @@ export function ReplaceTranscriptionNotice({
         title="Replace captions?"
       >
         <p>This replaces the current captions. You can undo this.</p>
-        <Button
-          onClick={() => {
-            replace();
-            dismiss();
-          }}
-        >
-          Replace captions
-        </Button>
-        <Button variant="ghost" onClick={() => setConfirm(false)}>
-          Cancel
-        </Button>
+        <div className="cd-dialog-actions">
+          <Button
+            onClick={() => {
+              replace();
+              dismiss();
+            }}
+          >
+            Replace captions
+          </Button>
+          <Button variant="ghost" onClick={() => setConfirm(false)}>
+            Cancel
+          </Button>
+        </div>
       </ModalDialog>
     </>
   );

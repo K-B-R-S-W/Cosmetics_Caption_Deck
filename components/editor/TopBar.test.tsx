@@ -432,3 +432,55 @@ describe("failed sign-out recovery", () => {
     expect(screen.getByRole("link", { name: "Projects" })).toHaveFocus();
   });
 });
+
+describe("editor confirm action row and copy", () => {
+  it.each([false, true])(
+    "keeps the action order and uses contextual sign-out copy (%s)",
+    async (signingOut) => {
+      render(
+        <TopBar
+          hasCaptions
+          projectTitle="Title"
+          unsavedProjectChanges
+          flushAndWait={async () => "composing"}
+        />,
+      );
+      if (signingOut) {
+        fireEvent.click(screen.getByRole("button", { name: "Account menu" }));
+        fireEvent.click(screen.getByRole("menuitem", { name: "Sign out" }));
+      } else fireEvent.click(screen.getByRole("link", { name: "Projects" }));
+      const dialog = screen.getByRole("dialog"),
+        save = within(dialog).getByRole("button", {
+          name: signingOut ? "Save and sign out" : "Save and leave",
+        }),
+        row = save.parentElement!;
+      expect(dialog).toHaveTextContent(
+        signingOut
+          ? "Some changes are not saved yet. Sign out anyway?"
+          : "Some changes are not saved yet. Leave anyway?",
+      );
+      expect(row).toHaveClass("cd-dialog-actions");
+      expect(
+        within(row)
+          .getAllByRole("button")
+          .map((button) => button.textContent?.trim()),
+      ).toEqual([
+        signingOut ? "Save and sign out" : "Save and leave",
+        signingOut ? "Sign out anyway" : "Leave anyway",
+        "Stay",
+      ]);
+      fireEvent.click(save);
+      await waitFor(() =>
+        expect(within(dialog).getByRole("status")).toHaveTextContent(
+          "Finish typing, then try again.",
+        ),
+      );
+      const message = within(dialog).getByRole("status");
+      expect(row).not.toContainElement(message);
+      expect(
+        message.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: "Stay" }));
+    },
+  );
+});
