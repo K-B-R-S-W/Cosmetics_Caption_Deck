@@ -112,8 +112,7 @@ export function assessSourceMetadata(
   return { ok: true, metadata };
 }
 
-export async function probeSource(file: File): Promise<SourceProbeOutcome> {
-  const input = new Input({ source: new BlobSource(file), formats: ALL_FORMATS });
+async function inspectInput(input: Input): Promise<SourceProbeOutcome> {
   try {
     if (!(await input.canRead())) {
       return failure(
@@ -172,7 +171,23 @@ export async function probeSource(file: File): Promise<SourceProbeOutcome> {
       "SOURCE_UNREADABLE",
       `This file could not be inspected safely. ${CONVERT_INSTRUCTION}`,
     );
+  }
+}
+
+export async function probeSource(file: File, options: { signal?: AbortSignal; timeoutMs?: number } = {}): Promise<SourceProbeOutcome> {
+  if (options.signal?.aborted) throw new DOMException("Source inspection cancelled", "AbortError");
+  const input = new Input({ source: new BlobSource(file), formats: ALL_FORMATS });
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let abort: (() => void) | undefined;
+  try {
+    return await Promise.race([inspectInput(input), new Promise<never>((_resolve, reject) => {
+      abort = () => reject(new DOMException("Source inspection cancelled", "AbortError"));
+      options.signal?.addEventListener("abort", abort, { once: true });
+      timer = setTimeout(() => reject(new Error("Source inspection timed out. Choose the file again.")), options.timeoutMs ?? 15000);
+    })]);
   } finally {
+    if (timer !== undefined) clearTimeout(timer);
+    if (abort) options.signal?.removeEventListener("abort", abort);
     input.dispose();
   }
 }

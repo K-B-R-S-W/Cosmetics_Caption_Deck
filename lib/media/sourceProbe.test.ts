@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { probeSource } from "./sourceProbe";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   assessSourceMetadata,
@@ -87,4 +88,19 @@ describe("source compatibility probe", () => {
       assessSourceMetadata(metadata({ duration: 240.01 }), MP4_AUDIO_CODECS),
     ).toMatchObject({ ok: false, code: "DURATION_UNSUPPORTED" });
   });
+});
+
+const inputDisposed=vi.hoisted(()=>vi.fn());
+vi.mock("mediabunny",async original=>({...(await original<typeof import("mediabunny")>()),Input:class{canRead(){return new Promise(()=>{});}dispose(){inputDisposed();}}}));
+it("cancels before opening an already-aborted source",async()=>{
+ const controller=new AbortController();controller.abort();
+ await expect(probeSource(new File(["x"],"x.mp4"),{signal:controller.signal})).rejects.toMatchObject({name:"AbortError"});
+});
+it("times out a stalled inspection and disposes the input",async()=>{
+ inputDisposed.mockClear();vi.useFakeTimers();
+ try {const promise=probeSource(new File(["x"],"x.mp4"),{timeoutMs:10});const assertion=expect(promise).rejects.toThrow("timed out");await vi.advanceTimersByTimeAsync(10);await assertion;expect(inputDisposed).toHaveBeenCalledOnce();}finally{vi.useRealTimers();}
+});
+it("aborts in-flight inspection and disposes the input",async()=>{
+ inputDisposed.mockClear();const controller=new AbortController();
+ const promise=probeSource(new File(["x"],"x.mp4"),{signal:controller.signal});const assertion=expect(promise).rejects.toMatchObject({name:"AbortError"});controller.abort();await assertion;expect(inputDisposed).toHaveBeenCalledOnce();
 });

@@ -20,6 +20,7 @@ export interface SourceHandleStore {
   load(projectId: string): Promise<SourceFileHandle | null>;
   save(projectId: string, handle: SourceFileHandle): Promise<void>;
   clear(projectId: string): Promise<void>;
+  clearAccount?(accountId: string): Promise<void>;
 }
 
 function openDatabase(factory: IDBFactory = indexedDB): Promise<IDBDatabase> {
@@ -75,6 +76,24 @@ export const browserSourceHandleStore: SourceHandleStore = {
       store.put(handle, projectId)
     );
   },
+  async clearAccount(accountId) {
+    if (typeof indexedDB === "undefined") return;
+    const db = await openDatabase();
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, "readwrite");
+        const cursor = tx.objectStore(STORE_NAME).openCursor();
+        cursor.onsuccess = () => {
+          const entry = cursor.result;
+          if (!entry) return;
+          if (typeof entry.key === "string" && entry.key.startsWith(sourceAccountPrefix(accountId))) entry.delete();
+          entry.continue();
+        };
+        tx.oncomplete = () => resolve();
+        tx.onabort = tx.onerror = () => reject(tx.error ?? new Error("Local source erase failed"));
+      });
+    } finally { db.close(); }
+  },
   async clear(projectId) {
     if (typeof indexedDB === "undefined") return;
     await runRequest<undefined>("readwrite", (store) => store.delete(projectId));
@@ -102,17 +121,20 @@ export type SourceRecoveryResult =
       file: File;
       handle: SourceFileHandle;
     }>
+  | Readonly<{ status: "permission-needed"; handle: SourceFileHandle }>
   | Readonly<{ status: "fallback" }>;
 
 export async function recoverSourceFile(
   projectId: string,
   store: SourceHandleStore = browserSourceHandleStore,
+  requestAccess = false,
 ): Promise<SourceRecoveryResult> {
   const handle = await store.load(projectId);
   if (!handle) return { status: "fallback" };
 
   try {
     let permission = await handle.queryPermission?.({ mode: "read" }) ?? "prompt";
+    if (permission === "prompt" && !requestAccess) return { status: "permission-needed", handle };
     if (permission === "prompt") {
       permission = await handle.requestPermission?.({ mode: "read" }) ?? "denied";
     }
@@ -161,4 +183,14 @@ export async function chooseSourceFile(
   } catch {
     return { status: "cancelled" };
   }
+}
+
+// Old unversioned project keys are never adopted by the reconnect coordinator.
+const sourceAccountPrefix = (accountId: string) => `v2:${encodeURIComponent(accountId)}:`;
+export function sourceHandleKey(accountId: string, projectId: string): string {
+  if (!accountId || !projectId) throw new TypeError("Owned source context required");
+  return sourceAccountPrefix(accountId) + encodeURIComponent(projectId);
+}
+export async function eraseAccountSources(accountId: string, store = browserSourceHandleStore): Promise<void> {
+  await store.clearAccount?.(accountId);
 }

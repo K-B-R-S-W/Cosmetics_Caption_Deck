@@ -97,7 +97,7 @@ export async function createSourceFingerprint(
     version: "v1",
     size: file.size,
     lastModified: file.lastModified,
-    duration: metadata.duration,
+    duration: Math.round(metadata.duration * 1000) / 1000,
     width: metadata.width,
     height: metadata.height,
     rotation: metadata.rotation,

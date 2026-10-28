@@ -1,3 +1,4 @@
+import { compareSourceIdentity } from "./sourceIdentity";
 import { describe, expect, it, vi } from "vitest";
 
 import {
@@ -94,4 +95,11 @@ describe("source fingerprint v1", () => {
       audioCodec: metadata.audioCodec,
     }));
   });
+});
+
+it("rounds stored duration to milliseconds and retains comparison tolerance",async()=>{
+ const precise={...metadata,duration:73.412345678912345};
+ const result=await createSourceFingerprint(fileOfSize(1),precise);
+ expect(result.duration).toBe(73.412);
+ expect(compareSourceIdentity({...result,duration:precise.duration},result)).toBe("exact");
 });
