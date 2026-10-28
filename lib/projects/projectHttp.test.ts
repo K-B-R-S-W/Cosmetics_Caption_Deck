@@ -156,3 +156,19 @@ describe("project HTTP safety", () => {
     }
   });
 });
+
+it("maps Duplicate unsupported to 422 with shared cache headers", async () => {
+  const response = await projectHandler(
+    async () => {
+      throw new ProjectError("PROJECT_UNSUPPORTED");
+    },
+    async () => ({ id: "owner" }) as never,
+  )(request());
+  expect(response.status).toBe(422);
+  expect(await response.json()).toEqual({
+    errorCode: "PROJECT_UNSUPPORTED",
+    error: "This project's content can't be duplicated.",
+  });
+  for (const [name, value] of Object.entries(PROJECT_HEADERS))
+    expect(response.headers.get(name)).toBe(value);
+});

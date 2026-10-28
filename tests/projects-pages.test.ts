@@ -1,3 +1,5 @@
+import { createProjectDuplicate } from "@/app/api/projects/[projectId]/duplicate/route";
+import { AuthenticationRequiredError } from "@/lib/auth/session";
 // @vitest-environment jsdom
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -97,4 +99,42 @@ describe("projects page boundary", () => {
     expect(html).toContain('aria-busy="true"');
     expect(html).toContain('role="status"');
   });
+});
+
+it("Duplicate uses the same auth boundary without depending on a dashboard render", async () => {
+  const duplicate = vi
+    .fn()
+    .mockResolvedValue({
+      id: "11111111-1111-4111-8111-000000000001",
+      title: "Owned (copy)",
+      revision: 1,
+      status: "draft",
+      source: {},
+      updatedAt: "2026-10-28T12:00:00Z",
+    });
+  const request = () =>
+    new Request("https://app.invalid/api/projects/id/duplicate", {
+      method: "POST",
+      headers: {
+        Origin: "https://app.invalid",
+        "Content-Type": "application/json",
+      },
+      body: "{}",
+    });
+  const context = {
+    params: Promise.resolve({
+      projectId: "11111111-1111-4111-8111-000000000001",
+    }),
+  };
+  const anon = await createProjectDuplicate({ duplicate }, async () => {
+    throw new AuthenticationRequiredError();
+  })(request(), context);
+  expect(anon.status).toBe(401);
+  expect(duplicate).not.toHaveBeenCalled();
+  const response = await createProjectDuplicate(
+    { duplicate },
+    async () => ({ id: "owner" }) as never,
+  )(request(), context);
+  expect(response.status).toBe(201);
+  expect(await response.json()).toHaveProperty("project.title", "Owned (copy)");
 });

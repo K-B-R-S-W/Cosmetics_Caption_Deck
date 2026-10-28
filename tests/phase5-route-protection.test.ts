@@ -1,3 +1,4 @@
+import { createProjectDuplicate } from "@/app/api/projects/[projectId]/duplicate/route";
 import fs from "node:fs";
 import path from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -119,7 +120,7 @@ describe("current API boundary contracts", () => {
       }
     };
     walk("app/api");
-    expect(routes).toHaveLength(13);
+    expect(routes).toHaveLength(14);
     for (const file of routes.filter(
       (p) => !p.replaceAll("\\", "/").includes("/transcribe/executor/"),
     )) {
@@ -215,4 +216,21 @@ describe("recovery page boundary declarations", () => {
     const setup = fs.readFileSync("app/auth/set-password/page.tsx", "utf8");
     expect(setup).toContain('requirePageUser("/auth/set-password")');
   });
+});
+
+it("Duplicate denies anon before touching the DAL and adds no-store headers", async () => {
+  const duplicate = vi.fn();
+  vi.mocked(requireVerifiedUser).mockRejectedValue(
+    new AuthenticationRequiredError(),
+  );
+  const response = await createProjectDuplicate({ duplicate })(
+    new Request("https://offline.invalid/api/projects/bad/duplicate", {
+      method: "POST",
+    }),
+    { params: Promise.resolve({ projectId: "bad" }) },
+  );
+  expect(response.status).toBe(401);
+  expect(duplicate).not.toHaveBeenCalled();
+  for (const [name, value] of Object.entries(PROJECT_HEADERS))
+    expect(response.headers.get(name)).toBe(value);
 });

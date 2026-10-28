@@ -70,6 +70,18 @@ async function call(
   return data;
 }
 export const projectClient = {
+  async duplicate(id: string, signal?: AbortSignal) {
+    return summary(
+      (
+        await call(
+          `/api/projects/${encodeURIComponent(id)}/duplicate`,
+          "POST",
+          signal,
+          {},
+        )
+      )?.project,
+    );
+  },
   async list(
     cursor: string | null = null,
     signal?: AbortSignal,

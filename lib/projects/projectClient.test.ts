@@ -104,3 +104,60 @@ describe("project browser adapter", () => {
     );
   });
 });
+
+describe("Duplicate client", () => {
+  it("sends an empty JSON object, signal, no-store and credentials with no retry", async () => {
+    const fetch = vi
+      .fn()
+      .mockResolvedValue(
+        Response.json({
+          project: { ...project, title: "Server title (copy)" },
+        }),
+      );
+    vi.stubGlobal("fetch", fetch);
+    const signal = new AbortController().signal;
+    expect((await projectClient.duplicate(project.id, signal)).title).toBe(
+      "Server title (copy)",
+    );
+    expect(fetch).toHaveBeenCalledExactlyOnceWith(
+      "/api/projects/" + project.id + "/duplicate",
+      expect.objectContaining({
+        method: "POST",
+        body: "{}",
+        cache: "no-store",
+        credentials: "same-origin",
+        signal,
+      }),
+    );
+  });
+  it.each([
+    "PROJECT_NOT_FOUND",
+    "LIMIT_REACHED",
+    "PROJECT_UNSUPPORTED",
+    "BACKEND_FAILURE",
+  ])("maps Duplicate %s", async (code) => {
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValue(
+          Response.json(
+            { errorCode: code, error: "private" },
+            { status: code === "PROJECT_UNSUPPORTED" ? 422 : 409 },
+          ),
+        ),
+    );
+    await expect(projectClient.duplicate(project.id)).rejects.toMatchObject({
+      code: code === "PROJECT_NOT_FOUND" ? "NOT_FOUND" : code,
+    });
+  });
+  it("handles signed-out without provider copy", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(new Response("private", { status: 401 })),
+    );
+    await expect(projectClient.duplicate(project.id)).rejects.toBeInstanceOf(
+      ProjectSignedOut,
+    );
+  });
+});

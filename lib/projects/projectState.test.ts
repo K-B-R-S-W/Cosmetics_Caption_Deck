@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
+  ProjectError,
   parseTitle,
   parseRevision,
   parseLimit,
@@ -142,5 +143,11 @@ describe("project inputs and safe summary", () => {
     },
   ])("rejects corrupt stored row %j", (r) =>
     expect(() => projectSummary(r)).toThrow(),
+  );
+});
+
+it("has bounded generic Duplicate unsupported copy", () => {
+  expect(new ProjectError("PROJECT_UNSUPPORTED").message).toBe(
+    "This project's content can't be duplicated.",
   );
 });

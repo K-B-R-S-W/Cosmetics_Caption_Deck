@@ -98,6 +98,7 @@ export function projectFailure(error: unknown): Response {
     NOT_FOUND: 404,
     REVISION_CONFLICT: 409,
     LIMIT_REACHED: 409,
+    PROJECT_UNSUPPORTED: 422,
     BACKEND_FAILURE: 503,
   }[code];
   return Response.json(
