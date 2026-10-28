@@ -40,6 +40,13 @@ for (const name of ["Go to projects"])
   });
 test("owned list and disabled cleanup-aware Delete", async ({ page }) => {
   await signInForTest(page, "/projects");
+  const header = page.getByRole("banner");
+  await expect(header.getByRole("link", { name: "Projects", exact: true })).toHaveCount(0);
+  const brand = header.getByRole("link", { name: "CaptionDeck home" });
+  await expect(brand).toHaveText("CaptionDeck");
+  await expect(brand).toHaveAttribute("href", "/");
+  await expect(header.getByRole("button", { name: "Account menu" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "New project", exact: true })).toBeVisible();
   await expect(
     page.getByRole("heading", { name: "Projects", exact: true }),
   ).toBeVisible();

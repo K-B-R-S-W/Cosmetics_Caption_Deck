@@ -180,11 +180,6 @@ export function ProjectsDashboard({
         >
           CaptionDeck
         </Link>
-        <nav aria-label="Main navigation">
-          <a href="/projects" aria-current="page">
-            Projects
-          </a>
-        </nav>
         <AccountMenu userEmail={userEmail} />
       </header>
       <main className="cd-project-main">

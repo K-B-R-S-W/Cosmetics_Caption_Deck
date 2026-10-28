@@ -21,7 +21,7 @@ vi.mock("@/lib/projects/projectClient", async (original) => ({
     duplicate: vi.fn(),
   },
 }));
-vi.mock("@/components/auth/AccountMenu", () => ({ AccountMenu: () => null }));
+vi.mock("@/components/auth/AccountMenu", () => ({ AccountMenu: () => <button aria-label="Account menu">Account</button> }));
 const push = vi.fn(),
   replace = vi.fn(),
   refresh = vi.fn();
@@ -64,6 +64,12 @@ describe("projects dashboard", () => {
         userEmail="owner"
       />,
     );
+    const header = screen.getByRole("banner");
+    expect(within(header).queryByRole("link", { name: /^Projects$/ })).not.toBeInTheDocument();
+    const brand = within(header).getByRole("link", { name: "CaptionDeck home" });
+    expect(brand).toHaveTextContent("CaptionDeck");
+    expect(brand).toHaveAttribute("href", "/");
+    expect(within(header).getByRole("button", { name: "Account menu" })).toBeVisible();
     expect(screen.getByRole("heading", { name: "Projects" })).toBeVisible();
     expect(screen.getByText("No projects yet")).toBeVisible();
     expect(
