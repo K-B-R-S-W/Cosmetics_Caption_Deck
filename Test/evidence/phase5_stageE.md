@@ -416,3 +416,116 @@ Real File System Access prompts/permissions, native persisted handles, large/del
 NOT RUN: live Auth/transcription/provider suites; live Supabase/catalog/SQL queries; Supabase CLI; migration apply/db push; real email; large-file/native-handle acceptance; deployment or push. No tracked PNG, migration, verification SQL, guard/allowlist, shared token, document/renderer model or Projects text-button implementation changed. Only config match/ignore gained the new candidate visual spec; no timeout/project/threshold was changed. Final server teardown and port checks must show 3000, 3100 and 54329 clear. Expected final git status is ONLY the untracked 24-image candidate directory; all source/spec/evidence changes are committed.
 
 Final confirmation: original pre-2B evidence prefix preserved; no SQL or tracked PNG diff; exactly 24 untracked candidate PNGs. All task servers exited and ports 3000, 3100 and 54329 are clear. Post-evidence repository guards: four files / 14 passed.
+
+
+## Stage 5E UI polish
+
+2026-10-28. Starting HEAD 4165bda was clean; the owner had committed the 24 earlier source candidates. Code/tests commit: c8a0aa6. The source banner is now a compact status toolbar using existing tokens, success/warning/neutral dots, caption-size copy and small actions; desktop checks enforce 44-48px, with two flex rows on mobile and accessible full text retained when the secondary description ellipsizes. Checking, permission, session-ended, Cancel/focus return, comparison and timing review remain covered. The submitted-audio notice has only a scoped caption-size/secondary-text class: its exact wording and condition are unchanged.
+
+The only coordinator logic change is part A: after eligible recovery, an additional non-blocking, generation-checked project-only key lookup exposes legacyHandle. Remove old saved access reauthorizes, rechecks existence and generation, clears only that project-only key, then hides the action and announces Old saved access removed with role=status. Clear failure shows fixed error copy and keeps the action; missing/ineligible/stale outcomes never claim success. Tests cover successful removal preserving accepted media/account keys, absent keys, errors, rejected authorization and stale detection/eligibility/clear completions. Existing exact lookup assertions now account for the deliberate extra old-key read. All prior cases/assertions remain covered. Reconstruction of the coordinator against starting HEAD confirms no changes outside A; EditorClient differs only by the notice class; the old CSS prefix is preserved byte-for-byte apart from Git line-ending normalization. Save, sign-out, auth, source comparison, media/job fencing and recovery decisions are unchanged.
+
+The stated allowlist was eleven paths, and actual changes are exactly the ten code/test paths below plus this append-only evidence file. No extra file was needed; no config, guard/allowlist, SQL or tracked PNG changed.
+
+- `app/styles.css`
+- `components/editor/EditorClient.persistence.test.tsx`
+- `components/editor/EditorClient.tsx`
+- `components/editor/SourceReconnect.test.tsx`
+- `components/editor/SourceReconnect.tsx`
+- `lib/media/sourceReconnect.test.ts`
+- `lib/media/sourceReconnect.ts`
+- `tests/source-reconnect-visual.spec.ts`
+- `tests/source-reconnect.spec.ts`
+- `tests/support/projects-fixtures.ts`
+- `Test/evidence/phase5_stageE.md` (this appended section only)
+
+Typecheck, lint and git diff --check PASS. Targeted editor/coordinator/hook/security Vitest: 20 files / 183 passed; explicit final repository guards: four files / 14 passed. Full env-safe Vitest: 178 files passed / six skipped (184), 2,527 passed / 54 skipped / zero failures (2,582 reported total), 85.85s. Delta from the prior 2,513 baseline: +14 passing (nine coordinator and five component cases), zero deleted tests and zero skip delta. RUN_ opt-ins were stripped, envDir:false and maxWorkers:2 throughout. Mocked Playwright functional suites: 149/149 passed, +3 old-access cases, covering source reconnect, projects, both persistence suites, editor-shell, login and recovery; no retries or loosened assertions. The previously recorded intermittent focus failure is not erased from earlier evidence; its unchanged keyboard/mobile case passed in this task's complete run.
+
+Visuals were report-only, workers=1, with no update flag. Initial production run: 90 passed / 20 persistence screenshot mismatches, comprising 48 polish captures, 24 projects and 18 visual-shell passes. Inspection caught an undefined radius token rendering the new dot square; it was replaced with the existing --r-sm token. The affected source/persistence rerun then produced 48 captures / 20 persistence mismatches (2.0m), with all desktop toolbar height assertions passing. The editor-states gallery additionally passed 4/4. Existing editor-shell visual assertions passed within the 149-case functional run. The same 20 tracked persistence expectations below differ; projects, visual-shell and editor-state expectations match. The persistence images retain previously pending 5E/Projects-link differences as well as this bar redesign; they are NOT updated or approved here. Actual/expected/diff artifacts remain under test-results/project-persistence-visual-*/.
+
+Candidate inventory: 48 NEW polish-source-* PNGs were added under tests/source-reconnect-visual.spec.ts-candidates/, all UNTRACKED, UNSTAGED and UNCOMMITTED. None of the 24 earlier committed source-* candidates was changed, removed, regenerated or staged. This extends the directory from 24 to 72 images. New states include attached, unavailable, permission-needed, checking, session-ended, old access visible, removal confirmation and the audio notice, plus comparison/timing views, each light/dark and desktop/mobile. A contact sheet and representative full-size images were inspected for local layout QA; all 48 remain PENDING OWNER APPROVAL. New capture paths use the polish prefix specifically to protect the earlier tracked images.
+
+<details>
+<summary>Exact tracked expectations that differ (20; files unchanged)</summary>
+
+Directory: tests/project-persistence-visual.spec.ts-snapshots/
+
+- `persistence-conflict-dark-desktop-production-csp-win32.png`
+- `persistence-conflict-dark-mobile-production-csp-win32.png`
+- `persistence-conflict-light-desktop-production-csp-win32.png`
+- `persistence-conflict-light-mobile-production-csp-win32.png`
+- `persistence-failed-dark-desktop-production-csp-win32.png`
+- `persistence-failed-dark-mobile-production-csp-win32.png`
+- `persistence-failed-light-desktop-production-csp-win32.png`
+- `persistence-failed-light-mobile-production-csp-win32.png`
+- `persistence-offline-dark-desktop-production-csp-win32.png`
+- `persistence-offline-dark-mobile-production-csp-win32.png`
+- `persistence-offline-light-desktop-production-csp-win32.png`
+- `persistence-offline-light-mobile-production-csp-win32.png`
+- `persistence-saved-dark-desktop-production-csp-win32.png`
+- `persistence-saved-dark-mobile-production-csp-win32.png`
+- `persistence-saved-light-desktop-production-csp-win32.png`
+- `persistence-saved-light-mobile-production-csp-win32.png`
+- `persistence-saving-dark-desktop-production-csp-win32.png`
+- `persistence-saving-dark-mobile-production-csp-win32.png`
+- `persistence-saving-light-desktop-production-csp-win32.png`
+- `persistence-saving-light-mobile-production-csp-win32.png`
+
+</details>
+
+<details>
+<summary>Exact new unstaged candidate filenames (48)</summary>
+
+Directory: tests/source-reconnect-visual.spec.ts-candidates/
+
+- `polish-source-attached-dark-desktop-production-csp-win32.png`
+- `polish-source-attached-dark-mobile-production-csp-win32.png`
+- `polish-source-attached-light-desktop-production-csp-win32.png`
+- `polish-source-attached-light-mobile-production-csp-win32.png`
+- `polish-source-audio-notice-dark-desktop-production-csp-win32.png`
+- `polish-source-audio-notice-dark-mobile-production-csp-win32.png`
+- `polish-source-audio-notice-light-desktop-production-csp-win32.png`
+- `polish-source-audio-notice-light-mobile-production-csp-win32.png`
+- `polish-source-checking-dark-desktop-production-csp-win32.png`
+- `polish-source-checking-dark-mobile-production-csp-win32.png`
+- `polish-source-checking-light-desktop-production-csp-win32.png`
+- `polish-source-checking-light-mobile-production-csp-win32.png`
+- `polish-source-compare-mismatch-dark-desktop-production-csp-win32.png`
+- `polish-source-compare-mismatch-dark-mobile-production-csp-win32.png`
+- `polish-source-compare-mismatch-light-desktop-production-csp-win32.png`
+- `polish-source-compare-mismatch-light-mobile-production-csp-win32.png`
+- `polish-source-compare-probable-dark-desktop-production-csp-win32.png`
+- `polish-source-compare-probable-dark-mobile-production-csp-win32.png`
+- `polish-source-compare-probable-light-desktop-production-csp-win32.png`
+- `polish-source-compare-probable-light-mobile-production-csp-win32.png`
+- `polish-source-legacy-access-dark-desktop-production-csp-win32.png`
+- `polish-source-legacy-access-dark-mobile-production-csp-win32.png`
+- `polish-source-legacy-access-light-desktop-production-csp-win32.png`
+- `polish-source-legacy-access-light-mobile-production-csp-win32.png`
+- `polish-source-legacy-removed-dark-desktop-production-csp-win32.png`
+- `polish-source-legacy-removed-dark-mobile-production-csp-win32.png`
+- `polish-source-legacy-removed-light-desktop-production-csp-win32.png`
+- `polish-source-legacy-removed-light-mobile-production-csp-win32.png`
+- `polish-source-permission-needed-dark-desktop-production-csp-win32.png`
+- `polish-source-permission-needed-dark-mobile-production-csp-win32.png`
+- `polish-source-permission-needed-light-desktop-production-csp-win32.png`
+- `polish-source-permission-needed-light-mobile-production-csp-win32.png`
+- `polish-source-session-ended-dark-desktop-production-csp-win32.png`
+- `polish-source-session-ended-dark-mobile-production-csp-win32.png`
+- `polish-source-session-ended-light-desktop-production-csp-win32.png`
+- `polish-source-session-ended-light-mobile-production-csp-win32.png`
+- `polish-source-timing-review-dark-desktop-production-csp-win32.png`
+- `polish-source-timing-review-dark-mobile-production-csp-win32.png`
+- `polish-source-timing-review-light-desktop-production-csp-win32.png`
+- `polish-source-timing-review-light-mobile-production-csp-win32.png`
+- `polish-source-unavailable-dark-desktop-production-csp-win32.png`
+- `polish-source-unavailable-dark-mobile-production-csp-win32.png`
+- `polish-source-unavailable-light-desktop-production-csp-win32.png`
+- `polish-source-unavailable-light-mobile-production-csp-win32.png`
+- `polish-source-unresolved-timing-dark-desktop-production-csp-win32.png`
+- `polish-source-unresolved-timing-dark-mobile-production-csp-win32.png`
+- `polish-source-unresolved-timing-light-desktop-production-csp-win32.png`
+- `polish-source-unresolved-timing-light-mobile-production-csp-win32.png`
+
+</details>
+
+NOT RUN: live Supabase/Auth/provider tests, SQL/catalog queries, migration application, Supabase CLI, real native-handle/permission/race acceptance, real email, deployment, push or tracked-baseline updates. No real env file was manually opened/read/printed; the pre-existing Next runners automatically load env values while overriding the public Supabase endpoint/key to the local stub, as recorded earlier. Real browser storage failure modes and hosted behavior remain unproven offline. Task servers exited and ports 3000, 3100 and 54329 were checked clear. Expected final status: only the 48 new polish candidate PNGs untracked; code/tests and this evidence are committed separately.
