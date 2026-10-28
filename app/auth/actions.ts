@@ -9,7 +9,7 @@ import {
   type LoginCredentials,
 } from "@/lib/auth/loginState";
 import { sanitizeRedirectTarget } from "@/lib/auth/redirectTarget";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, createSignOutClient } from "@/lib/supabase/server";
 
 export async function authenticateWithPassword(
   credentials: LoginCredentials,
@@ -53,7 +53,7 @@ export async function authenticateWithPassword(
 
 export async function signOut(): Promise<never> {
   try {
-    const supabase = await createClient();
+    const supabase = await createSignOutClient();
     const { error } = await supabase.auth.signOut({ scope: "local" });
     if (error) throw new Error("SIGN_OUT_FAILED");
   } catch {
