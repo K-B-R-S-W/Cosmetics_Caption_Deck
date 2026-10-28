@@ -24,6 +24,7 @@ type LegacyCaptionInputProps = Readonly<{
   ariaLabel: string;
   onFocus?: () => void;
   onCommit: (text: string) => void;
+  onTypingChange?: (active: boolean) => void;
 }>;
 
 const EMPTY_COMPOSITION = updateLegacyComposition("");
@@ -34,10 +35,22 @@ export function LegacyCaptionInput({
   ariaLabel,
   onFocus,
   onCommit,
+  onTypingChange,
 }: LegacyCaptionInputProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const insertionRef = useRef({ start: 0, end: 0 });
   const previousModeRef = useRef(legacyMode);
+  const typingRef = useRef(false);
+  const typingCallback = useRef(onTypingChange);
+  useEffect(() => { typingCallback.current = onTypingChange; }, [onTypingChange]);
+  function reportTyping(active: boolean) {
+    if (typingRef.current === active) return;
+    typingRef.current = active;
+    typingCallback.current?.(active);
+  }
+  useEffect(() => () => {
+    if (typingRef.current) typingCallback.current?.(false);
+  }, []);
   const [composition, setComposition] = useState(EMPTY_COMPOSITION);
   const [pasteProposal, setPasteProposal] = useState<LegacyPasteProposal | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -63,6 +76,7 @@ export function LegacyCaptionInput({
       return false;
     }
     onCommit(result.text);
+    reportTyping(false);
     setComposition(EMPTY_COMPOSITION);
     setMessage(null);
     queueMicrotask(() => inputRef.current?.setSelectionRange(result.caret, result.caret));
@@ -85,6 +99,8 @@ export function LegacyCaptionInput({
         aria-label={ariaLabel}
         value={value}
         onFocus={onFocus}
+        onCompositionStart={() => reportTyping(true)}
+        onCompositionEnd={() => reportTyping(false)}
         onChange={(event) => {
           if (!legacyMode) onCommit(event.target.value);
         }}
@@ -95,7 +111,9 @@ export function LegacyCaptionInput({
           if (!legacyMode || event.ctrlKey || event.metaKey || event.altKey) return;
           if (event.key === "Backspace" && composition.buffer) {
             event.preventDefault();
-            setComposition(backspaceLegacyComposition(composition));
+            const next = backspaceLegacyComposition(composition);
+            setComposition(next);
+            if (!next.buffer) reportTyping(false);
             setMessage(null);
             return;
           }
@@ -106,6 +124,7 @@ export function LegacyCaptionInput({
             return;
           }
           if (event.key.length !== 1) return;
+          reportTyping(true);
           event.preventDefault();
           if (!composition.buffer) {
             insertionRef.current = {

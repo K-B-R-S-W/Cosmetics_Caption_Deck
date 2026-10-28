@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
 import { render, screen, fireEvent, cleanup } from "@testing-library/react";
-import { afterEach, describe, it, expect } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
 import { AccountMenu } from "./AccountMenu";
 afterEach(cleanup);
 describe("shared account menu", () => {
@@ -24,4 +24,12 @@ describe("shared account menu", () => {
     fireEvent.keyDown(screen.getByRole("menu"), { key: "ArrowUp" });
     expect(screen.getByRole("menuitem", { name: "Sign out" })).toHaveFocus();
   });
+});
+
+it("forwards the optional signOutAction to the existing button", () => {
+  const action = vi.fn(async () => "cancelled" as const);
+  render(<AccountMenu signOutAction={action} />);
+  fireEvent.click(screen.getByRole("button", { name: "Account menu" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: "Sign out" }));
+  expect(action).toHaveBeenCalledOnce();
 });

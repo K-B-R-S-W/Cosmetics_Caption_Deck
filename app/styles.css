@@ -2207,3 +2207,24 @@
  .cd-project-placeholder { min-height:64px; }
  .cd-project-dialog { max-width:calc(100vw - var(--sp-8)); }
 }
+
+/* Owned-project persistence only; the local editor layout stays unchanged. */
+.cd-owned-topbar { grid-template-columns:minmax(0,1fr) auto auto; }
+.cd-owned-topbar .cd-owned-title { display:flex; flex-wrap:wrap; align-items:center; gap:var(--sp-2); max-width:none; min-width:0; }
+.cd-owned-title .cd-topbar-title { flex:1 1 50%; width:auto; min-width:0; }
+.cd-owned-save { display:flex; flex-wrap:wrap; align-items:center; gap:var(--sp-1); max-width:100%; font-size:var(--fs-caption); color:var(--text-secondary); }
+.cd-owned-conflict { flex-basis:100%; color:var(--warning); }
+.cd-owned-conflict p { margin:0; }
+.cd-owned-title-error { flex-basis:100%; margin:0; color:var(--danger); font-size:var(--fs-caption); }
+.cd-document-unavailable { padding:var(--sp-8); color:var(--text-primary); }
+@media(max-width:760px) {
+ .cd-owned-topbar { grid-template-columns:auto minmax(0,1fr); }
+ .cd-owned-topbar .cd-topbar-left { grid-column:1 / -1; }
+ .cd-owned-topbar .cd-topbar-center { justify-content:flex-start; }
+ .cd-owned-topbar .cd-topbar-right { flex-wrap:wrap; }
+}
+
+/* Owned project recovery rows; local editor layout is unchanged. */
+.cd-project-conflict, .cd-project-transcription-notice { flex:none; padding:var(--sp-3) var(--sp-4); background:var(--surface-1); color:var(--text-primary); border-bottom:1px solid var(--border-soft); }
+.cd-project-conflict p, .cd-project-transcription-notice p { margin:0 0 var(--sp-2); }
+.cd-project-recovery-actions { display:flex; flex-wrap:wrap; gap:var(--sp-2); }

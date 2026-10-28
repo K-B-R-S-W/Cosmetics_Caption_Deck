@@ -184,6 +184,19 @@ describe("LoginForm", () => {
     );
     expect(refresh).toHaveBeenCalled();
   });
+  it("uses projects as the standalone default destination", async () => {
+    const authenticate = vi.fn(
+      async (_credentials: unknown, redirectTo: string) => ({
+        status: "success" as const,
+        redirectTo,
+      }),
+    );
+    render(<LoginForm authenticate={authenticate} />);
+    enterValidCredentials();
+    fireEvent.click(fields().submit);
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/projects"));
+    expect(authenticate.mock.calls[0][1]).toBe("/projects");
+  });
 
   it("toggles password visibility with pressed state and matching labels", () => {
     render(<LoginForm />);

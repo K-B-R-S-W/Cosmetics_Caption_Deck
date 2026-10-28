@@ -69,8 +69,8 @@ export function ProjectDialogs({
       >
         {!project && (
           <p>
-            Creates an empty local project. Captions and edits are not saved
-            yet.
+            Creates an empty project. Your captions save automatically while you
+            edit.
           </p>
         )}
         {error && (

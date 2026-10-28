@@ -1,4 +1,5 @@
 "use client";
+import { useId } from "react";
 import type { ProjectSummary } from "@/lib/projects/projectState";
 import { sourceSummary } from "@/lib/projects/projectState";
 import { Button } from "@/components/ui/Button";
@@ -10,6 +11,7 @@ export function ProjectCard({
   onRename: (project: ProjectSummary) => void;
 }) {
   const source = sourceSummary(project.source);
+  const deleteDescriptionId = useId();
   return (
     <li className="cd-project-card">
       <div className="cd-project-placeholder" aria-hidden="true">
@@ -52,8 +54,10 @@ export function ProjectCard({
         >
           Rename
         </Button>
-        <Button disabled>Delete</Button>
-        <p className="cd-project-muted">
+        <Button disabled aria-describedby={deleteDescriptionId}>
+          Delete
+        </Button>
+        <p className="cd-project-muted" id={deleteDescriptionId}>
           Available after cleanup-safe deletion is added
         </p>
       </div>

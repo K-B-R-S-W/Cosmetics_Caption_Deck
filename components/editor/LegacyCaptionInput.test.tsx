@@ -89,3 +89,15 @@ describe("LegacyCaptionInput", () => {
     expect(onCommit).not.toHaveBeenCalled();
   });
 });
+
+it("reports only composition boundaries and releases the hold on unmount",()=>{
+ const callback=vi.fn();const view=render(<LegacyCaptionInput value="" legacyMode={false} ariaLabel="IME" onCommit={()=>{}} onTypingChange={callback}/>);
+ const input=screen.getByLabelText("IME"); fireEvent.compositionStart(input); fireEvent.compositionStart(input); fireEvent.change(input,{target:{value:"??"}});
+ expect(callback.mock.calls).toEqual([[true]]); fireEvent.compositionEnd(input); expect(callback.mock.calls).toEqual([[true],[false]]);
+ fireEvent.compositionStart(input);view.unmount();expect(callback.mock.calls).toEqual([[true],[false],[true],[false]]);
+});
+it("reports FM buffer start and successful commit without changing Unicode output",()=>{
+ const callback=vi.fn(),commit=vi.fn();render(<LegacyCaptionInput value="" legacyMode ariaLabel="FM" onCommit={commit} onTypingChange={callback}/>);
+ const input=screen.getByLabelText("FM"); for(const key of ["w","m","s"])fireEvent.keyDown(input,{key}); expect(callback.mock.calls).toEqual([[true]]); expect(commit).not.toHaveBeenCalled();
+ fireEvent.click(screen.getByRole("button",{name:"Commit Unicode"}));expect(commit).toHaveBeenCalledWith("\u0d85\u0db4\u0dd2");expect(callback.mock.calls).toEqual([[true],[false]]);
+});

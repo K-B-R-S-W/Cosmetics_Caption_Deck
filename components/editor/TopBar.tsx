@@ -1,16 +1,23 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useId, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AccountMenu } from "../auth/AccountMenu";
 import { ModalDialog } from "../ui/ModalDialog";
 import { Button } from "../ui/Button";
 import { IconButton } from "../ui/IconButton";
+import { signOut } from "@/app/auth/actions";
+import type { FlushResult } from "@/lib/projects/projectSaveCoordinator";
 
 export interface TopBarProps {
   projectTitle: string;
   hasCaptions: boolean;
+  unsavedProjectChanges?: boolean;
+  saveStatus?: React.ReactNode;
+  titleError?: string;
+  flushAndWait?: () => Promise<FlushResult>;
+  haltForSignOut?: () => void;
   onTitleChange?: (title: string) => void;
   canUndo?: boolean;
   canRedo?: boolean;
@@ -27,6 +34,11 @@ export interface TopBarProps {
 export function TopBar({
   projectTitle,
   hasCaptions,
+  unsavedProjectChanges,
+  saveStatus,
+  titleError,
+  flushAndWait,
+  haltForSignOut,
   onTitleChange,
   canUndo = false,
   canRedo = false,
@@ -41,10 +53,98 @@ export function TopBar({
 }: TopBarProps) {
   const router = useRouter();
   const [leaving, setLeaving] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [leaveMessage, setLeaveMessage] = useState("");
+  const attempt = useRef(0);
+  const signOutRequest = useRef<{
+    resolve: (value: "cancelled" | void) => void;
+    reject: (error: unknown) => void;
+  } | null>(null);
+  const owned = unsavedProjectChanges !== undefined;
+  const stay = () => {
+    attempt.current++;
+    setLeaving(false);
+    setSaving(false);
+    signOutRequest.current?.resolve("cancelled");
+    signOutRequest.current = null;
+  };
+  const finish = async () => {
+    attempt.current++;
+    if (!signingOut) {
+      setLeaving(false);
+      router.push("/projects");
+      return;
+    }
+    haltForSignOut?.();
+    setLeaving(false);
+    try {
+      await signOut();
+      signOutRequest.current?.resolve();
+    } catch (error) {
+      if (signOutRequest.current) signOutRequest.current.reject(error);
+      else {
+        setLeaveMessage("Sign-out could not be completed. Try again.");
+        setLeaving(true);
+      }
+    } finally {
+      signOutRequest.current = null;
+    }
+  };
+  const saveAndFinish = async () => {
+    const token = ++attempt.current;
+    setSaving(true);
+    let result: FlushResult;
+    try {
+      result = (await flushAndWait?.()) ?? "failed";
+    } catch {
+      result = "failed";
+    }
+    if (token !== attempt.current) return;
+    setSaving(false);
+    if (result === "saved") {
+      await finish();
+      return;
+    }
+    setLeaveMessage(
+      result === "timeout"
+        ? "Saving timed out. You are still in the editor."
+        : "Changes are not saved. You are still in the editor.",
+    );
+    signOutRequest.current?.resolve("cancelled");
+    signOutRequest.current = null;
+  };
+  const requestSignOut = async (): Promise<void | "cancelled"> => {
+    if (!owned || !unsavedProjectChanges) {
+      haltForSignOut?.();
+      return signOut();
+    }
+    setSigningOut(true);
+    setLeaveMessage("");
+    setLeaving(true);
+    return new Promise((resolve, reject) => {
+      signOutRequest.current = { resolve, reject };
+    });
+  };
+  const titleErrorId = useId();
+  const handleProjectsClick = (event: React.MouseEvent<HTMLAnchorElement>) => {
+    if (unsavedProjectChanges ?? hasCaptions) {
+      event.preventDefault();
+      event.currentTarget.focus();
+      setSigningOut(false);
+      setLeaveMessage("");
+      setLeaving(true);
+    }
+  };
   return (
-    <header className="cd-topbar">
+    <header className={`cd-topbar${saveStatus ? " cd-owned-topbar" : ""}`}>
       <div className="cd-topbar-left">
-        <Link href="/" className="cd-topbar-brand" aria-label="Go to home">
+        <Link
+          href="/projects"
+          className="cd-topbar-brand"
+          aria-label="Go to projects"
+          onClick={handleProjectsClick}
+        >
           {/* A fixed local brand asset avoids next/image's CSP-incompatible inline style. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
@@ -56,14 +156,24 @@ export function TopBar({
           />
         </Link>
 
-        <div className="cd-topbar-title-wrap">
+        <div
+          className={`cd-topbar-title-wrap${saveStatus ? " cd-owned-title" : ""}`}
+        >
           <input
             type="text"
             className="cd-topbar-title"
             value={projectTitle}
             onChange={(e) => onTitleChange?.(e.target.value)}
             aria-label="Project title"
+            aria-invalid={titleError ? true : undefined}
+            aria-describedby={titleError ? titleErrorId : undefined}
           />
+          {saveStatus}
+          {titleError && (
+            <p className="cd-owned-title-error" id={titleErrorId}>
+              {titleError}
+            </p>
+          )}
         </div>
       </div>
 
@@ -122,33 +232,39 @@ export function TopBar({
         <Link
           href="/projects"
           className="cd-btn cd-btn-ghost cd-btn-sm"
-          onClick={(event) => {
-            if (hasCaptions) {
-              event.preventDefault();
-              event.currentTarget.focus();
-              setLeaving(true);
-            }
-          }}
+          onClick={handleProjectsClick}
         >
           Projects
         </Link>
-        <AccountMenu userEmail={userEmail} />
+        <AccountMenu userEmail={userEmail} signOutAction={requestSignOut} />
         <ModalDialog
           isOpen={leaving}
-          onClose={() => setLeaving(false)}
-          title="Leave editor?"
+          onClose={stay}
+          title={signingOut ? "Sign out?" : "Leave editor?"}
         >
-          <p>Captions in this editor are not saved. Leave anyway?</p>
-          <Button
-            variant="primary"
-            onClick={() => {
-              setLeaving(false);
-              router.push("/projects");
-            }}
-          >
-            Leave
+          <p>
+            {unsavedProjectChanges === undefined
+              ? "Captions in this editor are not saved. Leave anyway?"
+              : "Some changes are not saved yet. Leave anyway?"}
+          </p>
+          {owned && (
+            <Button
+              variant="primary"
+              disabled={saving}
+              onClick={() => void saveAndFinish()}
+            >
+              {signingOut ? "Save and sign out" : "Save and leave"}
+            </Button>
+          )}
+          {leaveMessage && <p role="status">{leaveMessage}</p>}
+          <Button variant="primary" onClick={() => void finish()}>
+            {owned
+              ? signingOut
+                ? "Sign out anyway"
+                : "Leave anyway"
+              : "Leave"}
           </Button>
-          <Button variant="ghost" onClick={() => setLeaving(false)}>
+          <Button variant="ghost" onClick={stay}>
             Stay
           </Button>
         </ModalDialog>

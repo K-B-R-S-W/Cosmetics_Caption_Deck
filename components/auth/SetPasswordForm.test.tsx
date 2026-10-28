@@ -23,7 +23,7 @@ vi.mock("@/app/auth/actions", () => ({ signOut: vi.fn() }));
 beforeEach(() => {
   vi.mocked(updatePasswordAction).mockResolvedValue({
     status: "success",
-    redirectTo: "/editor",
+    redirectTo: "/projects",
   });
 });
 afterEach(() => {
@@ -150,7 +150,7 @@ describe("set password form", () => {
     expect(screen.queryByLabelText(copy.confirmationLabel)).toBeNull();
     expect(screen.getByRole("link", { name: copy.continue })).toHaveAttribute(
       "href",
-      "/editor",
+      "/projects",
     );
   });
   it("toggles both password fields with aria-pressed", () => {

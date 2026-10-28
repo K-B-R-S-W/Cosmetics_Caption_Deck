@@ -60,10 +60,10 @@ describe("projects dashboard", () => {
     expect(screen.getByRole("heading", { name: "Projects" })).toBeVisible();
     expect(screen.getByText("No projects yet")).toBeVisible();
     expect(
-      screen.getByText(
+      screen.queryByText(
         "Saving captions to projects is coming soon. Opening a project starts a fresh editor.",
       ),
-    ).toBeVisible();
+    ).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "New project" })).toBeVisible();
   });
   it("deduplicates pagination rows and uses cursor", async () => {

@@ -1,12 +1,21 @@
 // @vitest-environment jsdom
 
 import "@testing-library/jest-dom/vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { TopBar } from "./TopBar";
 
 const push = vi.fn();
+const realSignOut = vi.hoisted(() => vi.fn(async () => {}));
+vi.mock("@/app/auth/actions", () => ({ signOut: realSignOut }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 Object.defineProperty(HTMLDialogElement.prototype, "showModal", {
   configurable: true,
@@ -91,33 +100,241 @@ describe("TopBar history controls", () => {
 });
 
 describe("Projects leave confirmation", () => {
-  it("uses a direct native link when no captions exist", () => {
-    render(<TopBar hasCaptions={false} projectTitle="Empty" />);
-    expect(screen.getByRole("link", { name: "Projects" })).toHaveAttribute(
-      "href",
-      "/projects",
+  it.each(["Projects", "Go to projects"])(
+    "uses a direct native %s link when no captions exist",
+    (name) => {
+      render(<TopBar hasCaptions={false} projectTitle="Empty" />);
+      expect(screen.getByRole("link", { name })).toHaveAttribute(
+        "href",
+        "/projects",
+      );
+      fireEvent.click(screen.getByRole("link", { name }));
+      expect(screen.queryByRole("dialog")).toBeNull();
+    },
+  );
+  it.each(["Projects", "Go to projects"])(
+    "%s: Stay and Escape restore link focus; Leave navigates",
+    async (name) => {
+      render(<TopBar hasCaptions projectTitle="Captions" />);
+      const link = screen.getByRole("link", { name });
+      fireEvent.click(link);
+      expect(screen.getByRole("dialog")).toHaveTextContent(
+        "Captions in this editor are not saved. Leave anyway?",
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Stay" }));
+      expect(link).toHaveFocus();
+      fireEvent.click(link);
+      fireEvent(
+        screen.getByRole("dialog"),
+        new Event("cancel", { bubbles: true, cancelable: true }),
+      );
+      expect(link).toHaveFocus();
+      expect(push).not.toHaveBeenCalled();
+      fireEvent.click(link);
+      fireEvent.click(screen.getByRole("button", { name: "Leave" }));
+      expect(push).toHaveBeenCalledWith("/projects");
+    },
+  );
+});
+
+describe("owned-project leave and title contract", () => {
+  it.each(["Projects", "Go to projects"])(
+    "clean owned %s link does not warn even with captions",
+    (name) => {
+      render(
+        <TopBar
+          hasCaptions
+          projectTitle="Saved"
+          unsavedProjectChanges={false}
+          saveStatus={<span>Saved</span>}
+        />,
+      );
+      fireEvent.click(screen.getByRole("link", { name }));
+      expect(screen.queryByRole("dialog")).toBeNull();
+    },
+  );
+  it.each(["Projects", "Go to projects"])(
+    "dirty owned %s link warns even with no cues, preserving Stay/Escape focus",
+    (name) => {
+      render(
+        <TopBar
+          hasCaptions={false}
+          projectTitle="Dirty"
+          unsavedProjectChanges
+          saveStatus={<span>Unsaved changes</span>}
+        />,
+      );
+      const link = screen.getByRole("link", { name });
+      fireEvent.click(link);
+      expect(screen.getByRole("dialog")).toHaveTextContent(
+        "Some changes are not saved yet. Leave anyway?",
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Stay" }));
+      expect(link).toHaveFocus();
+      fireEvent.click(link);
+      fireEvent(
+        screen.getByRole("dialog"),
+        new Event("cancel", { cancelable: true }),
+      );
+      expect(link).toHaveFocus();
+      fireEvent.click(link);
+      fireEvent.click(screen.getByRole("button", { name: "Leave anyway" }));
+      expect(push).toHaveBeenCalledWith("/projects");
+    },
+  );
+  it("links the typed invalid title to its associated error", () => {
+    render(
+      <TopBar
+        hasCaptions={false}
+        projectTitle=""
+        titleError="Enter a title of 1 to 120 characters"
+      />,
+    );
+    expect(screen.getByLabelText("Project title")).toHaveAccessibleDescription(
+      "Enter a title of 1 to 120 characters",
+    );
+    expect(screen.getByLabelText("Project title")).toHaveAttribute(
+      "aria-invalid",
+      "true",
+    );
+  });
+});
+
+describe("controlled owned exits", () => {
+  it.each(["saved", "failed", "conflict", "signed-out", "timeout"] as const)(
+    "Save and leave navigates only for %s",
+    async (result) => {
+      const flush = vi.fn(async () => result);
+      render(
+        <TopBar
+          hasCaptions
+          projectTitle="Title"
+          unsavedProjectChanges
+          flushAndWait={flush}
+        />,
+      );
+      fireEvent.click(screen.getByRole("link", { name: "Projects" }));
+      const dialog = screen.getByRole("dialog");
+      expect(
+        within(dialog)
+          .getAllByRole("button")
+          .map((button) => button.textContent?.trim())
+          .slice(-3),
+      ).toEqual(["Save and leave", "Leave anyway", "Stay"]);
+      fireEvent.click(screen.getByRole("button", { name: "Save and leave" }));
+      await waitFor(() => expect(flush).toHaveBeenCalledOnce());
+      if (result === "saved")
+        await waitFor(() => expect(push).toHaveBeenCalledWith("/projects"));
+      else {
+        await waitFor(() =>
+          expect(within(dialog).getByRole("status")).toBeVisible(),
+        );
+        expect(push).not.toHaveBeenCalled();
+        expect(
+          screen.getByRole("button", { name: "Leave anyway" }),
+        ).toBeEnabled();
+      }
+    },
+  );
+  it.each(["Stay", "Sign out anyway", "Save and sign out"])(
+    "owned sign-out: %s",
+    async (action) => {
+      const halt = vi.fn(),
+        flush = vi.fn(async () => "saved" as const);
+      render(
+        <TopBar
+          hasCaptions
+          projectTitle="Title"
+          unsavedProjectChanges
+          haltForSignOut={halt}
+          flushAndWait={flush}
+        />,
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Account menu" }));
+      fireEvent.click(screen.getByRole("menuitem", { name: "Sign out" }));
+      expect(realSignOut).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole("button", { name: action }));
+      if (action === "Stay") {
+        await waitFor(() =>
+          expect(
+            screen.getByRole("menuitem", { name: "Sign out" }),
+          ).toBeEnabled(),
+        );
+        expect(halt).not.toHaveBeenCalled();
+        expect(realSignOut).not.toHaveBeenCalled();
+      } else {
+        await waitFor(() => expect(realSignOut).toHaveBeenCalledOnce());
+        expect(halt).toHaveBeenCalledOnce();
+        expect(halt.mock.invocationCallOrder[0]).toBeLessThan(
+          realSignOut.mock.invocationCallOrder[0],
+        );
+        expect(flush).toHaveBeenCalledTimes(
+          action === "Save and sign out" ? 1 : 0,
+        );
+      }
+    },
+  );
+  it("failed save-and-sign-out cancels pending, stays and permits sign out anyway", async () => {
+    const halt = vi.fn();
+    render(
+      <TopBar
+        hasCaptions
+        projectTitle="Title"
+        unsavedProjectChanges
+        haltForSignOut={halt}
+        flushAndWait={async () => "failed"}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Account menu" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Sign out" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save and sign out" }));
+    await waitFor(() =>
+      expect(screen.getByRole("menuitem", { name: "Sign out" })).toBeEnabled(),
+    );
+    expect(realSignOut).not.toHaveBeenCalled();
+    expect(screen.getByRole("dialog")).toBeVisible();
+    expect(
+      screen.queryByText("Sign-out could not be completed. Try again."),
+    ).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Sign out anyway" }));
+    await waitFor(() => expect(realSignOut).toHaveBeenCalledOnce());
+    expect(halt).toHaveBeenCalledOnce();
+  });
+  it.each([undefined, false])(
+    "local or clean owned sign-out is direct (%s)",
+    async (unsaved) => {
+      render(
+        <TopBar
+          hasCaptions
+          projectTitle="Title"
+          unsavedProjectChanges={unsaved}
+        />,
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Account menu" }));
+      fireEvent.click(screen.getByRole("menuitem", { name: "Sign out" }));
+      await waitFor(() => expect(realSignOut).toHaveBeenCalledOnce());
+      expect(screen.queryByRole("dialog")).toBeNull();
+    },
+  );
+  it("Stay while a flush is pending fences later successful navigation", async () => {
+    let finish!: (value: "saved") => void;
+    render(
+      <TopBar
+        hasCaptions
+        projectTitle="Title"
+        unsavedProjectChanges
+        flushAndWait={() =>
+          new Promise((resolve) => {
+            finish = resolve;
+          })
+        }
+      />,
     );
     fireEvent.click(screen.getByRole("link", { name: "Projects" }));
-    expect(screen.queryByRole("dialog")).toBeNull();
-  });
-  it("Stay and Escape restore link focus; Leave navigates", async () => {
-    render(<TopBar hasCaptions projectTitle="Captions" />);
-    const link = screen.getByRole("link", { name: "Projects" });
-    fireEvent.click(link);
-    expect(screen.getByRole("dialog")).toHaveTextContent(
-      "Captions in this editor are not saved. Leave anyway?",
-    );
+    fireEvent.click(screen.getByRole("button", { name: "Save and leave" }));
     fireEvent.click(screen.getByRole("button", { name: "Stay" }));
-    expect(link).toHaveFocus();
-    fireEvent.click(link);
-    fireEvent(
-      screen.getByRole("dialog"),
-      new Event("cancel", { bubbles: true, cancelable: true }),
-    );
-    expect(link).toHaveFocus();
+    finish("saved");
+    await Promise.resolve();
     expect(push).not.toHaveBeenCalled();
-    fireEvent.click(link);
-    fireEvent.click(screen.getByRole("button", { name: "Leave" }));
-    expect(push).toHaveBeenCalledWith("/projects");
   });
 });

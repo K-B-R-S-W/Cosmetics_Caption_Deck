@@ -94,9 +94,59 @@ export function startSupabaseAuthStub() {
   let projects = seedProjects();
   let projectMode = "populated";
   let projectSequence = 100;
+  // Isolated persistence fixtures. Existing handlers below remain unchanged.
+  const persistenceDocuments = new Map();
+  let persistenceMode = "empty", persistenceWrites = 0;
+  const persistenceCanonical = value => {
+    if (Array.isArray(value)) return `[${value.map(persistenceCanonical).join(",")}]`;
+    if (value && typeof value === "object") return `{${Object.keys(value).sort().map(key => `${JSON.stringify(key)}:${persistenceCanonical(value[key])}`).join(",")}}`;
+    return JSON.stringify(value);
+  };
 
   const server = http.createServer(async (request, response) => {
     const url = new URL(request.url ?? "/", AUTH_STUB_URL);
+
+    if (url.pathname === "/__test/persistence" && request.method === "POST") {
+      const body = await readJson(request);
+      projects = seedProjects(1); projectMode = "populated";
+      persistenceDocuments.clear(); persistenceWrites = 0; persistenceMode = body.mode ?? "empty";
+      const row = projects[0]; row.title = "Persistence project";
+      if (persistenceMode === "overflow") row.version = 2147483647;
+      persistenceDocuments.set(row.id, { caption_document: body.document ?? {}, document_schema_version: body.documentSchemaVersion ?? null });
+      return sendJson(response, 200, { ok: true });
+    }
+    if (url.pathname === "/__test/persistence" && request.method === "GET")
+      return sendJson(response, 200, { writes: persistenceWrites });
+    if (url.pathname === "/__test/projects" && request.method === "POST") {
+      persistenceDocuments.clear(); persistenceWrites = 0; persistenceMode = "empty";
+    }
+    if (url.pathname === "/rest/v1/projects" && request.method === "GET" && (url.searchParams.get("select") ?? "").split(",").includes("caption_document")) {
+      if (!(request.headers.authorization ?? "").startsWith("Bearer ey")) return sendJson(response, 401, { message: "denied" });
+      if (projectMode === "error" || persistenceMode === "backend-failure") return sendJson(response, 503, { message: "stub unavailable" });
+      const rows = projects.filter(row => url.searchParams.get("owner_id") === `eq.${projectOwner}` && url.searchParams.get("id") === `eq.${row.id}`);
+      return sendJson(response, 200, rows.map(row => {
+        const stored = { ...row, ...(persistenceDocuments.get(row.id) ?? { caption_document: {}, document_schema_version: null }) };
+        return Object.fromEntries(url.searchParams.get("select").split(",").map(key => [key, stored[key]]));
+      }));
+    }
+    if (url.pathname === "/rest/v1/rpc/save_owned_project" && request.method === "POST") {
+      const body = await readJson(request);
+      const row = projects.find(row => row.id === body.p_project_id && row.owner_id === projectOwner);
+      const fail = message => sendJson(response, 400, { message, code: "P0001" });
+      if (!(request.headers.authorization ?? "").startsWith("Bearer ey") || !row) return fail("PROJECT_NOT_FOUND");
+      persistenceWrites++;
+      if (persistenceMode === "backend-failure") return sendJson(response, 503, { message: "stub unavailable" });
+      if (row.version !== body.p_expected_revision) return fail("PROJECT_REVISION_CONFLICT");
+      const stored = persistenceDocuments.get(row.id) ?? { caption_document: {}, document_schema_version: null };
+      const changed = persistenceCanonical(stored.caption_document) !== persistenceCanonical(body.p_document) || stored.document_schema_version !== body.p_document_schema_version || row.title !== body.p_title || persistenceCanonical(row.source_metadata) !== persistenceCanonical(body.p_source_metadata);
+      if (changed && row.version === 2147483647) return fail("PROJECT_REVISION_OVERFLOW");
+      if (changed) {
+        persistenceDocuments.set(row.id, { caption_document: body.p_document, document_schema_version: body.p_document_schema_version });
+        row.title = body.p_title; row.source_metadata = body.p_source_metadata; row.version++;
+        row.updated_at = new Date(Date.UTC(2026, 9, 28, 12, 0, row.version)).toISOString();
+      }
+      return sendJson(response, 200, [{ revision: row.version, updated_at: row.updated_at, changed }]);
+    }
 
     // Isolated project fixtures for server-side DAL calls. No production imports.
     if (request.method === "POST" && url.pathname === "/__test/projects") {

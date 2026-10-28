@@ -4,8 +4,10 @@ import { ThemeToggle } from "../theme/ThemeToggle";
 import { SignOutButton } from "./SignOutButton";
 export function AccountMenu({
   userEmail = "Signed-in account",
+  signOutAction,
 }: {
   userEmail?: string;
+  signOutAction?: () => Promise<void | "cancelled">;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
@@ -78,7 +80,7 @@ export function AccountMenu({
             <span>Theme</span>
             <ThemeToggle size="sm" showIcons />
           </div>
-          <SignOutButton menuItem />
+          <SignOutButton menuItem action={signOutAction} />
         </div>
       )}
     </div>

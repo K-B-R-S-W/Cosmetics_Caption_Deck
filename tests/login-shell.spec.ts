@@ -5,6 +5,33 @@ const LOGIN_URL = "http://localhost:3000/login";
 const PROHIBITED_COPY =
   /sign[ -]?up|create (?:an )?account|continue with|google|facebook|billing|credits?|sincap|reference product/i;
 
+test("signed-out home keeps the landing page and Sign In destination", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(page).toHaveURL(/\/$/);
+  await expect(
+    page.getByRole("heading", { name: "Cosmetics.lk CaptionDeck" }),
+  ).toBeVisible();
+  await expect(page.getByRole("link", { name: "Sign In" })).toHaveAttribute(
+    "href",
+    "/login",
+  );
+});
+
+test("default sign-in and signed-in home both land on projects", async ({
+  page,
+}) => {
+  await page.goto(LOGIN_URL);
+  await page.getByLabel("Email address").fill(TEST_AUTH_EMAIL);
+  await page.getByLabel("Password", { exact: true }).fill(TEST_AUTH_PASSWORD);
+  await page.getByRole("button", { name: "Sign In" }).click();
+  await expect(page).toHaveURL(/\/projects$/);
+  await page.goto("/");
+  await expect(page).toHaveURL(/\/projects$/);
+  await expect(page.locator(".cd-home-hero")).toHaveCount(0);
+});
+
 test("empty submit focuses a linked error summary with associated fields", async ({
   page,
 }) => {
@@ -125,7 +152,7 @@ test("successful sign-in uses a safe return path and sign-out removes access", a
   await expect(page).toHaveURL(/\/editor\?from=login-test$/);
 
   await page.goto("/login");
-  await expect(page).toHaveURL(/\/editor$/);
+  await expect(page).toHaveURL(/\/projects$/);
 
   await page.getByRole("button", { name: "Account menu" }).click();
   await page.getByRole("menuitem", { name: "Sign out" }).click();
@@ -140,14 +167,14 @@ for (const target of [
   "/%5C%5Cevil.example/editor",
   "/login?next=/login",
 ] as const) {
-  test(`unsafe return target falls back to /editor: ${target}`, async ({
+  test(`unsafe return target falls back to /projects: ${target}`, async ({
     page,
   }) => {
     await page.goto(`${LOGIN_URL}?next=${encodeURIComponent(target)}`);
     await page.getByLabel("Email address").fill(TEST_AUTH_EMAIL);
     await page.getByLabel("Password", { exact: true }).fill(TEST_AUTH_PASSWORD);
     await page.getByRole("button", { name: "Sign In" }).click();
-    await expect(page).toHaveURL(/\/editor$/);
+    await expect(page).toHaveURL(/\/projects$/);
   });
 }
 

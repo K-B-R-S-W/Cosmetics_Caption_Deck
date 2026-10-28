@@ -53,7 +53,7 @@ describe("password server actions", () => {
   it("ignores supplied destinations/identifiers and forwards only the password", async () => {
     vi.mocked(updatePassword).mockResolvedValue({
       status: "success",
-      redirectTo: "/editor",
+      redirectTo: "/projects",
     });
     expect(
       await updatePasswordAction({
@@ -62,7 +62,7 @@ describe("password server actions", () => {
         next: "https://evil.invalid",
         userId: "foreign",
       }),
-    ).toEqual({ status: "success", redirectTo: "/editor" });
+    ).toEqual({ status: "success", redirectTo: "/projects" });
     expect(updatePassword).toHaveBeenCalledExactlyOnceWith("long passphrase");
   });
   it("returns only a generic failure for thrown mutation errors", async () => {

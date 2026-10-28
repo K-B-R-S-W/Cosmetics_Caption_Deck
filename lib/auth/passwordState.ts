@@ -1,6 +1,6 @@
 import { validateLoginCredentials } from "./loginState";
 
-export const PASSWORD_FLOW_DESTINATION = "/editor" as const;
+export const PASSWORD_FLOW_DESTINATION = "/projects" as const;
 export const NEW_PASSWORD_MIN_LENGTH = 12;
 export const PASSWORD_MAX_LENGTH = 1024;
 export const RESET_REQUEST_COOLDOWN_SECONDS = 60 as const;
@@ -49,7 +49,7 @@ export const SET_PASSWORD_COPY = {
     "Your password could not be updated. Try again, or request a new link.",
   successTitle: "Password updated",
   success: "Your password has been updated. You can continue to CaptionDeck.",
-  continue: "Continue to editor",
+  continue: "Continue to projects",
   successSignInRequired:
     "Your password has been updated. Sign in with your new password to continue.",
   signIn: "Sign in",

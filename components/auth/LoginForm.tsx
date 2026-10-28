@@ -32,7 +32,7 @@ export type LoginFormProps = {
 export function LoginForm({
   authenticate = authenticateWithPassword,
   initialState = "idle",
-  redirectTo = "/editor",
+  redirectTo = "/projects",
 }: LoginFormProps) {
   const router = useRouter();
   const [email, setEmail] = useState("");

@@ -154,7 +154,7 @@ describe("publishable-key password helpers", () => {
   it("re-verifies before changing a password and fixes the destination", async () => {
     expect(await updatePassword("  long passphrase  ")).toEqual({
       status: "success",
-      redirectTo: "/editor",
+      redirectTo: "/projects",
     });
     expect(getUser).toHaveBeenCalledTimes(1);
     expect(getUser.mock.invocationCallOrder[0]).toBeLessThan(

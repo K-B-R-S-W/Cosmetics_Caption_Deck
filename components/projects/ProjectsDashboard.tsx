@@ -144,10 +144,6 @@ export function ProjectsDashboard({
             New project
           </Button>
         </div>
-        <p className="cd-project-notice">
-          Saving captions to projects is coming soon. Opening a project starts a
-          fresh editor.
-        </p>
         <div aria-busy={busy}>
           {busy && <p role="status">Loading projects...</p>}
           {error && (
