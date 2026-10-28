@@ -116,3 +116,10 @@ describe("SrtImportControl", () => {
     expect(onConfirm).not.toHaveBeenCalled();
   });
 });
+
+it("document-only import retains cues beyond the current logical range",async()=>{
+ const confirm=vi.fn();render(<SrtImportControl documentOnly durationMs={2000} existingCueCount={0} onConfirm={confirm}/>);
+ fireEvent.change(screen.getByLabelText("Choose SRT file"),{target:{files:[file("long.srt",new TextEncoder().encode("1\n00:00:00,000 --> 00:00:08,000\nRetain all timing\n"))]}});
+ const dialog=await screen.findByRole("dialog");expect(dialog).not.toHaveTextContent("clamped to the video duration");
+ fireEvent.click(screen.getByRole("button",{name:"Import captions"}));expect(confirm.mock.calls[0][0][0].endMs).toBe(8000);
+});

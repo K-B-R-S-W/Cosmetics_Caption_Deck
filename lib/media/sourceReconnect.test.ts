@@ -82,3 +82,24 @@ describe("local reconnect lifecycle",()=>{
     expect(f.release).not.toHaveBeenCalled();expect(f.store.clearAccount).not.toHaveBeenCalled();
   });
 });
+
+it("invalidation and other-tab sign-out fence accepted media without successful cleanup",async()=>{
+ const f=fixture();await f.coordinator.recover();f.coordinator.sessionInvalidated();await f.coordinator.recover();
+ expect(f.coordinator.getSnapshot().phase).toBe("session-ended");expect(f.store.load).toHaveBeenCalledOnce();expect(f.release).not.toHaveBeenCalled();expect(f.store.clearAccount).not.toHaveBeenCalled();
+ f.authorize.mockResolvedValue(true);await f.coordinator.signOutFailed();expect(f.coordinator.getSnapshot().phase).toBe("attached");
+});
+
+it("an in-flight handle write is retained after invalidation and a failed sign-out",async()=>{
+ const f=fixture(null);let finish!:()=>void;f.store.save.mockImplementationOnce(()=>new Promise<void>(resolve=>{finish=resolve;}));
+ await f.coordinator.pick(f.file,f.handle);f.coordinator.confirm();f.coordinator.sessionInvalidated();f.authorize.mockResolvedValue(false);await f.coordinator.signOutFailed();finish();await Promise.resolve();await Promise.resolve();
+ expect(f.store.clear).not.toHaveBeenCalled();expect(f.store.clearAccount).not.toHaveBeenCalled();expect(f.release).not.toHaveBeenCalled();
+});
+it("a handle write finishing after confirmed success cannot recreate an account record",async()=>{
+ const f=fixture(null);let finish!:()=>void;f.store.save.mockImplementationOnce(()=>new Promise<void>(resolve=>{finish=resolve;}));
+ await f.coordinator.pick(f.file,f.handle);f.coordinator.confirm();await f.coordinator.signOutSuccess();finish();await Promise.resolve();await Promise.resolve();
+ expect(f.store.clearAccount).toHaveBeenCalledExactlyOnceWith("A");expect(f.store.clear).toHaveBeenCalledExactlyOnceWith("v2:A:P");
+});
+
+it("account/project disposal releases accepted File and URL resources without erasing stored handles",async()=>{
+ const f=fixture();await f.coordinator.recover();f.coordinator.dispose();expect(f.release).toHaveBeenCalledOnce();expect(f.store.clear).not.toHaveBeenCalled();expect(f.store.clearAccount).not.toHaveBeenCalled();
+});

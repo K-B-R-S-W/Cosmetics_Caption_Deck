@@ -134,6 +134,7 @@ export function calculatePointerAnchoredZoom(input: Readonly<{
 type TimelineProps = Readonly<{
   cues: readonly CaptionCue[];
   durationMs: number;
+  mediaAvailable?: boolean;
   currentTimeMs: number;
   zoom: number;
   selectedCueId: string | null;
@@ -301,6 +302,7 @@ function CueBlock({
 export function Timeline({
   cues,
   durationMs,
+  mediaAvailable = true,
   currentTimeMs,
   zoom: documentZoom,
   selectedCueId,
@@ -513,7 +515,7 @@ export function Timeline({
     setFocusedCueId(cue.id);
     if (extendRange) onSelectCue(cue.id, true);
     else onSelectCue(cue.id);
-    onSeek(cue.startMs);
+    if(mediaAvailable)onSeek(cue.startMs);
   }
 
   function navigate(index: number, direction: -1 | 1) {
@@ -698,15 +700,15 @@ export function Timeline({
           <div
             className="cd-timeline-ruler"
             role="slider"
-            tabIndex={durationMs > 0 ? 0 : -1}
+            tabIndex={mediaAvailable && durationMs > 0 ? 0 : -1}
             aria-label="Timeline seek"
             aria-valuemin={0}
             aria-valuemax={durationMs}
             aria-valuenow={Math.max(0, Math.min(durationMs, currentTimeMs))}
             aria-valuetext={formatTimelineTime(currentTimeMs)}
-            aria-disabled={durationMs <= 0}
+            aria-disabled={!mediaAvailable || durationMs <= 0}
             onPointerDown={(event) => {
-              if (durationMs <= 0) return;
+              if (!mediaAvailable || durationMs <= 0) return;
               event.currentTarget.setPointerCapture(event.pointerId);
               seekFromPointer(event.clientX);
             }}
@@ -716,7 +718,7 @@ export function Timeline({
               }
             }}
             onKeyDown={(event) => {
-              if (durationMs <= 0 || (event.key !== "ArrowLeft" && event.key !== "ArrowRight")) return;
+              if (!mediaAvailable || durationMs <= 0 || (event.key !== "ArrowLeft" && event.key !== "ArrowRight")) return;
               event.preventDefault();
               const direction = event.key === "ArrowLeft" ? -1 : 1;
               onSeek(Math.max(0, Math.min(durationMs, currentTimeMs + direction * (event.shiftKey ? 1_000 : 100))));
@@ -801,7 +803,7 @@ export function Timeline({
             playheadMs={currentTimeMs}
             waveformPeaks={waveformPeaks}
             wordTiming={wordTiming}
-            onSeek={onSeek}
+            onSeek={time=>{if(mediaAvailable)onSeek(time);}}
             onPreview={onPreviewWordTiming}
             onCommit={onSetWordTiming}
             onReset={onResetCueWordTimes}
@@ -849,7 +851,7 @@ export function Timeline({
             type="button"
             className="cd-timeline-playhead"
             aria-label={`Playhead at ${formatTimelineTime(currentTimeMs)}`}
-            disabled={durationMs <= 0}
+            disabled={!mediaAvailable || durationMs <= 0}
             onPointerDown={(event) => {
               event.currentTarget.setPointerCapture(event.pointerId);
               seekFromPointer(event.clientX);

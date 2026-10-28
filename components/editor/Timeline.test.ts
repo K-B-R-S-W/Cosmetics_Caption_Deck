@@ -1,3 +1,9 @@
+// @vitest-environment jsdom
+import {createElement} from "react";
+import {cleanup,render,screen,fireEvent} from "@testing-library/react";
+import {afterEach,vi} from "vitest";
+import {Timeline} from "./Timeline";
+afterEach(cleanup);
 import { describe, expect, it } from "vitest";
 
 import type { CaptionCue } from "@/lib/captions";
@@ -123,4 +129,13 @@ describe("timeline layout", () => {
     for (const value of Object.values(p95Ms)) expect(value).toBeLessThan(13.3);
     console.info("TIMELINE_ZOOM24_WORK", { cues: 300, ticks: 241, contentWidth: width, iterations: 120, p95Ms });
   });
+});
+
+it("logical timeline editing remains enabled while all media seeking is gated",()=>{
+ const onSeek=vi.fn(),onAdd=vi.fn();const props={cues:[cue("c",0,4000)],durationMs:4000,mediaAvailable:false,currentTimeMs:0,zoom:1,selectedCueId:null,onSeek,onAdd,onSelectCue:vi.fn(),onZoomChange:vi.fn(),onDelete:vi.fn(),onMoveCue:vi.fn(),onResizeCue:vi.fn(),onNudgeCue:vi.fn(),onSetCueTiming:()=>null,onResetCueTiming:()=>null,onSplitCue:vi.fn(),onMergeCue:vi.fn(),onDuplicateCue:vi.fn()};
+ const {rerender}=render(createElement(Timeline,props));const ruler=screen.getByRole("slider",{name:"Timeline seek"});
+ expect(ruler.getAttribute("aria-disabled")).toBe("true");fireEvent.keyDown(ruler,{key:"ArrowRight"});fireEvent.pointerDown(ruler,{clientX:100,pointerId:1});expect(onSeek).not.toHaveBeenCalled();
+ const add=screen.getByRole("button",{name:/^Add$/});expect(add.hasAttribute("disabled")).toBe(false);fireEvent.click(add);expect(onAdd).toHaveBeenCalledOnce();
+ expect(screen.getByRole("button",{name:/Playhead at/}).hasAttribute("disabled")).toBe(true);
+ rerender(createElement(Timeline,{...props,mediaAvailable:true}));fireEvent.keyDown(screen.getByRole("slider",{name:"Timeline seek"}),{key:"ArrowRight"});expect(onSeek).toHaveBeenCalledWith(100);
 });

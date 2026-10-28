@@ -2235,3 +2235,15 @@
 /* Projects duplicate confirmation and success only. */
 .cd-projects .cd-dialog-actions { display:flex; flex-wrap:wrap; align-items:center; gap:var(--sp-3); margin-top:var(--sp-4); }
 .cd-project-created { color:var(--text-secondary); margin-block:var(--sp-3); }
+
+/* Stage 5E: owned local-source recovery only. */
+.cd-source-reconnect { padding:var(--sp-3) var(--sp-4); border-bottom:1px solid var(--border); color:var(--text-primary); font-size:var(--fs-caption); flex-shrink:0; max-height:40vh; overflow:auto; }
+.cd-source-reconnect p { margin:0 0 var(--sp-2); }
+.cd-source-actions { display:flex; flex-wrap:wrap; align-items:center; gap:var(--sp-2); }
+.cd-source-comparison { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--sp-4); }
+.cd-source-comparison dl { margin:0; }
+.cd-source-comparison dd { margin:0 0 var(--sp-2); overflow-wrap:anywhere; }
+.cd-source-comparison dt { color:var(--text-secondary); }
+.cd-source-timing-warning { margin-top:var(--sp-3); color:var(--warning); }
+.cd-source-timing-warning ul { padding-left:var(--sp-4); }
+@media(max-width:760px) { .cd-source-comparison { grid-template-columns:minmax(0,1fr); } }

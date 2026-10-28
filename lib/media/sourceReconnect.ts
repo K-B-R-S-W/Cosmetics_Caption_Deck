@@ -44,9 +44,11 @@ export class SourceReconnectCoordinator {
   private permissionHandle?: SourceFileHandle;
   private accepted?: SourceCandidate;
   private suspended = false;
+  private confirmedSignOut = false;
   private disposed = false;
   private store: SourceHandleStore;
   constructor(readonly context: Context, private dependencies: ReconnectDependencies) { this.store = dependencies.store ?? browserSourceHandleStore; }
+  setCallbacks(callbacks: Pick<ReconnectDependencies,"cues"|"attach"|"release">) { Object.assign(this.dependencies,callbacks); }
   getSnapshot = () => this.state;
   subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener); }; };
   private publish(state: ReconnectState) { if (this.disposed) return; this.state = state; this.listeners.forEach(listener => listener()); }
@@ -120,16 +122,17 @@ export class SourceReconnectCoordinator {
     this.dependencies.attach(candidate,bind);
     this.publish({phase:"attached"});
     if (bind && candidate.handle) void this.store.save(sourceHandleKey(this.context.accountId,this.context.projectId),candidate.handle).then(async()=>{
-      // A completed stale store write must not survive confirmed sign-out/disposal.
-      if (this.disposed || this.state.phase === "session-ended") await this.store.clear(sourceHandleKey(this.context.accountId,this.context.projectId));
+      // Only confirmed success may erase a write that finished after the account cleanup.
+      if (this.confirmedSignOut) await this.store.clear(sourceHandleKey(this.context.accountId,this.context.projectId));
     }).catch(()=>{});
   }
   cancel = () => { this.fence(); this.publish({phase:this.accepted?"attached":"unavailable"}); };
   disconnect = async () => { this.cancel(); this.accepted=undefined; this.dependencies.release(); this.publish({phase:"unavailable"}); await this.store.clear(sourceHandleKey(this.context.accountId,this.context.projectId)).catch(()=>{}); };
   forgetLegacy = async () => { if (await this.eligible(this.generation)) await this.store.clear(this.context.projectId).catch(()=>{}); };
   signOutStart = () => { this.fence(); this.suspended=true; this.publish({phase:this.accepted?"attached":"unavailable"}); };
+  sessionInvalidated = () => { this.fence(); this.suspended=true; this.publish({phase:"session-ended"}); };
   signOutSuccess = async () => {
-    this.fence(); this.suspended=true; this.accepted=undefined; this.dependencies.release(); this.publish({phase:"session-ended"});
+    this.fence(); this.suspended=true; this.confirmedSignOut=true; this.accepted=undefined; this.dependencies.release(); this.publish({phase:"session-ended"});
     await this.store.clearAccount?.(this.context.accountId);
   };
   signOutFailed = async () => {
@@ -140,5 +143,5 @@ export class SourceReconnectCoordinator {
     this.suspended=!valid;
     this.publish({phase:valid?(this.accepted?"attached":"unavailable"):"session-ended"});
   };
-  dispose = () => { this.fence(); this.disposed=true; this.accepted=undefined; this.listeners.clear(); };
+  dispose = () => { this.fence(); if(this.accepted)this.dependencies.release(); this.disposed=true; this.accepted=undefined; this.listeners.clear(); };
 }

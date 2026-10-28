@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+vi.mock("@/lib/supabase/client",()=>({createClient:()=>({auth:{getUser:vi.fn(async()=>({data:{user:{id:"owner"}},error:null})),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})}})}));
+
 import "@testing-library/jest-dom/vitest";
 import {
   act,
@@ -14,7 +16,7 @@ import {
   fromTranscriptionResult,
 } from "@/lib/captions/document";
 import type { EditableProject } from "@/lib/projects/projectSaveCoordinator";
-import { saveProjectDocument } from "@/lib/projects/projectPersistenceClient";
+import { saveProjectDocument, getProjectSnapshot } from "@/lib/projects/projectPersistenceClient";
 import {
   resumeLatestTranscription,
   type TranscriptionResult,
@@ -33,7 +35,12 @@ vi.mock("@/components/editor/VideoStage", () => ({
     </button>
   ),
 }));
-vi.mock("@/components/editor/Timeline", () => ({ Timeline: () => null }));
+vi.mock("@/components/editor/Timeline", async () => {
+ const {CaptionTimingEditor}=await import("./CaptionTimingEditor");
+ return {Timeline:({cues,selectedCueId,onSetCueTiming}:{cues:import("@/lib/captions/document").CaptionCue[];selectedCueId:string|null;onSetCueTiming:(id:string,start:number,end:number)=>string|null})=>{
+  const selected=cues.find(cue=>cue.id===selectedCueId);return selected?<CaptionTimingEditor cue={selected} onCommit={(start,end)=>onSetCueTiming(selected.id,start,end)} onReset={()=>null}/>:null;
+ }};
+});
 vi.mock("@/lib/fonts/fontLoader", () => ({
   ensureFontsLoaded: vi.fn(async () => []),
   ensureRenderingFontsLoaded: vi.fn(async () => []),
@@ -46,7 +53,8 @@ vi.mock("@/lib/transcription/client", async (original) => ({
   ...(await original<typeof import("@/lib/transcription/client")>()),
   resumeLatestTranscription: vi.fn(),
 }));
-vi.mock("@/lib/media/sourceHandleStore", () => ({
+vi.mock("@/lib/media/sourceHandleStore", async original => ({
+  ...(await original<typeof import("@/lib/media/sourceHandleStore")>()),
   recoverSourceFile: vi.fn(),
   chooseSourceFile: vi.fn(),
   saveSourceHandle: vi.fn(async () => {}),
@@ -79,7 +87,7 @@ vi.mock("@/lib/media/sourceFingerprint", () => ({
     rotation: 0,
     videoCodec: "avc",
     audioCodec: "aac",
-    sampleSha256: "synthetic",
+    sampleSha256: "a".repeat(64),
   })),
 }));
 vi.mock("@/lib/media/waveformClient", () => ({
@@ -131,6 +139,7 @@ beforeEach(() => {
     updatedAt: "2026-10-28T00:00:00Z",
   }));
   vi.mocked(resumeLatestTranscription).mockResolvedValue(null);
+  vi.mocked(getProjectSnapshot).mockResolvedValue({kind:"loaded",snapshot:initial()});
   vi.mocked(recoverSourceFile).mockResolvedValue({ status: "fallback" });
 });
 afterEach(() => {
@@ -243,11 +252,13 @@ it.each(["current", "empty-edited", "empty-untouched"])(
     else expect(screen.queryByLabelText("Caption 1 text")).toBeNull();
   },
 );
-it("explicit source selection saves only summary fields and never auto-renames an owned project", async () => {
+it("confirmed source selection saves bounded summary and identity and never auto-renames an owned project", async () => {
   mount(initial());
   await settle();
   fireEvent.click(screen.getByRole("button", { name: "Attach local fixture" }));
   await settle();
+  expect(saveProjectDocument).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button",{name:"Use this file anyway"}));
   await settle(800);
   const input = vi.mocked(saveProjectDocument).mock.calls[0][1];
   expect(input.title).toBe("Owned title");
@@ -258,7 +269,9 @@ it("explicit source selection saves only summary fields and never auto-renames a
     height: 1080,
     container: "video/mp4",
   });
-  expect(JSON.stringify(input)).not.toMatch(/sampleSha256|blob:|videoCodec/);
+  expect(input.sourceFingerprint).toMatchObject({version:"v1",sampleSha256:"a".repeat(64)});
+  expect(JSON.stringify(input.document)).not.toMatch(/sampleSha256|blob:|videoCodec/);
+  expect(JSON.stringify(input)).not.toContain("blob:");
 });
 it("recovery does not change the loaded title/summary or enqueue a save", async () => {
   vi.mocked(recoverSourceFile).mockResolvedValue({
@@ -298,6 +311,9 @@ it("offers a completed saved-project job once; cancel/dismiss preserve captions 
   );
   open();
   fireEvent.click(screen.getByRole("button", { name: "Replace captions" }));
+  await settle();
+  expect(screen.getByRole("dialog")).toHaveTextContent("source not verified");
+  fireEvent.click(screen.getByRole("button", { name: "Apply previously submitted audio" }));
   await settle();
   expect(screen.getByLabelText("Caption 1 text")).toHaveValue(
     "Replacement captions",
@@ -347,4 +363,30 @@ it("dismissed job offers remain dismissed across subsequent editor updates", asy
   await settle(800);
   expect(screen.queryByText("A transcription is available.")).toBeNull();
   expect(screen.getByLabelText("Caption 1 text")).toHaveValue("Original");
+});
+
+it("source-unavailable editing retains captions, enables owned SRT and gates keyboard playback",async()=>{
+ const play=vi.spyOn(HTMLMediaElement.prototype,"play").mockResolvedValue();mount(initial("current","Retain me"));await settle();
+ expect(screen.getByLabelText("Caption 1 text")).toHaveValue("Retain me");expect(screen.getByRole("button",{name:/^Play$/})).toBeDisabled();expect(screen.getByRole("button",{name:"Export MP4"})).toBeDisabled();
+ expect(screen.getByRole("button",{name:"Import SRT"})).not.toBeDisabled();fireEvent.keyDown(document.body,{code:"Space",key:" "});expect(play).not.toHaveBeenCalled();
+});
+it("an empty source-less project has an explicit two-second new-cue edit range",async()=>{
+ mount(initial());await settle();fireEvent.click(screen.getByRole("button",{name:"+ Add Caption"}));await settle(800);
+ const doc=vi.mocked(saveProjectDocument).mock.calls[0][1].document;expect(doc.cues).toHaveLength(1);expect(doc.cues[0].endMs).toBe(2000);expect(screen.getByRole("button",{name:/^Play$/})).toBeDisabled();
+});
+it("shorter-source keep-all retains cue/word timing and manual retiming clears the warning",async()=>{
+ const project=initial("current","Keep all words");project.document={...project.document,cues:fromTranscriptionResult([{s:0,e:4,t:"Keep all words"}])};const original=JSON.stringify(project.document.cues);
+ const {container}=mount(project);await settle();fireEvent.click(screen.getByRole("button",{name:"Attach local fixture"}));await settle();fireEvent.click(screen.getByRole("button",{name:"Use this file anyway"}));
+ expect(screen.getByRole("dialog")).toHaveTextContent("All captions will be retained");fireEvent.click(screen.getByRole("button",{name:"Keep all captions and review timing"}));await settle();
+ fireEvent.loadedMetadata(container.querySelector("video")!);await settle(800);expect(screen.getByText(/MP4 export is disabled/)).toBeVisible();
+ expect(JSON.stringify(vi.mocked(saveProjectDocument).mock.calls[0][1].document.cues)).toBe(original);
+ fireEvent.click(screen.getByRole("button",{name:"Review caption: Keep all words"}));await settle();
+ const end=screen.getByLabelText("Caption end time");fireEvent.change(end,{target:{value:"2.000"}});fireEvent.keyDown(end,{key:"Enter"});await settle(800);
+ expect(screen.queryByText(/MP4 export is disabled/)).toBeNull();expect(vi.mocked(saveProjectDocument).mock.calls.at(-1)![1].document.cues[0].originalTiming).toEqual({startMs:0,endMs:4000});
+});
+it("a completed job arriving after a source binding is offered and never auto-applied",async()=>{
+ let complete!:(result:TranscriptionResult)=>void;vi.mocked(resumeLatestTranscription).mockImplementationOnce(()=>new Promise(resolve=>{complete=resolve;}));
+ mount(initial());await settle();fireEvent.click(screen.getByRole("button",{name:"Attach local fixture"}));await settle();fireEvent.click(screen.getByRole("button",{name:"Use this file anyway"}));await settle();
+ complete({status:"completed",jobId:"old",captions:[{s:0,e:1,t:"Old audio"}]});await settle();
+ expect(screen.queryByLabelText("Caption 1 text")).toBeNull();expect(screen.getByText("A transcription is available.")).toBeVisible();
 });
