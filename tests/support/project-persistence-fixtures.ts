@@ -53,3 +53,27 @@ export async function openPersistenceProject(page: Page, job: unknown = null) {
   ).toBeVisible();
 }
 export const documentPattern = "**/api/projects/*/document";
+
+// Completed job replay stays isolated to the mocked latest-job endpoint.
+export const persistenceCompletedJob = {
+  id: "22222222-2222-4222-8222-000000000001",
+  status: "completed",
+  retryAvailable: false,
+  result_document: {
+    version: 1,
+    captions: [
+      {
+        s: 0,
+        e: 2,
+        t: "Replacement from completed transcription",
+        timingSource: "estimated",
+        words: [
+          { text: "Replacement", start: 0, end: 0.5 },
+          { text: "from", start: 0.5, end: 0.8 },
+          { text: "completed", start: 0.8, end: 1.4 },
+          { text: "transcription", start: 1.4, end: 2 },
+        ],
+      },
+    ],
+  },
+};

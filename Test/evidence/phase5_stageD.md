@@ -399,3 +399,60 @@ Dashboard report-only result: 16 expected tracked failures / four passed (all re
 Recovery visual report-only run: 24 passed (27.2s). Thus the only tracked failures are the 16 dashboard images listed above; editor-shell/visual-shell and recovery images remain unchanged. The authorized third step will select only empty/populated/create/error dashboard cases (excluding all passing rename snapshots), update those 16 PNGs, rerun the full dashboard spec without the update flag, and commit PNGs separately. All new persistence candidates remain untracked/unstaged and owner review remains pending.
 
 Final source-scope checks: exactly 32 approved paths; original CSS/evidence prefixes intact; pre-existing stub handler tail byte-for-byte unchanged; package.json adds only the new visual script; config changes add only visual match/ignore entries; no Part 2A, migration, verification, guard/allowlist or non-dashboard tracked image change. Whitespace checks PASS. The two source/spec commits preserve the requested split; the conditional third commit contains only the failing dashboard PNGs. All authorized browser invocations began with ports 3000/3100/54329 free and the runner shut down its servers afterward. Automated repository guards are rerun after staging this final evidence.
+
+## Part 2B-2 - conflict recovery, controlled exits and typing guard
+
+Baseline HEAD 3da9a56; the current env-safe full Vitest baseline was run before edits: 167 files passed / six skipped, 2,230 passed / 54 skipped, zero failures (2,285 reported total), 70.70s. The owner reports Parts 2A/2B-1 live-checked; this agent has not independently checked hosted data. The owner approved AccountMenu/sign-out-button additions after the initial scope stop: optional signOutAction forwarding and explicit cancelled resolution, preserving defaults and throw-to-error behavior. No env file was opened.
+
+The coordinator clears external pointer holds, resets retained-flight retries on reconnect, guards server-title parsing during 409 reconciliation, and implements flushAndWait (default 8,000ms; saved/failed/conflict/signed-out/timeout). It ignores pointer holds only for controlled flushes, preserves composition holds, coalesces the newest pending snapshot behind one immutable request, fences late callbacks, and settles waiters on disposal/sign-out. Real sign-out aborts and permanently halts future writes before the unchanged action begins; an abort cannot undo a dispatched server write. No draft is put in storage.
+
+Conflict recovery is a full-width row under TopBar; the short polite label remains Conflict. Copy uses ordered cue texts, Download uses the existing unmodified serializeCaptionCuesToUnicodeSrt and a sanitized title-unsaved.srt filename, and Reload latest keeps explicit discard confirmation/full reload. The draft is not changed or uploaded by recovery actions. Owned leave/sign-out dialogs add the approved three actions, stay on any unsaved result and fence navigation after Stay. Local-editor DOM/copy and clean-owned sign-out remain unchanged.
+
+LegacyCaptionInput adds only a boundary callback and ref flag, with no added per-keystroke state/serialization. Existing FM parsing, Unicode commit, paste and validation behavior stays unchanged. Completed latest-job results that cannot auto-apply offer a dismissible notice once per job id, confirm replacement through the existing applyTranscriptionResult path and retain Undo; untouched sentinel auto-apply is unchanged. Existing manual-timing confirmation is preserved. No Part 2A, migration, verification asset, model/reducer/command/history, semantic validator, renderer/exporter/media module or transcription route/executor/schema was edited.
+
+The existing stub handlers are untouched. The fixture helper adds only one synthetic completed job; the new mocked spec covers local copy/download, confirmed reload, successful and failed controlled leave, sign-out cancellation/halting, IME/FM capture holds, replacement/Undo and the local workspace. New spec already matches the default config, so neither config nor package.json needs editing. Visual updates are restricted to the four existing persistence-conflict images in the separate third commit; all other images are report-only.
+
+### Offline verification and case delta
+
+Final typecheck and lint PASS. Targeted Vitest: 10 files / 111 passed. Full Vitest: 169 files passed / six skipped (175), 2,269 passed / 54 skipped / zero failures (2,324 reported total), 103.88s. Delta from the measured 2,230 / 54 baseline: +39 passing, zero deleted tests and zero added/removed skips. The existing conflict reload/Stay/Escape assertions moved from the status component to the conflict-panel test; they were preserved. Counts are copied as emitted, including the reported total. Env-safe Node API invocations remove every RUN_ key, use envDir:false, run:true, watch:false and maxWorkers:2; no real env file is read by Vitest. New files were staged before the full import-boundary/Auth-stub/encoding/secret guard run.
+
+Per-file totals: coordinator 37 (+12); hook 10 (+3); status nine (one new short-label case replaces the moved reload case); conflict panel three (one moved, two new); replacement notice two (+2); EditorClient integration 13 (+3); TopBar 23 (+12); LegacyCaptionInput eight (+2); AccountMenu three (+1); SignOutButton three (+1). New-case inventory:
+
+- Coordinator: external pointer release; reconnect after exhausted retries; malformed reconciled server title; flush drains newest pending behind one flight; flush failed/conflict/signed-out (three cases); timeout without concurrent request; clean/invalid/offline/composing flush results; composition flag/capture budget; sign-out abort and late-ACK fencing; disposal settles waiters (12).
+- Hook: window pointerup, pointercancel and blur release holds (three).
+- Status: short Conflict label without recovery actions (one).
+- Conflict panel: ordered plain-text copy; existing SRT download and safe filename (two new; original reload confirmation/focus case moved intact).
+- Replacement notice: non-modal/confirm/cancel/focus; dismiss without replacement (two).
+- EditorClient: completed-job offer/confirm/cancel/Undo/once-per-job; IME holds writes; dismissal persists through later edits (three).
+- TopBar: Save and leave saved/failed/conflict/signed-out/timeout (five); sign-out Stay/anyway/save (three); failed save-and-sign-out cancels pending then permits anyway (one); local/clean-owned direct sign-out (two); Stay fences a late successful flush (one). Existing owned Leave assertions use the newly approved Leave anyway label; local Leave assertions remain unchanged.
+- LegacyCaptionInput: native composition boundaries and unmount release; FM start/commit with unchanged Unicode output (two).
+- AccountMenu: optional signOutAction forwarding (one). SignOutButton: cancelled resets pending without error and allows another attempt (one); the original thrown-error test remains passing.
+
+The first targeted run was 107 passed / one failed because a newly written Sinhala expectation was encoded as question marks by the Windows pipe. The new literals now use explicit Unicode escapes; original fixtures and mappings are unchanged. Targeted rerun passed 111/111 after integration coverage was added. Initial lint identified a ref write during render and an effect dependency; callback-ref refresh now runs in an effect and the existing loaded-kind dependency is used explicitly. Final lint is clean; no guard/config/allowlist was weakened.
+
+### Mocked browser results
+
+New Part 2B-2 spec: nine passed (46.1s). First attempt: one passed / one failed / seven not run; the new Save-and-leave test incorrectly queried an Open-prefixed link name while the rendered dashboard correctly showed the saved title. Only that new locator was corrected.
+
+Grouped existing persistence/projects/editor-shell/login-shell/auth-recovery run: 91 passed / one failed / 16 not run (4.4m). The first auth-recovery validation test navigated via a native empty GET to /forgot-password? and found no client error summary; its serial remainder was skipped. This is consistent with a pre-hydration click under the concurrent offline/browser load, not proof of a product regression. A separate unchanged auth-recovery invocation passed all 17 (14.5s). Thus all 108 existing cases have passing results across the grouped run and isolated recovery rerun. No existing spec, timeout or assertion was changed. All tracked editor comparisons in editor-shell passed.
+
+### Visual verification
+
+The single scoped update invocation used test:visual:persistence with --grep 'persistence conflict ' --update-snapshots --workers=1 --reporter=line: exactly four passed (24.9s), regenerating only the four existing conflict baselines. The full persistence visual spec then passed 20/20 (46.4s) without an update flag; all other persistence baselines matched. All four new captures were inspected: the full-width recovery row wraps on mobile, with a short Conflict label in the TopBar. Repeatable comparisons are not owner visual approval. Changed-image inventory:
+
+- persistence-conflict-dark-desktop-production-csp-win32.png
+- persistence-conflict-dark-mobile-production-csp-win32.png
+- persistence-conflict-light-desktop-production-csp-win32.png
+- persistence-conflict-light-mobile-production-csp-win32.png
+
+Existing visual-shell report-only run: 18/18 passed (31.7s), with no update flag and no tracked editor/home/login image failures.
+
+Projects report-only visuals: 20/20 passed (28.5s). Recovery report-only visuals: 24/24 passed (26.5s). Every report-only visual invocation ran exactly once, with no update flag. Failing tracked images in comparison runs: NONE. Only the four authorized persistence-conflict PNGs changed; there are no new candidates or untracked snapshots. The revised conflict appearance remains PENDING owner visual review.
+
+### Final scope, commit split and remaining gates
+
+Exact source/test/doc allowlist: 25 paths, plus exactly four authorized conflict PNGs. CSS and prior evidence prefixes are preserved. Part 2A, migrations, verification assets, package/config scripts/options, existing mocked specs, every stub handler, document model/reducer/commands/history, validators and renderer/exporter/media/transcription modules are untouched. No new dependencies. Typecheck, lint and working/index whitespace checks pass; the final staged import/client-server boundary, Auth-stub, encoding and secret checks are rerun after this final evidence update.
+
+Commit one contains 21 source/unit paths including the approved AccountMenu/SignOutButton additions; commit two contains exactly the new mocked spec, fixture-helper extension, README and evidence; commit three contains only the four conflict PNGs. All browser invocations checked ports 3000/3100/54329 free before starting, and runner-owned servers shut down afterward. Final git/port checks are performed after commits. Existing runners retain their owner-authorized automatic env loading with local-stub public URL/key overrides; no runner or real env file was read or changed.
+
+Offline/mock evidence cannot establish real Supabase/RLS/grants/CAS concurrency, hosted byte limits, real session invalidation, clipboard permission policy, mail delivery or lifecycle durability. Live/hosted proof remains Stage 5G. NOT RUN: live Supabase, SQL/PostgreSQL/catalog verification, Supabase CLI, email, deployment or push. No .env.local or Test/.env was opened/read/printed; no push.
