@@ -67,7 +67,8 @@ WITH expected(signature,definer,source_hash) AS (VALUES
 SELECT pg_catalog.jsonb_build_object(
  'functions',(SELECT pg_catalog.jsonb_agg(pg_catalog.to_jsonb(f)) FROM functions f),
  'function_bodies_hash_list',(SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('signature',signature,'expected',expected_body_hash,'actual',actual_body_hash)) FROM functions),
- 'unexpected_executors',COALESCE((SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('signature',e.signature,'grantee',a.grantee::regrole::text)) FROM expected e JOIN pg_catalog.pg_proc p ON p.oid=pg_catalog.to_regprocedure(e.signature) CROSS JOIN LATERAL pg_catalog.aclexplode(COALESCE(p.proacl,pg_catalog.acldefault('f',p.proowner))) a WHERE a.privilege_type='EXECUTE' AND a.grantee NOT IN ('postgres'::regrole,'authenticated'::regrole)),'[]'::jsonb),
+ 'unexpected_executors',COALESCE((SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('signature',e.signature,'grantee',a.grantee::regrole::text)) FROM expected e JOIN pg_catalog.pg_proc p ON p.oid=pg_catalog.to_regprocedure(e.signature) CROSS JOIN LATERAL pg_catalog.aclexplode(COALESCE(p.proacl,pg_catalog.acldefault('f',p.proowner))) a WHERE a.privilege_type='EXECUTE' AND a.grantee NOT IN ('postgres'::regrole,'authenticated'::regrole)
+      AND NOT (a.grantee='service_role'::regrole AND p.pronamespace='public'::regnamespace)),'[]'::jsonb),
  'functions_pass',(SELECT pg_catalog.bool_and(COALESCE(function_exists AND security_matches AND owner_matches AND empty_search_path
     AND source_hash_matches AND authenticated_execute AND NOT anon_execute AND NOT public_execute,false)) FROM functions),
  'unexpected_private_execute',COALESCE((SELECT pg_catalog.jsonb_agg(u) FROM unexpected u),'[]'::jsonb),

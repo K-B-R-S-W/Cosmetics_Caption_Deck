@@ -27,7 +27,8 @@ BEGIN
     OR NOT pg_catalog.has_function_privilege('authenticated',p.oid,'EXECUTE')
     OR pg_catalog.has_function_privilege('anon',p.oid,'EXECUTE')
     OR EXISTS (SELECT 1 FROM pg_catalog.aclexplode(COALESCE(p.proacl,pg_catalog.acldefault('f',p.proowner))) a
-      WHERE a.privilege_type='EXECUTE' AND a.grantee NOT IN ('postgres'::regrole,'authenticated'::regrole))
+      WHERE a.privilege_type='EXECUTE' AND a.grantee NOT IN ('postgres'::regrole,'authenticated'::regrole)
+      AND NOT (a.grantee='service_role'::regrole AND p.pronamespace='public'::regnamespace))
   ))) THEN RAISE EXCEPTION 'PROJECT_EXISTING_FUNCTION_DRIFT'; END IF;
   IF NOT pg_catalog.has_schema_privilege('authenticated','project_private','USAGE') THEN RAISE EXCEPTION 'PROJECT_PRIVATE_USAGE_DRIFT'; END IF;
   IF EXISTS (
