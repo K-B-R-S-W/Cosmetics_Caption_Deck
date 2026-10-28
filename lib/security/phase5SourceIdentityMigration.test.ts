@@ -65,4 +65,37 @@ describe("Stage 5E source identity migration static contracts", () => {
     const duplicate=fs.readFileSync("supabase/migrations/20261028100000_phase5_stage_d_project_duplicate.sql","utf8");
     expect(duplicate).toContain("RETURNS TABLE(id uuid, title text, updated_at timestamptz, version integer, status text, source_metadata jsonb)");
   });
+  // Static predicate truth table, not PostgreSQL execution. Read the actual
+  // allowlist and schema exception from both SQL files rather than a test copy.
+  it.each([
+    ["public", "service_role", false],
+    ["project_private", "service_role", true],
+    ["other_schema", "service_role", true],
+    ["public", "anon", true],
+    ["project_private", "anon", true],
+    ["public", "PUBLIC", true],
+    ["project_private", "PUBLIC", true],
+    ["public", "other_role", true],
+    ["project_private", "other_role", true],
+    ["public", "postgres", false],
+    ["project_private", "authenticated", false],
+  ] as const)("executor drift for %s/%s is %s", (schema, grantee, rejected) => {
+    for (const text of [source, verification]) {
+      const predicate = text.match(/WHERE a\.privilege_type='EXECUTE' AND a\.grantee NOT IN \(([^)]+)\)\s+AND NOT \(a\.grantee='([^']+)'::regrole AND p\.pronamespace='([^']+)'::regnamespace\)/);
+      expect(predicate).not.toBeNull();
+      const allowed = [...predicate![1].matchAll(/'([^']+)'::regrole/g)].map(m => m[1]);
+      expect(allowed).toEqual(["postgres", "authenticated"]);
+      expect(predicate!.slice(2)).toEqual(["service_role", "public"]);
+      const exception = grantee === predicate![2] && schema === predicate![3];
+      expect(!allowed.includes(grantee) && !exception).toBe(rejected);
+    }
+  });
+  it("changes no function body, hash, grant or revoke in the preflight follow-up", () => {
+    // Frozen from the reviewed Part 2A contract, independent of the live catalog.
+    const hashes = ["7d514ae7f264f35efce32ef4010c4f4c", "e193e1df3db877dcd4d37bc989c7b270", "8e0a4d67f00b0dfba698703a3d3dfa45"];
+    for (const [index, tag] of ["save_v2", "wrapper_v2", "legacy"].entries()) {
+      const body = source.match(new RegExp(`AS \\$${tag}\\$([\\s\\S]*?)\\$${tag}\\$`))![1];
+      expect(createHash("md5").update(body.replace(/\r\n/g, "\n")).digest("hex")).toBe(hashes[index]);
+    }
+  });
 });
