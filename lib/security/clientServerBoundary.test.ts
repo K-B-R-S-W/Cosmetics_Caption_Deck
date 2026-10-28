@@ -48,6 +48,8 @@ function inspect(sources: Sources, resolve: Resolver) {
           "lib/auth/passwordServer.ts",
           "lib/projects/projectServer.ts",
           "lib/projects/projectHttp.ts",
+          "lib/projects/projectPersistenceServer.ts",
+          "lib/projects/projectDocumentHttp.ts",
         ].some((suffix) => file.replaceAll("\\", "/").endsWith(suffix))
       ) {
         violations.push(chain.join(" -> "));
@@ -156,6 +158,44 @@ describe("client/server import boundary", () => {
       ).toHaveLength(1);
     },
   );
+  it.each(["projectPersistenceServer", "projectDocumentHttp"])(
+    "rejects document server import %s from client roots",
+    (name) => {
+      const file = `lib/projects/${name}.ts`;
+      expect(
+        inspect(
+          new Map([
+            ["client.ts", '"use client"; import "document";'],
+            [file, fs.readFileSync(file, "utf8")],
+          ]),
+          () => file,
+        ).violations,
+      ).toHaveLength(1);
+      expect(fs.readFileSync(file, "utf8")).toContain('import "server-only";');
+    },
+  );
+  it("allows the real document transport adapter from a client root", () => {
+    const client = "lib/projects/projectPersistenceClient.ts",
+      state = "lib/projects/projectState.ts";
+    const result = inspect(
+      new Map([
+        ["client.ts", '"use client"; import "transport";'],
+        [client, fs.readFileSync(client, "utf8")],
+        [state, fs.readFileSync(state, "utf8")],
+      ]),
+      (specifier) =>
+        specifier === "transport"
+          ? client
+          : specifier === "./projectState"
+            ? state
+            : undefined,
+    );
+    expect(result.roots).toHaveLength(1);
+    expect(result.violations).toEqual([]);
+    expect(fs.readFileSync(client, "utf8")).not.toMatch(
+      /supabase|admin|server-only/,
+    );
+  });
   it("honors server actions and both forms of type-only import/export", () => {
     const sources = new Map([
       [

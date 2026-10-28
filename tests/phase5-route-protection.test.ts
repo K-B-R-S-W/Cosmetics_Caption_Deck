@@ -10,6 +10,8 @@ import { requireSessionOwnedProject } from "@/lib/projects/projectAccessServer";
 import EditorPage, { dynamic } from "@/app/editor/page";
 import { POST as disabledExecutor } from "@/app/api/transcribe/executor/route";
 import { withVerifiedUser } from "@/lib/auth/routeHandler";
+import { guardedDocument } from "@/lib/projects/projectDocumentHttp";
+import { PROJECT_HEADERS } from "@/lib/projects/projectHttp";
 
 vi.mock("@/lib/auth/session", async (original) => ({
   ...(await original<typeof import("@/lib/auth/session")>()),
@@ -110,11 +112,22 @@ describe("current API boundary contracts", () => {
       }
     };
     walk("app/api");
-    expect(routes).toHaveLength(12);
+    expect(routes).toHaveLength(13);
     for (const file of routes.filter(
       (p) => !p.replaceAll("\\", "/").includes("/transcribe/executor/"),
     )) {
       const source = fs.readFileSync(file, "utf8");
+      if (file.replaceAll("\\", "/").endsWith("/document/route.ts")) {
+        expect(source, file).toContain("return guardedDocument");
+        expect(source, file).toMatch(/export const GET = createDocumentGET/);
+        expect(source, file).toMatch(/export const PUT = createDocumentPUT/);
+        const guard = fs.readFileSync(
+          "lib/projects/projectDocumentHttp.ts",
+          "utf8",
+        );
+        expect(guard).toContain("return projectHandler<C>");
+        continue;
+      }
       if (file.replaceAll("\\", "/").includes("/api/projects/")) {
         expect(source, file).toContain("return projectHandler");
         expect(source, file).toMatch(
@@ -157,6 +170,23 @@ describe("current API boundary contracts", () => {
     });
     expect(requireVerifiedUser).not.toHaveBeenCalled();
   });
+  it.each([true, false])(
+    "document header contract is applied after verified auth (authenticated=%s)",
+    async (authenticated) => {
+      if (!authenticated)
+        vi.mocked(requireVerifiedUser).mockRejectedValue(
+          new AuthenticationRequiredError(),
+        );
+      const work = vi.fn(async () => Response.json({ safe: true }));
+      const response = await guardedDocument(work)(
+        new Request("https://offline.invalid/api/projects/id/document"),
+      );
+      expect(response.status).toBe(authenticated ? 200 : 401);
+      for (const [name, value] of Object.entries(PROJECT_HEADERS))
+        expect(response.headers.get(name)).toBe(value);
+      expect(work).toHaveBeenCalledTimes(authenticated ? 1 : 0);
+    },
+  );
 });
 
 describe("recovery page boundary declarations", () => {
