@@ -1,4 +1,5 @@
 "use client";
+import { isRedirectError } from "next/dist/client/components/redirect-error";
 
 import React, { useId, useRef, useState } from "react";
 import Link from "next/link";
@@ -18,7 +19,8 @@ export interface TopBarProps {
   titleError?: string;
   flushAndWait?: () => Promise<FlushResult>;
   haltForSignOut?: () => void;
-  resumeAfterFailedSignOut?: () => void;
+  resumeAfterFailedSignOut?: () => void | Promise<void>;
+  onSignOutSuccess?: () => void | Promise<void>;
   onTitleChange?: (title: string) => void;
   canUndo?: boolean;
   canRedo?: boolean;
@@ -41,6 +43,7 @@ export function TopBar({
   flushAndWait,
   haltForSignOut,
   resumeAfterFailedSignOut,
+  onSignOutSuccess,
   onTitleChange,
   canUndo = false,
   canRedo = false,
@@ -71,6 +74,9 @@ export function TopBar({
     signOutRequest.current?.resolve("cancelled");
     signOutRequest.current = null;
   };
+  const completeSignOut = async () => {
+    try { await onSignOutSuccess?.(); } catch { /* Auth already succeeded; local cleanup failure cannot restore the session. */ }
+  };
   const finish = async () => {
     attempt.current++;
     if (!signingOut) {
@@ -82,9 +88,11 @@ export function TopBar({
     setLeaving(false);
     try {
       await signOut();
+      await completeSignOut();
       signOutRequest.current?.resolve();
     } catch (error) {
-      resumeAfterFailedSignOut?.();
+      if(isRedirectError(error)){await completeSignOut();throw error;}
+      await resumeAfterFailedSignOut?.();
       if (signOutRequest.current) signOutRequest.current.reject(error);
       else {
         setLeaveMessage("Sign-out could not be completed. Try again.");
@@ -123,9 +131,12 @@ export function TopBar({
     if (!owned || !unsavedProjectChanges) {
       haltForSignOut?.();
       try {
-        return await signOut();
+        await signOut();
+        await completeSignOut();
+        return;
       } catch (error) {
-        resumeAfterFailedSignOut?.();
+        if(isRedirectError(error)){await completeSignOut();throw error;}
+        await resumeAfterFailedSignOut?.();
         throw error;
       }
     }

@@ -485,3 +485,18 @@ describe("editor confirm action row and copy", () => {
     },
   );
 });
+
+describe("source sign-out lifecycle callbacks",()=>{
+ it("Stay does not fence or erase accepted media",()=>{
+  const start=vi.fn(),success=vi.fn();render(<TopBar projectTitle="Owned" hasCaptions unsavedProjectChanges haltForSignOut={start} onSignOutSuccess={success}/>);
+  fireEvent.click(screen.getByRole("button",{name:"Account menu"}));fireEvent.click(screen.getByRole("menuitem",{name:"Sign out"}));fireEvent.click(screen.getByRole("button",{name:"Stay"}));
+  expect(start).not.toHaveBeenCalled();expect(success).not.toHaveBeenCalled();
+ });
+ it.each([false,true])("only successful Auth completion invokes source cleanup; fails=%s",async fails=>{
+  const start=vi.fn(),success=vi.fn(async()=>{}),failure=vi.fn(async()=>{});
+  if(fails)realSignOut.mockRejectedValueOnce(new Error("SIGN_OUT_FAILED"));else realSignOut.mockResolvedValueOnce(undefined);
+  render(<TopBar projectTitle="Owned" hasCaptions unsavedProjectChanges={false} haltForSignOut={start} onSignOutSuccess={success} resumeAfterFailedSignOut={failure}/>);
+  fireEvent.click(screen.getByRole("button",{name:"Account menu"}));fireEvent.click(screen.getByRole("menuitem",{name:"Sign out"}));
+  await waitFor(()=>expect(fails?failure:success).toHaveBeenCalledOnce());expect(start).toHaveBeenCalledOnce();expect(fails?success:failure).not.toHaveBeenCalled();
+ });
+});

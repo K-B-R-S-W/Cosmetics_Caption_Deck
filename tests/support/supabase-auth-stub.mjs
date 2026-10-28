@@ -103,9 +103,52 @@ export function startSupabaseAuthStub() {
     return JSON.stringify(value);
   };
 
+  let sourceSignOutFails = false;
   const server = http.createServer(async (request, response) => {
     const url = new URL(request.url ?? "/", AUTH_STUB_URL);
 
+    // Browser-only CORS for the new local reconnect reauthorization lookup.
+    if(url.pathname === "/auth/v1/user" && ["http://localhost:3000","http://127.0.0.1:3100"].includes(request.headers.origin)) {
+      response.setHeader("Access-Control-Allow-Origin",request.headers.origin);
+      response.setHeader("Access-Control-Allow-Headers","authorization,apikey,x-client-info,x-supabase-api-version");
+      response.setHeader("Access-Control-Allow-Methods","GET,OPTIONS");
+      if(request.method === "OPTIONS"){response.writeHead(204);response.end();return;}
+    }
+
+    // Stage 5E-only local fixtures and v2 RPC. Existing handlers remain below.
+    if(url.pathname === "/__test/source-sign-out" && request.method === "POST") {
+      sourceSignOutFails=Boolean((await readJson(request)).fail);return sendJson(response,200,{ok:true});
+    }
+    if(url.pathname === "/auth/v1/logout" && sourceSignOutFails) return sendJson(response,500,{code:500,error_code:"unexpected_failure",msg:"stub sign-out failure"});
+    if (url.pathname === "/__test/source-reconnect" && request.method === "POST") {
+      const body = await readJson(request);
+      sourceSignOutFails=false;
+      projects = seedProjects(1); projectMode = "populated"; persistenceMode = body.mode ?? "current";
+      persistenceWrites = 0; persistenceDocuments.clear();
+      const row = projects[0];row.title = "Reconnect project";row.source_metadata=body.summary??{};row.source_fingerprint=body.identity??null;
+      persistenceDocuments.set(row.id,{caption_document:body.document,document_schema_version:17});
+      return sendJson(response,200,{ok:true});
+    }
+    if (url.pathname === "/rest/v1/rpc/save_owned_project_v2" && request.method === "POST") {
+      const body = await readJson(request);
+      const row = projects.find(row => row.id === body.p_project_id && row.owner_id === projectOwner);
+      const fail = message => sendJson(response, 400, { message, code: "P0001" });
+      if (!(request.headers.authorization ?? "").startsWith("Bearer ey") || !row) return fail("PROJECT_NOT_FOUND");
+      persistenceWrites++;
+      if (persistenceMode === "backend-failure") return sendJson(response, 503, { message: "stub unavailable" });
+      if (row.version !== body.p_expected_revision) return fail("PROJECT_REVISION_CONFLICT");
+      const stored = persistenceDocuments.get(row.id) ?? { caption_document: {}, document_schema_version: null };
+      const identityChanged = persistenceCanonical(row.source_fingerprint ?? null) !== persistenceCanonical(body.p_source_fingerprint ?? null);
+      const changed = identityChanged || persistenceCanonical(stored.caption_document) !== persistenceCanonical(body.p_document) || stored.document_schema_version !== body.p_document_schema_version || row.title !== body.p_title || persistenceCanonical(row.source_metadata) !== persistenceCanonical(body.p_source_metadata);
+      if (changed && row.version === 2147483647) return fail("PROJECT_REVISION_OVERFLOW");
+      if (changed) {
+        persistenceDocuments.set(row.id, { caption_document: body.p_document, document_schema_version: body.p_document_schema_version });
+        row.source_fingerprint = body.p_source_fingerprint ?? null;
+        row.title = body.p_title; row.source_metadata = body.p_source_metadata; row.version++;
+        row.updated_at = new Date(Date.UTC(2026, 9, 28, 12, 0, row.version)).toISOString();
+      }
+      return sendJson(response, 200, [{ revision: row.version, updated_at: row.updated_at, changed }]);
+    }
     if (url.pathname === "/__test/persistence" && request.method === "POST") {
       const body = await readJson(request);
       projects = seedProjects(1); projectMode = "populated";

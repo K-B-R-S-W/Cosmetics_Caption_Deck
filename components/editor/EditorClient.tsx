@@ -8,6 +8,10 @@ import React, {
   useMemo,
   useReducer,
 } from "react";
+import { useSourceReconnect } from "./useSourceReconnect";
+import { SourceReconnect } from "./SourceReconnect";
+import { captionExtent, sourceOutliers, type SourceCandidate } from "@/lib/media/sourceReconnect";
+import type { SourceIdentity } from "@/lib/media/sourceIdentity";
 import { TopBar } from "@/components/editor/TopBar";
 import { useProjectPersistence } from "@/components/editor/useProjectPersistence";
 import { ProjectSaveStatus } from "@/components/editor/ProjectSaveStatus";
@@ -79,10 +83,7 @@ import {
   type WaveformPeaks,
 } from "@/lib/media/waveform";
 import {
-  clearSourceHandle,
   chooseSourceFile,
-  recoverSourceFile,
-  saveSourceHandle,
   type SourceFileHandle,
 } from "@/lib/media/sourceHandleStore";
 import {
@@ -139,6 +140,9 @@ export function EditorClient({
 }) {
   const [projectTitle, setProjectTitle] = useState(loadedProject?.title ?? "Untitled Caption Project");
   const [sourceSummary, setSourceSummary] = useState(loadedProject?.sourceMetadata ?? {});
+  const [savedSourceIdentity,setSavedSourceIdentity] = useState<SourceIdentity|null>(loadedProject?.sourceFingerprint??null);
+  const sourceBindingGeneration=useRef(0);
+  const [pendingOldJob,setPendingOldJob]=useState<Extract<TranscriptionResult,{status:"completed"}>|null>(null);
   const [videoFile, setVideoFile] = useState<File | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
@@ -197,6 +201,7 @@ export function EditorClient({
       if (attempt) setProviderAttempt(attempt);
     },
   });
+  const pendingTranscriptionRef=useRef<Extract<TranscriptionResult,{status:"completed"}>|null>(null);
   const [retryJob, setRetryJob] = useState<string | null>(null);
   const [transcriptionErrorMessage, setTranscriptionErrorMessage] =
     useState(GENERIC_TRANSCRIPTION_ERROR_MESSAGE);
@@ -204,6 +209,7 @@ export function EditorClient({
     Extract<TranscriptionResult, { status: "completed" }> | null
   >(null);
 
+  useEffect(()=>{pendingTranscriptionRef.current=pendingTranscriptionResult;},[pendingTranscriptionResult]);
   const [fontStatus, setFontStatus] = useState<"loading" | "loaded" | "error">(
     "loading",
   );
@@ -216,7 +222,7 @@ export function EditorClient({
     createCaptionEditorState,
   );
   const captionDocument = captionState.present;
-  const persistence = useProjectPersistence(loadedProject, accountId, { document: captionDocument, title: projectTitle, sourceMetadata: sourceSummary });
+  const persistence = useProjectPersistence(loadedProject, accountId, { document: captionDocument, title: projectTitle, sourceMetadata: sourceSummary, sourceFingerprint:savedSourceIdentity });
   const captionDocumentRef = useRef(captionDocument);
   useEffect(() => {
     captionDocumentRef.current = captionDocument;
@@ -365,7 +371,6 @@ export function EditorClient({
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const videoUrlRef = useRef<string | null>(null);
   const sourceSelectionRef = useRef(0);
-  const recoveryAttemptedForProjectRef = useRef<string | null>(null);
   const transcriptionResumeProjectRef = useRef<string | null>(null);
   const resumedResultApplied = useRef(false);
   const offeredTranscriptions = useRef(new Set<string>());
@@ -404,7 +409,7 @@ export function EditorClient({
     [],
   );
 
-  const handleFileSelect = useCallback(async (
+  const handleLocalFileSelect = useCallback(async (
     file: File,
     handle?: SourceFileHandle,
     recovered = false,
@@ -461,9 +466,6 @@ export function EditorClient({
     setWaveformPeaks(null);
     setSourceFingerprint(fingerprint);
     setVideoFile(file);
-    if (projectId && handle) {
-      void saveSourceHandle(projectId, handle).catch(() => {});
-    }
     if (!loadedProject) setProjectTitle(file.name.replace(/\.[^.]+$/, ""));
     else if (!recovered) {
       try {
@@ -479,66 +481,44 @@ export function EditorClient({
       v.currentTime = 0;
       v.load();
     }
-  }, [projectId, loadedProject]);
+  }, [loadedProject]);
 
-  const handleChooseFile = useCallback(async () => {
-    const result = await chooseSourceFile();
-    if (result.status === "unsupported") return false;
-    if (result.status === "selected") {
-      await handleFileSelect(result.file, result.handle);
-    }
-    return true;
-  }, [handleFileSelect]);
-
-  useEffect(() => {
-    if (
-      !projectId ||
-      recoveryAttemptedForProjectRef.current === projectId
-    ) return;
-    recoveryAttemptedForProjectRef.current = projectId;
-    let cancelled = false;
-
-    void recoverSourceFile(projectId).then((result) => {
-      if (!cancelled && result.status === "recovered") {
-        void handleFileSelect(result.file, result.handle, true);
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [handleFileSelect, projectId]);
-
-  const handleRemoveSource = useCallback(() => {
-    sourceSelectionRef.current += 1;
-    if (videoUrlRef.current) {
-      URL.revokeObjectURL(videoUrlRef.current);
-      videoUrlRef.current = null;
-    }
-    const video = videoRef.current;
-    if (video) {
-      video.removeAttribute("src");
-      video.load();
-    }
-    setVideoFile(null);
-    setSourceProbe(null);
-    setSourceFingerprint(null);
-    setWaveformState("idle");
-    setWaveformProgress(0);
-    setWaveformPeaks(null);
-    setMediaState("empty");
-    setMediaStateDetail(undefined);
-    setDuration(0);
-    dispatchCaption({ type: "setVideoDuration", durationMs: null });
-    setCurrentTime(0);
-    setIsPlaying(false);
-    if (projectId) {
-      void clearSourceHandle(projectId).catch(() => {});
-    }
-  }, [projectId]);
+  const releaseOwnedSource=useCallback(()=>{
+    sourceSelectionRef.current++;
+    if(videoUrlRef.current){URL.revokeObjectURL(videoUrlRef.current);videoUrlRef.current=null;}
+    const video=videoRef.current;if(video){video.pause();video.removeAttribute("src");video.load();}
+    setVideoFile(null);setSourceProbe(null);setSourceFingerprint(null);setWaveformPeaks(null);setWaveformState("idle");setWaveformProgress(0);
+    setMediaState("empty");setDuration(0);setCurrentTime(0);setIsPlaying(false);
+  },[]);
+  const attachOwnedSource=useCallback((candidate:SourceCandidate,bind:boolean)=>{
+    sourceSelectionRef.current++;
+    if(videoUrlRef.current)URL.revokeObjectURL(videoUrlRef.current);
+    const video=videoRef.current;video?.pause();
+    videoUrlRef.current=URL.createObjectURL(candidate.file);
+    setVideoFile(candidate.file);setSourceProbe(candidate.metadata);setSourceFingerprint(candidate.identity);
+    setWaveformPeaks(null);setWaveformState("loading");setMediaState("video-loading");setCurrentTime(0);setIsPlaying(false);
+    if(bind){sourceBindingGeneration.current++;setSourceSummary(candidate.summary);setSavedSourceIdentity(candidate.identity);if(pendingTranscriptionRef.current){setAvailableTranscription(pendingTranscriptionRef.current);setPendingTranscriptionResult(null);}}
+    if(video){video.src=videoUrlRef.current;video.currentTime=0;video.load();}
+  },[]);
+  const reconnect=useSourceReconnect(loadedProject,accountId,{cues:()=>captionDocumentRef.current.cues,attach:attachOwnedSource,release:releaseOwnedSource});
+  const logicalDurationMs=loadedProject?Math.max(captionExtent(captionDocument.cues),Math.round(duration*1000),captionDocument.cues.length?0:2000):Math.round(duration*1000);
+  const timingOutliers=videoFile?sourceOutliers(captionDocument.cues,Math.round(duration*1000)):[];
+  const mediaReady=Boolean(videoFile)&&mediaState==="ready"&&reconnect.state.phase!=="session-ended";
+  useEffect(()=>{if(loadedProject)dispatchCaption({type:"setVideoDuration",durationMs:logicalDurationMs});},[loadedProject,logicalDurationMs]);
+  const handleFileSelect=useCallback((file:File,handle?:SourceFileHandle)=>{
+    if(loadedProject)void reconnect.coordinator.pick(file,handle);else void handleLocalFileSelect(file,handle);
+  },[loadedProject,reconnect.coordinator,handleLocalFileSelect]);
+  const handleChooseFile=useCallback(async()=>{
+    const result=await chooseSourceFile();if(result.status==="unsupported")return false;
+    if(result.status==="selected")handleFileSelect(result.file,result.handle);return true;
+  },[handleFileSelect]);
+  const handleRemoveSource=useCallback(()=>{
+    if(loadedProject)void reconnect.coordinator.disconnect();else releaseOwnedSource();
+  },[loadedProject,reconnect.coordinator,releaseOwnedSource]);
 
   const handlePlayPause = useCallback(() => {
     const v = videoRef.current;
-    if (!v) return;
+    if (!v || !mediaReady) return;
     if (v.paused) {
       v.play().catch(() => {});
       setIsPlaying(true);
@@ -546,14 +526,14 @@ export function EditorClient({
       v.pause();
       setIsPlaying(false);
     }
-  }, []);
+  }, [mediaReady]);
 
   const handleSeek = useCallback((time: number) => {
     const v = videoRef.current;
-    if (!v) return;
+    if (!v || (loadedProject ? (!mediaReady || time < 0 || time > duration) : !videoFile)) return;
     v.currentTime = time;
     setCurrentTime(time);
-  }, []);
+  }, [loadedProject,mediaReady,duration,videoFile]);
 
   const updateRangePreview = useCallback((preview: RangeTimingPreview | null) => {
     if (rangePreviewFrameRef.current !== null) {
@@ -698,7 +678,7 @@ export function EditorClient({
   const [exportProgressText, setExportProgressText] = useState("");
 
   const performExport = async (settings: ExportSettings) => {
-    if (!videoFile) return;
+    if (!videoFile || !mediaReady || timingOutliers.length) return;
     const textLimitBlock = getCaptionExportBlock(captionDocument.cues);
     if (textLimitBlock.blocked) {
       setExportNotice({ type: "error", message: textLimitBlock.message });
@@ -824,7 +804,7 @@ export function EditorClient({
         setTranscriptionState("idle");
         return;
       }
-      if (result.status === "completed" && (loadedProject?.kind !== "empty" || !persistence.coordinator?.canResume() || resumedResultApplied.current)) {
+      if (result.status === "completed" && (loadedProject?.kind !== "empty" || !persistence.coordinator?.canResume() || resumedResultApplied.current || sourceBindingGeneration.current>0)) {
         if (loadedProject?.kind && !offeredTranscriptions.current.has(result.jobId)) {
           offeredTranscriptions.current.add(result.jobId);
           setAvailableTranscription(result);
@@ -859,12 +839,14 @@ export function EditorClient({
     transcriptionAbort.current = controller;
     activeTranscriptionJob.current = null;
     try {
+      const generation=sourceBindingGeneration.current;
       const result = await transcribeVideo({
         video: videoFile,
         projectId,
         onProgress: (progress) => { if (transcriptionAbort.current === controller && !controller.signal.aborted) setTranscriptionState(progress); },
       }, transcriptionDependencies(controller));
       if (transcriptionAbort.current !== controller) return;
+      if(result.status==="completed" && generation!==sourceBindingGeneration.current){setAvailableTranscription(result);return;}
       applyTranscriptionResult(result);
     } catch (error) {
       if (transcriptionAbort.current !== controller) return;
@@ -885,6 +867,7 @@ export function EditorClient({
       activeTranscriptionJob.current = retryJob;
       const result = await retryTranscription(retryJob, transcriptionDependencies(controller));
       if (transcriptionAbort.current !== controller || controller.signal.aborted) return;
+      if(result.status==="completed" && sourceBindingGeneration.current>0){setAvailableTranscription(result);return;}
       applyTranscriptionResult(result);
     } catch (error) {
       if (transcriptionAbort.current !== controller || controller.signal.aborted) return;
@@ -912,8 +895,9 @@ export function EditorClient({
         unsavedProjectChanges={loadedProject ? persistence.state.unsaved : undefined}
         saveStatus={loadedProject ? <ProjectSaveStatus state={persistence.state} retry={() => persistence.coordinator?.retry()} /> : undefined}
         flushAndWait={persistence.coordinator?.flushAndWait}
-        haltForSignOut={loadedProject ? persistence.haltForSignOut : undefined}
-        resumeAfterFailedSignOut={loadedProject ? persistence.resumeAfterFailedSignOut : undefined}
+        haltForSignOut={loadedProject ? ()=>{reconnect.signOutStart();persistence.haltForSignOut();} : undefined}
+        onSignOutSuccess={loadedProject?reconnect.signOutSuccess:undefined}
+        resumeAfterFailedSignOut={loadedProject ? async()=>{await reconnect.signOutFailed();if(reconnect.coordinator.getSnapshot().phase!=="session-ended")persistence.resumeAfterFailedSignOut?.();} : undefined}
         titleError={loadedProject && persistence.state.status === "invalid-title" ? "Enter a title of 1 to 120 characters" : undefined}
         projectTitle={projectTitle}
         onTitleChange={setProjectTitle}
@@ -925,8 +909,7 @@ export function EditorClient({
         onCancelExport={handleCancelExport}
         isExporting={isExporting}
         canExport={
-          Boolean(videoFile) &&
-          mediaState === "ready" &&
+          mediaReady && timingOutliers.length === 0 &&
           fontStatus === "loaded"
           && legacyFontStatus !== "loading"
         }
@@ -934,9 +917,10 @@ export function EditorClient({
         userEmail={userEmail}
       />
 
+      {loadedProject && <SourceReconnect coordinator={reconnect.coordinator} state={reconnect.state} saved={sourceSummary} savedIdentity={savedSourceIdentity} cues={captionDocument.cues} attached={mediaReady} unsaved={persistence.state.unsaved} outliers={mediaReady?timingOutliers:[]} jump={id=>{dispatchCaption({type:"selectCue",cueId:id});setActiveTab("captions");setIsInspectorOpen(true);requestAnimationFrame(()=>{const index=captionDocument.cues.findIndex(cue=>cue.id===id);document.querySelector<HTMLTextAreaElement>(`[aria-label="Caption ${index+1} text"]`)?.focus();});}} />}
       {loadedProject && persistence.state.status === "conflict" && <ProjectConflictPanel document={captionDocument} title={projectTitle} reload={persistence.reloadLatest} />}
       {availableTranscription && <ReplaceTranscriptionNotice
-        replace={() => applyTranscriptionResult(availableTranscription)}
+        replace={() => {if(availableTranscription.status==="completed")setPendingOldJob(availableTranscription);}}
         dismiss={() => setAvailableTranscription(null)} />}
 
       {exportNotice && (
@@ -980,10 +964,7 @@ export function EditorClient({
                 return;
               }
               setDuration(nextDuration);
-              dispatchCaption({
-                type: "setVideoDuration",
-                durationMs: Math.round(nextDuration * 1_000),
-              });
+              dispatchCaption({type:"setVideoDuration",durationMs:loadedProject?Math.max(captionExtent(captionDocument.cues),Math.round(nextDuration*1000)):Math.round(nextDuration*1000)});
               setMediaState("ready");
             }}
             onError={() => {
@@ -1002,6 +983,7 @@ export function EditorClient({
             }}
           />
           <VideoStage
+            sourceUnavailable={Boolean(loadedProject)&&!mediaReady}
             videoFile={videoFile}
             videoRef={videoRef}
             captions={previewCaptions}
@@ -1065,7 +1047,8 @@ export function EditorClient({
             previewCues={rangePreview?.plan.errors.length === 0 ? rangePreview.plan.cues : null}
             rangeIds={rangeIds}
             isPickingRangeEnd={isPickingRangeEnd}
-            durationMs={Math.round(duration * 1_000)}
+            durationMs={logicalDurationMs}
+            mediaAvailable={loadedProject?mediaReady:Boolean(videoFile)}
             currentTimeMs={Math.round(currentTime * 1_000)}
             zoom={captionDocument.timelineZoom}
             selectedCueId={captionDocument.selectedCueId}
@@ -1172,7 +1155,7 @@ export function EditorClient({
               key={`${rangeIds.join(":")}:${captionDocument.cues.map((cue) => cue.id).join(":")}`}
               cues={captionDocument.cues}
               rangeIds={rangeIds}
-              videoDurationMs={Math.round(duration * 1_000) || Math.max(...captionDocument.cues.map((cue) => cue.endMs), 0)}
+              videoDurationMs={logicalDurationMs || Math.max(...captionDocument.cues.map((cue) => cue.endMs), 0)}
               onPreview={updateRangePreview}
               onApply={(command) => {
                 applyTimingCommand(command);
@@ -1283,15 +1266,14 @@ export function EditorClient({
                     <section className="cd-srt-import-card" aria-labelledby="srt-import-heading">
                       <h3 id="srt-import-heading">Import SRT</h3>
                       <SrtImportControl
-                        durationMs={Math.round(duration * 1_000)}
+                        durationMs={logicalDurationMs}
+                        documentOnly={Boolean(loadedProject)}
                         existingCueCount={captionDocument.cues.length}
-                        disabled={!videoFile || mediaState !== "ready"}
-                        onConfirm={(cues) => dispatchCaption({
-                          type: "importSrt",
-                          cues,
-                        })}
+                        disabled={!loadedProject && !mediaReady}
+                        onConfirm={(cues) => {if(loadedProject)dispatchCaption({type:"setVideoDuration",durationMs:Math.max(logicalDurationMs,captionExtent(cues))});dispatchCaption({type:"importSrt",cues});}}
                       />
                     </section>
+                    {loadedProject && transcriptionState!=="idle" && <p>from previously submitted audio; source not verified</p>}
                     {transcriptionState !== "idle" && (
                       <div
                         className="cd-panel-desc"
@@ -1313,6 +1295,8 @@ export function EditorClient({
                           <Button
                             size="sm"
                             variant="secondary"
+                            disabled={sourceBindingGeneration.current>0}
+                            title={sourceBindingGeneration.current>0?"This job uses previously submitted audio, not the replacement video.":undefined}
                             onClick={handleTranscriptionRetry}
                           >
                             Try again
@@ -1496,6 +1480,10 @@ export function EditorClient({
             Remove All
           </Button>
         </div>
+      </ModalDialog>
+      <ModalDialog isOpen={pendingOldJob!==null} onClose={()=>setPendingOldJob(null)} title="Use previously submitted audio?">
+        <p>This result is from previously submitted audio; source not verified. It replaces captions, not the local video. All timing will be retained and checked against the video.</p>
+        <div className="cd-dialog-actions"><Button onClick={()=>{if(!pendingOldJob)return;const cues=fromTranscriptionResult(pendingOldJob.captions);dispatchCaption({type:"setVideoDuration",durationMs:Math.max(logicalDurationMs,captionExtent(cues))});applyTranscriptionResult(pendingOldJob);setPendingOldJob(null);}}>Apply previously submitted audio</Button><Button variant="ghost" onClick={()=>setPendingOldJob(null)}>Cancel</Button></div>
       </ModalDialog>
       <RetranscriptionConfirmation
         isOpen={pendingTranscriptionResult !== null}

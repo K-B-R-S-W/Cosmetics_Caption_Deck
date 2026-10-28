@@ -16,6 +16,7 @@ import {
 
 export interface VideoStageProps {
   videoFile: File | null;
+  sourceUnavailable?: boolean;
   videoRef: React.RefObject<HTMLVideoElement | null>;
   captions: RenderCaption[];
   captionStyle: RenderStyle;
@@ -33,6 +34,7 @@ export interface VideoStageProps {
 
 export function VideoStage({
   videoFile,
+  sourceUnavailable = false,
   videoRef,
   captions,
   captionStyle,
@@ -124,7 +126,7 @@ export function VideoStage({
 
   // Pointer movement is preview-only; pointer-up commits one history entry.
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (captionStyle.lay !== "over") return;
+    if (sourceUnavailable || captionStyle.lay !== "over") return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     canvas.focus();
@@ -192,10 +194,10 @@ export function VideoStage({
           width={540}
           height={960}
           className="cd-video-canvas"
-          tabIndex={captionStyle.lay === "over" ? 0 : -1}
-          aria-label="Caption preview. Drag to position the caption."
+          tabIndex={!sourceUnavailable && captionStyle.lay === "over" ? 0 : -1}
+          aria-label={sourceUnavailable?"Reconnect a local video to preview frames.":"Caption preview. Drag to position the caption."}
           data-caption-drag={
-            captionStyle.lay === "over" ? "enabled" : "disabled"
+            !sourceUnavailable && captionStyle.lay === "over" ? "enabled" : "disabled"
           }
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}

@@ -1,3 +1,4 @@
+import { sourceHandleKey, browserSourceHandleStore, eraseAccountSources } from "./sourceHandleStore";
 import { describe, expect, it, vi } from "vitest";
 
 import {
@@ -62,7 +63,7 @@ describe("local source file-handle recovery", () => {
     const saved = handle("prompt");
     saved.requestPermission.mockResolvedValue("granted");
 
-    await expect(recoverSourceFile("project-1", store(saved)))
+    await expect(recoverSourceFile("project-1", store(saved), true))
       .resolves.toMatchObject({ status: "recovered" });
     expect(saved.requestPermission).toHaveBeenCalledOnce();
     expect(saved.requestPermission).toHaveBeenCalledWith({ mode: "read" });
@@ -122,4 +123,25 @@ describe("local source file-handle recovery", () => {
     expect(storage.save).toHaveBeenCalledOnce();
     expect(storage.save).toHaveBeenCalledWith("project-1", selected);
   });
+});
+
+describe("account-scoped source handles",()=>{
+ it("partitions account and project keys and never aliases a legacy project key",()=>{
+  expect(sourceHandleKey("A","P")).toBe("v2:A:P");
+  expect(sourceHandleKey("A","P")).not.toBe(sourceHandleKey("B","P"));
+  expect(sourceHandleKey("A","P")).not.toBe(sourceHandleKey("A","Q"));
+  expect(()=>sourceHandleKey("","P")).toThrow();
+ });
+ it("passive prompt does not request permission or read the File",async()=>{
+  const saved=handle("prompt");
+  expect(await recoverSourceFile(sourceHandleKey("A","P"),store(saved))).toMatchObject({status:"permission-needed"});
+  expect(saved.requestPermission).not.toHaveBeenCalled();expect(saved.getFile).not.toHaveBeenCalled();
+ });
+ it("erases only the requested account through the store contract",async()=>{
+  const clearAccount=vi.fn(async()=>{});await eraseAccountSources("A",{...store(null),clearAccount});
+  expect(clearAccount).toHaveBeenCalledExactlyOnceWith("A");
+ });
+ it("handles an unavailable IndexedDB without a recovery promise",async()=>{
+  expect(await browserSourceHandleStore.load(sourceHandleKey("A","P"))).toBeNull();
+ });
 });

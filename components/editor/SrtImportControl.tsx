@@ -29,6 +29,7 @@ type SrtImportControlProps = Readonly<{
   durationMs: number;
   existingCueCount: number;
   disabled?: boolean;
+  documentOnly?: boolean;
   onConfirm: (cues: readonly CaptionCue[]) => void;
 }>;
 
@@ -44,6 +45,7 @@ export function SrtImportControl({
   durationMs,
   existingCueCount,
   disabled = false,
+  documentOnly = false,
   onConfirm,
 }: SrtImportControlProps) {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -87,7 +89,7 @@ export function SrtImportControl({
       }
       parsedCues = parsed.cues;
     }
-    const normalized = normalizeSrtCues(parsedCues, durationMs);
+    const normalized = normalizeSrtCues(parsedCues, documentOnly ? Math.max(durationMs,...parsedCues.map(cue=>cue.endMs)) : durationMs);
     if (!normalized.ok) {
       setErrorMessage(normalized.error.message);
       return;

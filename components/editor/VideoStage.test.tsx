@@ -88,3 +88,9 @@ describe("VideoStage caption positioning", () => {
     expect(screen.queryByText(/X 25%/)).toBeNull();
   });
 });
+
+it("source-unavailable frame preview cannot start position dragging",()=>{
+ const commit=vi.fn();const {container}=render(<VideoStage sourceUnavailable videoFile={null} videoRef={createRef<HTMLVideoElement>()} captions={[]} captionStyle={{lay:"over",fs:0.055,fc:"white",sc:"black",sw:0.18,bold:true,bar:0.22,pill:false}} captionPosition={DEFAULT_CAPTION_POSITION} onPositionCommit={commit}/>);
+ const canvas=container.querySelector("canvas")!;expect(canvas.getAttribute("tabindex")).toBe("-1");expect(canvas.getAttribute("data-caption-drag")).toBe("disabled");
+ fireEvent.pointerDown(canvas,{clientX:25,clientY:25,pointerId:1});fireEvent.pointerUp(canvas,{pointerId:1});expect(commit).not.toHaveBeenCalled();
+});
