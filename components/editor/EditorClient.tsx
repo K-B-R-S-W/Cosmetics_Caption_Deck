@@ -9,6 +9,10 @@ import React, {
   useReducer,
 } from "react";
 import { TopBar } from "@/components/editor/TopBar";
+import { useProjectPersistence } from "@/components/editor/useProjectPersistence";
+import { ProjectSaveStatus } from "@/components/editor/ProjectSaveStatus";
+import type { EditableProject } from "@/lib/projects/projectSaveCoordinator";
+import { parseSourceMetadata } from "@/lib/projects/projectDocument";
 import { VideoStage } from "@/components/editor/VideoStage";
 import { Transport } from "@/components/editor/Transport";
 import { Timeline } from "@/components/editor/Timeline";
@@ -122,12 +126,17 @@ const INITIAL_CAPTION_DOCUMENT = (() => {
 
 export function EditorClient({
   projectId,
+  loadedProject,
+  accountId,
   userEmail = "editor@cosmetics.lk",
 }: {
   projectId?: string;
+  loadedProject?: EditableProject;
+  accountId?: string;
   userEmail?: string;
 }) {
-  const [projectTitle, setProjectTitle] = useState("Untitled Caption Project");
+  const [projectTitle, setProjectTitle] = useState(loadedProject?.title ?? "Untitled Caption Project");
+  const [sourceSummary, setSourceSummary] = useState(loadedProject?.sourceMetadata ?? {});
   const [videoFile, setVideoFile] = useState<File | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
@@ -201,10 +210,11 @@ export function EditorClient({
   >("idle");
   const [captionState, dispatchCaption] = useReducer(
     captionEditorReducer,
-    projectId ? createProjectDocument() : INITIAL_CAPTION_DOCUMENT,
+    loadedProject?.document ?? (projectId ? createProjectDocument() : INITIAL_CAPTION_DOCUMENT),
     createCaptionEditorState,
   );
   const captionDocument = captionState.present;
+  const persistence = useProjectPersistence(loadedProject, accountId, { document: captionDocument, title: projectTitle, sourceMetadata: sourceSummary });
   const captionDocumentRef = useRef(captionDocument);
   useEffect(() => {
     captionDocumentRef.current = captionDocument;
@@ -355,11 +365,7 @@ export function EditorClient({
   const sourceSelectionRef = useRef(0);
   const recoveryAttemptedForProjectRef = useRef<string | null>(null);
   const transcriptionResumeProjectRef = useRef<string | null>(null);
-  const captionCountRef = useRef(captionDocument.cues.length);
-
-  useEffect(() => {
-    captionCountRef.current = captionDocument.cues.length;
-  }, [captionDocument.cues.length]);
+  const resumedResultApplied = useRef(false);
 
   const silenceRegions = useMemo(
     () => waveformPeaks ? detectSilenceRegions(waveformPeaks) : [],
@@ -397,6 +403,7 @@ export function EditorClient({
   const handleFileSelect = useCallback(async (
     file: File,
     handle?: SourceFileHandle,
+    recovered = false,
   ) => {
     const selection = sourceSelectionRef.current + 1;
     sourceSelectionRef.current = selection;
@@ -453,7 +460,13 @@ export function EditorClient({
     if (projectId && handle) {
       void saveSourceHandle(projectId, handle).catch(() => {});
     }
-    setProjectTitle(file.name.replace(/\.[^.]+$/, ""));
+    if (!loadedProject) setProjectTitle(file.name.replace(/\.[^.]+$/, ""));
+    else if (!recovered) {
+      try {
+        setSourceSummary(parseSourceMetadata({ fileName: file.name, duration: outcome.metadata.duration,
+          width: outcome.metadata.width, height: outcome.metadata.height, container: outcome.metadata.container }));
+      } catch { /* Keep the prior summary if this filename cannot be represented safely. */ }
+    }
     const v = videoRef.current;
     if (v) {
       if (videoUrlRef.current) URL.revokeObjectURL(videoUrlRef.current);
@@ -462,7 +475,7 @@ export function EditorClient({
       v.currentTime = 0;
       v.load();
     }
-  }, [projectId]);
+  }, [projectId, loadedProject]);
 
   const handleChooseFile = useCallback(async () => {
     const result = await chooseSourceFile();
@@ -483,7 +496,7 @@ export function EditorClient({
 
     void recoverSourceFile(projectId).then((result) => {
       if (!cancelled && result.status === "recovered") {
-        void handleFileSelect(result.file, result.handle);
+        void handleFileSelect(result.file, result.handle, true);
       }
     });
     return () => {
@@ -807,10 +820,11 @@ export function EditorClient({
         setTranscriptionState("idle");
         return;
       }
-      if (result.status === "completed" && captionCountRef.current > 0) {
+      if (result.status === "completed" && (loadedProject?.kind !== "empty" || !persistence.coordinator?.canResume() || resumedResultApplied.current)) {
         setTranscriptionState("done");
         return;
       }
+      if (result.status === "completed") resumedResultApplied.current = true;
       applyTranscriptionResult(result);
     }).catch(() => {
       if (transcriptionAbort.current !== controller || controller.signal.aborted) return;
@@ -818,7 +832,11 @@ export function EditorClient({
       setTranscriptionErrorMessage(GENERIC_TRANSCRIPTION_ERROR_MESSAGE);
       setRetryJob(null);
     });
-  }, [applyTranscriptionResult, projectId]);
+    return () => {
+      controller.abort();
+      if (transcriptionResumeProjectRef.current === projectId) transcriptionResumeProjectRef.current = null;
+    };
+  }, [applyTranscriptionResult, projectId, loadedProject?.kind, persistence.coordinator]);
 
   const handleTranscribe = async () => {
     if (!videoFile || !sourceFingerprint || !projectId) {
@@ -876,9 +894,16 @@ export function EditorClient({
         : mediaState;
 
   return (
-    <div className="cd-editor-root" data-font-status={fontStatus}>
+    <div className="cd-editor-root" data-font-status={fontStatus}
+      onPointerDownCapture={event => persistence.coordinator?.beginPointer(event.pointerId)}
+      onPointerUp={event => persistence.coordinator?.endPointer(event.pointerId)}
+      onPointerCancel={event => persistence.coordinator?.endPointer(event.pointerId)}
+      onLostPointerCapture={event => persistence.coordinator?.endPointer(event.pointerId)}>
       <TopBar
         hasCaptions={captionState.present.cues.length > 0}
+        unsavedProjectChanges={loadedProject ? persistence.state.unsaved : undefined}
+        saveStatus={loadedProject ? <ProjectSaveStatus state={persistence.state} retry={() => persistence.coordinator?.retry()} reload={persistence.reloadLatest} /> : undefined}
+        titleError={loadedProject && persistence.state.status === "invalid-title" ? "Enter a title of 1 to 120 characters" : undefined}
         projectTitle={projectTitle}
         onTitleChange={setProjectTitle}
         canUndo={captionState.past.length > 0}

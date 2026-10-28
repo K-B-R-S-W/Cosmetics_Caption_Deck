@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useId, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AccountMenu } from "../auth/AccountMenu";
@@ -11,6 +11,9 @@ import { IconButton } from "../ui/IconButton";
 export interface TopBarProps {
   projectTitle: string;
   hasCaptions: boolean;
+  unsavedProjectChanges?: boolean;
+  saveStatus?: React.ReactNode;
+  titleError?: string;
   onTitleChange?: (title: string) => void;
   canUndo?: boolean;
   canRedo?: boolean;
@@ -27,6 +30,9 @@ export interface TopBarProps {
 export function TopBar({
   projectTitle,
   hasCaptions,
+  unsavedProjectChanges,
+  saveStatus,
+  titleError,
   onTitleChange,
   canUndo = false,
   canRedo = false,
@@ -41,15 +47,16 @@ export function TopBar({
 }: TopBarProps) {
   const router = useRouter();
   const [leaving, setLeaving] = useState(false);
+  const titleErrorId = useId();
   const handleProjectsClick = (event: React.MouseEvent<HTMLAnchorElement>) => {
-    if (hasCaptions) {
+    if (unsavedProjectChanges ?? hasCaptions) {
       event.preventDefault();
       event.currentTarget.focus();
       setLeaving(true);
     }
   };
   return (
-    <header className="cd-topbar">
+    <header className={`cd-topbar${saveStatus ? " cd-owned-topbar" : ""}`}>
       <div className="cd-topbar-left">
         <Link
           href="/projects"
@@ -68,14 +75,24 @@ export function TopBar({
           />
         </Link>
 
-        <div className="cd-topbar-title-wrap">
+        <div
+          className={`cd-topbar-title-wrap${saveStatus ? " cd-owned-title" : ""}`}
+        >
           <input
             type="text"
             className="cd-topbar-title"
             value={projectTitle}
             onChange={(e) => onTitleChange?.(e.target.value)}
             aria-label="Project title"
+            aria-invalid={titleError ? true : undefined}
+            aria-describedby={titleError ? titleErrorId : undefined}
           />
+          {saveStatus}
+          {titleError && (
+            <p className="cd-owned-title-error" id={titleErrorId}>
+              {titleError}
+            </p>
+          )}
         </div>
       </div>
 
@@ -144,7 +161,11 @@ export function TopBar({
           onClose={() => setLeaving(false)}
           title="Leave editor?"
         >
-          <p>Captions in this editor are not saved. Leave anyway?</p>
+          <p>
+            {unsavedProjectChanges === undefined
+              ? "Captions in this editor are not saved. Leave anyway?"
+              : "Some changes are not saved yet. Leave anyway?"}
+          </p>
           <Button
             variant="primary"
             onClick={() => {

@@ -13,6 +13,28 @@ const project = {
 };
 afterEach(cleanup);
 describe("project card", () => {
+  it("links each disabled Delete to a unique visible explanation", () => {
+    render(
+      <>
+        <ProjectCard project={project} onRename={() => {}} />
+        <ProjectCard
+          project={{ ...project, id: "other" }}
+          onRename={() => {}}
+        />
+      </>,
+    );
+    const ids = screen
+      .getAllByRole("button", { name: "Delete" })
+      .map((button) => {
+        const id = button.getAttribute("aria-describedby");
+        expect(id).toBeTruthy();
+        expect(document.getElementById(id!)).toHaveTextContent(
+          "Available after cleanup-safe deletion is added",
+        );
+        return id;
+      });
+    expect(new Set(ids).size).toBe(2);
+  });
   it("keeps native Open link separate from actions and truthful metadata", () => {
     const rename = vi.fn();
     render(<ProjectCard project={project} onRename={rename} />);

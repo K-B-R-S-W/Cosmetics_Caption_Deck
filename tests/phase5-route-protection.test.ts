@@ -5,8 +5,9 @@ import {
   requireVerifiedUser,
   AuthenticationRequiredError,
 } from "@/lib/auth/session";
-import { ProjectNotFoundError } from "@/lib/auth/projectAccess";
-import { requireSessionOwnedProject } from "@/lib/projects/projectAccessServer";
+import { DocumentError } from "@/lib/projects/projectDocument";
+import { createProjectDocument } from "@/lib/captions/document";
+import { projectPersistenceRepository } from "@/lib/projects/projectPersistenceServer";
 import EditorPage, { dynamic } from "@/app/editor/page";
 import { POST as disabledExecutor } from "@/app/api/transcribe/executor/route";
 import { withVerifiedUser } from "@/lib/auth/routeHandler";
@@ -17,8 +18,8 @@ vi.mock("@/lib/auth/session", async (original) => ({
   ...(await original<typeof import("@/lib/auth/session")>()),
   requireVerifiedUser: vi.fn(),
 }));
-vi.mock("@/lib/projects/projectAccessServer", () => ({
-  requireSessionOwnedProject: vi.fn(),
+vi.mock("@/lib/projects/projectPersistenceServer", () => ({
+  projectPersistenceRepository: { load: vi.fn() },
 }));
 vi.mock("@/components/editor/EditorClient", () => ({
   EditorClient: () => null,
@@ -38,9 +39,15 @@ beforeEach(() => {
     id: "owner",
     email: "owner@example.invalid",
   } as Awaited<ReturnType<typeof requireVerifiedUser>>);
-  vi.mocked(requireSessionOwnedProject).mockResolvedValue({
+  vi.mocked(projectPersistenceRepository.load).mockResolvedValue({
     id: projectId,
-    owner_id: "owner",
+    title: "Owned",
+    revision: 1,
+    sourceMetadata: {},
+    status: "draft",
+    updatedAt: "2026-10-28T00:00:00Z",
+    kind: "empty",
+    document: createProjectDocument(),
   });
 });
 describe("editor page boundary integration", () => {
@@ -51,13 +58,13 @@ describe("editor page boundary integration", () => {
     await expect(
       EditorPage({ searchParams: Promise.resolve({ project: projectId }) }),
     ).rejects.toThrow("REDIRECT:/login?next=%2Feditor%3Fproject%3D");
-    expect(requireSessionOwnedProject).not.toHaveBeenCalled();
+    expect(projectPersistenceRepository.load).not.toHaveBeenCalled();
   });
   it.each(["missing", "foreign"])(
     "returns the same not-found outcome for %s",
     async () => {
-      vi.mocked(requireSessionOwnedProject).mockRejectedValue(
-        new ProjectNotFoundError(),
+      vi.mocked(projectPersistenceRepository.load).mockRejectedValue(
+        new DocumentError("PROJECT_NOT_FOUND"),
       );
       await expect(
         EditorPage({ searchParams: Promise.resolve({ project: projectId }) }),
@@ -72,7 +79,7 @@ describe("editor page boundary integration", () => {
       projectId,
       userEmail: "owner@example.invalid",
     });
-    expect(requireSessionOwnedProject).toHaveBeenCalledExactlyOnceWith(
+    expect(projectPersistenceRepository.load).toHaveBeenCalledExactlyOnceWith(
       projectId,
       "owner",
     );
@@ -83,7 +90,7 @@ describe("editor page boundary integration", () => {
     expect(
       (await EditorPage({ searchParams: Promise.resolve({}) })).props.projectId,
     ).toBeUndefined();
-    expect(requireSessionOwnedProject).not.toHaveBeenCalled();
+    expect(projectPersistenceRepository.load).not.toHaveBeenCalled();
   });
   it("denies ambiguous project parameters", async () => {
     await expect(
@@ -93,7 +100,7 @@ describe("editor page boundary integration", () => {
     ).rejects.toThrow(/^NOT_FOUND$/);
   });
   it("propagates backend failure rather than falsely reporting missing ownership", async () => {
-    vi.mocked(requireSessionOwnedProject).mockRejectedValue(
+    vi.mocked(projectPersistenceRepository.load).mockRejectedValue(
       new Error("PROJECT_LOOKUP_FAILED"),
     );
     await expect(

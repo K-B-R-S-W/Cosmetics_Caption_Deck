@@ -37,7 +37,7 @@ describe("project dialogs", () => {
     );
     expect(
       screen.getByText(
-        "Creates an empty local project. Captions and edits are not saved yet.",
+        "Creates an empty project. Your captions save automatically while you edit.",
       ),
     ).toBeVisible();
     fireEvent.change(screen.getByLabelText("Project title"), {

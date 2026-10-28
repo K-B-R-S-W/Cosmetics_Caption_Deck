@@ -127,3 +127,66 @@ describe("Projects leave confirmation", () => {
     },
   );
 });
+
+describe("owned-project leave and title contract", () => {
+  it.each(["Projects", "Go to projects"])(
+    "clean owned %s link does not warn even with captions",
+    (name) => {
+      render(
+        <TopBar
+          hasCaptions
+          projectTitle="Saved"
+          unsavedProjectChanges={false}
+          saveStatus={<span>Saved</span>}
+        />,
+      );
+      fireEvent.click(screen.getByRole("link", { name }));
+      expect(screen.queryByRole("dialog")).toBeNull();
+    },
+  );
+  it.each(["Projects", "Go to projects"])(
+    "dirty owned %s link warns even with no cues, preserving Stay/Escape focus",
+    (name) => {
+      render(
+        <TopBar
+          hasCaptions={false}
+          projectTitle="Dirty"
+          unsavedProjectChanges
+          saveStatus={<span>Unsaved changes</span>}
+        />,
+      );
+      const link = screen.getByRole("link", { name });
+      fireEvent.click(link);
+      expect(screen.getByRole("dialog")).toHaveTextContent(
+        "Some changes are not saved yet. Leave anyway?",
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Stay" }));
+      expect(link).toHaveFocus();
+      fireEvent.click(link);
+      fireEvent(
+        screen.getByRole("dialog"),
+        new Event("cancel", { cancelable: true }),
+      );
+      expect(link).toHaveFocus();
+      fireEvent.click(link);
+      fireEvent.click(screen.getByRole("button", { name: "Leave" }));
+      expect(push).toHaveBeenCalledWith("/projects");
+    },
+  );
+  it("links the typed invalid title to its associated error", () => {
+    render(
+      <TopBar
+        hasCaptions={false}
+        projectTitle=""
+        titleError="Enter a title of 1 to 120 characters"
+      />,
+    );
+    expect(screen.getByLabelText("Project title")).toHaveAccessibleDescription(
+      "Enter a title of 1 to 120 characters",
+    );
+    expect(screen.getByLabelText("Project title")).toHaveAttribute(
+      "aria-invalid",
+      "true",
+    );
+  });
+});
