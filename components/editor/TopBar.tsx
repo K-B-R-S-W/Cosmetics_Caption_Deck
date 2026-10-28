@@ -18,6 +18,7 @@ export interface TopBarProps {
   titleError?: string;
   flushAndWait?: () => Promise<FlushResult>;
   haltForSignOut?: () => void;
+  resumeAfterFailedSignOut?: () => void;
   onTitleChange?: (title: string) => void;
   canUndo?: boolean;
   canRedo?: boolean;
@@ -39,6 +40,7 @@ export function TopBar({
   titleError,
   flushAndWait,
   haltForSignOut,
+  resumeAfterFailedSignOut,
   onTitleChange,
   canUndo = false,
   canRedo = false,
@@ -82,6 +84,7 @@ export function TopBar({
       await signOut();
       signOutRequest.current?.resolve();
     } catch (error) {
+      resumeAfterFailedSignOut?.();
       if (signOutRequest.current) signOutRequest.current.reject(error);
       else {
         setLeaveMessage("Sign-out could not be completed. Try again.");
@@ -109,7 +112,9 @@ export function TopBar({
     setLeaveMessage(
       result === "timeout"
         ? "Saving timed out. You are still in the editor."
-        : "Changes are not saved. You are still in the editor.",
+        : result === "composing"
+          ? "Finish typing, then try again."
+          : "Changes are not saved. You are still in the editor.",
     );
     signOutRequest.current?.resolve("cancelled");
     signOutRequest.current = null;
@@ -117,7 +122,12 @@ export function TopBar({
   const requestSignOut = async (): Promise<void | "cancelled"> => {
     if (!owned || !unsavedProjectChanges) {
       haltForSignOut?.();
-      return signOut();
+      try {
+        return await signOut();
+      } catch (error) {
+        resumeAfterFailedSignOut?.();
+        throw error;
+      }
     }
     setSigningOut(true);
     setLeaveMessage("");

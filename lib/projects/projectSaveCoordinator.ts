@@ -30,7 +30,7 @@ export type SaveState = {
   unsaved: boolean;
 };
 export type FlushResult =
-  "saved" | "failed" | "conflict" | "signed-out" | "timeout";
+  "saved" | "failed" | "conflict" | "signed-out" | "timeout" | "composing";
 type Generation = Readonly<{ value: number }>;
 type Prepared = {
   draft: SaveDraft;
@@ -320,13 +320,14 @@ export class ProjectSaveCoordinator {
     }
     this.requesting = true;
     this.publish("saving");
+    const controller = this.controller;
     let outcome: SaveOutcome<Generation>;
     try {
       outcome = await this.dependencies.save(
         this.project.id,
         flight.input,
         flight.generation,
-        this.controller.signal,
+        controller.signal,
       );
     } catch {
       outcome = {
@@ -335,7 +336,13 @@ export class ProjectSaveCoordinator {
         generation: flight.generation,
       };
     }
-    if (this.disposed || this.signingOut || this.flight !== flight) return;
+    if (
+      this.disposed ||
+      this.signingOut ||
+      this.controller !== controller ||
+      this.flight !== flight
+    )
+      return;
     this.requesting = false;
     if (outcome.kind === "saved" || outcome.kind === "unchanged") {
       this.acknowledge(flight, outcome.revision);
@@ -347,12 +354,18 @@ export class ProjectSaveCoordinator {
       try {
         loaded = await this.dependencies.load(
           this.project.id,
-          this.controller.signal,
+          controller.signal,
         );
       } catch {
         loaded = { kind: "network" };
       }
-      if (this.disposed || this.signingOut || this.flight !== flight) return;
+      if (
+        this.disposed ||
+        this.signingOut ||
+        this.controller !== controller ||
+        this.flight !== flight
+      )
+        return;
       this.requesting = false;
       if (loaded.kind === "loaded") {
         const snapshot = loaded.snapshot;
@@ -399,6 +412,7 @@ export class ProjectSaveCoordinator {
       this.pending = undefined;
       this.halted = true;
       this.publish(this.invalidTitle ? "invalid-title" : "failed");
+      this.flushWaiters.forEach((check) => check());
       return;
     }
     if (outcome.kind === "offline") this.online = false;
@@ -413,6 +427,7 @@ export class ProjectSaveCoordinator {
     if (flight.attempts >= 2) {
       this.halted = true;
       this.publish(this.invalidTitle ? "invalid-title" : "failed");
+      this.flushWaiters.forEach((check) => check());
       return;
     }
     const delay = flight.attempts === 0 ? 1000 : 3000;
@@ -513,7 +528,8 @@ export class ProjectSaveCoordinator {
   flushAndWait = (timeoutMs = 8000): Promise<FlushResult> => {
     if (this.signingOut) return Promise.resolve("signed-out");
     if (this.disposed) return Promise.resolve("failed");
-    if (this.composing || this.invalidTitle) return Promise.resolve("failed");
+    if (this.composing) return Promise.resolve("composing");
+    if (this.invalidTitle) return Promise.resolve("failed");
     if (!this.state.unsaved) return Promise.resolve("saved");
     if (this.halted || !this.online)
       return Promise.resolve(
@@ -533,7 +549,7 @@ export class ProjectSaveCoordinator {
             ? "saved"
             : status === "conflict" || status === "signed-out"
               ? status
-              : ["failed", "offline", "invalid-title"].includes(status)
+              : this.halted || !this.online || this.invalidTitle
                 ? "failed"
                 : undefined);
         if (!result) return;
@@ -557,6 +573,32 @@ export class ProjectSaveCoordinator {
     this.controller.abort();
     this.publish("signed-out", false);
     this.flushWaiters.forEach((check) => check("signed-out"));
+  };
+  resumeAfterFailedSignOut = () => {
+    if (this.disposed || !this.signingOut) return;
+    this.signingOut = false;
+    this.halted = false;
+    this.haltStatus = "failed";
+    this.controller = new AbortController();
+    this.requesting = false;
+    if (this.invalidTitle) {
+      this.publish("invalid-title");
+      return;
+    }
+    if (this.flight) {
+      // An aborted write may have committed. Reuse its exact CAS input;
+      // stale revisions follow the existing owned-GET reconciliation path.
+      this.publish(this.online ? "unsaved" : "offline");
+      void this.send(this.flight);
+    } else if (
+      sameDraftReferences(this.latest, this.baselineReferences) ||
+      equalDraft(this.latest, this.baseline)
+    ) {
+      this.publish("saved");
+    } else {
+      this.publish(this.online ? "unsaved" : "offline");
+    }
+    if (this.state.unsaved) this.schedule();
   };
   dispose() {
     this.disposed = true;

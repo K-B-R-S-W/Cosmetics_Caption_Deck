@@ -491,7 +491,9 @@ describe("controlled recovery and exit", () => {
       const { coordinator, save } = setup();
       save.mockResolvedValue({ kind });
       coordinator.observe(draft("Edit"));
-      expect(await coordinator.flushAndWait()).toBe(kind);
+      const result = coordinator.flushAndWait();
+      if (kind === "failed") await tick(4000);
+      expect(await result).toBe(kind);
     },
   );
   it("flush timeout does not start another concurrent request", async () => {
@@ -504,7 +506,7 @@ describe("controlled recovery and exit", () => {
     expect(save).toHaveBeenCalledTimes(1);
     coordinator.dispose();
   });
-  it("clean flush resolves saved and invalid/offline/composing work resolves failed", async () => {
+  it("clean flush resolves saved; invalid/offline fail and composition is distinct", async () => {
     const { coordinator, save } = setup();
     expect(await coordinator.flushAndWait()).toBe("saved");
     coordinator.observe({ ...baseline, title: "" });
@@ -514,7 +516,7 @@ describe("controlled recovery and exit", () => {
     expect(await coordinator.flushAndWait()).toBe("failed");
     coordinator.setOnline(true);
     coordinator.setComposing(true);
-    expect(await coordinator.flushAndWait()).toBe("failed");
+    expect(await coordinator.flushAndWait()).toBe("composing");
     expect(save).not.toHaveBeenCalled();
   });
   it("composition changes only a flag and never captures or saves until release", async () => {
@@ -562,5 +564,191 @@ describe("controlled recovery and exit", () => {
     const result = coordinator.flushAndWait();
     coordinator.dispose();
     expect(await result).toBe("failed");
+  });
+});
+
+describe("failed sign-out and save-wait follow-up", () => {
+  it("failed sign-out uses a new controller, resends the exact flight and fences old ACKs", async () => {
+    const { coordinator, save } = setup();
+    const first = deferred<Awaited<ReturnType<SaveDependencies["save"]>>>(),
+      second = deferred<Awaited<ReturnType<SaveDependencies["save"]>>>();
+    save.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
+    coordinator.observe(draft("First"));
+    await tick();
+    const input = save.mock.calls[0][1],
+      oldSignal = save.mock.calls[0][3];
+    coordinator.haltForSignOut();
+    expect(oldSignal.aborted).toBe(true);
+    coordinator.resumeAfterFailedSignOut();
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(save.mock.calls[1][1]).toBe(input);
+    expect(save.mock.calls[1][3]).not.toBe(oldSignal);
+    expect(save.mock.calls[1][3].aborted).toBe(false);
+    expect(coordinator.getSnapshot()).toEqual({
+      status: "saving",
+      unsaved: true,
+    });
+    first.resolve({
+      kind: "saved",
+      revision: 99,
+      changed: true,
+      updatedAt: initial.updatedAt,
+    });
+    await tick(0);
+    expect(coordinator.getSnapshot().status).toBe("saving");
+    coordinator.flush();
+    expect(save).toHaveBeenCalledTimes(2);
+    second.resolve({
+      kind: "saved",
+      revision: 2,
+      changed: true,
+      updatedAt: initial.updatedAt,
+    });
+    await tick(0);
+    expect(coordinator.getSnapshot()).toEqual({
+      status: "saved",
+      unsaved: false,
+    });
+    coordinator.observe(draft("Later"));
+    await tick();
+    expect(save).toHaveBeenCalledTimes(3);
+    expect(save.mock.calls[2][1].expectedRevision).toBe(2);
+  });
+  it("resume reconciles an aborted PUT that committed and then saves later edits", async () => {
+    const { coordinator, save, load } = setup();
+    save
+      .mockReturnValueOnce(new Promise(() => {}))
+      .mockResolvedValueOnce({ kind: "conflict" });
+    coordinator.observe(draft("Committed before abort"));
+    await tick();
+    const input = save.mock.calls[0][1];
+    load.mockResolvedValue({
+      kind: "loaded",
+      snapshot: {
+        ...initial,
+        kind: "current",
+        title: input.title,
+        document: input.document,
+        sourceMetadata: input.sourceMetadata,
+        revision: 2,
+      },
+    });
+    coordinator.haltForSignOut();
+    coordinator.resumeAfterFailedSignOut();
+    await tick(0);
+    expect(load).toHaveBeenCalledOnce();
+    expect(save.mock.calls[1][1]).toBe(input);
+    expect(coordinator.getSnapshot().status).toBe("saved");
+    coordinator.observe(draft("Later"));
+    await tick();
+    expect(save.mock.calls[2][1].expectedRevision).toBe(2);
+  });
+  it.each(["saved", "unsaved", "offline"] as const)(
+    "resume restores %s without an in-flight snapshot",
+    async (status) => {
+      const { coordinator, save } = setup();
+      if (status !== "saved") coordinator.observe(draft("Queued"));
+      if (status === "offline") coordinator.setOnline(false);
+      coordinator.haltForSignOut();
+      coordinator.resumeAfterFailedSignOut();
+      expect(coordinator.getSnapshot()).toEqual({
+        status,
+        unsaved: status !== "saved",
+      });
+      if (status === "offline") {
+        await tick(2000);
+        expect(save).not.toHaveBeenCalled();
+        coordinator.setOnline(true);
+      }
+      await tick();
+      expect(save).toHaveBeenCalledTimes(status === "saved" ? 0 : 1);
+    },
+  );
+  it("offline resume retains the flight until reconnect with its new controller", async () => {
+    const { coordinator, save } = setup();
+    save.mockReturnValueOnce(new Promise(() => {}));
+    coordinator.observe(draft("Flight"));
+    await tick();
+    const input = save.mock.calls[0][1];
+    coordinator.setOnline(false);
+    coordinator.haltForSignOut();
+    coordinator.resumeAfterFailedSignOut();
+    expect(coordinator.getSnapshot()).toEqual({
+      status: "offline",
+      unsaved: true,
+    });
+    expect(save).toHaveBeenCalledTimes(1);
+    coordinator.setOnline(true);
+    await tick(0);
+    expect(save.mock.calls[1][1]).toBe(input);
+    expect(save.mock.calls[1][3].aborted).toBe(false);
+  });
+  it("resume is a no-op unless signing out and stays a no-op after disposal", async () => {
+    const { coordinator, save, prepare } = setup();
+    const state = coordinator.getSnapshot();
+    coordinator.resumeAfterFailedSignOut();
+    expect(coordinator.getSnapshot()).toBe(state);
+    coordinator.haltForSignOut();
+    coordinator.dispose();
+    coordinator.resumeAfterFailedSignOut();
+    coordinator.observe(draft("Ignored"));
+    await tick(10000);
+    expect(save).not.toHaveBeenCalled();
+    expect(prepare).not.toHaveBeenCalled();
+    expect(coordinator.getSnapshot().status).toBe("signed-out");
+  });
+  it("flush waits through a 503 retry label and resolves saved without a second concurrent flight", async () => {
+    const { coordinator, save } = setup();
+    save.mockResolvedValueOnce({ kind: "failed" });
+    coordinator.observe(draft("Retry me"));
+    let settled = false;
+    const result = coordinator.flushAndWait().then((value) => {
+      settled = true;
+      return value;
+    });
+    await tick(0);
+    expect(coordinator.getSnapshot().status).toBe("failed");
+    expect(settled).toBe(false);
+    await tick(999);
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(settled).toBe(false);
+    await tick(1);
+    expect(await result).toBe("saved");
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(save.mock.calls[1][1]).toBe(save.mock.calls[0][1]);
+  });
+  it("flush fails only after both automatic retries are exhausted even with the same failed label", async () => {
+    const { coordinator, save } = setup();
+    save.mockResolvedValue({ kind: "failed" });
+    coordinator.observe(draft("Retry me"));
+    let settled = false;
+    const result = coordinator.flushAndWait().then((value) => {
+      settled = true;
+      return value;
+    });
+    await tick(0);
+    expect(settled).toBe(false);
+    await tick(1000);
+    expect(settled).toBe(false);
+    await tick(3000);
+    expect(await result).toBe("failed");
+    expect(save).toHaveBeenCalledTimes(3);
+    expect(await coordinator.flushAndWait()).toBe("failed");
+  });
+  it("observe and typing flags still perform no capture work per keystroke", async () => {
+    const { coordinator, prepare, save } = setup();
+    coordinator.setComposing(true);
+    for (let i = 0; i < 100; i++) {
+      coordinator.observe({ ...baseline, title: "Edit " + i });
+      coordinator.setComposing(true);
+    }
+    expect(prepare).not.toHaveBeenCalled();
+    await tick(5000);
+    expect(save).not.toHaveBeenCalled();
+    expect(await coordinator.flushAndWait()).toBe("composing");
+    coordinator.setComposing(false);
+    await tick();
+    expect(prepare).toHaveBeenCalledTimes(1);
+    expect(save).toHaveBeenCalledTimes(1);
   });
 });

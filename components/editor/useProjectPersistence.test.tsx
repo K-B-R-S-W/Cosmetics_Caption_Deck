@@ -193,3 +193,42 @@ it.each(["pointerup", "pointercancel", "blur"])(
     unmount();
   },
 );
+
+it("failed sign-out restores the unload guard until the retained flight is acknowledged", async () => {
+  let finish!: (value: Awaited<ReturnType<typeof saveProjectDocument>>) => void;
+  vi.mocked(saveProjectDocument)
+    .mockReturnValueOnce(new Promise(() => {}))
+    .mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+  const { result, rerender } = renderHook(
+    ({ draft }) => useProjectPersistence(project, "owner", draft),
+    { initialProps: { draft: initial } },
+  );
+  rerender({ draft: { ...initial, title: "Edited" } });
+  await advance();
+  act(() => result.current.haltForSignOut());
+  const halted = new Event("beforeunload", { cancelable: true });
+  window.dispatchEvent(halted);
+  expect(halted.defaultPrevented).toBe(false);
+  act(() => result.current.resumeAfterFailedSignOut!());
+  expect(result.current.state).toEqual({ status: "saving", unsaved: true });
+  const dirty = new Event("beforeunload", { cancelable: true });
+  window.dispatchEvent(dirty);
+  expect(dirty.defaultPrevented).toBe(true);
+  await act(async () =>
+    finish({
+      kind: "saved",
+      revision: 2,
+      changed: true,
+      updatedAt: project.updatedAt,
+    }),
+  );
+  const clean = new Event("beforeunload", { cancelable: true });
+  window.dispatchEvent(clean);
+  expect(clean.defaultPrevented).toBe(false);
+  expect(result.current.state.status).toBe("saved");
+});

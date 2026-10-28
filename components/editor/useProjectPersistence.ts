@@ -103,5 +103,11 @@ export function useProjectPersistence(
     window.removeEventListener("beforeunload", unloadGuard);
     coordinator?.haltForSignOut();
   };
-  return { state, coordinator, reloadLatest, haltForSignOut };
+  return {
+    state,
+    coordinator,
+    reloadLatest,
+    haltForSignOut,
+    resumeAfterFailedSignOut: coordinator?.resumeAfterFailedSignOut,
+  };
 }
