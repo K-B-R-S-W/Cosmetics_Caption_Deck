@@ -7,7 +7,9 @@ export async function setProjectsFixture(
   mode = "populated",
 ) {
   const response = await request.post(
-    "http://127.0.0.1:54329/__test/projects",
+    mode.startsWith("duplicate-")
+      ? "http://127.0.0.1:54329/__test/duplicate"
+      : "http://127.0.0.1:54329/__test/projects",
     { data: { mode } },
   );
   if (!response.ok()) throw new Error("Local project fixture setup failed");
