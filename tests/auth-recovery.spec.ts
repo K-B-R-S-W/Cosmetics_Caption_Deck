@@ -159,13 +159,13 @@ test("set-password validation, provider errors and success", async ({
   ).toHaveCount(0);
   await expect(
     page.getByRole("link", { name: SET_PASSWORD_COPY.continue }),
-  ).toHaveAttribute("href", "/editor");
+  ).toHaveAttribute("href", "/projects");
 });
 test("signed-out setup uses the server guard and safe login fallback", async ({
   page,
 }) => {
   await page.goto("/auth/set-password");
-  await expect(page).toHaveURL(/\/login\?next=%2Feditor$/);
+  await expect(page).toHaveURL(/\/login\?next=%2Fprojects$/);
 });
 test("keyboard Continue and form controls work without pointer submission", async ({
   page,

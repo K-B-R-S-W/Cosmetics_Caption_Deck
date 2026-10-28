@@ -15,28 +15,29 @@ test("signed-out dashboard redirects with safe return target", async ({
   await page.goto("/projects");
   await expect(page).toHaveURL(/\/login\?next=%2Fprojects$/);
 });
-test("login keeps editor default and Projects link confirms leaving captions", async ({
-  page,
-}) => {
-  await signInForTest(page);
-  await page.getByRole("link", { name: "Projects", exact: true }).click();
-  const dialog = page.getByRole("dialog");
-  if (await dialog.isVisible()) {
+for (const name of ["Projects", "Go to projects"])
+  test(`explicit editor return and ${name} link confirm leaving captions`, async ({
+    page,
+  }) => {
+    await signInForTest(page);
+    const link = page.getByRole("link", { name, exact: true });
+    await expect(link).toHaveAttribute("href", "/projects");
+    await link.click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
     await expect(dialog).toContainText(
       "Captions in this editor are not saved. Leave anyway?",
     );
     await dialog.getByRole("button", { name: "Stay", exact: true }).click();
-    await expect(
-      page.getByRole("link", { name: "Projects", exact: true }),
-    ).toBeFocused();
-    await page.getByRole("link", { name: "Projects", exact: true }).click();
+    await expect(link).toBeFocused();
+    await link.click();
     await page.keyboard.press("Escape");
     await expect(dialog).not.toBeVisible();
-    await page.getByRole("link", { name: "Projects", exact: true }).click();
+    await expect(link).toBeFocused();
+    await link.click();
     await dialog.getByRole("button", { name: "Leave", exact: true }).click();
-  }
-  await expect(page).toHaveURL(/\/projects$/);
-});
+    await expect(page).toHaveURL(/\/projects$/);
+  });
 test("owned list and disabled cleanup-aware Delete", async ({ page }) => {
   await signInForTest(page, "/projects");
   await expect(

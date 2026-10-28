@@ -41,7 +41,7 @@ describe("protected page without proxy", () => {
     );
     expect(url.pathname).toBe("/login");
     expect(url.searchParams.get("next")).toBe(
-      target.startsWith("/editor?") ? target : "/editor",
+      target.startsWith("/editor?") ? target : "/projects",
     );
   });
   it("propagates unrelated failures", async () => {

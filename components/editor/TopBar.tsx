@@ -41,10 +41,22 @@ export function TopBar({
 }: TopBarProps) {
   const router = useRouter();
   const [leaving, setLeaving] = useState(false);
+  const handleProjectsClick = (event: React.MouseEvent<HTMLAnchorElement>) => {
+    if (hasCaptions) {
+      event.preventDefault();
+      event.currentTarget.focus();
+      setLeaving(true);
+    }
+  };
   return (
     <header className="cd-topbar">
       <div className="cd-topbar-left">
-        <Link href="/" className="cd-topbar-brand" aria-label="Go to home">
+        <Link
+          href="/projects"
+          className="cd-topbar-brand"
+          aria-label="Go to projects"
+          onClick={handleProjectsClick}
+        >
           {/* A fixed local brand asset avoids next/image's CSP-incompatible inline style. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
@@ -122,13 +134,7 @@ export function TopBar({
         <Link
           href="/projects"
           className="cd-btn cd-btn-ghost cd-btn-sm"
-          onClick={(event) => {
-            if (hasCaptions) {
-              event.preventDefault();
-              event.currentTarget.focus();
-              setLeaving(true);
-            }
-          }}
+          onClick={handleProjectsClick}
         >
           Projects
         </Link>

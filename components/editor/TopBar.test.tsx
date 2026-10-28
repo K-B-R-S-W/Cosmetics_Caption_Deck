@@ -91,33 +91,39 @@ describe("TopBar history controls", () => {
 });
 
 describe("Projects leave confirmation", () => {
-  it("uses a direct native link when no captions exist", () => {
-    render(<TopBar hasCaptions={false} projectTitle="Empty" />);
-    expect(screen.getByRole("link", { name: "Projects" })).toHaveAttribute(
-      "href",
-      "/projects",
-    );
-    fireEvent.click(screen.getByRole("link", { name: "Projects" }));
-    expect(screen.queryByRole("dialog")).toBeNull();
-  });
-  it("Stay and Escape restore link focus; Leave navigates", async () => {
-    render(<TopBar hasCaptions projectTitle="Captions" />);
-    const link = screen.getByRole("link", { name: "Projects" });
-    fireEvent.click(link);
-    expect(screen.getByRole("dialog")).toHaveTextContent(
-      "Captions in this editor are not saved. Leave anyway?",
-    );
-    fireEvent.click(screen.getByRole("button", { name: "Stay" }));
-    expect(link).toHaveFocus();
-    fireEvent.click(link);
-    fireEvent(
-      screen.getByRole("dialog"),
-      new Event("cancel", { bubbles: true, cancelable: true }),
-    );
-    expect(link).toHaveFocus();
-    expect(push).not.toHaveBeenCalled();
-    fireEvent.click(link);
-    fireEvent.click(screen.getByRole("button", { name: "Leave" }));
-    expect(push).toHaveBeenCalledWith("/projects");
-  });
+  it.each(["Projects", "Go to projects"])(
+    "uses a direct native %s link when no captions exist",
+    (name) => {
+      render(<TopBar hasCaptions={false} projectTitle="Empty" />);
+      expect(screen.getByRole("link", { name })).toHaveAttribute(
+        "href",
+        "/projects",
+      );
+      fireEvent.click(screen.getByRole("link", { name }));
+      expect(screen.queryByRole("dialog")).toBeNull();
+    },
+  );
+  it.each(["Projects", "Go to projects"])(
+    "%s: Stay and Escape restore link focus; Leave navigates",
+    async (name) => {
+      render(<TopBar hasCaptions projectTitle="Captions" />);
+      const link = screen.getByRole("link", { name });
+      fireEvent.click(link);
+      expect(screen.getByRole("dialog")).toHaveTextContent(
+        "Captions in this editor are not saved. Leave anyway?",
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Stay" }));
+      expect(link).toHaveFocus();
+      fireEvent.click(link);
+      fireEvent(
+        screen.getByRole("dialog"),
+        new Event("cancel", { bubbles: true, cancelable: true }),
+      );
+      expect(link).toHaveFocus();
+      expect(push).not.toHaveBeenCalled();
+      fireEvent.click(link);
+      fireEvent.click(screen.getByRole("button", { name: "Leave" }));
+      expect(push).toHaveBeenCalledWith("/projects");
+    },
+  );
 });

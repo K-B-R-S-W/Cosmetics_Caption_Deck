@@ -13,7 +13,7 @@ import { createClient } from "@/lib/supabase/server";
 
 export async function authenticateWithPassword(
   credentials: LoginCredentials,
-  requestedRedirect = "/editor",
+  requestedRedirect = "/projects",
 ): Promise<LoginAuthenticationResult> {
   const email = credentials.email.trim();
   const password = credentials.password;

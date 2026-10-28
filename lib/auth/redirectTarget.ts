@@ -1,4 +1,4 @@
-const FALLBACK_REDIRECT = "/editor";
+const FALLBACK_REDIRECT = "/projects";
 
 export function sanitizeRedirectTarget(
   value: string | null | undefined,

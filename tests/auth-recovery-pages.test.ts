@@ -89,7 +89,7 @@ describe("recovery server pages", () => {
       new AuthenticationRequiredError(),
     );
     await expect(SetPasswordPage()).rejects.toThrow(
-      /^REDIRECT:\/login\?next=%2Feditor$/,
+      /^REDIRECT:\/login\?next=%2Fprojects$/,
     );
   });
   it("shows verified account email with neutral heading", async () => {

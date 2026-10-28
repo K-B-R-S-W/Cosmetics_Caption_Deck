@@ -26,7 +26,7 @@ describe("sanitizeRedirectTarget", () => {
     "/editor%0d%0aLocation:https://evil.example",
     "%not-valid",
   ])("falls back for unsafe target %j", (value) => {
-    expect(sanitizeRedirectTarget(value)).toBe("/editor");
+    expect(sanitizeRedirectTarget(value)).toBe("/projects");
   });
 
   it.each([

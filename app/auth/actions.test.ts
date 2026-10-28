@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { signOut } from "./actions";
+import { authenticateWithPassword, signOut } from "./actions";
 import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
@@ -9,11 +9,34 @@ vi.mock("next/navigation", () => ({
   }),
 }));
 const logout = vi.fn();
+const login = vi.fn();
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(createClient).mockResolvedValue({
-    auth: { signOut: logout },
+    auth: { signOut: logout, signInWithPassword: login },
   } as unknown as Awaited<ReturnType<typeof createClient>>);
+});
+
+describe("sign-in destinations", () => {
+  it.each([
+    [undefined, "/projects"],
+    ["/editor?project=owned#captions", "/editor?project=owned#captions"],
+    ["https://evil.example/editor", "/projects"],
+  ])(
+    "uses the default or sanitized explicit target %s",
+    async (target, expected) => {
+      login.mockResolvedValue({
+        data: { user: { id: "owner" }, session: {} },
+        error: null,
+      });
+      expect(
+        await authenticateWithPassword(
+          { email: "staff@example.invalid", password: "synthetic-password" },
+          target,
+        ),
+      ).toEqual({ status: "success", redirectTo: expected });
+    },
+  );
 });
 describe("sign-out action", () => {
   it("throws safe copy for returned provider errors before redirect", async () => {

@@ -1,9 +1,22 @@
-"use client";
-
 import Link from "next/link";
+import { redirect } from "next/navigation";
+import {
+  AuthenticationRequiredError,
+  requireVerifiedUser,
+} from "@/lib/auth/session";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 
-export default function HomePage() {
+export const dynamic = "force-dynamic";
+
+export default async function HomePage() {
+  let signedIn = false;
+  try {
+    await requireVerifiedUser();
+    signedIn = true;
+  } catch (error) {
+    if (!(error instanceof AuthenticationRequiredError)) throw error;
+  }
+  if (signedIn) redirect("/projects");
   return (
     <main className="cd-home">
       <header className="cd-home-header">
