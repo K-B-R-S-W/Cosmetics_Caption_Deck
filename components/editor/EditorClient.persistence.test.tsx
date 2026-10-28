@@ -295,6 +295,7 @@ it("offers a completed saved-project job once; cancel/dismiss preserve captions 
   mount(initial("current", "Original captions"));
   await settle();
   expect(screen.getByText("A transcription is available.")).toBeVisible();
+  expect(screen.getByText("from previously submitted audio; source not verified",{exact:true})).toHaveClass("cd-source-audio-notice");
   expect(screen.getByLabelText("Caption 1 text")).toHaveValue(
     "Original captions",
   );

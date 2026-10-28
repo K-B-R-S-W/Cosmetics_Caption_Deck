@@ -12,6 +12,8 @@ export type ReconnectState = Readonly<{
   candidate?: SourceCandidate;
   comparison?: SourceComparison;
   message?: string;
+  legacyHandle?: boolean;
+  legacyFeedback?: Readonly<{ kind: "status" | "error"; message: string }>;
 }>;
 export function sourceOutliers(cues: readonly CaptionCue[], durationMs: number): readonly CaptionCue[] {
   return cues.filter(cue => cue.startMs >= durationMs || cue.endMs > durationMs || cue.words.some(word => word.endMs > durationMs || word.startMs >= durationMs));
@@ -51,7 +53,7 @@ export class SourceReconnectCoordinator {
   setCallbacks(callbacks: Pick<ReconnectDependencies,"cues"|"attach"|"release">) { Object.assign(this.dependencies,callbacks); }
   getSnapshot = () => this.state;
   subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener); }; };
-  private publish(state: ReconnectState) { if (this.disposed) return; this.state = state; this.listeners.forEach(listener => listener()); }
+  private publish(state: ReconnectState) { if (this.disposed) return; this.state = { legacyHandle: this.state.legacyHandle ?? false, legacyFeedback: this.state.legacyFeedback, ...state }; this.listeners.forEach(listener => listener()); }
   private fence() { ++this.generation; this.controller?.abort(); this.controller=undefined; this.permissionHandle=undefined; }
   private valid(generation: number) { return !this.disposed && !this.suspended && generation === this.generation; }
   private async eligible(generation: number) {
@@ -68,6 +70,7 @@ export class SourceReconnectCoordinator {
     this.publish({phase:"checking"});
     const result=await recoverSourceFile(sourceHandleKey(this.context.accountId,this.context.projectId),this.store);
     if (!this.valid(generation)) return;
+    void this.detectLegacy(generation);
     if (result.status === "permission-needed") { this.permissionHandle=result.handle; this.publish({phase:"permission-needed"}); }
     else if (result.status === "recovered") await this.inspect(result.file,result.handle,true,generation);
     else this.publish({phase:this.accepted?"attached":"unavailable"});
@@ -128,7 +131,25 @@ export class SourceReconnectCoordinator {
   }
   cancel = () => { this.fence(); this.publish({phase:this.accepted?"attached":"unavailable"}); };
   disconnect = async () => { this.cancel(); this.accepted=undefined; this.dependencies.release(); this.publish({phase:"unavailable"}); await this.store.clear(sourceHandleKey(this.context.accountId,this.context.projectId)).catch(()=>{}); };
-  forgetLegacy = async () => { if (await this.eligible(this.generation)) await this.store.clear(this.context.projectId).catch(()=>{}); };
+  private async detectLegacy(generation: number) {
+    try {
+      const handle = await this.store.load(this.context.projectId);
+      if (this.valid(generation)) this.publish({ ...this.state, legacyHandle: handle !== null, legacyFeedback: undefined });
+    } catch { /* An uncertain legacy lookup must not advertise removable access. */ }
+  }
+  forgetLegacy = async () => {
+    const generation = this.generation;
+    if (!(await this.eligible(generation))) return;
+    try {
+      const handle = await this.store.load(this.context.projectId);
+      if (!this.valid(generation)) return;
+      if (handle === null) { this.publish({ ...this.state, legacyHandle: false, legacyFeedback: undefined }); return; }
+      await this.store.clear(this.context.projectId);
+      if (this.valid(generation)) this.publish({ ...this.state, legacyHandle: false, legacyFeedback: { kind: "status", message: "Old saved access removed" } });
+    } catch {
+      if (this.valid(generation)) this.publish({ ...this.state, legacyFeedback: { kind: "error", message: "Old saved access could not be removed. Try again." } });
+    }
+  };
   signOutStart = () => { this.fence(); this.suspended=true; this.publish({phase:this.accepted?"attached":"unavailable"}); };
   sessionInvalidated = () => { this.fence(); this.suspended=true; this.publish({phase:"session-ended"}); };
   signOutSuccess = async () => {

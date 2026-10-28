@@ -1273,7 +1273,7 @@ export function EditorClient({
                         onConfirm={(cues) => {if(loadedProject)dispatchCaption({type:"setVideoDuration",durationMs:Math.max(logicalDurationMs,captionExtent(cues))});dispatchCaption({type:"importSrt",cues});}}
                       />
                     </section>
-                    {loadedProject && transcriptionState!=="idle" && <p>from previously submitted audio; source not verified</p>}
+                    {loadedProject && transcriptionState!=="idle" && <p className="cd-source-audio-notice">from previously submitted audio; source not verified</p>}
                     {transcriptionState !== "idle" && (
                       <div
                         className="cd-panel-desc"
