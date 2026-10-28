@@ -239,13 +239,6 @@ export function TopBar({
       </div>
 
       <div className="cd-topbar-right">
-        <Link
-          href="/projects"
-          className="cd-btn cd-btn-ghost cd-btn-sm"
-          onClick={handleProjectsClick}
-        >
-          Projects
-        </Link>
         <AccountMenu userEmail={userEmail} signOutAction={requestSignOut} />
         <ModalDialog
           isOpen={leaving}
