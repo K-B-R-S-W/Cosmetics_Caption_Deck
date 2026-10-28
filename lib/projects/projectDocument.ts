@@ -1,3 +1,4 @@
+import { decodeSourceIdentity, type SourceIdentity } from "@/lib/media/sourceIdentity";
 import {
   createProjectDocument,
   validateDocument,
@@ -345,6 +346,7 @@ export type SaveInput = {
   documentSchemaVersion: 17;
   title: string;
   sourceMetadata: SourceSummary;
+  sourceFingerprint?: SourceIdentity | null;
 };
 export type SaveReceipt = {
   revision: number;
@@ -354,7 +356,7 @@ export type SaveReceipt = {
 export function decodeSaveInput(value: unknown): SaveInput {
   if (
     !jsonObject(value) ||
-    Object.keys(value).sort().join() !==
+    Object.keys(value).filter(key => key !== "sourceFingerprint").sort().join() !==
       "document,documentSchemaVersion,expectedRevision,sourceMetadata,title"
   )
     throw new DocumentError("VALIDATION");
@@ -367,6 +369,11 @@ export function decodeSaveInput(value: unknown): SaveInput {
     throw new DocumentError("VALIDATION");
   }
   const sourceMetadata = parseSourceMetadata(value.sourceMetadata);
+  let identity: { sourceFingerprint?: SourceIdentity | null } = {};
+  if (Object.hasOwn(value, "sourceFingerprint")) {
+    try { identity = { sourceFingerprint: decodeSourceIdentity(value.sourceFingerprint) }; }
+    catch { throw new DocumentError("VALIDATION"); }
+  }
   const document = persistedProjection(
     decodeDocument(value.document, value.documentSchemaVersion),
   );
@@ -378,6 +385,7 @@ export function decodeSaveInput(value: unknown): SaveInput {
     documentSchemaVersion: 17,
     title,
     sourceMetadata,
+    ...identity,
   };
 }
 export type LoadReason =
@@ -423,6 +431,7 @@ export type ProjectSnapshot = {
   title: string;
   revision: number;
   sourceMetadata: SourceSummary;
+  sourceFingerprint?: SourceIdentity | null;
   updatedAt: string;
   status: "draft" | "ready";
 } & DocumentLoad;

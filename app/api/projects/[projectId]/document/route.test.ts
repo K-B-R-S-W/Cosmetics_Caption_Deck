@@ -199,3 +199,35 @@ describe("document GET/PUT direct-handler boundaries", () => {
     expect(await res.json()).toEqual({ errorCode: "BACKEND_FAILURE" });
   });
 });
+
+const sourceIdentityFixture = { version: "v1" as const, size: 100, lastModified: 1, duration: 10, width: 1920, height: 1080, rotation: 0 as const, videoCodec: "avc", audioCodec: "aac", sampleSha256: "a".repeat(64) };
+
+describe("identity route compatibility", () => {
+  it.each([null,sourceIdentityFixture])("accepts explicit identity with the existing auth/cache contract %#", async sourceFingerprint => {
+    const r=repository();
+    const res=await route.createDocumentPUT(r,verify)(request({...body(),sourceFingerprint}),context());
+    expect(res.status).toBe(200);headers(res);
+    expect(r.save.mock.calls[0][1]).toMatchObject({sourceFingerprint});
+  });
+  it("keeps legacy body without identity on the compatibility path", async () => {
+    const r=repository();const res=await route.createDocumentPUT(r,verify)(request(),context());
+    expect(res.status).toBe(200);headers(res);
+    expect(r.save.mock.calls[0][1]).not.toHaveProperty("sourceFingerprint");
+  });
+  it.each([{},[],{...sourceIdentityFixture,extra:"path"},{...sourceIdentityFixture,size:-1},{...sourceIdentityFixture,videoCodec:"x".repeat(4097)}])("rejects malformed/bounded identity before data writes %#",async sourceFingerprint=>{
+    const r=repository();const res=await route.createDocumentPUT(r,verify)(request({...body(),sourceFingerprint}),context());
+    expect(res.status).toBe(400);headers(res);expect(r.save).not.toHaveBeenCalled();
+    expect(await res.text()).not.toContain("sampleSha256");
+  });
+  it("owned GET includes identity, and stale/no-op responses retain safe contracts", async () => {
+    const r=repository();r.load.mockResolvedValue({...await r.load(),sourceFingerprint:sourceIdentityFixture});r.load.mockClear();
+    const get=await route.createDocumentGET(r,verify)(request(),context());
+    expect((await get.json()).sourceFingerprint).toEqual(sourceIdentityFixture);headers(get);
+    r.save.mockRejectedValueOnce(new DocumentError("REVISION_CONFLICT"));
+    const stale=await route.createDocumentPUT(r,verify)(request({...body(),sourceFingerprint:sourceIdentityFixture}),context());
+    expect(stale.status).toBe(409);headers(stale);expect(await stale.json()).toEqual({errorCode:"REVISION_CONFLICT"});
+    r.save.mockResolvedValueOnce({revision:1,updatedAt,changed:false});
+    const noop=await route.createDocumentPUT(r,verify)(request({...body(),sourceFingerprint:sourceIdentityFixture}),context());
+    expect(await noop.json()).toEqual({revision:1,updatedAt,changed:false});headers(noop);
+  });
+});

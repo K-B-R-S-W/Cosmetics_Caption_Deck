@@ -100,10 +100,11 @@ describe("TopBar history controls", () => {
 });
 
 describe("Projects leave confirmation", () => {
-  it.each(["Projects", "Go to projects"])(
+  it.each(["Go to projects"])(
     "uses a direct native %s link when no captions exist",
     (name) => {
       render(<TopBar hasCaptions={false} projectTitle="Empty" />);
+      expect(screen.queryByRole("link", { name: /^Projects$/ })).toBeNull();
       expect(screen.getByRole("link", { name })).toHaveAttribute(
         "href",
         "/projects",
@@ -112,7 +113,7 @@ describe("Projects leave confirmation", () => {
       expect(screen.queryByRole("dialog")).toBeNull();
     },
   );
-  it.each(["Projects", "Go to projects"])(
+  it.each(["Go to projects"])(
     "%s: Stay and Escape restore link focus; Leave navigates",
     async (name) => {
       render(<TopBar hasCaptions projectTitle="Captions" />);
@@ -138,7 +139,7 @@ describe("Projects leave confirmation", () => {
 });
 
 describe("owned-project leave and title contract", () => {
-  it.each(["Projects", "Go to projects"])(
+  it.each(["Go to projects"])(
     "clean owned %s link does not warn even with captions",
     (name) => {
       render(
@@ -153,7 +154,7 @@ describe("owned-project leave and title contract", () => {
       expect(screen.queryByRole("dialog")).toBeNull();
     },
   );
-  it.each(["Projects", "Go to projects"])(
+  it.each(["Go to projects"])(
     "dirty owned %s link warns even with no cues, preserving Stay/Escape focus",
     (name) => {
       render(
@@ -213,7 +214,7 @@ describe("controlled owned exits", () => {
           flushAndWait={flush}
         />,
       );
-      fireEvent.click(screen.getByRole("link", { name: "Projects" }));
+      fireEvent.click(screen.getByRole("link", { name: "Go to projects" }));
       const dialog = screen.getByRole("dialog");
       expect(
         within(dialog)
@@ -330,7 +331,7 @@ describe("controlled owned exits", () => {
         }
       />,
     );
-    fireEvent.click(screen.getByRole("link", { name: "Projects" }));
+    fireEvent.click(screen.getByRole("link", { name: "Go to projects" }));
     fireEvent.click(screen.getByRole("button", { name: "Save and leave" }));
     fireEvent.click(screen.getByRole("button", { name: "Stay" }));
     finish("saved");
@@ -422,14 +423,14 @@ describe("failed sign-out recovery", () => {
         flushAndWait={async () => "composing"}
       />,
     );
-    fireEvent.click(screen.getByRole("link", { name: "Projects" }));
+    fireEvent.click(screen.getByRole("link", { name: "Go to projects" }));
     fireEvent.click(screen.getByRole("button", { name: "Save and leave" }));
     await waitFor(() =>
       expect(screen.getByText("Finish typing, then try again.")).toBeVisible(),
     );
     expect(push).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Stay" }));
-    expect(screen.getByRole("link", { name: "Projects" })).toHaveFocus();
+    expect(screen.getByRole("link", { name: "Go to projects" })).toHaveFocus();
   });
 });
 
@@ -448,7 +449,7 @@ describe("editor confirm action row and copy", () => {
       if (signingOut) {
         fireEvent.click(screen.getByRole("button", { name: "Account menu" }));
         fireEvent.click(screen.getByRole("menuitem", { name: "Sign out" }));
-      } else fireEvent.click(screen.getByRole("link", { name: "Projects" }));
+      } else fireEvent.click(screen.getByRole("link", { name: "Go to projects" }));
       const dialog = screen.getByRole("dialog"),
         save = within(dialog).getByRole("button", {
           name: signingOut ? "Save and sign out" : "Save and leave",

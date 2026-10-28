@@ -178,3 +178,27 @@ describe("browser-only document transport without automatic retry", () => {
     expect(await getProjectSnapshot(id)).toEqual({ kind: "failed" });
   });
 });
+
+const sourceIdentityFixture = { version: "v1" as const, size: 100, lastModified: 1, duration: 10, width: 1920, height: 1080, rotation: 0 as const, videoCodec: "avc", audioCodec: "aac", sampleSha256: "a".repeat(64) };
+
+describe("identity browser transport", () => {
+  it("serializes identity in the body only with no URL leakage", async () => {
+    fetcher.mockResolvedValue(Response.json({revision:2,updatedAt,changed:true}));
+    await saveProjectDocument(id,{...input,sourceFingerprint:sourceIdentityFixture},generation);
+    expect(fetcher.mock.calls[0][0]).toBe(`/api/projects/${id}/document`);
+    expect(JSON.parse(fetcher.mock.calls[0][1].body).sourceFingerprint).toEqual(sourceIdentityFixture);
+  });
+  it("maps a platform HTML 413 to too-large without parsing its body", async () => {
+    fetcher.mockResolvedValue(new Response("platform limit",{status:413}));
+    expect(await saveProjectDocument(id,input,generation)).toEqual({kind:"too-large"});
+  });
+  it("validates owned GET identity and rejects malformed v1 data", async () => {
+    const snapshot={kind:"current",sourceFingerprint:sourceIdentityFixture};
+    fetcher.mockResolvedValue(Response.json(snapshot));
+    expect(await getProjectSnapshot(id)).toMatchObject({kind:"loaded",snapshot});
+    fetcher.mockResolvedValue(Response.json({...snapshot,sourceFingerprint:{version:"v1"}}));
+    expect(await getProjectSnapshot(id)).toEqual({kind:"failed"});
+    fetcher.mockResolvedValue(Response.json({...snapshot,sourceFingerprint:{version:"future"}}));
+    expect(await getProjectSnapshot(id)).toMatchObject({kind:"loaded",snapshot:{sourceFingerprint:null}});
+  });
+});

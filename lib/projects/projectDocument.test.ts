@@ -573,3 +573,18 @@ describe("untrusted document and snapshot boundaries", () => {
       );
   });
 });
+
+const sourceIdentityFixture = { version: "v1" as const, size: 100, lastModified: 1, duration: 10, width: 1920, height: 1080, rotation: 0 as const, videoCodec: "avc", audioCodec: "aac", sampleSha256: "a".repeat(64) };
+
+describe("source identity save decoding", () => {
+  const snapshot = () => ({ expectedRevision: 1, document: createProjectDocument(), documentSchemaVersion: 17, title: "Title", sourceMetadata: {} });
+  it("preserves omission for old tabs and distinguishes explicit null from a binding", () => {
+    expect(decodeSaveInput(snapshot())).not.toHaveProperty("sourceFingerprint");
+    expect(decodeSaveInput({ ...snapshot(), sourceFingerprint: null }).sourceFingerprint).toBeNull();
+    expect(decodeSaveInput({ ...snapshot(), sourceFingerprint: sourceIdentityFixture }).sourceFingerprint).toEqual(sourceIdentityFixture);
+    expect(JSON.stringify(persistedProjection(createProjectDocument()))).not.toContain("sampleSha256");
+  });
+  it.each([{}, [], "url", undefined, {...sourceIdentityFixture, extra: "path"}, {...sourceIdentityFixture, version:"v2"}, {...sourceIdentityFixture, sampleSha256:"A".repeat(64)}, {...sourceIdentityFixture, duration:Infinity}, {...sourceIdentityFixture, videoCodec:"x".repeat(4097)}])("rejects malformed identity %#", sourceFingerprint => {
+    expect(()=>decodeSaveInput({...snapshot(),sourceFingerprint})).toThrow();
+  });
+});

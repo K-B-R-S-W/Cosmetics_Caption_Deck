@@ -62,7 +62,7 @@ test("Save and leave flushes before navigating", async ({ page, request }) => {
   await page
     .getByLabel("Project title", { exact: true })
     .fill("Saved before leaving");
-  await page.getByRole("link", { name: "Projects", exact: true }).click();
+  await page.getByRole("link", { name: "Go to projects", exact: true }).click();
   await page
     .getByRole("button", { name: "Save and leave", exact: true })
     .click();
@@ -87,7 +87,7 @@ test("failed Save and leave stays with the local draft and Leave anyway availabl
       : route.continue(),
   );
   await page.getByLabel("Project title", { exact: true }).fill("Unsaved title");
-  await page.getByRole("link", { name: "Projects", exact: true }).click();
+  await page.getByRole("link", { name: "Go to projects", exact: true }).click();
   await page
     .getByRole("button", { name: "Save and leave", exact: true })
     .click();
@@ -225,7 +225,7 @@ test("local editor keeps its caption warning and no persistence indicator", asyn
 }) => {
   await signInForTest(page);
   await expect(page.locator(".cd-owned-save")).toHaveCount(0);
-  await page.getByRole("link", { name: "Projects", exact: true }).click();
+  await page.getByRole("link", { name: "Go to projects", exact: true }).click();
   await expect(page.getByRole("dialog")).toContainText(
     "Captions in this editor are not saved. Leave anyway?",
   );

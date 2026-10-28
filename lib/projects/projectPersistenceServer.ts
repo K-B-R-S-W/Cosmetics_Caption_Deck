@@ -1,3 +1,4 @@
+import { decodeSavedSourceIdentity } from "@/lib/media/sourceIdentity";
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import { isUuid, projectSummary } from "./projectState";
@@ -12,7 +13,7 @@ import {
 } from "./projectDocument";
 
 export const DOCUMENT_COLUMNS =
-  "id,title,caption_document,document_schema_version,version,source_metadata,updated_at,status";
+  "id,title,caption_document,document_schema_version,version,source_metadata,source_fingerprint,updated_at,status";
 export function documentRpcError(error: { message?: string } | null): void {
   if (!error) return;
   const codes = {
@@ -56,6 +57,7 @@ export const projectPersistenceRepository = {
         title: summary.title,
         revision: summary.revision,
         sourceMetadata,
+        sourceFingerprint: decodeSavedSourceIdentity(data.source_fingerprint),
         updatedAt: summary.updatedAt,
         status: summary.status,
         ...classification,
@@ -70,13 +72,14 @@ export const projectPersistenceRepository = {
     if (!isUuid(id)) throw new DocumentError("PROJECT_NOT_FOUND");
     const value = decodeSaveInput(input);
     const client = await createClient();
-    const { data, error } = await client.rpc("save_owned_project", {
+    const { data, error } = await client.rpc(Object.hasOwn(value, "sourceFingerprint") ? "save_owned_project_v2" : "save_owned_project", {
       p_project_id: id,
       p_expected_revision: value.expectedRevision,
       p_document: value.document,
       p_document_schema_version: value.documentSchemaVersion,
       p_title: value.title,
       p_source_metadata: value.sourceMetadata,
+      ...(Object.hasOwn(value, "sourceFingerprint") ? { p_source_fingerprint: value.sourceFingerprint } : {}),
     });
     documentRpcError(error);
     if (!Array.isArray(data) || data.length !== 1)

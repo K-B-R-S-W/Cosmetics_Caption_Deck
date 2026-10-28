@@ -56,7 +56,7 @@ describe("owned session load and exact save RPC", () => {
     expect(from).toHaveBeenCalledExactlyOnceWith("projects");
     expect(select).toHaveBeenCalledExactlyOnceWith(DOCUMENT_COLUMNS);
     expect(DOCUMENT_COLUMNS).toBe(
-      "id,title,caption_document,document_schema_version,version,source_metadata,updated_at,status",
+      "id,title,caption_document,document_schema_version,version,source_metadata,source_fingerprint,updated_at,status",
     );
     expect(eq.mock.calls).toEqual([
       ["id", id],
@@ -190,6 +190,26 @@ describe("owned session load and exact save RPC", () => {
     rpc.mockResolvedValue({ data, error: null });
     await expect(repo.save(id, input())).rejects.toMatchObject({
       code: "BACKEND_FAILURE",
+    });
+  });
+});
+
+const sourceIdentityFixture = { version: "v1" as const, size: 100, lastModified: 1, duration: 10, width: 1920, height: 1080, rotation: 0 as const, videoCodec: "avc", audioCodec: "aac", sampleSha256: "a".repeat(64) };
+
+describe("owned source identity transport", () => {
+  it.each([null, sourceIdentityFixture, {version:"future"}])("returns only the owned validated identity %#", async source_fingerprint => {
+    single.mockResolvedValue({data:{...row,source_fingerprint},error:null});
+    expect((await repo.load(id,"A")).sourceFingerprint).toEqual(source_fingerprint?.version === "v1" ? sourceIdentityFixture : null);
+    expect(eq).toHaveBeenCalledWith("owner_id","A");
+  });
+  it("rejects malformed current saved identity without leaking it", async () => {
+    single.mockResolvedValue({data:{...row,source_fingerprint:{version:"v1", private:"diagnostic"}},error:null});
+    await expect(repo.load(id,"A")).rejects.toMatchObject({code:"BACKEND_FAILURE"});
+  });
+  it.each([null, sourceIdentityFixture])("uses the exact v2 RPC only with an explicit binding field %#", async sourceFingerprint => {
+    await repo.save(id,{...input(),sourceFingerprint});
+    expect(rpc).toHaveBeenCalledExactlyOnceWith("save_owned_project_v2",{
+      p_project_id:id,p_expected_revision:1,p_document:input().document,p_document_schema_version:17,p_title:"Title",p_source_metadata:{},p_source_fingerprint:sourceFingerprint,
     });
   });
 });

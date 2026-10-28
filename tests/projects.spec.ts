@@ -15,7 +15,7 @@ test("signed-out dashboard redirects with safe return target", async ({
   await page.goto("/projects");
   await expect(page).toHaveURL(/\/login\?next=%2Fprojects$/);
 });
-for (const name of ["Projects", "Go to projects"])
+for (const name of ["Go to projects"])
   test(`explicit editor return and ${name} link confirm leaving captions`, async ({
     page,
   }) => {

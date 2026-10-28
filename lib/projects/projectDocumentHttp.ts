@@ -64,7 +64,7 @@ export async function documentBody(
     );
     if (
       !jsonObject(body) ||
-      Object.keys(body).sort().join() !==
+      Object.keys(body).filter(key => key !== "sourceFingerprint").sort().join() !==
         "document,documentSchemaVersion,expectedRevision,sourceMetadata,title"
     )
       throw new DocumentError("VALIDATION");
