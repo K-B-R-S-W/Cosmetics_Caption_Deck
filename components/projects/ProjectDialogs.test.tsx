@@ -9,7 +9,7 @@ import {
   act,
 } from "@testing-library/react";
 import { afterEach, describe, it, expect, vi } from "vitest";
-import { ProjectDialogs } from "./ProjectDialogs";
+import { DuplicateProjectDialog, ProjectDialogs } from "./ProjectDialogs";
 import { ProjectError, PROJECT_COPY } from "@/lib/projects/projectState";
 Object.defineProperty(HTMLDialogElement.prototype, "showModal", {
   configurable: true,
@@ -98,4 +98,34 @@ describe("project dialogs", () => {
     expect(screen.getByRole("button", { name: "Working..." })).toBeDisabled();
     await act(async () => resolve());
   });
+});
+
+it("Duplicate confirm has its exact explanation and action row, disables pending and guards rapid clicks", async () => {
+  const confirm = vi.fn(() => new Promise<void>(() => {})),
+    close = vi.fn();
+  const view = render(
+    <DuplicateProjectDialog
+      open
+      pending={false}
+      onClose={close}
+      onConfirm={confirm}
+    />,
+  );
+  expect(screen.getByRole("dialog")).toHaveAccessibleName("Duplicate project?");
+  expect(
+    screen.getByText(
+      "Creates a copy with the same captions. Source video and transcription jobs are not copied.",
+    ),
+  ).toBeVisible();
+  const button = screen.getByRole("button", { name: "Duplicate" });
+  expect(button.parentElement).toHaveClass("cd-dialog-actions");
+  fireEvent.click(button);
+  fireEvent.click(button);
+  expect(confirm).toHaveBeenCalledOnce();
+  view.rerender(
+    <DuplicateProjectDialog open pending onClose={close} onConfirm={confirm} />,
+  );
+  expect(button).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
+  expect(close).not.toHaveBeenCalled();
 });

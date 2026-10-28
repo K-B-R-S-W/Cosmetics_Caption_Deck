@@ -2231,3 +2231,7 @@
 
 /* Editor confirm dialogs only; preserve shared dialog defaults. */
 .cd-editor-root .cd-dialog-actions { display:flex; flex-wrap:wrap; gap:var(--sp-3); align-items:center; margin-top:var(--sp-3); }
+
+/* Projects duplicate confirmation and success only. */
+.cd-projects .cd-dialog-actions { display:flex; flex-wrap:wrap; align-items:center; gap:var(--sp-3); margin-top:var(--sp-4); }
+.cd-project-created { color:var(--text-secondary); margin-block:var(--sp-3); }
