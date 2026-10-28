@@ -57,7 +57,7 @@ test("owned list and disabled cleanup-aware Delete", async ({ page }) => {
     page.getByText(
       "Saving captions to projects is coming soon. Opening a project starts a fresh editor.",
     ),
-  ).toBeVisible();
+  ).toHaveCount(0);
 });
 test("create validates, focuses summary and opens an empty owned editor", async ({
   page,
@@ -68,7 +68,7 @@ test("create validates, focuses summary and opens an empty owned editor", async 
   await expect(page.getByText("No projects yet")).toBeVisible();
   await page.getByRole("button", { name: "New project", exact: true }).click();
   await expect(page.getByRole("dialog")).toContainText(
-    "Creates an empty local project. Captions and edits are not saved yet.",
+    "Creates an empty project. Your captions save automatically while you edit.",
   );
   await page.getByLabel("Project title", { exact: true }).fill(" ");
   await page

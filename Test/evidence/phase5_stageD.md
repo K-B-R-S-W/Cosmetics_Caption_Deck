@@ -325,3 +325,77 @@ Producer tests invoke the actual factory, every document-changing command in the
 Migration not applied. Direct authenticated RPC callers can bypass Next semantic validation: SQL intentionally checks coarse shape/ownership/CAS/size only, and owned load defensively decodes before returning editable content. Actual SQL syntax/runtime and return shape, effective grants/catalog/exposed-schema parity, concurrent saves/no-op/overflow, canonical byte-boundary behavior, hosted request-size/time limits, real Origin/cache/session behavior and tenant-isolation fixture compatibility remain Stage 5G/owner checks. The new SELECT-only verification includes a merged six-function matrix and ONE query returning all checks as a single jsonb result; PostgreSQL has no column-level DELETE privilege, so DELETE is checked at table level and INSERT/UPDATE at both levels. Historical 5C migration/test/verification are untouched; its four-function final-state inventory is superseded after 5D.
 
 NOT RUN: server/stub, browser/Playwright (including discovery/listing), build/start, SQL/PostgreSQL/catalog query, migration application/db push, Supabase CLI beyond the one filename command, live tests, Gemini, email, Storage, deployment or push. No real env file was opened/read/printed. Existing guarded live suites remain opted out; no PNG or snapshot operation occurred.
+
+## Part 2B-1 - owned load and autosave core
+
+Baseline: 545b46e; full offline reference 2,167 passed / 54 skipped. The owner reports the Part 2A save migration applied; this agent did not query or apply it. All Part 2A modules/tests, migrations and verification assets remain untouched. Earlier Part 1 coordinator/reconciliation/UI proposals are superseded by the owner's Part 2B-1 decisions where they differ.
+
+Owned editor pages now authenticate before the one owned load, map only PROJECT_NOT_FOUND to the generic missing/foreign/malformed/array denial, preserve backend errors for the safe boundary, and mount no editor for unsupported/invalid data. Current/sentinel data initialize a clean history at the loaded row revision, with no hydration write. Page keys include verified account/project identity. The no-project editor keeps prototype/local behavior, its caption-based leave warning and no indicator.
+
+The pure coordinator uses cheap root-reference/title checks between 800ms debounce expiries, one frozen in-flight JSON snapshot and one newest pending generation. Selection/zoom normalize through the unchanged Part 2A projection. Timers/network are injectable; it never reads wall-clock time. Capture/equality work happens at an eligible debounce/explicit lifecycle flush, or the required conflict GET comparison, never per render/keystroke/drag frame. Pointer capture/end/cancel/lost-capture only defers persistence capture; reducer/history/timing/renderer behavior is unchanged.
+
+Retries preserve the exact input object, generation and expected revision, with at most two automatic retries after 1s/3s; offline pauses and online resumes. A 503/network loss is never proof of rollback. On 409, equal owned GET data adopts the server revision for the in-flight generation; different data halts in Conflict and retains the local draft. 401 and permanent failures halt automatic requests. Late callbacks from disposed identities are fenced. Strict Mode effect replay is handled by deferred, weak-keyed lifecycle counters, not a shared account/draft cache.
+
+The TopBar slot reports all requested states with visible polite text, linked title errors, Retry focus and a persistent conflict banner. Reload latest confirms discarding local edits, removes the native unload guard for that approved reload and performs a full page reload. Owned Projects/logo leave warnings and beforeunload use the same unsaved-work condition; the local editor remains caption-based. The best-effort flush has no unload durability promise. No save-and-leave, sign-out cancellation, copy/download, replacement UI or legacy-input handshake is added.
+
+The existing probe already supplies every bounded source field inside EditorClient. Only explicit attachment updates its descriptive summary; recovery/hydration never enqueue it or rename an owned project. No media/player/source-handle module was edited. Job replay can auto-apply only to an untouched loaded sentinel, checked through a current coordinator ref at result arrival; saved-empty/current documents and any edit keep their intent. There is no executor/route/result schema change.
+
+The stale dashboard notice is removed; Create copy now states automatic caption saving. Disabled Delete has a per-card unique aria-describedby explanation, and title-link polish is unchanged. CSS is append-only and owned-editor scoped with existing tokens; the local layout remains unchanged. Stub additions precede and preserve all existing Auth/project handler text, adding isolated document/select/save modes and counters. Browser-originated failures use page.route. The new production-CSP visual script/spec proposes exactly 20 untracked/unstaged candidates; no existing comparison option/timeout/project/script changes.
+
+Verification, per-file count deltas, browser results, candidate names and tracked image outcomes are recorded below after execution. Pending owner review is distinct from snapshot repeatability. Live Supabase/RLS/catalog/CAS races, host limits and byte-boundary behavior, tenant-isolation fixture compatibility and lifecycle durability remain Stage 5G; source identity is 5E, cleanup-safe Delete is 5F.
+
+NOT RUN: live Supabase, SQL, Supabase CLI, email, deployment or push. No .env.local or Test/.env was opened/read/printed. Production-CSP runners retain their existing automatic env loading and local public Supabase URL/key overrides; no runner was hardened or changed.
+
+### Executed verification and test inventory
+
+Typecheck and lint PASS. Final targeted Vitest: 11 files / 104 passed (coordinator 25, hook 7, EditorClient integration 10, status 9, unavailable panel 4, TopBar 11, ProjectCard 4, ProjectDialogs 4, ProjectsDashboard 6, route protection 18, projects pages 6). Five new unit files contribute 55 cases; existing tests add eight cases (TopBar five, ProjectCard one, projects pages two). New: 63; deleted: zero; added skips: zero. Full Vitest: 167 files passed / six skipped (173); 2,230 passed / 54 skipped / zero failed, 2,285 reported total, 101.25s. Delta from 2,167 / 54: +63 passing and zero skip delta. Counts are copied as emitted, including the reported total. The env-safe installed Node API invocation removes all RUN_ keys, uses envDir:false, run:true, watch:false and maxWorkers:2. Import/client-server boundary, Auth-stub boundary, encoding and committed-secret guards are included with new files tracked in the index.
+
+Mocked browser persistence spec: 10 passed (38.5s). Existing projects/editor-shell/login-shell/auth-recovery run: all 98 passed, with no failed tests in the final last-run artifact. Initial persistence attempts stopped at the first case (one failed / nine not run each): hidden dialog text contaminated the status region, then browser timers received the coordinator as their receiver. The dialog now sits outside the polite region; default timer wrappers call globals without that receiver, with an additional unit regression. No existing assertions were weakened.
+
+New production-CSP visual run one: 20 expected missing-snapshot failures wrote exactly 20 candidates. Run two: 20 passed (50.5s), without any update flag. Existing visual-shell report-only run: 18 passed (30.3s), no tracked baseline failure. Candidates stay untracked/unstaged and PENDING owner visual review; repeatability is not approval. Clocks/network are frozen, fonts/theme awaited, mouse moved away, active element blurred and scroll reset; mobile cases also assert status/control non-overlap.
+
+Candidate inventory (all under tests/project-persistence-visual.spec.ts-snapshots/):
+
+- persistence-conflict-dark-desktop-production-csp-win32.png
+- persistence-conflict-dark-mobile-production-csp-win32.png
+- persistence-conflict-light-desktop-production-csp-win32.png
+- persistence-conflict-light-mobile-production-csp-win32.png
+- persistence-failed-dark-desktop-production-csp-win32.png
+- persistence-failed-dark-mobile-production-csp-win32.png
+- persistence-failed-light-desktop-production-csp-win32.png
+- persistence-failed-light-mobile-production-csp-win32.png
+- persistence-offline-dark-desktop-production-csp-win32.png
+- persistence-offline-dark-mobile-production-csp-win32.png
+- persistence-offline-light-desktop-production-csp-win32.png
+- persistence-offline-light-mobile-production-csp-win32.png
+- persistence-saved-dark-desktop-production-csp-win32.png
+- persistence-saved-dark-mobile-production-csp-win32.png
+- persistence-saved-light-desktop-production-csp-win32.png
+- persistence-saved-light-mobile-production-csp-win32.png
+- persistence-saving-dark-desktop-production-csp-win32.png
+- persistence-saving-dark-mobile-production-csp-win32.png
+- persistence-saving-light-desktop-production-csp-win32.png
+- persistence-saving-light-mobile-production-csp-win32.png
+
+Dashboard report-only result: 16 expected tracked failures / four passed (all rename states). Empty/populated/error layouts move upward after notice removal; Create changes the authorized sentence. Representative actual/diff images were inspected: changes match that copy/layout; no shared style/token changed. Exactly these failing dashboard images are eligible for the separate third commit, only after the first two commits and passing recovery comparison:
+
+- projects-create-dark-desktop-production-csp-win32.png
+- projects-create-dark-mobile-production-csp-win32.png
+- projects-create-light-desktop-production-csp-win32.png
+- projects-create-light-mobile-production-csp-win32.png
+- projects-empty-dark-desktop-production-csp-win32.png
+- projects-empty-dark-mobile-production-csp-win32.png
+- projects-empty-light-desktop-production-csp-win32.png
+- projects-empty-light-mobile-production-csp-win32.png
+- projects-error-dark-desktop-production-csp-win32.png
+- projects-error-dark-mobile-production-csp-win32.png
+- projects-error-light-desktop-production-csp-win32.png
+- projects-error-light-mobile-production-csp-win32.png
+- projects-populated-dark-desktop-production-csp-win32.png
+- projects-populated-dark-mobile-production-csp-win32.png
+- projects-populated-light-desktop-production-csp-win32.png
+- projects-populated-light-mobile-production-csp-win32.png
+
+Recovery visual report-only run: 24 passed (27.2s). Thus the only tracked failures are the 16 dashboard images listed above; editor-shell/visual-shell and recovery images remain unchanged. The authorized third step will select only empty/populated/create/error dashboard cases (excluding all passing rename snapshots), update those 16 PNGs, rerun the full dashboard spec without the update flag, and commit PNGs separately. All new persistence candidates remain untracked/unstaged and owner review remains pending.
+
+Final source-scope checks: exactly 32 approved paths; original CSS/evidence prefixes intact; pre-existing stub handler tail byte-for-byte unchanged; package.json adds only the new visual script; config changes add only visual match/ignore entries; no Part 2A, migration, verification, guard/allowlist or non-dashboard tracked image change. Whitespace checks PASS. The two source/spec commits preserve the requested split; the conditional third commit contains only the failing dashboard PNGs. All authorized browser invocations began with ports 3000/3100/54329 free and the runner shut down its servers afterward. Automated repository guards are rerun after staging this final evidence.
