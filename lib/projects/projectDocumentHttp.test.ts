@@ -174,3 +174,16 @@ describe("bounded nested document HTTP and existing auth composition", () => {
     expect(work).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("identity envelope compatibility", () => {
+  it("accepts the one optional identity field and keeps legacy omission",async()=>{
+    expect(await documentBody(request(JSON.stringify({...fields,sourceFingerprint:null})))).toEqual({...fields,sourceFingerprint:null});
+    expect(await documentBody(request())).not.toHaveProperty("sourceFingerprint");
+  });
+  it("rejects duplicate and escaped-alias identity fields before JSON erases them",async()=>{
+    const prefix=JSON.stringify(fields).slice(0,-1);
+    for(const text of [prefix+',"sourceFingerprint":null,"sourceFingerprint":null}',prefix+',"sourceFingerprint":null,"source\\u0046ingerprint":null}']) {
+      await expect(documentBody(request(text))).rejects.toMatchObject({code:"VALIDATION"});
+    }
+  });
+});

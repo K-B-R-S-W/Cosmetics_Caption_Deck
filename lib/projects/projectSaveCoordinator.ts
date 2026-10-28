@@ -1,3 +1,4 @@
+import type { SourceIdentity } from "@/lib/media/sourceIdentity";
 import type { ProjectDocument } from "@/lib/captions/document";
 import {
   DOCUMENT_KEYS,
@@ -16,6 +17,7 @@ export type SaveDraft = {
   document: ProjectDocument;
   title: string;
   sourceMetadata: SourceSummary;
+  sourceFingerprint?: SourceIdentity | null;
 };
 export type SaveState = {
   status:
@@ -58,6 +60,7 @@ export function sameDraftReferences(a: SaveDraft, b: SaveDraft): boolean {
   return (
     a.title === b.title &&
     a.sourceMetadata === b.sourceMetadata &&
+    (a.sourceFingerprint ?? null) === (b.sourceFingerprint ?? null) &&
     contentKeys.every((key) => a.document[key] === b.document[key])
   );
 }
@@ -65,6 +68,7 @@ function equalDraft(a: SaveDraft, b: SaveDraft) {
   return (
     a.title === b.title &&
     canonicalEqual(a.sourceMetadata, b.sourceMetadata) &&
+    canonicalEqual(a.sourceFingerprint ?? null, b.sourceFingerprint ?? null) &&
     canonicalEqual(
       persistedProjection(a.document),
       persistedProjection(b.document),
@@ -121,6 +125,7 @@ export class ProjectSaveCoordinator {
           document: project.document,
           title: parseTitle(project.title),
           sourceMetadata: project.sourceMetadata,
+          ...(project.sourceFingerprint !== undefined ? { sourceFingerprint: project.sourceFingerprint } : {}),
         };
     this.revision = project.revision;
     // Browser timer globals must not receive this coordinator as their receiver.
@@ -170,7 +175,14 @@ export class ProjectSaveCoordinator {
     }
     const wasInvalid = this.invalidTitle;
     this.invalidTitle = false;
-    const next = { ...draft, title };
+    // Existing editor callers omit identity until 2B. Preserve the loaded binding
+    // for caption/title changes; a legacy summary change intentionally clears it.
+    const identity = Object.hasOwn(draft, "sourceFingerprint")
+      ? { sourceFingerprint: draft.sourceFingerprint }
+      : this.baseline.sourceFingerprint !== undefined
+        ? { sourceFingerprint: canonicalEqual(draft.sourceMetadata, this.baseline.sourceMetadata) ? this.baseline.sourceFingerprint : null }
+        : {};
+    const next = { ...draft, ...identity, title };
     if (!wasInvalid && sameDraftReferences(next, this.latest)) return;
     this.latest = next;
     this.generation++;
@@ -378,6 +390,7 @@ export class ProjectSaveCoordinator {
                 document: snapshot.document,
                 title: parseTitle(snapshot.title),
                 sourceMetadata: snapshot.sourceMetadata,
+                sourceFingerprint: snapshot.sourceFingerprint ?? null,
               },
               flight.draft,
             );

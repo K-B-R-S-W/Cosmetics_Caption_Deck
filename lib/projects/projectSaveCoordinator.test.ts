@@ -752,3 +752,46 @@ describe("failed sign-out and save-wait follow-up", () => {
     expect(save).toHaveBeenCalledTimes(1);
   });
 });
+
+const binding = { version: "v1" as const, size:100, lastModified:1, duration:10, width:1920, height:1080, rotation:0 as const, videoCodec:"avc",audioCodec:"aac",sampleSha256:"a".repeat(64) };
+describe("identity-aware autosave", () => {
+  function bound() {
+    const project={...initial,sourceFingerprint:binding};
+    const save=vi.fn<SaveDependencies["save"]>(async(_id,input)=>({kind:"saved",changed:true,revision:input.expectedRevision+1,updatedAt:initial.updatedAt}));
+    const load=vi.fn<SaveDependencies["load"]>();
+    const coordinator=new ProjectSaveCoordinator(project,{save,load});
+    return {project,save,load,coordinator};
+  }
+  it("does not dirty hydration when the existing editor omits the binding",async()=>{
+    const {coordinator:c,save}=bound();c.observe(baseline);await tick(5000);
+    expect(save).not.toHaveBeenCalled();expect(c.getSnapshot().status).toBe("saved");
+  });
+  it("preserves a loaded binding for caption edits and clears it for legacy summary changes",async()=>{
+    const {coordinator:c,save}=bound();c.observe(draft("edit"));await tick();
+    expect(save.mock.calls[0][1].sourceFingerprint).toEqual(binding);
+    c.observe({...draft("edit"),sourceMetadata:{fileName:"new.mp4"}});await tick();
+    expect(save.mock.calls[1][1].sourceFingerprint).toBeNull();
+    expect(save.mock.calls[1][1].expectedRevision).toBe(2);
+  });
+  it("treats identity-only changes as dirty and captures immutable retry data",async()=>{
+    const {coordinator:c,save}=bound();const sourceFingerprint={...binding,sampleSha256:"b".repeat(64)};
+    save.mockResolvedValueOnce({kind:"uncertain",expectedRevision:1,generation:{value:1}});
+    c.observe({...baseline,sourceFingerprint});await tick();
+    const sent=save.mock.calls[0][1];expect(sent.sourceFingerprint).toEqual(sourceFingerprint);
+    expect(Object.isFrozen(sent.sourceFingerprint)).toBe(true);
+    await tick(1000);expect(save.mock.calls[1][1]).toBe(sent);
+    expect(JSON.stringify(sent.document)).not.toContain("sampleSha256");
+  });
+  it.each([true,false])("409 reconciliation includes binding equality, matches=%s",async matches=>{
+    const {coordinator:c,save,load,project}=bound();const edited=draft("edited");
+    save.mockResolvedValueOnce({kind:"conflict"});
+    load.mockResolvedValue({kind:"loaded",snapshot:{...project,...edited,revision:2,sourceFingerprint:matches?{...binding}:{...binding,sampleSha256:"b".repeat(64)}}});
+    c.observe(edited);await tick();
+    expect(c.getSnapshot().status).toBe(matches?"saved":"conflict");
+    await tick(10000);expect(save).toHaveBeenCalledTimes(1);
+  });
+  it("explicit null is a persisted change rather than a missing legacy field",async()=>{
+    const {coordinator:c,save}=bound();c.observe({...baseline,sourceFingerprint:null});await tick();
+    expect(save.mock.calls[0][1].sourceFingerprint).toBeNull();expect(c.getSnapshot().status).toBe("saved");
+  });
+});

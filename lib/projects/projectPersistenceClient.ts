@@ -1,3 +1,4 @@
+import { decodeSavedSourceIdentity } from "@/lib/media/sourceIdentity";
 import { isUuid } from "./projectState";
 import {
   type ProjectSnapshot,
@@ -78,6 +79,10 @@ export async function getProjectSnapshot(
       )
     )
       return { kind: "failed" };
+    if ("sourceFingerprint" in body) {
+      try { (body as { sourceFingerprint: unknown }).sourceFingerprint = decodeSavedSourceIdentity(body.sourceFingerprint); }
+      catch { return { kind: "failed" }; }
+    }
     return { kind: "loaded", snapshot: body as ProjectSnapshot };
   } catch {
     return { kind: offline() ? "offline" : "network" };
@@ -109,6 +114,7 @@ export async function saveProjectDocument<G>(
       signal,
     });
     if (response.status === 401) return { kind: "signed-out" };
+    if (response.status === 413) return { kind: "too-large" };
     let result: unknown;
     try {
       result = await response.json();
