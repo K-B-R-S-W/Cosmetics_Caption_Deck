@@ -39,12 +39,14 @@ export type ProjectCode =
   | "NOT_FOUND"
   | "REVISION_CONFLICT"
   | "LIMIT_REACHED"
+  | "PROJECT_UNSUPPORTED"
   | "BACKEND_FAILURE";
 export const PROJECT_COPY = {
   VALIDATION: "Check the project details and try again.",
   NOT_FOUND: "Project not found.",
   REVISION_CONFLICT: "This project changed. Refresh and try again.",
   LIMIT_REACHED: "You have reached the project limit.",
+  PROJECT_UNSUPPORTED: "This project's content can't be duplicated.",
   BACKEND_FAILURE: "Projects are unavailable. Try again later.",
 } as const;
 export class ProjectError extends Error {

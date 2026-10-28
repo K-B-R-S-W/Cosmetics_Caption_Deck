@@ -18,6 +18,7 @@ export interface TopBarProps {
   titleError?: string;
   flushAndWait?: () => Promise<FlushResult>;
   haltForSignOut?: () => void;
+  resumeAfterFailedSignOut?: () => void;
   onTitleChange?: (title: string) => void;
   canUndo?: boolean;
   canRedo?: boolean;
@@ -39,6 +40,7 @@ export function TopBar({
   titleError,
   flushAndWait,
   haltForSignOut,
+  resumeAfterFailedSignOut,
   onTitleChange,
   canUndo = false,
   canRedo = false,
@@ -82,6 +84,7 @@ export function TopBar({
       await signOut();
       signOutRequest.current?.resolve();
     } catch (error) {
+      resumeAfterFailedSignOut?.();
       if (signOutRequest.current) signOutRequest.current.reject(error);
       else {
         setLeaveMessage("Sign-out could not be completed. Try again.");
@@ -109,7 +112,9 @@ export function TopBar({
     setLeaveMessage(
       result === "timeout"
         ? "Saving timed out. You are still in the editor."
-        : "Changes are not saved. You are still in the editor.",
+        : result === "composing"
+          ? "Finish typing, then try again."
+          : "Changes are not saved. You are still in the editor.",
     );
     signOutRequest.current?.resolve("cancelled");
     signOutRequest.current = null;
@@ -117,7 +122,12 @@ export function TopBar({
   const requestSignOut = async (): Promise<void | "cancelled"> => {
     if (!owned || !unsavedProjectChanges) {
       haltForSignOut?.();
-      return signOut();
+      try {
+        return await signOut();
+      } catch (error) {
+        resumeAfterFailedSignOut?.();
+        throw error;
+      }
     }
     setSigningOut(true);
     setLeaveMessage("");
@@ -245,28 +255,32 @@ export function TopBar({
           <p>
             {unsavedProjectChanges === undefined
               ? "Captions in this editor are not saved. Leave anyway?"
-              : "Some changes are not saved yet. Leave anyway?"}
+              : signingOut
+                ? "Some changes are not saved yet. Sign out anyway?"
+                : "Some changes are not saved yet. Leave anyway?"}
           </p>
-          {owned && (
-            <Button
-              variant="primary"
-              disabled={saving}
-              onClick={() => void saveAndFinish()}
-            >
-              {signingOut ? "Save and sign out" : "Save and leave"}
-            </Button>
-          )}
           {leaveMessage && <p role="status">{leaveMessage}</p>}
-          <Button variant="primary" onClick={() => void finish()}>
-            {owned
-              ? signingOut
-                ? "Sign out anyway"
-                : "Leave anyway"
-              : "Leave"}
-          </Button>
-          <Button variant="ghost" onClick={stay}>
-            Stay
-          </Button>
+          <div className="cd-dialog-actions">
+            {owned && (
+              <Button
+                variant="primary"
+                disabled={saving}
+                onClick={() => void saveAndFinish()}
+              >
+                {signingOut ? "Save and sign out" : "Save and leave"}
+              </Button>
+            )}
+            <Button variant="primary" onClick={() => void finish()}>
+              {owned
+                ? signingOut
+                  ? "Sign out anyway"
+                  : "Leave anyway"
+                : "Leave"}
+            </Button>
+            <Button variant="ghost" onClick={stay}>
+              Stay
+            </Button>
+          </div>
         </ModalDialog>
         {isExporting ? (
           <div className="cd-export-status-wrap">

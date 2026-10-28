@@ -40,6 +40,9 @@ it("conflict reload requires confirmation, preserves Stay/Escape focus and reloa
   ).toBeVisible();
   const button = screen.getByRole("button", { name: "Reload latest" });
   fireEvent.click(button);
+  expect(
+    screen.getByRole("button", { name: "Stay" }).parentElement,
+  ).toHaveClass("cd-dialog-actions");
   expect(screen.getByRole("dialog")).toHaveTextContent(
     "Your unsaved local edits will be discarded.",
   );

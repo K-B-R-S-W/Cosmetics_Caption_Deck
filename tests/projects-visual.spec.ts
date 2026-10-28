@@ -4,7 +4,14 @@ import {
   setProjectsFixture,
   PROJECT_FIXTURE_TITLE,
 } from "./support/projects-fixtures";
-const states = ["empty", "populated", "create", "rename", "error"] as const;
+const states = [
+  "empty",
+  "populated",
+  "create",
+  "rename",
+  "error",
+  "duplicate-confirm",
+] as const;
 for (const viewport of [
   { name: "desktop", width: 1440, height: 900 },
   { name: "mobile", width: 390, height: 844 },
@@ -14,6 +21,14 @@ for (const viewport of [
     for (const theme of ["light", "dark"] as const)
       for (const state of states)
         test(`projects ${state} ${theme}`, async ({ page, request }) => {
+          if (state === "duplicate-confirm") {
+            await page.clock.install({
+              time: new Date("2026-10-28T12:00:00Z"),
+            });
+            await page.route("**/api/projects/*/duplicate", (route) =>
+              route.abort(),
+            );
+          }
           await setProjectsFixture(
             request,
             state === "empty" ? "empty" : "populated",
@@ -27,6 +42,13 @@ for (const viewport of [
             "data-theme",
             theme,
           );
+          if (state === "duplicate-confirm")
+            await page
+              .getByRole("button", {
+                name: `Duplicate ${PROJECT_FIXTURE_TITLE}`,
+                exact: true,
+              })
+              .click();
           if (state === "create")
             await page
               .getByRole("button", { name: "New project", exact: true })
@@ -54,6 +76,10 @@ for (const viewport of [
             ).toBeVisible();
           }
           await page.evaluate(() => document.fonts.ready);
+          if (state === "duplicate-confirm")
+            await page.clock.pauseAt(
+              new Date(await page.evaluate(() => Date.now() + 100)),
+            );
           await page.mouse.move(0, 0);
           await page.evaluate(() => {
             if (document.activeElement instanceof HTMLElement)

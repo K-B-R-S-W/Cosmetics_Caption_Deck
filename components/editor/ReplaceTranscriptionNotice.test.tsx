@@ -25,6 +25,9 @@ it("is non-modal until clicked; cancel restores focus and confirmation replaces 
     name: "Replace captions with transcription",
   });
   fireEvent.click(button);
+  expect(
+    screen.getByRole("button", { name: "Cancel" }).parentElement,
+  ).toHaveClass("cd-dialog-actions");
   expect(screen.getByRole("dialog")).toHaveTextContent(
     "This replaces the current captions. You can undo this.",
   );

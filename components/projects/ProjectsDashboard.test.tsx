@@ -6,13 +6,20 @@ import {
   fireEvent,
   cleanup,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
 import { ProjectsDashboard } from "./ProjectsDashboard";
+import { ProjectError, PROJECT_COPY } from "@/lib/projects/projectState";
 import { projectClient, ProjectSignedOut } from "@/lib/projects/projectClient";
 vi.mock("@/lib/projects/projectClient", async (original) => ({
   ...(await original<typeof import("@/lib/projects/projectClient")>()),
-  projectClient: { list: vi.fn(), create: vi.fn(), rename: vi.fn() },
+  projectClient: {
+    list: vi.fn(),
+    create: vi.fn(),
+    rename: vi.fn(),
+    duplicate: vi.fn(),
+  },
 }));
 vi.mock("@/components/auth/AccountMenu", () => ({ AccountMenu: () => null }));
 const push = vi.fn(),
@@ -148,5 +155,128 @@ describe("projects dashboard", () => {
       null,
       expect.any(AbortSignal),
     );
+  });
+});
+
+describe("dashboard Duplicate", () => {
+  const mount = () =>
+    render(
+      <ProjectsDashboard
+        initialPage={{ projects: [project], hasMore: false, nextCursor: null }}
+        userEmail="owner"
+      />,
+    );
+  it("inserts the returned copy first without refetch/navigation, suppresses re-entry and focuses status", async () => {
+    let finish!: (value: typeof project) => void;
+    vi.mocked(projectClient.duplicate).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    mount();
+    const opener = screen.getByRole("button", {
+      name: "Duplicate Owned title",
+    });
+    fireEvent.click(opener);
+    const confirm = within(screen.getByRole("dialog")).getByRole("button", {
+      name: "Duplicate",
+    });
+    fireEvent.click(confirm);
+    fireEvent.click(confirm);
+    expect(projectClient.duplicate).toHaveBeenCalledTimes(1);
+    expect(confirm).toBeDisabled();
+    expect(opener).toBeDisabled();
+    const copy = {
+      ...project,
+      id: "11111111-1111-4111-8111-000000000002",
+      title: "Owned title (copy)",
+    };
+    finish(copy);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(
+      within(screen.getAllByRole("listitem")[0]).getByRole("link"),
+    ).toHaveTextContent(copy.title);
+    expect(projectClient.list).not.toHaveBeenCalled();
+    expect(push).not.toHaveBeenCalled();
+    expect(screen.getByRole("status")).toHaveTextContent(
+      'Created "Owned title (copy)".',
+    );
+    expect(screen.getByRole("status")).toHaveFocus();
+    expect(
+      screen
+        .getAllByRole("button", { name: "Delete" })
+        .every((b) => b.hasAttribute("disabled")),
+    ).toBe(true);
+  });
+  it.each([
+    "NOT_FOUND",
+    "LIMIT_REACHED",
+    "PROJECT_UNSUPPORTED",
+    "BACKEND_FAILURE",
+  ] as const)(
+    "keeps %s error visible, re-enables actions and retains the original row",
+    async (code) => {
+      vi.mocked(projectClient.duplicate).mockRejectedValue(
+        new ProjectError(code),
+      );
+      mount();
+      fireEvent.click(
+        screen.getByRole("button", { name: "Duplicate Owned title" }),
+      );
+      fireEvent.click(
+        within(screen.getByRole("dialog")).getByRole("button", {
+          name: "Duplicate",
+        }),
+      );
+      await waitFor(() =>
+        expect(screen.getByRole("status")).toHaveTextContent(
+          PROJECT_COPY[code],
+        ),
+      );
+      expect(screen.getByRole("dialog")).toBeVisible();
+      expect(
+        screen.getByRole("button", { name: "Duplicate Owned title" }),
+      ).toBeEnabled();
+      expect(
+        within(screen.getByRole("dialog")).getByRole("button", {
+          name: "Duplicate",
+        }),
+      ).toBeEnabled();
+      expect(screen.getByRole("link", { name: "Owned title" })).toBeVisible();
+    },
+  );
+  it("Cancel sends nothing and returns focus to the originating button", () => {
+    mount();
+    const opener = screen.getByRole("button", {
+      name: "Duplicate Owned title",
+    });
+    fireEvent.click(opener);
+    expect(screen.getByRole("dialog")).toHaveTextContent(
+      "Creates a copy with the same captions. Source video and transcription jobs are not copied.",
+    );
+    const cancel = screen.getByRole("button", { name: "Cancel" });
+    expect(cancel.parentElement).toHaveClass("cd-dialog-actions");
+    fireEvent.click(cancel);
+    expect(projectClient.duplicate).not.toHaveBeenCalled();
+    expect(opener).toHaveFocus();
+  });
+  it("401 follows the existing signed-out path and clears rows", async () => {
+    vi.mocked(projectClient.duplicate).mockRejectedValue(
+      new ProjectSignedOut(),
+    );
+    mount();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Duplicate Owned title" }),
+    );
+    fireEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", {
+        name: "Duplicate",
+      }),
+    );
+    await waitFor(() =>
+      expect(replace).toHaveBeenCalledWith("/login?next=%2Fprojects"),
+    );
+    expect(screen.queryByRole("link", { name: "Owned title" })).toBeNull();
   });
 });

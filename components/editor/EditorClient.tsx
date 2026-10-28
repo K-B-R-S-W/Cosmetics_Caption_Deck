@@ -913,6 +913,7 @@ export function EditorClient({
         saveStatus={loadedProject ? <ProjectSaveStatus state={persistence.state} retry={() => persistence.coordinator?.retry()} /> : undefined}
         flushAndWait={persistence.coordinator?.flushAndWait}
         haltForSignOut={loadedProject ? persistence.haltForSignOut : undefined}
+        resumeAfterFailedSignOut={loadedProject ? persistence.resumeAfterFailedSignOut : undefined}
         titleError={loadedProject && persistence.state.status === "invalid-title" ? "Enter a title of 1 to 120 characters" : undefined}
         projectTitle={projectTitle}
         onTitleChange={setProjectTitle}

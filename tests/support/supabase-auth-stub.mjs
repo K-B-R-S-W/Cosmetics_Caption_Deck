@@ -148,6 +148,35 @@ export function startSupabaseAuthStub() {
       return sendJson(response, 200, [{ revision: row.version, updated_at: row.updated_at, changed }]);
     }
 
+    // Duplicate-only fixture extension; every pre-existing handler is preserved below.
+    if (url.pathname === "/__test/duplicate" && request.method === "POST") {
+      const body = await readJson(request);
+      projectMode = body.mode ?? "duplicate-populated";
+      projects = seedProjects(projectMode === "duplicate-cap" ? 100 : 2);
+      persistenceDocuments.clear(); persistenceMode = "empty";
+      if (projectMode === "duplicate-unsupported") persistenceDocuments.set(projects[0].id, { caption_document: { version: 18 }, document_schema_version: 18 });
+      if (projectMode === "duplicate-long") projects[0].title = "A".repeat(112) + " " + "B".repeat(7);
+      return sendJson(response, 200, { ok: true });
+    }
+    if (url.pathname === "/rest/v1/rpc/duplicate_owned_project" && request.method === "POST") {
+      const body = await readJson(request);
+      const fail = message => sendJson(response, 400, { message, code: "P0001" });
+      const source = projects.find(row => row.id === body.p_project_id && row.owner_id === projectOwner);
+      if (!(request.headers.authorization ?? "").startsWith("Bearer ey") || !source || projectMode === "duplicate-not-found") return fail("PROJECT_NOT_FOUND");
+      if (projects.filter(row => row.owner_id === projectOwner).length >= 100) return fail("PROJECT_LIMIT_REACHED");
+      if (projectMode === "duplicate-unavailable") return sendJson(response, 503, { message: "private stub diagnostic" });
+      const stored = persistenceDocuments.get(source.id) ?? { caption_document: {}, document_schema_version: null };
+      const sentinel = stored.document_schema_version === null && persistenceCanonical(stored.caption_document) === "{}";
+      const current = stored.document_schema_version === 17 && stored.caption_document?.version === 17 && Buffer.byteLength(JSON.stringify(stored.caption_document), "utf8") <= 2097152;
+      if (!(sentinel || current)) return fail("PROJECT_UNSUPPORTED");
+      const chars = [...source.title];
+      const prefix = chars.length <= 113 ? source.title : chars.slice(0,113).join("").trimEnd();
+      const row = { ...seedProjects(1)[0], id: `11111111-1111-4111-8111-${String(++projectSequence).padStart(12,"0")}`, title: prefix + " (copy)", version: 1, status: "draft", source_metadata: structuredClone(source.source_metadata), source_fingerprint: null, updated_at: "2026-10-28T13:00:00.000Z" };
+      projects.unshift(row);
+      persistenceDocuments.set(row.id, structuredClone(stored));
+      return sendJson(response, 200, [row]);
+    }
+
     // Isolated project fixtures for server-side DAL calls. No production imports.
     if (request.method === "POST" && url.pathname === "/__test/projects") {
       const body = await readJson(request);

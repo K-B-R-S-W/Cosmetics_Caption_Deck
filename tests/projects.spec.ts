@@ -194,3 +194,152 @@ test("foreign or missing project IDs are non-enumerating", async ({ page }) => {
     page.getByRole("heading", { name: "Page not found", exact: true }),
   ).toBeVisible();
 });
+
+test.describe("Duplicate owned project", () => {
+  test("creates a copy at the top without navigation or a list refetch", async ({
+    page,
+    request,
+  }) => {
+    await setProjectsFixture(request);
+    await signInForTest(page, "/projects");
+    let reads = 0;
+    page.on("request", (request) => {
+      if (
+        request.method() === "GET" &&
+        request.url().includes("/api/projects?")
+      )
+        reads++;
+    });
+    await page
+      .getByRole("button", {
+        name: "Duplicate " + PROJECT_FIXTURE_TITLE,
+        exact: true,
+      })
+      .click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Duplicate", exact: true })
+      .click();
+    const title = PROJECT_FIXTURE_TITLE + " (copy)";
+    await expect(page.getByRole("status")).toHaveText(
+      'Created "' + title + '".',
+    );
+    await expect(
+      page.locator(".cd-project-list > li").first().getByRole("link"),
+    ).toHaveText(title);
+    expect(reads).toBe(0);
+    await expect(page).toHaveURL(/\/projects$/);
+  });
+  test("long titles truncate 113 code points and remove trailing whitespace", async ({
+    page,
+    request,
+  }) => {
+    await setProjectsFixture(request, "duplicate-long");
+    await signInForTest(page, "/projects");
+    await page
+      .locator(".cd-project-card")
+      .first()
+      .getByRole("button", { name: /^Duplicate / })
+      .click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Duplicate", exact: true })
+      .click();
+    const title = "A".repeat(112) + " (copy)";
+    await expect(
+      page.locator(".cd-project-list > li").first().getByRole("link"),
+    ).toHaveText(title);
+    expect([...title].length).toBeLessThanOrEqual(120);
+  });
+  for (const [mode, message] of [
+    ["duplicate-cap", "You have reached the project limit."],
+    ["duplicate-not-found", "Project not found."],
+    ["duplicate-unsupported", "This project's content can't be duplicated."],
+    ["duplicate-unavailable", "Projects are unavailable. Try again later."],
+  ])
+    test(
+      mode + " keeps the dialog and source row",
+      async ({ page, request }) => {
+        await setProjectsFixture(request, mode);
+        await signInForTest(page, "/projects");
+        await page
+          .getByRole("button", {
+            name: "Duplicate " + PROJECT_FIXTURE_TITLE,
+            exact: true,
+          })
+          .click();
+        await page
+          .getByRole("dialog")
+          .getByRole("button", { name: "Duplicate", exact: true })
+          .click();
+        await expect(page.getByRole("dialog").getByRole("status")).toHaveText(
+          message,
+        );
+        await expect(
+          page
+            .getByRole("dialog")
+            .getByRole("button", { name: "Duplicate", exact: true }),
+        ).toBeEnabled();
+        await page.getByRole("button", { name: "Cancel", exact: true }).click();
+        await expect(
+          page.getByRole("link", { name: PROJECT_FIXTURE_TITLE, exact: true }),
+        ).toBeVisible();
+      },
+    );
+  test("rapid double click dispatches exactly one Duplicate request", async ({
+    page,
+    request,
+  }) => {
+    await setProjectsFixture(request);
+    await signInForTest(page, "/projects");
+    let count = 0,
+      release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route("**/api/projects/*/duplicate", async (route) => {
+      count++;
+      await gate;
+      await route.continue();
+    });
+    await page
+      .getByRole("button", {
+        name: "Duplicate " + PROJECT_FIXTURE_TITLE,
+        exact: true,
+      })
+      .click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Duplicate", exact: true })
+      .dblclick();
+    await expect.poll(() => count).toBe(1);
+    await expect(
+      page.getByRole("button", {
+        name: "Duplicate " + PROJECT_FIXTURE_TITLE,
+        exact: true,
+      }),
+    ).toBeDisabled();
+    release();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    expect(count).toBe(1);
+  });
+  test("Cancel sends nothing and restores the opener focus", async ({
+    page,
+    request,
+  }) => {
+    await setProjectsFixture(request);
+    await signInForTest(page, "/projects");
+    let count = 0;
+    page.on("request", (request) => {
+      if (request.url().includes("/duplicate")) count++;
+    });
+    const button = page.getByRole("button", {
+      name: "Duplicate " + PROJECT_FIXTURE_TITLE,
+      exact: true,
+    });
+    await button.click();
+    await page.getByRole("button", { name: "Cancel", exact: true }).click();
+    expect(count).toBe(0);
+    await expect(button).toBeFocused();
+  });
+});

@@ -6,9 +6,13 @@ import { Button } from "@/components/ui/Button";
 export function ProjectCard({
   project,
   onRename,
+  onDuplicate,
+  duplicatePending = false,
 }: {
   project: ProjectSummary;
   onRename: (project: ProjectSummary) => void;
+  onDuplicate?: (project: ProjectSummary) => void;
+  duplicatePending?: boolean;
 }) {
   const source = sourceSummary(project.source);
   const deleteDescriptionId = useId();
@@ -53,6 +57,16 @@ export function ProjectCard({
           aria-label={`Rename ${project.title}`}
         >
           Rename
+        </Button>
+        <Button
+          disabled={duplicatePending}
+          onClick={(event) => {
+            event.currentTarget.focus();
+            onDuplicate?.(project);
+          }}
+          aria-label={`Duplicate ${project.title}`}
+        >
+          Duplicate
         </Button>
         <Button disabled aria-describedby={deleteDescriptionId}>
           Delete

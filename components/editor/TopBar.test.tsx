@@ -338,3 +338,149 @@ describe("controlled owned exits", () => {
     expect(push).not.toHaveBeenCalled();
   });
 });
+
+describe("failed sign-out recovery", () => {
+  it.each(["Sign out anyway", "Save and sign out"])(
+    "%s resumes persistence and keeps the existing button error",
+    async (action) => {
+      realSignOut.mockRejectedValueOnce(new Error("private"));
+      const resume = vi.fn(),
+        halt = vi.fn();
+      render(
+        <TopBar
+          hasCaptions
+          projectTitle="Title"
+          unsavedProjectChanges
+          resumeAfterFailedSignOut={resume}
+          haltForSignOut={halt}
+          flushAndWait={async () => "saved"}
+        />,
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Account menu" }));
+      fireEvent.click(screen.getByRole("menuitem", { name: "Sign out" }));
+      fireEvent.click(screen.getByRole("button", { name: action }));
+      await waitFor(() => expect(resume).toHaveBeenCalledOnce());
+      expect(halt).toHaveBeenCalledOnce();
+      await waitFor(() =>
+        expect(
+          screen.getByText("Sign-out could not be completed. Try again."),
+        ).toBeVisible(),
+      );
+      expect(screen.getByRole("menuitem", { name: "Sign out" })).toBeEnabled();
+      expect(document.body).not.toHaveTextContent("private");
+    },
+  );
+  it("direct clean-owned sign-out resumes on a throw and preserves the button error", async () => {
+    realSignOut.mockRejectedValueOnce(new Error("private"));
+    const resume = vi.fn();
+    render(
+      <TopBar
+        hasCaptions
+        projectTitle="Title"
+        unsavedProjectChanges={false}
+        resumeAfterFailedSignOut={resume}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Account menu" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Sign out" }));
+    await waitFor(() => expect(resume).toHaveBeenCalledOnce());
+    expect(
+      screen.getByText("Sign-out could not be completed. Try again."),
+    ).toBeVisible();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+  it("a sign-out throw after a cancelled save resumes and shows the inline error", async () => {
+    const resume = vi.fn();
+    render(
+      <TopBar
+        hasCaptions
+        projectTitle="Title"
+        unsavedProjectChanges
+        resumeAfterFailedSignOut={resume}
+        flushAndWait={async () => "failed"}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Account menu" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Sign out" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save and sign out" }));
+    await waitFor(() =>
+      expect(screen.getByRole("menuitem", { name: "Sign out" })).toBeEnabled(),
+    );
+    realSignOut.mockRejectedValueOnce(new Error("private"));
+    fireEvent.click(screen.getByRole("button", { name: "Sign out anyway" }));
+    await waitFor(() => expect(resume).toHaveBeenCalledOnce());
+    expect(screen.getByRole("dialog")).toHaveTextContent(
+      "Sign-out could not be completed. Try again.",
+    );
+  });
+  it("composition asks the user to finish typing and stays in the editor", async () => {
+    render(
+      <TopBar
+        hasCaptions
+        projectTitle="Title"
+        unsavedProjectChanges
+        flushAndWait={async () => "composing"}
+      />,
+    );
+    fireEvent.click(screen.getByRole("link", { name: "Projects" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save and leave" }));
+    await waitFor(() =>
+      expect(screen.getByText("Finish typing, then try again.")).toBeVisible(),
+    );
+    expect(push).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Stay" }));
+    expect(screen.getByRole("link", { name: "Projects" })).toHaveFocus();
+  });
+});
+
+describe("editor confirm action row and copy", () => {
+  it.each([false, true])(
+    "keeps the action order and uses contextual sign-out copy (%s)",
+    async (signingOut) => {
+      render(
+        <TopBar
+          hasCaptions
+          projectTitle="Title"
+          unsavedProjectChanges
+          flushAndWait={async () => "composing"}
+        />,
+      );
+      if (signingOut) {
+        fireEvent.click(screen.getByRole("button", { name: "Account menu" }));
+        fireEvent.click(screen.getByRole("menuitem", { name: "Sign out" }));
+      } else fireEvent.click(screen.getByRole("link", { name: "Projects" }));
+      const dialog = screen.getByRole("dialog"),
+        save = within(dialog).getByRole("button", {
+          name: signingOut ? "Save and sign out" : "Save and leave",
+        }),
+        row = save.parentElement!;
+      expect(dialog).toHaveTextContent(
+        signingOut
+          ? "Some changes are not saved yet. Sign out anyway?"
+          : "Some changes are not saved yet. Leave anyway?",
+      );
+      expect(row).toHaveClass("cd-dialog-actions");
+      expect(
+        within(row)
+          .getAllByRole("button")
+          .map((button) => button.textContent?.trim()),
+      ).toEqual([
+        signingOut ? "Save and sign out" : "Save and leave",
+        signingOut ? "Sign out anyway" : "Leave anyway",
+        "Stay",
+      ]);
+      fireEvent.click(save);
+      await waitFor(() =>
+        expect(within(dialog).getByRole("status")).toHaveTextContent(
+          "Finish typing, then try again.",
+        ),
+      );
+      const message = within(dialog).getByRole("status");
+      expect(row).not.toContainElement(message);
+      expect(
+        message.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: "Stay" }));
+    },
+  );
+});

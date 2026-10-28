@@ -12,7 +12,7 @@ import {
 } from "@/lib/projects/projectClient";
 import type { ProjectSummary } from "@/lib/projects/projectState";
 import { ProjectCard } from "./ProjectCard";
-import { ProjectDialogs } from "./ProjectDialogs";
+import { ProjectDialogs, DuplicateProjectDialog } from "./ProjectDialogs";
 export function ProjectsDashboard({
   initialPage,
   userEmail,
@@ -31,6 +31,14 @@ export function ProjectsDashboard({
   const inflight = useRef<AbortController | null>(null),
     mutation = useRef<AbortController | null>(null),
     previousEmail = useRef(userEmail);
+  const [duplicate, setDuplicate] = useState<ProjectSummary | null>(null);
+  const [duplicatePending, setDuplicatePending] = useState<string | null>(null);
+  const [createdMessage, setCreatedMessage] = useState("");
+  const createdStatus = useRef<HTMLParagraphElement>(null);
+  const duplicateOpener = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (createdMessage) createdStatus.current?.focus();
+  }, [createdMessage]);
   useEffect(
     () => () => {
       inflight.current?.abort();
@@ -46,6 +54,9 @@ export function ProjectsDashboard({
       mutation.current?.abort();
       setPage({ projects: [], hasMore: false, nextCursor: null });
       setDialog(null);
+      setDuplicate(null);
+      setDuplicatePending(null);
+      setCreatedMessage("");
       router.refresh();
     }
   }, [userEmail, router]);
@@ -55,6 +66,9 @@ export function ProjectsDashboard({
       mutation.current?.abort();
       setPage({ projects: [], hasMore: false, nextCursor: null });
       setDialog(null);
+      setDuplicate(null);
+      setDuplicatePending(null);
+      setCreatedMessage("");
       router.replace("/login?next=%2Fprojects");
       return true;
     }
@@ -113,6 +127,45 @@ export function ProjectsDashboard({
     }
   }
   // On account changes hide old props immediately, before the clearing effect runs.
+  async function duplicateProject() {
+    if (!duplicate || mutation.current) return;
+    const controller = new AbortController();
+    mutation.current = controller;
+    setDuplicatePending(duplicate.id);
+    try {
+      const result = await projectClient.duplicate(
+        duplicate.id,
+        controller.signal,
+      );
+      if (controller.signal.aborted) return;
+      // Fence an older list response; success is inserted locally, never refetched.
+      inflight.current?.abort();
+      inflight.current = null;
+      setBusy(false);
+      setPage((old) => ({
+        ...old,
+        projects: [result, ...old.projects.filter((p) => p.id !== result.id)],
+      }));
+      setDuplicate(null);
+      setCreatedMessage(`Created "${result.title}".`);
+    } catch (error) {
+      if (!controller.signal.aborted && !signedOut(error)) throw error;
+    } finally {
+      if (mutation.current === controller) {
+        mutation.current = null;
+        setDuplicatePending(null);
+      }
+    }
+  }
+  function closeDuplicate() {
+    const opener = duplicateOpener.current;
+    setDuplicate(null);
+    // Native dialog removal can finish restoring focus after React cleanup.
+    // Restore on the next task, once that dialog is no longer in the top layer.
+    setTimeout(() => {
+      if (opener?.isConnected) opener.focus();
+    }, 0);
+  }
   const visiblePage =
     account === userEmail
       ? page
@@ -144,6 +197,16 @@ export function ProjectsDashboard({
             New project
           </Button>
         </div>
+        {createdMessage && account === userEmail && (
+          <p
+            className="cd-project-created"
+            role="status"
+            tabIndex={-1}
+            ref={createdStatus}
+          >
+            {createdMessage}
+          </p>
+        )}
         <div aria-busy={busy}>
           {busy && <p role="status">Loading projects...</p>}
           {error && (
@@ -164,6 +227,15 @@ export function ProjectsDashboard({
                 key={project.id}
                 project={project}
                 onRename={(p) => setDialog({ project: p })}
+                onDuplicate={(p) => {
+                  duplicateOpener.current =
+                    document.activeElement instanceof HTMLElement
+                      ? document.activeElement
+                      : null;
+                  setCreatedMessage("");
+                  setDuplicate(p);
+                }}
+                duplicatePending={duplicatePending === project.id}
               />
             ))}
           </ul>
@@ -183,6 +255,15 @@ export function ProjectsDashboard({
             project={dialog.project}
             onClose={() => setDialog(null)}
             onSubmit={submit}
+          />
+        )}
+        {duplicate && (
+          <DuplicateProjectDialog
+            key={duplicate.id}
+            open
+            pending={duplicatePending === duplicate.id}
+            onClose={closeDuplicate}
+            onConfirm={duplicateProject}
           />
         )}
       </main>

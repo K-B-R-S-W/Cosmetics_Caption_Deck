@@ -78,3 +78,27 @@ describe("project card", () => {
     expect(screen.getByText(/1920 x 1080/)).toBeVisible();
   });
 });
+
+it("exposes the Duplicate accessible name, forwards the card and disables during its request", () => {
+  const duplicate = vi.fn();
+  const view = render(
+    <ProjectCard
+      project={project}
+      onRename={() => {}}
+      onDuplicate={duplicate}
+    />,
+  );
+  const button = screen.getByRole("button", { name: "Duplicate Long title" });
+  fireEvent.click(button);
+  expect(duplicate).toHaveBeenCalledWith(project);
+  view.rerender(
+    <ProjectCard
+      project={project}
+      onRename={() => {}}
+      onDuplicate={duplicate}
+      duplicatePending
+    />,
+  );
+  expect(button).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Delete" })).toBeDisabled();
+});

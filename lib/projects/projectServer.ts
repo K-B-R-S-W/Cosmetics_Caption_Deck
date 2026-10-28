@@ -11,6 +11,8 @@ export const PROJECT_COLUMNS =
 function rpcError(error: { message?: string } | null) {
   // Only exact server-generated enums are exposed, never provider diagnostics.
   if (!error) return;
+  if (error.message === "PROJECT_UNSUPPORTED")
+    throw new ProjectError("PROJECT_UNSUPPORTED");
   for (const code of [
     "VALIDATION",
     "NOT_FOUND",
@@ -21,6 +23,16 @@ function rpcError(error: { message?: string } | null) {
   throw new ProjectError("BACKEND_FAILURE");
 }
 export const projectRepository = {
+  async duplicate(id: string) {
+    const client = await createClient();
+    const { data, error } = await client.rpc("duplicate_owned_project", {
+      p_project_id: id,
+    });
+    rpcError(error);
+    if (!Array.isArray(data) || data.length !== 1)
+      throw new ProjectError("BACKEND_FAILURE");
+    return projectSummary(data[0]);
+  },
   async list(ownerId: string, cursor: Cursor | null, limit: number) {
     const client = await createClient();
     let query = client
@@ -71,4 +83,9 @@ export const projectRepository = {
     return projectSummary(data[0]);
   },
 };
-export type ProjectRepository = typeof projectRepository;
+// Preserve the existing create/rename injection contract. Duplicate's route
+// requests only its own method rather than widening unrelated route mocks.
+export type ProjectRepository = Pick<
+  typeof projectRepository,
+  "list" | "create" | "rename"
+>;

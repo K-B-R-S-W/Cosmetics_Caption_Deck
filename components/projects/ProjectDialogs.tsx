@@ -121,3 +121,62 @@ export function ProjectDialogs({
     </ModalDialog>
   );
 }
+
+export function DuplicateProjectDialog({
+  open,
+  pending,
+  onClose,
+  onConfirm,
+}: {
+  open: boolean;
+  pending: boolean;
+  onClose: () => void;
+  onConfirm: () => Promise<void>;
+}) {
+  const busy = useRef(false);
+  const [error, setError] = useState<string | null>(null);
+  async function confirm() {
+    if (busy.current || pending) return;
+    busy.current = true;
+    setError(null);
+    try {
+      await onConfirm();
+    } catch (error) {
+      setError(projectMessage(error));
+    } finally {
+      busy.current = false;
+    }
+  }
+  return (
+    <ModalDialog
+      isOpen={open}
+      onClose={() => {
+        if (!busy.current && !pending) onClose();
+      }}
+      title="Duplicate project?"
+      className="cd-project-dialog"
+    >
+      <p>
+        Creates a copy with the same captions. Source video and transcription
+        jobs are not copied.
+      </p>
+      {error && (
+        <p className="cd-project-error" role="status">
+          {error}
+        </p>
+      )}
+      <div className="cd-dialog-actions">
+        <Button
+          variant="primary"
+          disabled={pending}
+          onClick={() => void confirm()}
+        >
+          Duplicate
+        </Button>
+        <Button variant="ghost" disabled={pending} onClick={onClose}>
+          Cancel
+        </Button>
+      </div>
+    </ModalDialog>
+  );
+}
