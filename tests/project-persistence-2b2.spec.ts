@@ -213,6 +213,7 @@ test("available transcription requires confirm and replaces as one undoable edit
   await page
     .getByRole("button", { name: "Replace captions", exact: true })
     .click();
+  await page.getByRole("button",{name:"Apply previously submitted audio",exact:true}).click();
   await expect(page.getByLabel("Caption 1 text")).toHaveValue(
     "Replacement from completed transcription",
   );
