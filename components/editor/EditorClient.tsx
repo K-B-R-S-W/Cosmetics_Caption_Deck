@@ -11,6 +11,8 @@ import React, {
 import { TopBar } from "@/components/editor/TopBar";
 import { useProjectPersistence } from "@/components/editor/useProjectPersistence";
 import { ProjectSaveStatus } from "@/components/editor/ProjectSaveStatus";
+import { ProjectConflictPanel } from "@/components/editor/ProjectConflictPanel";
+import { ReplaceTranscriptionNotice } from "@/components/editor/ReplaceTranscriptionNotice";
 import type { EditableProject } from "@/lib/projects/projectSaveCoordinator";
 import { parseSourceMetadata } from "@/lib/projects/projectDocument";
 import { VideoStage } from "@/components/editor/VideoStage";
@@ -366,6 +368,8 @@ export function EditorClient({
   const recoveryAttemptedForProjectRef = useRef<string | null>(null);
   const transcriptionResumeProjectRef = useRef<string | null>(null);
   const resumedResultApplied = useRef(false);
+  const offeredTranscriptions = useRef(new Set<string>());
+  const [availableTranscription, setAvailableTranscription] = useState<TranscriptionResult | null>(null);
 
   const silenceRegions = useMemo(
     () => waveformPeaks ? detectSilenceRegions(waveformPeaks) : [],
@@ -821,6 +825,10 @@ export function EditorClient({
         return;
       }
       if (result.status === "completed" && (loadedProject?.kind !== "empty" || !persistence.coordinator?.canResume() || resumedResultApplied.current)) {
+        if (loadedProject?.kind && !offeredTranscriptions.current.has(result.jobId)) {
+          offeredTranscriptions.current.add(result.jobId);
+          setAvailableTranscription(result);
+        }
         setTranscriptionState("done");
         return;
       }
@@ -902,7 +910,9 @@ export function EditorClient({
       <TopBar
         hasCaptions={captionState.present.cues.length > 0}
         unsavedProjectChanges={loadedProject ? persistence.state.unsaved : undefined}
-        saveStatus={loadedProject ? <ProjectSaveStatus state={persistence.state} retry={() => persistence.coordinator?.retry()} reload={persistence.reloadLatest} /> : undefined}
+        saveStatus={loadedProject ? <ProjectSaveStatus state={persistence.state} retry={() => persistence.coordinator?.retry()} /> : undefined}
+        flushAndWait={persistence.coordinator?.flushAndWait}
+        haltForSignOut={loadedProject ? persistence.haltForSignOut : undefined}
         titleError={loadedProject && persistence.state.status === "invalid-title" ? "Enter a title of 1 to 120 characters" : undefined}
         projectTitle={projectTitle}
         onTitleChange={setProjectTitle}
@@ -922,6 +932,11 @@ export function EditorClient({
         exportProgressText={exportProgressText}
         userEmail={userEmail}
       />
+
+      {loadedProject && persistence.state.status === "conflict" && <ProjectConflictPanel document={captionDocument} title={projectTitle} reload={persistence.reloadLatest} />}
+      {availableTranscription && <ReplaceTranscriptionNotice
+        replace={() => applyTranscriptionResult(availableTranscription)}
+        dismiss={() => setAvailableTranscription(null)} />}
 
       {exportNotice && (
         <div
@@ -1340,6 +1355,7 @@ export function EditorClient({
                             </button>
                           </div>
                           <LegacyCaptionInput
+                            onTypingChange={persistence.coordinator?.setComposing}
                             ariaLabel={`Caption ${i + 1} text`}
                             value={cue.text}
                             legacyMode={legacyTypingEnabled}

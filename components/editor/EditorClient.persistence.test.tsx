@@ -272,3 +272,79 @@ it("recovery does not change the loaded title/summary or enqueue a save", async 
   expect(screen.getByLabelText("Project title")).toHaveValue("Owned title");
   expect(saveProjectDocument).not.toHaveBeenCalled();
 });
+
+it("offers a completed saved-project job once; cancel/dismiss preserve captions and confirm is undoable", async () => {
+  vi.mocked(resumeLatestTranscription).mockResolvedValue({
+    status: "completed",
+    jobId: "completed-job",
+    captions: [{ s: 0, e: 2, t: "Replacement captions" }],
+  });
+  mount(initial("current", "Original captions"));
+  await settle();
+  expect(screen.getByText("A transcription is available.")).toBeVisible();
+  expect(screen.getByLabelText("Caption 1 text")).toHaveValue(
+    "Original captions",
+  );
+  const open = () =>
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Replace captions with transcription",
+      }),
+    );
+  open();
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  expect(screen.getByLabelText("Caption 1 text")).toHaveValue(
+    "Original captions",
+  );
+  open();
+  fireEvent.click(screen.getByRole("button", { name: "Replace captions" }));
+  await settle();
+  expect(screen.getByLabelText("Caption 1 text")).toHaveValue(
+    "Replacement captions",
+  );
+  expect(screen.queryByText("A transcription is available.")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+  await settle();
+  expect(screen.getByLabelText("Caption 1 text")).toHaveValue(
+    "Original captions",
+  );
+  fireEvent.change(screen.getByLabelText("Project title"), {
+    target: { value: "Another render" },
+  });
+  await settle(800);
+  expect(screen.queryByText("A transcription is available.")).toBeNull();
+  expect(resumeLatestTranscription).toHaveBeenCalledTimes(1);
+});
+it("IME composition prevents owned writes until the committed input releases its hold", async () => {
+  mount(initial("current", "Original"));
+  await settle();
+  const input = screen.getByLabelText("Caption 1 text");
+  fireEvent.compositionStart(input);
+  fireEvent.change(input, { target: { value: "Composing" } });
+  await settle(3000);
+  expect(saveProjectDocument).not.toHaveBeenCalled();
+  fireEvent.compositionEnd(input);
+  await settle(800);
+  expect(saveProjectDocument).toHaveBeenCalledOnce();
+  expect(
+    vi.mocked(saveProjectDocument).mock.calls[0][1].document.cues[0].text,
+  ).toBe("Composing");
+});
+it("dismissed job offers remain dismissed across subsequent editor updates", async () => {
+  vi.mocked(resumeLatestTranscription).mockResolvedValue({
+    status: "completed",
+    jobId: "completed-job",
+    captions: [{ s: 0, e: 2, t: "Replacement" }],
+  });
+  mount(initial("current", "Original"));
+  await settle();
+  fireEvent.click(
+    screen.getByRole("button", { name: "Dismiss transcription notice" }),
+  );
+  fireEvent.change(screen.getByLabelText("Project title"), {
+    target: { value: "Edited" },
+  });
+  await settle(800);
+  expect(screen.queryByText("A transcription is available.")).toBeNull();
+  expect(screen.getByLabelText("Caption 1 text")).toHaveValue("Original");
+});

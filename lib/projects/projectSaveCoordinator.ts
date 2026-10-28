@@ -29,6 +29,8 @@ export type SaveState = {
     | "invalid-title";
   unsaved: boolean;
 };
+export type FlushResult =
+  "saved" | "failed" | "conflict" | "signed-out" | "timeout";
 type Generation = Readonly<{ value: number }>;
 type Prepared = {
   draft: SaveDraft;
@@ -95,6 +97,9 @@ export class ProjectSaveCoordinator {
   private debounce?: ReturnType<typeof setTimeout>;
   private retryTimer?: ReturnType<typeof setTimeout>;
   private pointers = new Set<number>();
+  private composing = false;
+  private signingOut = false;
+  private flushWaiters = new Set<(result?: FlushResult) => void>();
   private controller = new AbortController();
   private online = true;
   private disposed = false;
@@ -141,6 +146,7 @@ export class ProjectSaveCoordinator {
       return;
     this.state = { status, unsaved };
     this.listeners.forEach((listener) => listener());
+    this.flushWaiters.forEach((check) => check());
   }
   private cancelDebounce() {
     if (this.debounce !== undefined) this.clearTimer(this.debounce);
@@ -151,7 +157,7 @@ export class ProjectSaveCoordinator {
     this.retryTimer = undefined;
   }
   observe(draft: SaveDraft) {
-    if (this.disposed) return;
+    if (this.disposed || this.signingOut) return;
     let title: string;
     try {
       title = parseTitle(draft.title);
@@ -207,6 +213,7 @@ export class ProjectSaveCoordinator {
       this.disposed ||
       this.halted ||
       this.invalidTitle ||
+      this.composing ||
       this.pointers.size ||
       !this.online
     )
@@ -226,12 +233,27 @@ export class ProjectSaveCoordinator {
     this.pointers.delete(id);
     if (!this.pointers.size && this.state.unsaved) this.schedule();
   }
+  releasePointers = () => {
+    this.pointers.clear();
+    if (this.state.unsaved) this.schedule();
+  };
+  setComposing = (active: boolean) => {
+    if (this.composing === active) return;
+    this.composing = active;
+    if (active) {
+      this.cancelDebounce();
+      this.cancelRetry();
+    } else if (this.flight && !this.requesting && !this.halted)
+      this.queueRetry(this.flight);
+    else if (this.state.unsaved) this.schedule();
+  };
   private prepareLatest() {
     if (
       this.disposed ||
       this.halted ||
       this.invalidTitle ||
-      this.pointers.size ||
+      this.composing ||
+      (this.pointers.size && !this.flushWaiters.size) ||
       !this.online
     )
       return;
@@ -287,6 +309,7 @@ export class ProjectSaveCoordinator {
       this.disposed ||
       this.flight !== flight ||
       this.requesting ||
+      this.composing ||
       this.invalidTitle ||
       this.halted
     )
@@ -312,7 +335,7 @@ export class ProjectSaveCoordinator {
         generation: flight.generation,
       };
     }
-    if (this.disposed || this.flight !== flight) return;
+    if (this.disposed || this.signingOut || this.flight !== flight) return;
     this.requesting = false;
     if (outcome.kind === "saved" || outcome.kind === "unchanged") {
       this.acknowledge(flight, outcome.revision);
@@ -329,21 +352,26 @@ export class ProjectSaveCoordinator {
       } catch {
         loaded = { kind: "network" };
       }
-      if (this.disposed || this.flight !== flight) return;
+      if (this.disposed || this.signingOut || this.flight !== flight) return;
       this.requesting = false;
       if (loaded.kind === "loaded") {
         const snapshot = loaded.snapshot;
-        if (
-          (snapshot.kind === "current" || snapshot.kind === "empty") &&
-          equalDraft(
-            {
-              document: snapshot.document,
-              title: parseTitle(snapshot.title),
-              sourceMetadata: snapshot.sourceMetadata,
-            },
-            flight.draft,
-          )
-        ) {
+        let matches = false;
+        try {
+          matches =
+            (snapshot.kind === "current" || snapshot.kind === "empty") &&
+            equalDraft(
+              {
+                document: snapshot.document,
+                title: parseTitle(snapshot.title),
+                sourceMetadata: snapshot.sourceMetadata,
+              },
+              flight.draft,
+            );
+        } catch {
+          /* Invalid server titles cannot become acknowledged data. */
+        }
+        if (matches) {
           this.acknowledge(flight, snapshot.revision);
           return;
         }
@@ -415,6 +443,11 @@ export class ProjectSaveCoordinator {
       return;
     }
     this.publish(this.online ? "unsaved" : "offline");
+    if (this.flushWaiters.size) {
+      this.cancelDebounce();
+      this.prepareLatest();
+      return;
+    }
     if (
       this.pending?.generation.value === this.generation &&
       this.debounce === undefined &&
@@ -427,13 +460,19 @@ export class ProjectSaveCoordinator {
     } else if (this.debounce === undefined) this.schedule();
   }
   setOnline(online: boolean) {
-    if (this.disposed || this.online === online) return;
+    if (this.disposed || this.signingOut || this.online === online) return;
     this.online = online;
     if (!online) {
       this.cancelDebounce();
       this.cancelRetry();
       if (this.state.unsaved && !this.halted && !this.invalidTitle)
         this.publish("offline");
+      return;
+    }
+    if (this.flight && this.haltStatus === "failed") {
+      this.flight.attempts = 0;
+      this.halted = false;
+      if (!this.invalidTitle && !this.requesting) void this.send(this.flight);
       return;
     }
     if (this.halted || this.invalidTitle || !this.state.unsaved) return;
@@ -446,6 +485,7 @@ export class ProjectSaveCoordinator {
   retry = () => {
     if (
       this.disposed ||
+      this.signingOut ||
       this.invalidTitle ||
       (this.halted && this.haltStatus !== "failed")
     )
@@ -458,16 +498,72 @@ export class ProjectSaveCoordinator {
     } else this.schedule();
   };
   flush = () => {
-    if (this.disposed || this.invalidTitle || this.halted || this.pointers.size)
+    if (
+      this.disposed ||
+      this.signingOut ||
+      this.invalidTitle ||
+      this.halted ||
+      this.composing ||
+      this.pointers.size
+    )
       return;
     this.cancelDebounce();
     if (!this.flight && this.state.unsaved) this.prepareLatest();
+  };
+  flushAndWait = (timeoutMs = 8000): Promise<FlushResult> => {
+    if (this.signingOut) return Promise.resolve("signed-out");
+    if (this.disposed) return Promise.resolve("failed");
+    if (this.composing || this.invalidTitle) return Promise.resolve("failed");
+    if (!this.state.unsaved) return Promise.resolve("saved");
+    if (this.halted || !this.online)
+      return Promise.resolve(
+        this.haltStatus === "conflict"
+          ? "conflict"
+          : this.haltStatus === "signed-out"
+            ? "signed-out"
+            : "failed",
+      );
+    return new Promise((resolve) => {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const check = (forced?: FlushResult) => {
+        const status = this.state.status;
+        const result =
+          forced ??
+          (status === "saved"
+            ? "saved"
+            : status === "conflict" || status === "signed-out"
+              ? status
+              : ["failed", "offline", "invalid-title"].includes(status)
+                ? "failed"
+                : undefined);
+        if (!result) return;
+        this.flushWaiters.delete(check);
+        if (timer !== undefined) this.clearTimer(timer);
+        resolve(result);
+      };
+      this.flushWaiters.add(check);
+      timer = this.setTimer(() => check("timeout"), timeoutMs);
+      this.cancelDebounce();
+      this.prepareLatest();
+      check();
+    });
+  };
+  haltForSignOut = () => {
+    this.signingOut = true;
+    this.halted = true;
+    this.haltStatus = "signed-out";
+    this.cancelDebounce();
+    this.cancelRetry();
+    this.controller.abort();
+    this.publish("signed-out", false);
+    this.flushWaiters.forEach((check) => check("signed-out"));
   };
   dispose() {
     this.disposed = true;
     this.cancelDebounce();
     this.cancelRetry();
     this.controller.abort();
+    this.flushWaiters.forEach((check) => check("failed"));
     this.listeners.clear();
   }
 }

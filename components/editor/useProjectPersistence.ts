@@ -61,16 +61,24 @@ export function useProjectPersistence(
     coordinator.setOnline(navigator.onLine);
     const online = () => coordinator.setOnline(true),
       offline = () => coordinator.setOnline(false);
+    const releasePointer = (event: PointerEvent) =>
+      coordinator.endPointer(event.pointerId);
     const flush = () => {
       if (document.visibilityState === "hidden") coordinator.flush();
     };
     window.addEventListener("online", online);
     window.addEventListener("offline", offline);
+    window.addEventListener("pointerup", releasePointer);
+    window.addEventListener("pointercancel", releasePointer);
+    window.addEventListener("blur", coordinator.releasePointers);
     window.addEventListener("pagehide", coordinator.flush);
     document.addEventListener("visibilitychange", flush);
     return () => {
       window.removeEventListener("online", online);
       window.removeEventListener("offline", offline);
+      window.removeEventListener("pointerup", releasePointer);
+      window.removeEventListener("pointercancel", releasePointer);
+      window.removeEventListener("blur", coordinator.releasePointers);
       window.removeEventListener("pagehide", coordinator.flush);
       document.removeEventListener("visibilitychange", flush);
       // Strict Mode replays effect setup before this microtask; real identity
@@ -91,5 +99,9 @@ export function useProjectPersistence(
     window.removeEventListener("beforeunload", unloadGuard);
     window.location.reload();
   };
-  return { state, coordinator, reloadLatest };
+  const haltForSignOut = () => {
+    window.removeEventListener("beforeunload", unloadGuard);
+    coordinator?.haltForSignOut();
+  };
+  return { state, coordinator, reloadLatest, haltForSignOut };
 }

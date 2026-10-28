@@ -1,12 +1,6 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  within,
-} from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { ProjectSaveStatus } from "./ProjectSaveStatus";
 import type { SaveState } from "@/lib/projects/projectSaveCoordinator";
@@ -59,39 +53,13 @@ it("Retry moves focus to the persistent status region before the state changes",
   );
   expect(screen.getByRole("status")).toHaveFocus();
 });
-it("conflict reload requires confirmation, preserves Stay/Escape focus and reloads only after approval", () => {
-  const reload = vi.fn();
+it("keeps Conflict short while recovery actions live in their own row", () => {
   render(
     <ProjectSaveStatus
       state={{ status: "conflict", unsaved: true }}
       retry={() => {}}
-      reload={reload}
     />,
   );
-  expect(
-    screen.getByText(
-      "This project was changed elsewhere. Your recent edits are not saved.",
-    ),
-  ).toBeVisible();
-  const button = screen.getByRole("button", { name: "Reload latest" });
-  fireEvent.click(button);
-  expect(screen.getByRole("dialog")).toHaveTextContent(
-    "Your unsaved local edits will be discarded.",
-  );
-  fireEvent.click(screen.getByRole("button", { name: "Stay" }));
-  expect(button).toHaveFocus();
-  expect(reload).not.toHaveBeenCalled();
-  fireEvent.click(button);
-  fireEvent(
-    screen.getByRole("dialog"),
-    new Event("cancel", { cancelable: true }),
-  );
-  expect(button).toHaveFocus();
-  fireEvent.click(button);
-  fireEvent.click(
-    within(screen.getByRole("dialog")).getByRole("button", {
-      name: "Reload latest",
-    }),
-  );
-  expect(reload).toHaveBeenCalledTimes(1);
+  expect(screen.getByRole("status")).toHaveTextContent(/^Conflict$/);
+  expect(screen.queryByRole("button")).toBeNull();
 });

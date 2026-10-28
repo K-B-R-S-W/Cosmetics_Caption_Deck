@@ -41,3 +41,15 @@ describe("SignOutButton", () => {
     expect(document.body).not.toHaveTextContent("private");
   });
 });
+
+it("cancelled resets pending with no error and permits another attempt", async () => {
+  const action = vi.fn(async () => "cancelled" as const);
+  render(<SignOutButton action={action} />);
+  fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
+  await waitFor(() =>
+    expect(screen.getByRole("button", { name: "Sign out" })).toBeEnabled(),
+  );
+  expect(screen.queryByRole("status")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
+  await waitFor(() => expect(action).toHaveBeenCalledTimes(2));
+});

@@ -6,11 +6,14 @@ import { signOut } from "@/app/auth/actions";
 import { Button } from "@/components/ui/Button";
 
 type SignOutButtonProps = {
-  action?: () => Promise<never | void>;
+  action?: () => Promise<never | void | "cancelled">;
   menuItem?: boolean;
 };
 
-export function SignOutButton({ action = signOut, menuItem = false }: SignOutButtonProps) {
+export function SignOutButton({
+  action = signOut,
+  menuItem = false,
+}: SignOutButtonProps) {
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -19,7 +22,8 @@ export function SignOutButton({ action = signOut, menuItem = false }: SignOutBut
     setPending(true);
     setFailed(false);
     try {
-      await action();
+      const result = await action();
+      if (result === "cancelled") setPending(false);
     } catch {
       setPending(false);
       setFailed(true);

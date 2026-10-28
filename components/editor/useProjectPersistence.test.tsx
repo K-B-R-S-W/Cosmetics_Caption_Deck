@@ -171,3 +171,25 @@ it("starts a best-effort flush on pagehide and pauses/restarts on connectivity e
   await act(async () => window.dispatchEvent(new Event("pagehide")));
   expect(saveProjectDocument).toHaveBeenCalledTimes(2);
 });
+
+it.each(["pointerup", "pointercancel", "blur"])(
+  "window %s clears a pointer hold outside the wrapper",
+  async (event) => {
+    const { result, rerender, unmount } = renderHook(
+      ({ draft }) => useProjectPersistence(project, "owner", draft),
+      { initialProps: { draft: initial } },
+    );
+    act(() => result.current.coordinator!.beginPointer(1));
+    rerender({ draft: { ...initial, title: "Edited" } });
+    await advance(2000);
+    expect(saveProjectDocument).not.toHaveBeenCalled();
+    act(() => {
+      const release = new Event(event);
+      Object.defineProperty(release, "pointerId", { value: 1 });
+      window.dispatchEvent(release);
+    });
+    await advance();
+    expect(saveProjectDocument).toHaveBeenCalledTimes(1);
+    unmount();
+  },
+);

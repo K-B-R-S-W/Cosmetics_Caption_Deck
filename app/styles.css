@@ -2223,3 +2223,8 @@
  .cd-owned-topbar .cd-topbar-center { justify-content:flex-start; }
  .cd-owned-topbar .cd-topbar-right { flex-wrap:wrap; }
 }
+
+/* Owned project recovery rows; local editor layout is unchanged. */
+.cd-project-conflict, .cd-project-transcription-notice { flex:none; padding:var(--sp-3) var(--sp-4); background:var(--surface-1); color:var(--text-primary); border-bottom:1px solid var(--border-soft); }
+.cd-project-conflict p, .cd-project-transcription-notice p { margin:0 0 var(--sp-2); }
+.cd-project-recovery-actions { display:flex; flex-wrap:wrap; gap:var(--sp-2); }
