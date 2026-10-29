@@ -1009,7 +1009,7 @@ This cannot atomically prevent deletion after the final check, revoke previously
 
 Tests use injected mocked cleanup/Storage, ops, due-query, purge and history adapters: deferred Storage completion ordering, exact completion timestamp, 4x25 batching, future/backwards clock rejection, barrier/invariant/skipped outcomes, malformed acknowledgements, preserving an earlier successful batch, partial Storage results and history false/throw. Existing cleanup tests remain unchanged. TypeScript typechecks the extracted worker logic; the Edge index is excluded by the existing tsconfig and is lint-parsed, not Deno-deployed or production-runtime-proven. Database clock skew can cause safe RPC rejection; offline local clock checks cannot prove platform clock agreement. A failed history write cannot reliably persist its own failure to that unavailable table; operators must check the invocation response/platform health, not only history rows.
 
-README's new checked owner/backup query calls project_deletion_ops and reports 2h delayed/24h critical deletion and heartbeat flags, plus five-failure project/job counts using privileged read-only ledger queries. It is authored, NOT RUN; private ledger grants remain unchanged. Name owner/backup before release. No new notification sender exists. Delivered email alerts remain an OPEN release gate.
+README's checked owner/backup query calls project_deletion_ops and measures deletion delay against purge_after, not requested_at: delayed requires overdue_barrier > 0 with a deleting project more than 2 hours past purge_after; critical means more than 24 hours past purge_after. overdue_barrier > 0 alone is not an alert. blocked > 0 and five repeated purge failures (failure_count >= 5) each mean investigate. Request-age over_two_hours/over_24_hours fields in the unchanged ops DTO are diagnostics, not alert thresholds. Projects with jobs normally wait through the upload-slot barrier (over two hours at the repository default) plus the five-minute margin without a delay alert; zero-job projects normally purge on the next hourly worker run, subject to batching, invariants and worker success. Heartbeat thresholds stay separate and unchanged. Privileged read-only ledger queries provide aged overdue-barrier and five-failure project/job counts. It is authored, NOT RUN; private ledger grants remain unchanged. Name owner/backup before release. No new notification sender exists. Delivered email alerts remain an OPEN release gate.
 
 ### Live fixture impact (audited; NOT RUN or edited)
 
@@ -1265,3 +1265,57 @@ Commit 4:
 - `Test/evidence/phase5_stageF.md`
 
 Remaining proof: the disabled Transcribe Video mocked flow above; real provider capability expiry/delayed mint/completion and sufficient five-minute margin; hosted session/RLS/grants/non-enumeration, locks/concurrency/accounting, object-byte absence, Edge runtime, existing cron/Vault and heartbeat/history-failure behavior. Delivered email alerts remain an open release gate; no sender is added. F1 applied/verified status is owner-supplied only. Dashboard Delete stays disabled. Nothing was deployed or applied, including the Edge function; no SQL or live suite was run, no schedule was changed, and nothing was pushed. NOT RUN also includes visual suites/snapshot regeneration, retention pruning, live Auth/Storage/provider/email and production/hosted smoke proof.
+
+
+### F2 follow-up: source confirmation and purge-relative ops thresholds
+
+Starting tree at 52f416e was clean. Exactly three paths are in scope: tests/transcription-flow.spec.ts, supabase/README.md and the F2 section of this report. The only test change is the existing 5E Use this file anyway click after local-file selection and before the existing Transcribe Video enabled assertion, matching the established source-reconnect spec interaction. Removing that single added line reproduces the prior spec exactly after CRLF normalization: no assertion, expectation or timeout changed, no coverage was deleted and no other spec was edited. Isolated transcription rerun: **4/4 passed (19.4s)**, with no retries or snapshot updates. This resolves the previously reported source-confirmation omission; no application behavior changed.
+
+Deletion-delay guidance and the README's owner-run checked query now use purge_after rather than requested_at. Delayed means overdue_barrier > 0 with a deleting project >2 hours past purge_after; critical means >24 hours past purge_after. An overdue_barrier count alone or >2 hours since request is not an alert. The unchanged deployed ops fields over_two_hours/over_24_hours are request-age diagnostics and must not be used for these alert thresholds. The documented query derives aged overdue counts from the privileged read-only deletion ledger. blocked > 0 and five repeated purge failures (failure_count >= 5) each mean investigate. Projects with jobs normally wait through their upload-slot barrier (over two hours at the repository default) plus five minutes without a delay alert; zero-job projects normally purge on the next hourly worker run, subject to batches, invariants and successful execution. Worker heartbeat thresholds remain separate and unchanged. No deployed SQL, function body, worker code, grant, schedule or alert sender changed; the Markdown query was authored, not executed. No test pins this documentation text; the existing F1 ops-key assertion pins unchanged SQL fields and was preserved.
+
+Exact spec diff (zero context):
+
+```diff
+diff --git a/tests/transcription-flow.spec.ts b/tests/transcription-flow.spec.ts
+index d2ae7a8..7bc8f6f 100644
+--- a/tests/transcription-flow.spec.ts
++++ b/tests/transcription-flow.spec.ts
+@@ -111,0 +112 @@ test("Transcribe decodes stereo audio to 16 kHz mono WAV and completes through m
++  await page.getByRole("button", { name: "Use this file anyway", exact: true }).click();
+```
+
+Exact README diff (zero context; documentation only):
+
+```diff
+diff --git a/supabase/README.md b/supabase/README.md
+index 7ee2b85..d128737 100644
+--- a/supabase/README.md
++++ b/supabase/README.md
+@@ -714 +714 @@ Safe history now records bounded purge counters alongside Storage counters; no p
+-Owner and designated backup: run the following read-only query daily, during rollout, and during incidents in the privileged SQL editor. Assign named operators before release. It calls the service-only ops wrapper and uses owner-only ledger access solely for the five-failure threshold (the ops DTO does not expose failure counts). Do not grant that ledger to service_role or browsers. Query authored only; NOT RUN by this agent.
++Owner and designated backup: run the following read-only query daily, during rollout, and during incidents in the privileged SQL editor. Assign named operators before release. It calls the service-only ops wrapper and uses owner-only ledger access for purge-relative age and five-failure thresholds (the ops DTO does not expose aged overdue-barrier counts or failure counts). Do not grant that ledger to service_role or browsers. Query authored only; NOT RUN by this agent.
+@@ -721,0 +722,4 @@ last_edge AS (
++), barrier_delays AS (
++  SELECT count(*) FILTER (WHERE d.purge_after < now()-interval '2 hours') AS delayed,
++    count(*) FILTER (WHERE d.purge_after < now()-interval '24 hours') AS critical
++  FROM project_private.project_deletions d WHERE d.state = 'deleting'
+@@ -731,2 +735,4 @@ SELECT ops.report,
+-  (ops.report->>'over_two_hours')::bigint > 0 AS deletion_delayed_2h,
+-  (ops.report->>'over_24_hours')::bigint > 0 AS deletion_critical_24h,
++  (ops.report->>'overdue_barrier')::bigint > 0 AND barrier_delays.delayed > 0 AS deletion_delayed_2h,
++  barrier_delays.critical > 0 AS deletion_critical_24h,
++  (ops.report->>'blocked')::bigint > 0 AS blocked_investigate,
++  failures.five_failure_projects > 0 AS repeated_purge_failures_investigate,
+@@ -738 +744 @@ SELECT ops.report,
+-FROM ops CROSS JOIN failures CROSS JOIN storage_failures;
++FROM ops CROSS JOIN barrier_delays CROSS JOIN failures CROSS JOIN storage_failures;
+@@ -741 +747,3 @@ FROM ops CROSS JOIN failures CROSS JOIN storage_failures;
+-Expected: no owner/accounting anomalies or purged-with-project rows; no 2h delayed or 24h critical flags; no jobs/projects with five failures. Investigate failed/absent history and blocked invariants; never bypass guards or erase cleanup rows to make the report green. Existing storage-budget warning policy remains 80% warning / below 70% recovery. No quota change, pruning, scheduler or notification sender is introduced. **Delivered email alerts remain an open release gate.**
++Deletion-delay thresholds are measured against purge_after, not requested_at: delayed means overdue_barrier > 0 with at least one deleting project more than 2 hours past its purge_after; critical means more than 24 hours past purge_after. A positive overdue_barrier count alone is not an alert. The raw ops report's over_two_hours and over_24_hours are request-age diagnostics and must NOT drive these alerts. Projects with jobs normally remain deleting through their upload-slot barrier (over two hours at the repository default) plus the five-minute margin; that expected wait is not a deletion-delay alert. Projects with zero jobs are immediately eligible and normally purge on the next hourly worker run, subject to the bounded batch, invariants and successful worker execution. Heartbeat age is a separate worker-health check and is unchanged.
++
++Expected: no owner/accounting anomalies or purged-with-project rows; no purge-relative 2h delayed or 24h critical flags. blocked > 0 means investigate; five repeated purge failures (failure_count >= 5) means investigate, as do five Storage cleanup failures. Investigate failed/absent history and blocked invariants; never bypass guards or erase cleanup rows to make the report green. Existing storage-budget warning policy remains 80% warning / below 70% recovery. No quota change, pruning, scheduler or notification sender is introduced. **Delivered email alerts remain an open release gate.**
+```
+
+Follow-up verification: typecheck, lint and git diff --check PASS. Targeted project/reservation/worker/boundary plus all four guards: 26 files / 668 passed. Fresh full env-safe Vitest: 185 files passed / 6 skipped (191), 2,741 passed / 54 skipped / zero failures (2,796 runner-reported total), 64.07s; delta 0 passing / 0 skipped, zero deleted. RUN_ opt-ins removed, envDir:false, maxWorkers:2 throughout. Mocked Playwright: isolated transcription 4/4 (19.4s); complete four-spec group 40/40 (2.0m), one worker, no retries, no snapshot updates. Breakdown: projects 17, persistence 10, persistence-2b2 9, transcription 4. The former WAV-flow failure is resolved by the single source-confirmation click, with every assertion and timeout retained.
+
+All servers exited; ports 3000/3100/54329 are clear. Exact scope: only this report's F2 section, the README's F2 section, and one line in tests/transcription-flow.spec.ts. No tracked PNG, SQL file, production code, guard, config, live fixture or other spec changed. Repo env files were not manually read. NOT RUN: SQL execution/application, live services/suites, hosted or Edge invocation/deployment, scheduling, visual suites/snapshot regeneration, email or push. The documented read-only query remains unexecuted; real provider/hosting/cron/alert-delivery proof remains open and dashboard Delete remains disabled. One local commit uses the owner-requested message.
