@@ -1,0 +1,1185 @@
+{
+  "config": {
+    "argv": [
+      "c:\\program files\\nodejs\\node.exe",
+      "E:\\1. Projects\\Cosmetics.lk\\Projects\\Cosmetics_Caption\\node_modules\\@playwright\\test\\cli.js",
+      "test",
+      "tests/editor-shell.spec.ts",
+      "tests/export-options.spec.ts",
+      "--grep",
+      "visual",
+      "--workers=1",
+      "--reporter=json"
+    ],
+    "configFile": "E:\\1. Projects\\Cosmetics.lk\\Projects\\Cosmetics_Caption\\playwright.config.ts",
+    "rootDir": "E:/1. Projects/Cosmetics.lk/Projects/Cosmetics_Caption/tests",
+    "failOnFlakyTests": false,
+    "forbidOnly": false,
+    "fullyParallel": false,
+    "globalSetup": null,
+    "globalTeardown": null,
+    "globalTimeout": 0,
+    "grep": {},
+    "grepInvert": null,
+    "maxFailures": 0,
+    "metadata": {
+      "actualWorkers": 1
+    },
+    "preserveOutput": "always",
+    "projects": [
+      {
+        "outputDir": "E:/1. Projects/Cosmetics.lk/Projects/Cosmetics_Caption/test-results",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "",
+        "name": "",
+        "testDir": "E:/1. Projects/Cosmetics.lk/Projects/Cosmetics_Caption/tests",
+        "testIgnore": [
+          "/(csp-violations|visual-shell|auth-recovery-visual|projects-visual|project-persistence-visual|source-reconnect-visual)\\.spec\\.ts$/"
+        ],
+        "testMatch": [
+          "/.*\\.spec\\.ts$/"
+        ],
+        "timeout": 60000
+      }
+    ],
+    "quiet": false,
+    "reporter": [
+      [
+        "json"
+      ]
+    ],
+    "reportSlowTests": {
+      "max": 5,
+      "threshold": 300000
+    },
+    "shard": null,
+    "tags": [],
+    "updateSnapshots": "missing",
+    "updateSourceMethod": "patch",
+    "version": "1.63.0",
+    "workers": 1,
+    "webServer": {
+      "command": "node scripts/run-playwright-dev-server.mjs",
+      "url": "http://localhost:3000",
+      "reuseExistingServer": false,
+      "timeout": 120000
+    }
+  },
+  "suites": [
+    {
+      "title": "editor-shell.spec.ts",
+      "file": "editor-shell.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "word timing strip visual light",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 60000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 6588,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-10-29T08:05:39.405Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "681b40ce0791b13f0e40-0c2686d49baaa1150562",
+          "file": "editor-shell.spec.ts",
+          "line": 350,
+          "column": 7
+        },
+        {
+          "title": "word timing strip visual dark",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 60000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 3041,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-10-29T08:05:46.105Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "681b40ce0791b13f0e40-00e688899e20d002e0fc",
+          "file": "editor-shell.spec.ts",
+          "line": 350,
+          "column": 7
+        },
+        {
+          "title": "range timing visual light",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 60000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 3595,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-10-29T08:05:49.190Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "681b40ce0791b13f0e40-817176dbb3d4ae648cee",
+          "file": "editor-shell.spec.ts",
+          "line": 414,
+          "column": 7
+        },
+        {
+          "title": "range timing visual dark",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 60000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 2764,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-10-29T08:05:52.817Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "681b40ce0791b13f0e40-fb2401a3c99de40b9d2a",
+          "file": "editor-shell.spec.ts",
+          "line": 414,
+          "column": 7
+        },
+        {
+          "title": "top bar visual light",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 60000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 2032,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-10-29T08:05:55.609Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "681b40ce0791b13f0e40-a3b20feebe2568fa616e",
+          "file": "editor-shell.spec.ts",
+          "line": 540,
+          "column": 7
+        },
+        {
+          "title": "captions inspector visual light",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 60000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 2241,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-10-29T08:05:57.672Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "681b40ce0791b13f0e40-9ac983b4324f4e8194dc",
+          "file": "editor-shell.spec.ts",
+          "line": 550,
+          "column": 7
+        },
+        {
+          "title": "timeline visual light",
+          "ok": false,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 60000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "failed",
+                  "duration": 2996,
+                  "error": {
+                    "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveScreenshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator: locator('.cd-timeline-shell')\n  Expected an image 900px by 340px, received 900px by 305px. 8455 pixels (ratio 0.03 of all image pixels) are different.\n\n  Snapshot: timeline-light.png\n\nCall log:\n\u001b[2m  - Expect \"toHaveScreenshot(timeline-light.png)\" locator('.cd-timeline-shell') with timeout 5000ms\u001b[22m\n\u001b[2m    - verifying given screenshot expectation\u001b[22m\n\u001b[2m  - waiting for locator('.cd-timeline-shell')\u001b[22m\n\u001b[2m    - locator resolved to <section class=\"cd-timeline-shell\" aria-label=\"Caption timeline\">…</section>\u001b[22m\n\u001b[2m  - taking element screenshot\u001b[22m\n\u001b[2m    - disabled all CSS animations\u001b[22m\n\u001b[2m  - waiting for fonts to load...\u001b[22m\n\u001b[2m  - fonts loaded\u001b[22m\n\u001b[2m  - attempting scroll into view action\u001b[22m\n\u001b[2m    - waiting for element to be stable\u001b[22m\n\u001b[2m  - Expected an image 900px by 340px, received 900px by 305px. 8455 pixels (ratio 0.03 of all image pixels) are different.\u001b[22m\n\u001b[2m  - waiting 100ms before taking screenshot\u001b[22m\n\u001b[2m  - waiting for locator('.cd-timeline-shell')\u001b[22m\n\u001b[2m    - locator resolved to <section class=\"cd-timeline-shell\" aria-label=\"Caption timeline\">…</section>\u001b[22m\n\u001b[2m  - taking element screenshot\u001b[22m\n\u001b[2m    - disabled all CSS animations\u001b[22m\n\u001b[2m  - waiting for fonts to load...\u001b[22m\n\u001b[2m  - fonts loaded\u001b[22m\n\u001b[2m  - attempting scroll into view action\u001b[22m\n\u001b[2m    - waiting for element to be stable\u001b[22m\n\u001b[2m  - captured a stable screenshot\u001b[22m\n\u001b[2m  - Expected an image 900px by 340px, received 900px by 305px. 8455 pixels (ratio 0.03 of all image pixels) are different.\u001b[22m\n",
+                    "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveScreenshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator: locator('.cd-timeline-shell')\n  Expected an image 900px by 340px, received 900px by 305px. 8455 pixels (ratio 0.03 of all image pixels) are different.\n\n  Snapshot: timeline-light.png\n\nCall log:\n\u001b[2m  - Expect \"toHaveScreenshot(timeline-light.png)\" locator('.cd-timeline-shell') with timeout 5000ms\u001b[22m\n\u001b[2m    - verifying given screenshot expectation\u001b[22m\n\u001b[2m  - waiting for locator('.cd-timeline-shell')\u001b[22m\n\u001b[2m    - locator resolved to <section class=\"cd-timeline-shell\" aria-label=\"Caption timeline\">…</section>\u001b[22m\n\u001b[2m  - taking element screenshot\u001b[22m\n\u001b[2m    - disabled all CSS animations\u001b[22m\n\u001b[2m  - waiting for fonts to load...\u001b[22m\n\u001b[2m  - fonts loaded\u001b[22m\n\u001b[2m  - attempting scroll into view action\u001b[22m\n\u001b[2m    - waiting for element to be stable\u001b[22m\n\u001b[2m  - Expected an image 900px by 340px, received 900px by 305px. 8455 pixels (ratio 0.03 of all image pixels) are different.\u001b[22m\n\u001b[2m  - waiting 100ms before taking screenshot\u001b[22m\n\u001b[2m  - waiting for locator('.cd-timeline-shell')\u001b[22m\n\u001b[2m    - locator resolved to <section class=\"cd-timeline-shell\" aria-label=\"Caption timeline\">…</section>\u001b[22m\n\u001b[2m  - taking element screenshot\u001b[22m\n\u001b[2m    - disabled all CSS animations\u001b[22m\n\u001b[2m  - waiting for fonts to load...\u001b[22m\n\u001b[2m  - fonts loaded\u001b[22m\n\u001b[2m  - attempting scroll into view action\u001b[22m\n\u001b[2m    - waiting for element to be stable\u001b[22m\n\u001b[2m  - captured a stable screenshot\u001b[22m\n\u001b[2m  - Expected an image 900px by 340px, received 900px by 305px. 8455 pixels (ratio 0.03 of all image pixels) are different.\u001b[22m\n\n    at E:\\1. Projects\\Cosmetics.lk\\Projects\\Cosmetics_Caption\\tests\\editor-shell.spec.ts:565:54",
+                    "location": {
+                      "file": "E:\\1. Projects\\Cosmetics.lk\\Projects\\Cosmetics_Caption\\tests\\editor-shell.spec.ts",
+                      "column": 54,
+                      "line": 565
+                    },
+                    "snippet": "  563 |     await page.waitForSelector('.cd-editor-root[data-font-status=\"loaded\"]');\n  564 |     await page.getByRole(\"button\", { name: /Caption 1:/ }).click();\n> 565 |     await expect(page.locator(\".cd-timeline-shell\")).toHaveScreenshot(\n      |                                                      ^\n  566 |       `timeline-${theme}.png`,\n  567 |       { animations: \"disabled\", caret: \"hide\", maxDiffPixelRatio: 0.002 },\n  568 |     );"
+                  },
+                  "errors": [
+                    {
+                      "location": {
+                        "file": "E:\\1. Projects\\Cosmetics.lk\\Projects\\Cosmetics_Caption\\tests\\editor-shell.spec.ts",
+                        "column": 54,
+                        "line": 565
+                      },
+                      "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveScreenshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator: locator('.cd-timeline-shell')\n  Expected an image 900px by 340px, received 900px by 305px. 8455 pixels (ratio 0.03 of all image pixels) are different.\n\n  Snapshot: timeline-light.png\n\nCall log:\n\u001b[2m  - Expect \"toHaveScreenshot(timeline-light.png)\" locator('.cd-timeline-shell') with timeout 5000ms\u001b[22m\n\u001b[2m    - verifying given screenshot expectation\u001b[22m\n\u001b[2m  - waiting for locator('.cd-timeline-shell')\u001b[22m\n\u001b[2m    - locator resolved to <section class=\"cd-timeline-shell\" aria-label=\"Caption timeline\">…</section>\u001b[22m\n\u001b[2m  - taking element screenshot\u001b[22m\n\u001b[2m    - disabled all CSS animations\u001b[22m\n\u001b[2m  - waiting for fonts to load...\u001b[22m\n\u001b[2m  - fonts loaded\u001b[22m\n\u001b[2m  - attempting scroll into view action\u001b[22m\n\u001b[2m    - waiting for element to be stable\u001b[22m\n\u001b[2m  - Expected an image 900px by 340px, received 900px by 305px. 8455 pixels (ratio 0.03 of all image pixels) are different.\u001b[22m\n\u001b[2m  - waiting 100ms before taking screenshot\u001b[22m\n\u001b[2m  - waiting for locator('.cd-timeline-shell')\u001b[22m\n\u001b[2m    - locator resolved to <section class=\"cd-timeline-shell\" aria-label=\"Caption timeline\">…</section>\u001b[22m\n\u001b[2m  - taking element screenshot\u001b[22m\n\u001b[2m    - disabled all CSS animations\u001b[22m\n\u001b[2m  - waiting for fonts to load...\u001b[22m\n\u001b[2m  - fonts loaded\u001b[22m\n\u001b[2m  - attempting scroll into view action\u001b[22m\n\u001b[2m    - waiting for element to be stable\u001b[22m\n\u001b[2m  - captured a stable screenshot\u001b[22m\n\u001b[2m  - Expected an image 900px by 340px, received 900px by 305px. 8455 pixels (ratio 0.03 of all image pixels) are different.\u001b[22m\n\n\n  563 |     await page.waitForSelector('.cd-editor-root[data-font-status=\"loaded\"]');\n  564 |     await page.getByRole(\"button\", { name: /Caption 1:/ }).click();\n> 565 |     await expect(page.locator(\".cd-timeline-shell\")).toHaveScreenshot(\n      |                                                      ^\n  566 |       `timeline-${theme}.png`,\n  567 |       { animations: \"disabled\", caret: \"hide\", maxDiffPixelRatio: 0.002 },\n  568 |     );\n    at E:\\1. Projects\\Cosmetics.lk\\Projects\\Cosmetics_Caption\\tests\\editor-shell.spec.ts:565:54"
+                    }
+                  ],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-10-29T08:05:59.938Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "timeline-light-expected.png",
+                      "contentType": "image/png",
+                      "path": "E:\\1. Projects\\Cosmetics.lk\\Projects\\Cosmetics_Caption\\tests\\editor-shell.spec.ts-snapshots\\timeline-light-win32.png"
+                    },
+                    {
+                      "name": "timeline-light-actual.png",
+                      "contentType": "image/png",
+                      "path": "E:\\1. Projects\\Cosmetics.lk\\Projects\\Cosmetics_Caption\\test-results\\editor-shell-timeline-visual-light\\timeline-light-actual.png"
+                    },
+                    {
+                      "name": "timeline-light-diff.png",
+                      "contentType": "image/png",
+                      "path": "E:\\1. Projects\\Cosmetics.lk\\Projects\\Cosmetics_Caption\\test-results\\editor-shell-timeline-visual-light\\timeline-light-diff.png"
+                    },
+                    {
+                      "name": "error-context",
+                      "contentType": "text/markdown",
+                      "path": "E:\\1. Projects\\Cosmetics.lk\\Projects\\Cosmetics_Caption\\test-results\\editor-shell-timeline-visual-light\\error-context.md"
+                    }
+                  ],
+                  "errorLocation": {
+                    "file": "E:\\1. Projects\\Cosmetics.lk\\Projects\\Cosmetics_Caption\\tests\\editor-shell.spec.ts",
+                    "column": 54,
+                    "line": 565
+                  }
+                }
+              ],
+              "status": "unexpected"
+            }
+          ],
+          "id": "681b40ce0791b13f0e40-69d3f1221fa029521a43",
+          "file": "editor-shell.spec.ts",
+          "line": 560,
+          "column": 7
+        },
+        {
+          "title": "waveform visual light",
+          "ok": false,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 60000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 1,
+                  "parallelIndex": 0,
+                  "status": "failed",
+                  "duration": 2765,
+                  "error": {
+                    "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveScreenshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator: locator('.cd-timeline-shell')\n  498 pixels (ratio 0.01 of all image pixels) are different.\n\n  Snapshot: waveform-light.png\n\nCall log:\n\u001b[2m  - Expect \"toHaveScreenshot(waveform-light.png)\" locator('.cd-timeline-shell') with timeout 5000ms\u001b[22m\n\u001b[2m    - verifying given screenshot expectation\u001b[22m\n\u001b[2m  - waiting for locator('.cd-timeline-shell')\u001b[22m\n\u001b[2m    - locator resolved to <section class=\"cd-timeline-shell\" aria-label=\"Caption timeline\">…</section>\u001b[22m\n\u001b[2m  - taking element screenshot\u001b[22m\n\u001b[2m    - disabled all CSS animations\u001b[22m\n\u001b[2m  - waiting for fonts to load...\u001b[22m\n\u001b[2m  - fonts loaded\u001b[22m\n\u001b[2m  - attempting scroll into view action\u001b[22m\n\u001b[2m    - waiting for element to be stable\u001b[22m\n\u001b[2m  - 498 pixels (ratio 0.01 of all image pixels) are different.\u001b[22m\n\u001b[2m  - waiting 100ms before taking screenshot\u001b[22m\n\u001b[2m  - waiting for locator('.cd-timeline-shell')\u001b[22m\n\u001b[2m    - locator resolved to <section class=\"cd-timeline-shell\" aria-label=\"Caption timeline\">…</section>\u001b[22m\n\u001b[2m  - taking element screenshot\u001b[22m\n\u001b[2m    - disabled all CSS animations\u001b[22m\n\u001b[2m  - waiting for fonts to load...\u001b[22m\n\u001b[2m  - fonts loaded\u001b[22m\n\u001b[2m  - attempting scroll into view action\u001b[22m\n\u001b[2m    - waiting for element to be stable\u001b[22m\n\u001b[2m  - captured a stable screenshot\u001b[22m\n\u001b[2m  - 498 pixels (ratio 0.01 of all image pixels) are different.\u001b[22m\n",
+                    "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveScreenshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator: locator('.cd-timeline-shell')\n  498 pixels (ratio 0.01 of all image pixels) are different.\n\n  Snapshot: waveform-light.png\n\nCall log:\n\u001b[2m  - Expect \"toHaveScreenshot(waveform-light.png)\" locator('.cd-timeline-shell') with timeout 5000ms\u001b[22m\n\u001b[2m    - verifying given screenshot expectation\u001b[22m\n\u001b[2m  - waiting for locator('.cd-timeline-shell')\u001b[22m\n\u001b[2m    - locator resolved to <section class=\"cd-timeline-shell\" aria-label=\"Caption timeline\">…</section>\u001b[22m\n\u001b[2m  - taking element screenshot\u001b[22m\n\u001b[2m    - disabled all CSS animations\u001b[22m\n\u001b[2m  - waiting for fonts to load...\u001b[22m\n\u001b[2m  - fonts loaded\u001b[22m\n\u001b[2m  - attempting scroll into view action\u001b[22m\n\u001b[2m    - waiting for element to be stable\u001b[22m\n\u001b[2m  - 498 pixels (ratio 0.01 of all image pixels) are different.\u001b[22m\n\u001b[2m  - waiting 100ms before taking screenshot\u001b[22m\n\u001b[2m  - waiting for locator('.cd-timeline-shell')\u001b[22m\n\u001b[2m    - locator resolved to <section class=\"cd-timeline-shell\" aria-label=\"Caption timeline\">…</section>\u001b[22m\n\u001b[2m  - taking element screenshot\u001b[22m\n\u001b[2m    - disabled all CSS animations\u001b[22m\n\u001b[2m  - waiting for fonts to load...\u001b[22m\n\u001b[2m  - fonts loaded\u001b[22m\n\u001b[2m  - attempting scroll into view action\u001b[22m\n\u001b[2m    - waiting for element to be stable\u001b[22m\n\u001b[2m  - captured a stable screenshot\u001b[22m\n\u001b[2m  - 498 pixels (ratio 0.01 of all image pixels) are different.\u001b[22m\n\n    at E:\\1. Projects\\Cosmetics.lk\\Projects\\Cosmetics_Caption\\tests\\editor-shell.spec.ts:578:54",
+                    "location": {
+                      "file": "E:\\1. Projects\\Cosmetics.lk\\Projects\\Cosmetics_Caption\\tests\\editor-shell.spec.ts",
+                      "column": 54,
+                      "line": 578
+                    },
+                    "snippet": "  576 |     await expect(page.locator('[data-waveform-status=\"ready\"]')).toBeVisible();\n  577 |     await expect(page.getByRole(\"img\", { name: /Audio waveform with/ })).toBeVisible();\n> 578 |     await expect(page.locator(\".cd-timeline-shell\")).toHaveScreenshot(\n      |                                                      ^\n  579 |       `waveform-${theme}.png`,\n  580 |       { animations: \"disabled\", caret: \"hide\", maxDiffPixelRatio: 0.002 },\n  581 |     );"
+                  },
+                  "errors": [
+                    {
+                      "location": {
+                        "file": "E:\\1. Projects\\Cosmetics.lk\\Projects\\Cosmetics_Caption\\tests\\editor-shell.spec.ts",
+                        "column": 54,
+                        "line": 578
+                      },
+                      "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveScreenshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator: locator('.cd-timeline-shell')\n  498 pixels (ratio 0.01 of all image pixels) are different.\n\n  Snapshot: waveform-light.png\n\nCall log:\n\u001b[2m  - Expect \"toHaveScreenshot(waveform-light.png)\" locator('.cd-timeline-shell') with timeout 5000ms\u001b[22m\n\u001b[2m    - verifying given screenshot expectation\u001b[22m\n\u001b[2m  - waiting for locator('.cd-timeline-shell')\u001b[22m\n\u001b[2m    - locator resolved to <section class=\"cd-timeline-shell\" aria-label=\"Caption timeline\">…</section>\u001b[22m\n\u001b[2m  - taking element screenshot\u001b[22m\n\u001b[2m    - disabled all CSS animations\u001b[22m\n\u001b[2m  - waiting for fonts to load...\u001b[22m\n\u001b[2m  - fonts loaded\u001b[22m\n\u001b[2m  - attempting scroll into view action\u001b[22m\n\u001b[2m    - waiting for element to be stable\u001b[22m\n\u001b[2m  - 498 pixels (ratio 0.01 of all image pixels) are different.\u001b[22m\n\u001b[2m  - waiting 100ms before taking screenshot\u001b[22m\n\u001b[2m  - waiting for locator('.cd-timeline-shell')\u001b[22m\n\u001b[2m    - locator resolved to <section class=\"cd-timeline-shell\" aria-label=\"Caption timeline\">…</section>\u001b[22m\n\u001b[2m  - taking element screenshot\u001b[22m\n\u001b[2m    - disabled all CSS animations\u001b[22m\n\u001b[2m  - waiting for fonts to load...\u001b[22m\n\u001b[2m  - fonts loaded\u001b[22m\n\u001b[2m  - attempting scroll into view action\u001b[22m\n\u001b[2m    - waiting for element to be stable\u001b[22m\n\u001b[2m  - captured a stable screenshot\u001b[22m\n\u001b[2m  - 498 pixels (ratio 0.01 of all image pixels) are different.\u001b[22m\n\n\n  576 |     await expect(page.locator('[data-waveform-status=\"ready\"]')).toBeVisible();\n  577 |     await expect(page.getByRole(\"img\", { name: /Audio waveform with/ })).toBeVisible();\n> 578 |     await expect(page.locator(\".cd-timeline-shell\")).toHaveScreenshot(\n      |                                                      ^\n  579 |       `waveform-${theme}.png`,\n  580 |       { animations: \"disabled\", caret: \"hide\", maxDiffPixelRatio: 0.002 },\n  581 |     );\n    at E:\\1. Projects\\Cosmetics.lk\\Projects\\Cosmetics_Caption\\tests\\editor-shell.spec.ts:578:54"
+                    }
+                  ],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-10-29T08:06:04.518Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "waveform-light-expected.png",
+                      "contentType": "image/png",
+                      "path": "E:\\1. Projects\\Cosmetics.lk\\Projects\\Cosmetics_Caption\\tests\\editor-shell.spec.ts-snapshots\\waveform-light-win32.png"
+                    },
+                    {
+                      "name": "waveform-light-actual.png",
+                      "contentType": "image/png",
+                      "path": "E:\\1. Projects\\Cosmetics.lk\\Projects\\Cosmetics_Caption\\test-results\\editor-shell-waveform-visual-light\\waveform-light-actual.png"
+                    },
+                    {
+                      "name": "waveform-light-diff.png",
+                      "contentType": "image/png",
+                      "path": "E:\\1. Projects\\Cosmetics.lk\\Projects\\Cosmetics_Caption\\test-results\\editor-shell-waveform-visual-light\\waveform-light-diff.png"
+                    },
+                    {
+                      "name": "error-context",
+                      "contentType": "text/markdown",
+                      "path": "E:\\1. Projects\\Cosmetics.lk\\Projects\\Cosmetics_Caption\\test-results\\editor-shell-waveform-visual-light\\error-context.md"
+                    }
+                  ],
+                  "errorLocation": {
+                    "file": "E:\\1. Projects\\Cosmetics.lk\\Projects\\Cosmetics_Caption\\tests\\editor-shell.spec.ts",
+                    "column": 54,
+                    "line": 578
+                  }
+                }
+              ],
+              "status": "unexpected"
+            }
+          ],
+          "id": "681b40ce0791b13f0e40-b6e00a15170a80609318",
+          "file": "editor-shell.spec.ts",
+          "line": 571,
+          "column": 7
+        },
+        {
+          "title": "position inspector visual light",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 60000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 2,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 2027,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-10-29T08:06:08.748Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "681b40ce0791b13f0e40-22953ff89d0415537b83",
+          "file": "editor-shell.spec.ts",
+          "line": 584,
+          "column": 7
+        },
+        {
+          "title": "display inspector visual light",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 60000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 2,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1510,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-10-29T08:06:10.867Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "681b40ce0791b13f0e40-512e73693795aba53dea",
+          "file": "editor-shell.spec.ts",
+          "line": 597,
+          "column": 7
+        },
+        {
+          "title": "display sweep inspector visual light",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 60000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 2,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1441,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-10-29T08:06:12.392Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "681b40ce0791b13f0e40-ac3a63594746a0eb2813",
+          "file": "editor-shell.spec.ts",
+          "line": 614,
+          "column": 7
+        },
+        {
+          "title": "transitions inspector visual light",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 60000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 2,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 2258,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-10-29T08:06:13.844Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "681b40ce0791b13f0e40-dac36ffb803b7a90ab75",
+          "file": "editor-shell.spec.ts",
+          "line": 628,
+          "column": 7
+        },
+        {
+          "title": "top bar visual dark",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 60000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 2,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1475,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-10-29T08:06:16.112Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "681b40ce0791b13f0e40-c1b661287c54b978ee69",
+          "file": "editor-shell.spec.ts",
+          "line": 540,
+          "column": 7
+        },
+        {
+          "title": "captions inspector visual dark",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 60000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 2,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1285,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-10-29T08:06:17.595Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "681b40ce0791b13f0e40-d54817a0b0ac418eec9c",
+          "file": "editor-shell.spec.ts",
+          "line": 550,
+          "column": 7
+        },
+        {
+          "title": "timeline visual dark",
+          "ok": false,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 60000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 2,
+                  "parallelIndex": 0,
+                  "status": "failed",
+                  "duration": 1745,
+                  "error": {
+                    "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveScreenshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator: locator('.cd-timeline-shell')\n  Expected an image 900px by 340px, received 900px by 305px. 39901 pixels (ratio 0.14 of all image pixels) are different.\n\n  Snapshot: timeline-dark.png\n\nCall log:\n\u001b[2m  - Expect \"toHaveScreenshot(timeline-dark.png)\" locator('.cd-timeline-shell') with timeout 5000ms\u001b[22m\n\u001b[2m    - verifying given screenshot expectation\u001b[22m\n\u001b[2m  - waiting for locator('.cd-timeline-shell')\u001b[22m\n\u001b[2m    - locator resolved to <section class=\"cd-timeline-shell\" aria-label=\"Caption timeline\">…</section>\u001b[22m\n\u001b[2m  - taking element screenshot\u001b[22m\n\u001b[2m    - disabled all CSS animations\u001b[22m\n\u001b[2m  - waiting for fonts to load...\u001b[22m\n\u001b[2m  - fonts loaded\u001b[22m\n\u001b[2m  - attempting scroll into view action\u001b[22m\n\u001b[2m    - waiting for element to be stable\u001b[22m\n\u001b[2m  - Expected an image 900px by 340px, received 900px by 305px. 39901 pixels (ratio 0.14 of all image pixels) are different.\u001b[22m\n\u001b[2m  - waiting 100ms before taking screenshot\u001b[22m\n\u001b[2m  - waiting for locator('.cd-timeline-shell')\u001b[22m\n\u001b[2m    - locator resolved to <section class=\"cd-timeline-shell\" aria-label=\"Caption timeline\">…</section>\u001b[22m\n\u001b[2m  - taking element screenshot\u001b[22m\n\u001b[2m    - disabled all CSS animations\u001b[22m\n\u001b[2m  - waiting for fonts to load...\u001b[22m\n\u001b[2m  - fonts loaded\u001b[22m\n\u001b[2m  - attempting scroll into view action\u001b[22m\n\u001b[2m    - waiting for element to be stable\u001b[22m\n\u001b[2m  - captured a stable screenshot\u001b[22m\n\u001b[2m  - Expected an image 900px by 340px, received 900px by 305px. 39901 pixels (ratio 0.14 of all image pixels) are different.\u001b[22m\n",
+                    "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveScreenshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator: locator('.cd-timeline-shell')\n  Expected an image 900px by 340px, received 900px by 305px. 39901 pixels (ratio 0.14 of all image pixels) are different.\n\n  Snapshot: timeline-dark.png\n\nCall log:\n\u001b[2m  - Expect \"toHaveScreenshot(timeline-dark.png)\" locator('.cd-timeline-shell') with timeout 5000ms\u001b[22m\n\u001b[2m    - verifying given screenshot expectation\u001b[22m\n\u001b[2m  - waiting for locator('.cd-timeline-shell')\u001b[22m\n\u001b[2m    - locator resolved to <section class=\"cd-timeline-shell\" aria-label=\"Caption timeline\">…</section>\u001b[22m\n\u001b[2m  - taking element screenshot\u001b[22m\n\u001b[2m    - disabled all CSS animations\u001b[22m\n\u001b[2m  - waiting for fonts to load...\u001b[22m\n\u001b[2m  - fonts loaded\u001b[22m\n\u001b[2m  - attempting scroll into view action\u001b[22m\n\u001b[2m    - waiting for element to be stable\u001b[22m\n\u001b[2m  - Expected an image 900px by 340px, received 900px by 305px. 39901 pixels (ratio 0.14 of all image pixels) are different.\u001b[22m\n\u001b[2m  - waiting 100ms before taking screenshot\u001b[22m\n\u001b[2m  - waiting for locator('.cd-timeline-shell')\u001b[22m\n\u001b[2m    - locator resolved to <section class=\"cd-timeline-shell\" aria-label=\"Caption timeline\">…</section>\u001b[22m\n\u001b[2m  - taking element screenshot\u001b[22m\n\u001b[2m    - disabled all CSS animations\u001b[22m\n\u001b[2m  - waiting for fonts to load...\u001b[22m\n\u001b[2m  - fonts loaded\u001b[22m\n\u001b[2m  - attempting scroll into view action\u001b[22m\n\u001b[2m    - waiting for element to be stable\u001b[22m\n\u001b[2m  - captured a stable screenshot\u001b[22m\n\u001b[2m  - Expected an image 900px by 340px, received 900px by 305px. 39901 pixels (ratio 0.14 of all image pixels) are different.\u001b[22m\n\n    at E:\\1. Projects\\Cosmetics.lk\\Projects\\Cosmetics_Caption\\tests\\editor-shell.spec.ts:565:54",
+                    "location": {
+                      "file": "E:\\1. Projects\\Cosmetics.lk\\Projects\\Cosmetics_Caption\\tests\\editor-shell.spec.ts",
+                      "column": 54,
+                      "line": 565
+                    },
+                    "snippet": "  563 |     await page.waitForSelector('.cd-editor-root[data-font-status=\"loaded\"]');\n  564 |     await page.getByRole(\"button\", { name: /Caption 1:/ }).click();\n> 565 |     await expect(page.locator(\".cd-timeline-shell\")).toHaveScreenshot(\n      |                                                      ^\n  566 |       `timeline-${theme}.png`,\n  567 |       { animations: \"disabled\", caret: \"hide\", maxDiffPixelRatio: 0.002 },\n  568 |     );"
+                  },
+                  "errors": [
+                    {
+                      "location": {
+                        "file": "E:\\1. Projects\\Cosmetics.lk\\Projects\\Cosmetics_Caption\\tests\\editor-shell.spec.ts",
+                        "column": 54,
+                        "line": 565
+                      },
+                      "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveScreenshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator: locator('.cd-timeline-shell')\n  Expected an image 900px by 340px, received 900px by 305px. 39901 pixels (ratio 0.14 of all image pixels) are different.\n\n  Snapshot: timeline-dark.png\n\nCall log:\n\u001b[2m  - Expect \"toHaveScreenshot(timeline-dark.png)\" locator('.cd-timeline-shell') with timeout 5000ms\u001b[22m\n\u001b[2m    - verifying given screenshot expectation\u001b[22m\n\u001b[2m  - waiting for locator('.cd-timeline-shell')\u001b[22m\n\u001b[2m    - locator resolved to <section class=\"cd-timeline-shell\" aria-label=\"Caption timeline\">…</section>\u001b[22m\n\u001b[2m  - taking element screenshot\u001b[22m\n\u001b[2m    - disabled all CSS animations\u001b[22m\n\u001b[2m  - waiting for fonts to load...\u001b[22m\n\u001b[2m  - fonts loaded\u001b[22m\n\u001b[2m  - attempting scroll into view action\u001b[22m\n\u001b[2m    - waiting for element to be stable\u001b[22m\n\u001b[2m  - Expected an image 900px by 340px, received 900px by 305px. 39901 pixels (ratio 0.14 of all image pixels) are different.\u001b[22m\n\u001b[2m  - waiting 100ms before taking screenshot\u001b[22m\n\u001b[2m  - waiting for locator('.cd-timeline-shell')\u001b[22m\n\u001b[2m    - locator resolved to <section class=\"cd-timeline-shell\" aria-label=\"Caption timeline\">…</section>\u001b[22m\n\u001b[2m  - taking element screenshot\u001b[22m\n\u001b[2m    - disabled all CSS animations\u001b[22m\n\u001b[2m  - waiting for fonts to load...\u001b[22m\n\u001b[2m  - fonts loaded\u001b[22m\n\u001b[2m  - attempting scroll into view action\u001b[22m\n\u001b[2m    - waiting for element to be stable\u001b[22m\n\u001b[2m  - captured a stable screenshot\u001b[22m\n\u001b[2m  - Expected an image 900px by 340px, received 900px by 305px. 39901 pixels (ratio 0.14 of all image pixels) are different.\u001b[22m\n\n\n  563 |     await page.waitForSelector('.cd-editor-root[data-font-status=\"loaded\"]');\n  564 |     await page.getByRole(\"button\", { name: /Caption 1:/ }).click();\n> 565 |     await expect(page.locator(\".cd-timeline-shell\")).toHaveScreenshot(\n      |                                                      ^\n  566 |       `timeline-${theme}.png`,\n  567 |       { animations: \"disabled\", caret: \"hide\", maxDiffPixelRatio: 0.002 },\n  568 |     );\n    at E:\\1. Projects\\Cosmetics.lk\\Projects\\Cosmetics_Caption\\tests\\editor-shell.spec.ts:565:54"
+                    }
+                  ],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-10-29T08:06:18.889Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "timeline-dark-expected.png",
+                      "contentType": "image/png",
+                      "path": "E:\\1. Projects\\Cosmetics.lk\\Projects\\Cosmetics_Caption\\tests\\editor-shell.spec.ts-snapshots\\timeline-dark-win32.png"
+                    },
+                    {
+                      "name": "timeline-dark-actual.png",
+                      "contentType": "image/png",
+                      "path": "E:\\1. Projects\\Cosmetics.lk\\Projects\\Cosmetics_Caption\\test-results\\editor-shell-timeline-visual-dark\\timeline-dark-actual.png"
+                    },
+                    {
+                      "name": "timeline-dark-diff.png",
+                      "contentType": "image/png",
+                      "path": "E:\\1. Projects\\Cosmetics.lk\\Projects\\Cosmetics_Caption\\test-results\\editor-shell-timeline-visual-dark\\timeline-dark-diff.png"
+                    },
+                    {
+                      "name": "error-context",
+                      "contentType": "text/markdown",
+                      "path": "E:\\1. Projects\\Cosmetics.lk\\Projects\\Cosmetics_Caption\\test-results\\editor-shell-timeline-visual-dark\\error-context.md"
+                    }
+                  ],
+                  "errorLocation": {
+                    "file": "E:\\1. Projects\\Cosmetics.lk\\Projects\\Cosmetics_Caption\\tests\\editor-shell.spec.ts",
+                    "column": 54,
+                    "line": 565
+                  }
+                }
+              ],
+              "status": "unexpected"
+            }
+          ],
+          "id": "681b40ce0791b13f0e40-154d67a2fe67fe34e580",
+          "file": "editor-shell.spec.ts",
+          "line": 560,
+          "column": 7
+        },
+        {
+          "title": "waveform visual dark",
+          "ok": false,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 60000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 3,
+                  "parallelIndex": 0,
+                  "status": "failed",
+                  "duration": 2579,
+                  "error": {
+                    "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveScreenshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator: locator('.cd-timeline-shell')\n  587 pixels (ratio 0.01 of all image pixels) are different.\n\n  Snapshot: waveform-dark.png\n\nCall log:\n\u001b[2m  - Expect \"toHaveScreenshot(waveform-dark.png)\" locator('.cd-timeline-shell') with timeout 5000ms\u001b[22m\n\u001b[2m    - verifying given screenshot expectation\u001b[22m\n\u001b[2m  - waiting for locator('.cd-timeline-shell')\u001b[22m\n\u001b[2m    - locator resolved to <section class=\"cd-timeline-shell\" aria-label=\"Caption timeline\">…</section>\u001b[22m\n\u001b[2m  - taking element screenshot\u001b[22m\n\u001b[2m    - disabled all CSS animations\u001b[22m\n\u001b[2m  - waiting for fonts to load...\u001b[22m\n\u001b[2m  - fonts loaded\u001b[22m\n\u001b[2m  - attempting scroll into view action\u001b[22m\n\u001b[2m    - waiting for element to be stable\u001b[22m\n\u001b[2m  - 587 pixels (ratio 0.01 of all image pixels) are different.\u001b[22m\n\u001b[2m  - waiting 100ms before taking screenshot\u001b[22m\n\u001b[2m  - waiting for locator('.cd-timeline-shell')\u001b[22m\n\u001b[2m    - locator resolved to <section class=\"cd-timeline-shell\" aria-label=\"Caption timeline\">…</section>\u001b[22m\n\u001b[2m  - taking element screenshot\u001b[22m\n\u001b[2m    - disabled all CSS animations\u001b[22m\n\u001b[2m  - waiting for fonts to load...\u001b[22m\n\u001b[2m  - fonts loaded\u001b[22m\n\u001b[2m  - attempting scroll into view action\u001b[22m\n\u001b[2m    - waiting for element to be stable\u001b[22m\n\u001b[2m  - captured a stable screenshot\u001b[22m\n\u001b[2m  - 587 pixels (ratio 0.01 of all image pixels) are different.\u001b[22m\n",
+                    "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveScreenshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator: locator('.cd-timeline-shell')\n  587 pixels (ratio 0.01 of all image pixels) are different.\n\n  Snapshot: waveform-dark.png\n\nCall log:\n\u001b[2m  - Expect \"toHaveScreenshot(waveform-dark.png)\" locator('.cd-timeline-shell') with timeout 5000ms\u001b[22m\n\u001b[2m    - verifying given screenshot expectation\u001b[22m\n\u001b[2m  - waiting for locator('.cd-timeline-shell')\u001b[22m\n\u001b[2m    - locator resolved to <section class=\"cd-timeline-shell\" aria-label=\"Caption timeline\">…</section>\u001b[22m\n\u001b[2m  - taking element screenshot\u001b[22m\n\u001b[2m    - disabled all CSS animations\u001b[22m\n\u001b[2m  - waiting for fonts to load...\u001b[22m\n\u001b[2m  - fonts loaded\u001b[22m\n\u001b[2m  - attempting scroll into view action\u001b[22m\n\u001b[2m    - waiting for element to be stable\u001b[22m\n\u001b[2m  - 587 pixels (ratio 0.01 of all image pixels) are different.\u001b[22m\n\u001b[2m  - waiting 100ms before taking screenshot\u001b[22m\n\u001b[2m  - waiting for locator('.cd-timeline-shell')\u001b[22m\n\u001b[2m    - locator resolved to <section class=\"cd-timeline-shell\" aria-label=\"Caption timeline\">…</section>\u001b[22m\n\u001b[2m  - taking element screenshot\u001b[22m\n\u001b[2m    - disabled all CSS animations\u001b[22m\n\u001b[2m  - waiting for fonts to load...\u001b[22m\n\u001b[2m  - fonts loaded\u001b[22m\n\u001b[2m  - attempting scroll into view action\u001b[22m\n\u001b[2m    - waiting for element to be stable\u001b[22m\n\u001b[2m  - captured a stable screenshot\u001b[22m\n\u001b[2m  - 587 pixels (ratio 0.01 of all image pixels) are different.\u001b[22m\n\n    at E:\\1. Projects\\Cosmetics.lk\\Projects\\Cosmetics_Caption\\tests\\editor-shell.spec.ts:578:54",
+                    "location": {
+                      "file": "E:\\1. Projects\\Cosmetics.lk\\Projects\\Cosmetics_Caption\\tests\\editor-shell.spec.ts",
+                      "column": 54,
+                      "line": 578
+                    },
+                    "snippet": "  576 |     await expect(page.locator('[data-waveform-status=\"ready\"]')).toBeVisible();\n  577 |     await expect(page.getByRole(\"img\", { name: /Audio waveform with/ })).toBeVisible();\n> 578 |     await expect(page.locator(\".cd-timeline-shell\")).toHaveScreenshot(\n      |                                                      ^\n  579 |       `waveform-${theme}.png`,\n  580 |       { animations: \"disabled\", caret: \"hide\", maxDiffPixelRatio: 0.002 },\n  581 |     );"
+                  },
+                  "errors": [
+                    {
+                      "location": {
+                        "file": "E:\\1. Projects\\Cosmetics.lk\\Projects\\Cosmetics_Caption\\tests\\editor-shell.spec.ts",
+                        "column": 54,
+                        "line": 578
+                      },
+                      "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveScreenshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator: locator('.cd-timeline-shell')\n  587 pixels (ratio 0.01 of all image pixels) are different.\n\n  Snapshot: waveform-dark.png\n\nCall log:\n\u001b[2m  - Expect \"toHaveScreenshot(waveform-dark.png)\" locator('.cd-timeline-shell') with timeout 5000ms\u001b[22m\n\u001b[2m    - verifying given screenshot expectation\u001b[22m\n\u001b[2m  - waiting for locator('.cd-timeline-shell')\u001b[22m\n\u001b[2m    - locator resolved to <section class=\"cd-timeline-shell\" aria-label=\"Caption timeline\">…</section>\u001b[22m\n\u001b[2m  - taking element screenshot\u001b[22m\n\u001b[2m    - disabled all CSS animations\u001b[22m\n\u001b[2m  - waiting for fonts to load...\u001b[22m\n\u001b[2m  - fonts loaded\u001b[22m\n\u001b[2m  - attempting scroll into view action\u001b[22m\n\u001b[2m    - waiting for element to be stable\u001b[22m\n\u001b[2m  - 587 pixels (ratio 0.01 of all image pixels) are different.\u001b[22m\n\u001b[2m  - waiting 100ms before taking screenshot\u001b[22m\n\u001b[2m  - waiting for locator('.cd-timeline-shell')\u001b[22m\n\u001b[2m    - locator resolved to <section class=\"cd-timeline-shell\" aria-label=\"Caption timeline\">…</section>\u001b[22m\n\u001b[2m  - taking element screenshot\u001b[22m\n\u001b[2m    - disabled all CSS animations\u001b[22m\n\u001b[2m  - waiting for fonts to load...\u001b[22m\n\u001b[2m  - fonts loaded\u001b[22m\n\u001b[2m  - attempting scroll into view action\u001b[22m\n\u001b[2m    - waiting for element to be stable\u001b[22m\n\u001b[2m  - captured a stable screenshot\u001b[22m\n\u001b[2m  - 587 pixels (ratio 0.01 of all image pixels) are different.\u001b[22m\n\n\n  576 |     await expect(page.locator('[data-waveform-status=\"ready\"]')).toBeVisible();\n  577 |     await expect(page.getByRole(\"img\", { name: /Audio waveform with/ })).toBeVisible();\n> 578 |     await expect(page.locator(\".cd-timeline-shell\")).toHaveScreenshot(\n      |                                                      ^\n  579 |       `waveform-${theme}.png`,\n  580 |       { animations: \"disabled\", caret: \"hide\", maxDiffPixelRatio: 0.002 },\n  581 |     );\n    at E:\\1. Projects\\Cosmetics.lk\\Projects\\Cosmetics_Caption\\tests\\editor-shell.spec.ts:578:54"
+                    }
+                  ],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-10-29T08:06:22.031Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "waveform-dark-expected.png",
+                      "contentType": "image/png",
+                      "path": "E:\\1. Projects\\Cosmetics.lk\\Projects\\Cosmetics_Caption\\tests\\editor-shell.spec.ts-snapshots\\waveform-dark-win32.png"
+                    },
+                    {
+                      "name": "waveform-dark-actual.png",
+                      "contentType": "image/png",
+                      "path": "E:\\1. Projects\\Cosmetics.lk\\Projects\\Cosmetics_Caption\\test-results\\editor-shell-waveform-visual-dark\\waveform-dark-actual.png"
+                    },
+                    {
+                      "name": "waveform-dark-diff.png",
+                      "contentType": "image/png",
+                      "path": "E:\\1. Projects\\Cosmetics.lk\\Projects\\Cosmetics_Caption\\test-results\\editor-shell-waveform-visual-dark\\waveform-dark-diff.png"
+                    },
+                    {
+                      "name": "error-context",
+                      "contentType": "text/markdown",
+                      "path": "E:\\1. Projects\\Cosmetics.lk\\Projects\\Cosmetics_Caption\\test-results\\editor-shell-waveform-visual-dark\\error-context.md"
+                    }
+                  ],
+                  "errorLocation": {
+                    "file": "E:\\1. Projects\\Cosmetics.lk\\Projects\\Cosmetics_Caption\\tests\\editor-shell.spec.ts",
+                    "column": 54,
+                    "line": 578
+                  }
+                }
+              ],
+              "status": "unexpected"
+            }
+          ],
+          "id": "681b40ce0791b13f0e40-714a6c1a8f15e44a3f9b",
+          "file": "editor-shell.spec.ts",
+          "line": 571,
+          "column": 7
+        },
+        {
+          "title": "position inspector visual dark",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 60000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 4,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1995,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-10-29T08:06:26.065Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "681b40ce0791b13f0e40-00058bfdb40e0baa80dd",
+          "file": "editor-shell.spec.ts",
+          "line": 584,
+          "column": 7
+        },
+        {
+          "title": "display inspector visual dark",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 60000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 4,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1486,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-10-29T08:06:28.147Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "681b40ce0791b13f0e40-c8e33e67a7f9af971bd9",
+          "file": "editor-shell.spec.ts",
+          "line": 597,
+          "column": 7
+        },
+        {
+          "title": "display sweep inspector visual dark",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 60000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 4,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1840,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-10-29T08:06:29.642Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "681b40ce0791b13f0e40-8400b2d5c26649a52ca5",
+          "file": "editor-shell.spec.ts",
+          "line": 614,
+          "column": 7
+        },
+        {
+          "title": "transitions inspector visual dark",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 60000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 4,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 2248,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-10-29T08:06:31.493Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "681b40ce0791b13f0e40-006a3fee1671ae3759f9",
+          "file": "editor-shell.spec.ts",
+          "line": 628,
+          "column": 7
+        },
+        {
+          "title": "caption style inspector sub-tabs visual light",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 60000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 4,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 2498,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-10-29T08:06:33.750Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "681b40ce0791b13f0e40-7d73dc40b6eb6a943e93",
+          "file": "editor-shell.spec.ts",
+          "line": 895,
+          "column": 7
+        },
+        {
+          "title": "caption style inspector sub-tabs visual dark",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 60000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 4,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 2355,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-10-29T08:06:36.258Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "681b40ce0791b13f0e40-ccb44b8da65b4c22a17d",
+          "file": "editor-shell.spec.ts",
+          "line": 895,
+          "column": 7
+        }
+      ]
+    },
+    {
+      "title": "export-options.spec.ts",
+      "file": "export-options.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "export options visual light",
+          "ok": false,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 60000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 4,
+                  "parallelIndex": 0,
+                  "status": "failed",
+                  "duration": 1576,
+                  "error": {
+                    "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveScreenshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator: getByRole('dialog', { name: 'Export MP4' })\n  Expected an image 620px by 564px, received 620px by 560px. 1094 pixels (ratio 0.01 of all image pixels) are different.\n\n  Snapshot: export-options-light.png\n\nCall log:\n\u001b[2m  - Expect \"toHaveScreenshot(export-options-light.png)\" getByRole('dialog', { name: 'Export MP4' }) with timeout 5000ms\u001b[22m\n\u001b[2m    - verifying given screenshot expectation\u001b[22m\n\u001b[2m  - waiting for getByRole('dialog', { name: 'Export MP4' })\u001b[22m\n\u001b[2m    - locator resolved to <dialog open=\"\" tabindex=\"-1\" aria-labelledby=\"_r_e_-title\" aria-describedby=\"_r_d_-description\" class=\"cd-dialog cd-export-options-dialog\">…</dialog>\u001b[22m\n\u001b[2m  - taking element screenshot\u001b[22m\n\u001b[2m    - disabled all CSS animations\u001b[22m\n\u001b[2m  - waiting for fonts to load...\u001b[22m\n\u001b[2m  - fonts loaded\u001b[22m\n\u001b[2m  - attempting scroll into view action\u001b[22m\n\u001b[2m    - waiting for element to be stable\u001b[22m\n\u001b[2m  - Expected an image 620px by 564px, received 620px by 560px. 1094 pixels (ratio 0.01 of all image pixels) are different.\u001b[22m\n\u001b[2m  - waiting 100ms before taking screenshot\u001b[22m\n\u001b[2m  - waiting for getByRole('dialog', { name: 'Export MP4' })\u001b[22m\n\u001b[2m    - locator resolved to <dialog open=\"\" tabindex=\"-1\" aria-labelledby=\"_r_e_-title\" aria-describedby=\"_r_d_-description\" class=\"cd-dialog cd-export-options-dialog\">…</dialog>\u001b[22m\n\u001b[2m  - taking element screenshot\u001b[22m\n\u001b[2m    - disabled all CSS animations\u001b[22m\n\u001b[2m  - waiting for fonts to load...\u001b[22m\n\u001b[2m  - fonts loaded\u001b[22m\n\u001b[2m  - attempting scroll into view action\u001b[22m\n\u001b[2m    - waiting for element to be stable\u001b[22m\n\u001b[2m  - captured a stable screenshot\u001b[22m\n\u001b[2m  - Expected an image 620px by 564px, received 620px by 560px. 1094 pixels (ratio 0.01 of all image pixels) are different.\u001b[22m\n",
+                    "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveScreenshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator: getByRole('dialog', { name: 'Export MP4' })\n  Expected an image 620px by 564px, received 620px by 560px. 1094 pixels (ratio 0.01 of all image pixels) are different.\n\n  Snapshot: export-options-light.png\n\nCall log:\n\u001b[2m  - Expect \"toHaveScreenshot(export-options-light.png)\" getByRole('dialog', { name: 'Export MP4' }) with timeout 5000ms\u001b[22m\n\u001b[2m    - verifying given screenshot expectation\u001b[22m\n\u001b[2m  - waiting for getByRole('dialog', { name: 'Export MP4' })\u001b[22m\n\u001b[2m    - locator resolved to <dialog open=\"\" tabindex=\"-1\" aria-labelledby=\"_r_e_-title\" aria-describedby=\"_r_d_-description\" class=\"cd-dialog cd-export-options-dialog\">…</dialog>\u001b[22m\n\u001b[2m  - taking element screenshot\u001b[22m\n\u001b[2m    - disabled all CSS animations\u001b[22m\n\u001b[2m  - waiting for fonts to load...\u001b[22m\n\u001b[2m  - fonts loaded\u001b[22m\n\u001b[2m  - attempting scroll into view action\u001b[22m\n\u001b[2m    - waiting for element to be stable\u001b[22m\n\u001b[2m  - Expected an image 620px by 564px, received 620px by 560px. 1094 pixels (ratio 0.01 of all image pixels) are different.\u001b[22m\n\u001b[2m  - waiting 100ms before taking screenshot\u001b[22m\n\u001b[2m  - waiting for getByRole('dialog', { name: 'Export MP4' })\u001b[22m\n\u001b[2m    - locator resolved to <dialog open=\"\" tabindex=\"-1\" aria-labelledby=\"_r_e_-title\" aria-describedby=\"_r_d_-description\" class=\"cd-dialog cd-export-options-dialog\">…</dialog>\u001b[22m\n\u001b[2m  - taking element screenshot\u001b[22m\n\u001b[2m    - disabled all CSS animations\u001b[22m\n\u001b[2m  - waiting for fonts to load...\u001b[22m\n\u001b[2m  - fonts loaded\u001b[22m\n\u001b[2m  - attempting scroll into view action\u001b[22m\n\u001b[2m    - waiting for element to be stable\u001b[22m\n\u001b[2m  - captured a stable screenshot\u001b[22m\n\u001b[2m  - Expected an image 620px by 564px, received 620px by 560px. 1094 pixels (ratio 0.01 of all image pixels) are different.\u001b[22m\n\n    at E:\\1. Projects\\Cosmetics.lk\\Projects\\Cosmetics_Caption\\tests\\export-options.spec.ts:62:68",
+                    "location": {
+                      "file": "E:\\1. Projects\\Cosmetics.lk\\Projects\\Cosmetics_Caption\\tests\\export-options.spec.ts",
+                      "column": 68,
+                      "line": 62
+                    },
+                    "snippet": "  60 |     await openLoadedEditor(page);\n  61 |     await openOptions(page);\n> 62 |     await expect(page.getByRole(\"dialog\", { name: \"Export MP4\" })).toHaveScreenshot(\n     |                                                                    ^\n  63 |       `export-options-${theme}.png`,\n  64 |       { animations: \"disabled\", caret: \"hide\", maxDiffPixelRatio: 0.002 },\n  65 |     );"
+                  },
+                  "errors": [
+                    {
+                      "location": {
+                        "file": "E:\\1. Projects\\Cosmetics.lk\\Projects\\Cosmetics_Caption\\tests\\export-options.spec.ts",
+                        "column": 68,
+                        "line": 62
+                      },
+                      "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveScreenshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator: getByRole('dialog', { name: 'Export MP4' })\n  Expected an image 620px by 564px, received 620px by 560px. 1094 pixels (ratio 0.01 of all image pixels) are different.\n\n  Snapshot: export-options-light.png\n\nCall log:\n\u001b[2m  - Expect \"toHaveScreenshot(export-options-light.png)\" getByRole('dialog', { name: 'Export MP4' }) with timeout 5000ms\u001b[22m\n\u001b[2m    - verifying given screenshot expectation\u001b[22m\n\u001b[2m  - waiting for getByRole('dialog', { name: 'Export MP4' })\u001b[22m\n\u001b[2m    - locator resolved to <dialog open=\"\" tabindex=\"-1\" aria-labelledby=\"_r_e_-title\" aria-describedby=\"_r_d_-description\" class=\"cd-dialog cd-export-options-dialog\">…</dialog>\u001b[22m\n\u001b[2m  - taking element screenshot\u001b[22m\n\u001b[2m    - disabled all CSS animations\u001b[22m\n\u001b[2m  - waiting for fonts to load...\u001b[22m\n\u001b[2m  - fonts loaded\u001b[22m\n\u001b[2m  - attempting scroll into view action\u001b[22m\n\u001b[2m    - waiting for element to be stable\u001b[22m\n\u001b[2m  - Expected an image 620px by 564px, received 620px by 560px. 1094 pixels (ratio 0.01 of all image pixels) are different.\u001b[22m\n\u001b[2m  - waiting 100ms before taking screenshot\u001b[22m\n\u001b[2m  - waiting for getByRole('dialog', { name: 'Export MP4' })\u001b[22m\n\u001b[2m    - locator resolved to <dialog open=\"\" tabindex=\"-1\" aria-labelledby=\"_r_e_-title\" aria-describedby=\"_r_d_-description\" class=\"cd-dialog cd-export-options-dialog\">…</dialog>\u001b[22m\n\u001b[2m  - taking element screenshot\u001b[22m\n\u001b[2m    - disabled all CSS animations\u001b[22m\n\u001b[2m  - waiting for fonts to load...\u001b[22m\n\u001b[2m  - fonts loaded\u001b[22m\n\u001b[2m  - attempting scroll into view action\u001b[22m\n\u001b[2m    - waiting for element to be stable\u001b[22m\n\u001b[2m  - captured a stable screenshot\u001b[22m\n\u001b[2m  - Expected an image 620px by 564px, received 620px by 560px. 1094 pixels (ratio 0.01 of all image pixels) are different.\u001b[22m\n\n\n  60 |     await openLoadedEditor(page);\n  61 |     await openOptions(page);\n> 62 |     await expect(page.getByRole(\"dialog\", { name: \"Export MP4\" })).toHaveScreenshot(\n     |                                                                    ^\n  63 |       `export-options-${theme}.png`,\n  64 |       { animations: \"disabled\", caret: \"hide\", maxDiffPixelRatio: 0.002 },\n  65 |     );\n    at E:\\1. Projects\\Cosmetics.lk\\Projects\\Cosmetics_Caption\\tests\\export-options.spec.ts:62:68"
+                    }
+                  ],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-10-29T08:06:38.654Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "export-options-light-expected.png",
+                      "contentType": "image/png",
+                      "path": "E:\\1. Projects\\Cosmetics.lk\\Projects\\Cosmetics_Caption\\tests\\export-options.spec.ts-snapshots\\export-options-light-win32.png"
+                    },
+                    {
+                      "name": "export-options-light-actual.png",
+                      "contentType": "image/png",
+                      "path": "E:\\1. Projects\\Cosmetics.lk\\Projects\\Cosmetics_Caption\\test-results\\export-options-export-options-visual-light\\export-options-light-actual.png"
+                    },
+                    {
+                      "name": "export-options-light-diff.png",
+                      "contentType": "image/png",
+                      "path": "E:\\1. Projects\\Cosmetics.lk\\Projects\\Cosmetics_Caption\\test-results\\export-options-export-options-visual-light\\export-options-light-diff.png"
+                    },
+                    {
+                      "name": "error-context",
+                      "contentType": "text/markdown",
+                      "path": "E:\\1. Projects\\Cosmetics.lk\\Projects\\Cosmetics_Caption\\test-results\\export-options-export-options-visual-light\\error-context.md"
+                    }
+                  ],
+                  "errorLocation": {
+                    "file": "E:\\1. Projects\\Cosmetics.lk\\Projects\\Cosmetics_Caption\\tests\\export-options.spec.ts",
+                    "column": 68,
+                    "line": 62
+                  }
+                }
+              ],
+              "status": "unexpected"
+            }
+          ],
+          "id": "540baf459912509f6880-9b3de1a967f09433a40c",
+          "file": "export-options.spec.ts",
+          "line": 55,
+          "column": 7
+        },
+        {
+          "title": "export options visual dark",
+          "ok": false,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 60000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 5,
+                  "parallelIndex": 0,
+                  "status": "failed",
+                  "duration": 2243,
+                  "error": {
+                    "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveScreenshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator: getByRole('dialog', { name: 'Export MP4' })\n  Expected an image 620px by 564px, received 620px by 560px. 3431 pixels (ratio 0.01 of all image pixels) are different.\n\n  Snapshot: export-options-dark.png\n\nCall log:\n\u001b[2m  - Expect \"toHaveScreenshot(export-options-dark.png)\" getByRole('dialog', { name: 'Export MP4' }) with timeout 5000ms\u001b[22m\n\u001b[2m    - verifying given screenshot expectation\u001b[22m\n\u001b[2m  - waiting for getByRole('dialog', { name: 'Export MP4' })\u001b[22m\n\u001b[2m    - locator resolved to <dialog open=\"\" tabindex=\"-1\" aria-labelledby=\"_r_e_-title\" aria-describedby=\"_r_d_-description\" class=\"cd-dialog cd-export-options-dialog\">…</dialog>\u001b[22m\n\u001b[2m  - taking element screenshot\u001b[22m\n\u001b[2m    - disabled all CSS animations\u001b[22m\n\u001b[2m  - waiting for fonts to load...\u001b[22m\n\u001b[2m  - fonts loaded\u001b[22m\n\u001b[2m  - attempting scroll into view action\u001b[22m\n\u001b[2m    - waiting for element to be stable\u001b[22m\n\u001b[2m  - Expected an image 620px by 564px, received 620px by 560px. 3431 pixels (ratio 0.01 of all image pixels) are different.\u001b[22m\n\u001b[2m  - waiting 100ms before taking screenshot\u001b[22m\n\u001b[2m  - waiting for getByRole('dialog', { name: 'Export MP4' })\u001b[22m\n\u001b[2m    - locator resolved to <dialog open=\"\" tabindex=\"-1\" aria-labelledby=\"_r_e_-title\" aria-describedby=\"_r_d_-description\" class=\"cd-dialog cd-export-options-dialog\">…</dialog>\u001b[22m\n\u001b[2m  - taking element screenshot\u001b[22m\n\u001b[2m    - disabled all CSS animations\u001b[22m\n\u001b[2m  - waiting for fonts to load...\u001b[22m\n\u001b[2m  - fonts loaded\u001b[22m\n\u001b[2m  - attempting scroll into view action\u001b[22m\n\u001b[2m    - waiting for element to be stable\u001b[22m\n\u001b[2m  - captured a stable screenshot\u001b[22m\n\u001b[2m  - Expected an image 620px by 564px, received 620px by 560px. 3431 pixels (ratio 0.01 of all image pixels) are different.\u001b[22m\n",
+                    "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveScreenshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator: getByRole('dialog', { name: 'Export MP4' })\n  Expected an image 620px by 564px, received 620px by 560px. 3431 pixels (ratio 0.01 of all image pixels) are different.\n\n  Snapshot: export-options-dark.png\n\nCall log:\n\u001b[2m  - Expect \"toHaveScreenshot(export-options-dark.png)\" getByRole('dialog', { name: 'Export MP4' }) with timeout 5000ms\u001b[22m\n\u001b[2m    - verifying given screenshot expectation\u001b[22m\n\u001b[2m  - waiting for getByRole('dialog', { name: 'Export MP4' })\u001b[22m\n\u001b[2m    - locator resolved to <dialog open=\"\" tabindex=\"-1\" aria-labelledby=\"_r_e_-title\" aria-describedby=\"_r_d_-description\" class=\"cd-dialog cd-export-options-dialog\">…</dialog>\u001b[22m\n\u001b[2m  - taking element screenshot\u001b[22m\n\u001b[2m    - disabled all CSS animations\u001b[22m\n\u001b[2m  - waiting for fonts to load...\u001b[22m\n\u001b[2m  - fonts loaded\u001b[22m\n\u001b[2m  - attempting scroll into view action\u001b[22m\n\u001b[2m    - waiting for element to be stable\u001b[22m\n\u001b[2m  - Expected an image 620px by 564px, received 620px by 560px. 3431 pixels (ratio 0.01 of all image pixels) are different.\u001b[22m\n\u001b[2m  - waiting 100ms before taking screenshot\u001b[22m\n\u001b[2m  - waiting for getByRole('dialog', { name: 'Export MP4' })\u001b[22m\n\u001b[2m    - locator resolved to <dialog open=\"\" tabindex=\"-1\" aria-labelledby=\"_r_e_-title\" aria-describedby=\"_r_d_-description\" class=\"cd-dialog cd-export-options-dialog\">…</dialog>\u001b[22m\n\u001b[2m  - taking element screenshot\u001b[22m\n\u001b[2m    - disabled all CSS animations\u001b[22m\n\u001b[2m  - waiting for fonts to load...\u001b[22m\n\u001b[2m  - fonts loaded\u001b[22m\n\u001b[2m  - attempting scroll into view action\u001b[22m\n\u001b[2m    - waiting for element to be stable\u001b[22m\n\u001b[2m  - captured a stable screenshot\u001b[22m\n\u001b[2m  - Expected an image 620px by 564px, received 620px by 560px. 3431 pixels (ratio 0.01 of all image pixels) are different.\u001b[22m\n\n    at E:\\1. Projects\\Cosmetics.lk\\Projects\\Cosmetics_Caption\\tests\\export-options.spec.ts:62:68",
+                    "location": {
+                      "file": "E:\\1. Projects\\Cosmetics.lk\\Projects\\Cosmetics_Caption\\tests\\export-options.spec.ts",
+                      "column": 68,
+                      "line": 62
+                    },
+                    "snippet": "  60 |     await openLoadedEditor(page);\n  61 |     await openOptions(page);\n> 62 |     await expect(page.getByRole(\"dialog\", { name: \"Export MP4\" })).toHaveScreenshot(\n     |                                                                    ^\n  63 |       `export-options-${theme}.png`,\n  64 |       { animations: \"disabled\", caret: \"hide\", maxDiffPixelRatio: 0.002 },\n  65 |     );"
+                  },
+                  "errors": [
+                    {
+                      "location": {
+                        "file": "E:\\1. Projects\\Cosmetics.lk\\Projects\\Cosmetics_Caption\\tests\\export-options.spec.ts",
+                        "column": 68,
+                        "line": 62
+                      },
+                      "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveScreenshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator: getByRole('dialog', { name: 'Export MP4' })\n  Expected an image 620px by 564px, received 620px by 560px. 3431 pixels (ratio 0.01 of all image pixels) are different.\n\n  Snapshot: export-options-dark.png\n\nCall log:\n\u001b[2m  - Expect \"toHaveScreenshot(export-options-dark.png)\" getByRole('dialog', { name: 'Export MP4' }) with timeout 5000ms\u001b[22m\n\u001b[2m    - verifying given screenshot expectation\u001b[22m\n\u001b[2m  - waiting for getByRole('dialog', { name: 'Export MP4' })\u001b[22m\n\u001b[2m    - locator resolved to <dialog open=\"\" tabindex=\"-1\" aria-labelledby=\"_r_e_-title\" aria-describedby=\"_r_d_-description\" class=\"cd-dialog cd-export-options-dialog\">…</dialog>\u001b[22m\n\u001b[2m  - taking element screenshot\u001b[22m\n\u001b[2m    - disabled all CSS animations\u001b[22m\n\u001b[2m  - waiting for fonts to load...\u001b[22m\n\u001b[2m  - fonts loaded\u001b[22m\n\u001b[2m  - attempting scroll into view action\u001b[22m\n\u001b[2m    - waiting for element to be stable\u001b[22m\n\u001b[2m  - Expected an image 620px by 564px, received 620px by 560px. 3431 pixels (ratio 0.01 of all image pixels) are different.\u001b[22m\n\u001b[2m  - waiting 100ms before taking screenshot\u001b[22m\n\u001b[2m  - waiting for getByRole('dialog', { name: 'Export MP4' })\u001b[22m\n\u001b[2m    - locator resolved to <dialog open=\"\" tabindex=\"-1\" aria-labelledby=\"_r_e_-title\" aria-describedby=\"_r_d_-description\" class=\"cd-dialog cd-export-options-dialog\">…</dialog>\u001b[22m\n\u001b[2m  - taking element screenshot\u001b[22m\n\u001b[2m    - disabled all CSS animations\u001b[22m\n\u001b[2m  - waiting for fonts to load...\u001b[22m\n\u001b[2m  - fonts loaded\u001b[22m\n\u001b[2m  - attempting scroll into view action\u001b[22m\n\u001b[2m    - waiting for element to be stable\u001b[22m\n\u001b[2m  - captured a stable screenshot\u001b[22m\n\u001b[2m  - Expected an image 620px by 564px, received 620px by 560px. 3431 pixels (ratio 0.01 of all image pixels) are different.\u001b[22m\n\n\n  60 |     await openLoadedEditor(page);\n  61 |     await openOptions(page);\n> 62 |     await expect(page.getByRole(\"dialog\", { name: \"Export MP4\" })).toHaveScreenshot(\n     |                                                                    ^\n  63 |       `export-options-${theme}.png`,\n  64 |       { animations: \"disabled\", caret: \"hide\", maxDiffPixelRatio: 0.002 },\n  65 |     );\n    at E:\\1. Projects\\Cosmetics.lk\\Projects\\Cosmetics_Caption\\tests\\export-options.spec.ts:62:68"
+                    }
+                  ],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-10-29T08:06:41.643Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "export-options-dark-expected.png",
+                      "contentType": "image/png",
+                      "path": "E:\\1. Projects\\Cosmetics.lk\\Projects\\Cosmetics_Caption\\tests\\export-options.spec.ts-snapshots\\export-options-dark-win32.png"
+                    },
+                    {
+                      "name": "export-options-dark-actual.png",
+                      "contentType": "image/png",
+                      "path": "E:\\1. Projects\\Cosmetics.lk\\Projects\\Cosmetics_Caption\\test-results\\export-options-export-options-visual-dark\\export-options-dark-actual.png"
+                    },
+                    {
+                      "name": "export-options-dark-diff.png",
+                      "contentType": "image/png",
+                      "path": "E:\\1. Projects\\Cosmetics.lk\\Projects\\Cosmetics_Caption\\test-results\\export-options-export-options-visual-dark\\export-options-dark-diff.png"
+                    },
+                    {
+                      "name": "error-context",
+                      "contentType": "text/markdown",
+                      "path": "E:\\1. Projects\\Cosmetics.lk\\Projects\\Cosmetics_Caption\\test-results\\export-options-export-options-visual-dark\\error-context.md"
+                    }
+                  ],
+                  "errorLocation": {
+                    "file": "E:\\1. Projects\\Cosmetics.lk\\Projects\\Cosmetics_Caption\\tests\\export-options.spec.ts",
+                    "column": 68,
+                    "line": 62
+                  }
+                }
+              ],
+              "status": "unexpected"
+            }
+          ],
+          "id": "540baf459912509f6880-e6b152d1ff9708c5b64d",
+          "file": "export-options.spec.ts",
+          "line": 55,
+          "column": 7
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "stats": {
+    "startTime": "2026-10-29T08:05:36.661Z",
+    "duration": 68502.57900000001,
+    "expected": 18,
+    "skipped": 0,
+    "unexpected": 6,
+    "flaky": 0
+  }
+}
