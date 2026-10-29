@@ -1,20 +1,21 @@
 import { test, expect, type Page } from "@playwright/test";
 import fs from "node:fs/promises";
+import { PROJECT_DELETE_ENABLED } from "../lib/projects/projectDeleteFlag";
 import { signInForTest } from "./helpers/auth";
 import { setProjectsFixture, setSourceReconnectFixture, installSourceHandleFixture, PROJECT_FIXTURE_ID } from "./support/projects-fixtures";
 import { setPersistenceFixture, openPersistenceProject } from "./support/project-persistence-fixtures";
 
 test.describe.configure({ mode:"serial" });
-const enabled = process.env.PROJECT_DELETE_TEST_ENABLED === "1";
+const enabled = PROJECT_DELETE_ENABLED;
 const button = (page:Page) => page.getByRole("button",{name:"Delete",exact:true}).first();
 const confirm = (page:Page) => page.getByRole("button",{name:"Delete permanently",exact:true});
 test("flag off retains disabled Delete and existing explanation",async({page,request})=>{
-  test.skip(enabled,"Run with the default disabled production gate");
+  test.skip(enabled,"Production gate is enabled; explicit flag-off coverage runs through the component prop in Vitest");
   await setProjectsFixture(request);await signInForTest(page,"/projects");
   await expect(button(page)).toBeDisabled();await expect(page.getByText("Available after cleanup-safe deletion is added").first()).toBeVisible();
 });
 test.describe("enabled mocked deletion",()=>{
-  test.skip(!enabled,"Only the local test runner may force the gate");
+  test.skip(!enabled,"Deletion is disabled by the production constant");
   test.beforeEach(async({request})=>{await setProjectsFixture(request);});
   test("Cancel, Escape, default focus and Enter in the title never delete",async({page,request})=>{
     await signInForTest(page,"/projects");const trigger=button(page);await trigger.click();

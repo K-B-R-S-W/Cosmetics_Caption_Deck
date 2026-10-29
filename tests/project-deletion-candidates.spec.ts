@@ -1,11 +1,12 @@
 import { test, expect } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
+import { PROJECT_DELETE_ENABLED } from "../lib/projects/projectDeleteFlag";
 import { signInForTest } from "./helpers/auth";
 import { setProjectsFixture } from "./support/projects-fixtures";
 import { openPersistenceProject, setPersistenceFixture, PERSISTENCE_ID } from "./support/project-persistence-fixtures";
-const directory = "tests/project-deletion-visual-candidates";
+const directory = "tests/project-deletion-visual-candidates/delete-enabled";
 test.describe.configure({mode:"serial"});
-test.skip(process.env.PROJECT_DELETE_TEST_ENABLED !== "1", "Enabled only in the local F3 test run");
+test.skip(!PROJECT_DELETE_ENABLED, "Deletion is disabled by the production constant");
 for (const viewport of [{name:"desktop",width:1440,height:900},{name:"mobile",width:390,height:844}])
 for (const theme of ["light","dark"] as const)
 for (const state of ["confirm","conflict","retryable","failed","deleted","not-found"] as const)

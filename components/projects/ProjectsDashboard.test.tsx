@@ -61,6 +61,15 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 describe("projects dashboard", () => {
+  it("explicit flag-off keeps Delete disabled with its existing explanation for an owned account", () => {
+    render(<ProjectsDashboard accountId="owner-id" deleteEnabled={false} userEmail="owner" initialPage={{projects:[project],hasMore:false,nextCursor:null}}/>);
+    const button = screen.getByRole("button", {name:/^Delete$/});
+    expect(button).toBeDisabled();
+    expect(screen.getByText("Available after cleanup-safe deletion is added")).toBeVisible();
+    fireEvent.click(button);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(deleteProject).not.toHaveBeenCalled();
+  });
   it.each(["deleted","not-found","conflict","retryable","failed"] as const)("delete %s removes only on success/gone and cleans only confirmed deletion",async kind=>{
     vi.mocked(deleteProject).mockResolvedValue(kind==="deleted"?{kind,receipt:{state:"deleting",revision:2,purgeAfter:"2026-10-29T12:00:00Z"}}:{kind});
     render(<ProjectsDashboard accountId="owner-id" deleteEnabled userEmail="owner" initialPage={{projects:[project],hasMore:false,nextCursor:null}}/>);

@@ -14,7 +14,7 @@ export default async function ProjectsPage() {
       initialPage={initialPage}
       userEmail={user.email ?? "Signed-in account"}
       accountId={user.id}
-      deleteEnabled={PROJECT_DELETE_ENABLED || (process.env.PLAYWRIGHT_TEST === "1" && process.env.PROJECT_DELETE_TEST_ENABLED === "1")}
+      deleteEnabled={PROJECT_DELETE_ENABLED}
     />
   );
 }

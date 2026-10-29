@@ -4,7 +4,7 @@ import { PROJECT_DELETE_ENABLED } from "./projectDeleteFlag";
 const id = "11111111-1111-4111-8111-000000000001";
 const receipt = { state: "deleting", revision: 2, purgeAfter: "2026-10-29T12:00:00Z" };
 afterEach(() => vi.unstubAllGlobals());
-it("keeps the production gate false", () => expect(PROJECT_DELETE_ENABLED).toBe(false));
+it("keeps the owner-approved production gate true", () => expect(PROJECT_DELETE_ENABLED).toBe(true));
 it.each([200, 202])("accepts %s with a validated receipt and sends the exact CAS body without caching", async status => {
   const fetcher = vi.fn(async () => Response.json(receipt, { status })); vi.stubGlobal("fetch", fetcher);
   expect(await deleteProject(id, 1)).toEqual({ kind: "deleted", receipt });

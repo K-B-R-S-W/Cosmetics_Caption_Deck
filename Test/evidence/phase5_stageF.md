@@ -1531,3 +1531,14 @@ The final enabled functional run is 10 passed / 1 intentionally gate-off skipped
 4. Evidence/README-only commit follows these three; no image is included.
 
 The actual 36 tracked paths match the allowlist listed above (15 logic/typed-status paths, 15 UI/hook paths, 4 spec/stub paths and 2 docs). There are no API route, SQL/migration/verification/rollback, auth, worker, renderer/export, Playwright config, guard or tracked-image edits. Final state is expected to contain only `?? tests/project-deletion-visual-candidates/`; every PNG and its comparison JSON remains unstaged. Four final guards pass (14 tests), and the feature constant remains false. No apply/deploy/push occurred during F3.
+
+
+### Delete enabled - 2026-10-29
+
+Owner-approved F3 visuals and owner-reported live purge proof: request ids **632** and **636**, covering an empty project and a project with jobs, both purged with rows/jobs gone. This agent did not rerun the live proof. Starting HEAD e236c9c was clean; Update#08 already tracked the previous candidates.
+
+PROJECT_DELETE_ENABLED is now true and is the server page's only switch; the PLAYWRIGHT_TEST / PROJECT_DELETE_TEST_ENABLED deletion override is removed. The flag-pin test expects true, and browser specs read the constant directly. The conditional flag-off browser case and its assertions remain but skip while production is enabled. Explicit flag-off coverage passes using F3's existing deleteEnabled={false} component prop for an owned account: disabled button, unchanged explanation, no dialog/delete call. The existing projects browser test now verifies enabled Delete and absence of the disabled explanation. No test or assertion was deleted; no timeout/threshold changed.
+
+Verification: typecheck/lint PASS; targeted Vitest **66 passed**, including four guards; full Vitest **2,796 passed / 54 skipped (72.91s)**, **+1 passed** from F3 and zero deleted; mocked F3/candidate/projects specs **51 passed / 1 intentional flag-off skip (1.2m)**. RUN_ opt-ins were removed, Vitest used envDir:false/maxWorkers:2, and no deletion override env vars were supplied. All 24 fresh captures are byte-identical to the owner-approved F3 captures and remain unstaged under tests/project-deletion-visual-candidates/delete-enabled/. Every tracked PNG is unchanged. Final four guards pass (14 tests) and git diff --check passes. Ports 3000/3100/54329 are clear after server exit.
+
+Allowlist and actual changes match: the five requested flag/test/page/README/evidence files plus ProjectsDashboard.test.tsx, tests/projects.spec.ts, tests/project-deletion.spec.ts and tests/project-deletion-candidates.spec.ts. No candidate is staged. NOT RUN: live proof rerun/services, SQL/apply, deployment, baseline comparisons/updates or push. No env file was manually opened/read/printed.
