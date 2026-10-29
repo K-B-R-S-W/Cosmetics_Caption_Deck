@@ -1,0 +1,44 @@
+[
+  {
+    "baseline": "tests/editor-shell.spec.ts-snapshots/timeline-light-win32.png",
+    "candidate": "tests/project-deletion-visual-candidates/visual-diffs/tests/editor-shell.spec.ts-snapshots/timeline-light-win32.png",
+    "test": "timeline visual light",
+    "recorded_before_F3": true,
+    "matches_prior_capture_pixels": true
+  },
+  {
+    "baseline": "tests/editor-shell.spec.ts-snapshots/waveform-light-win32.png",
+    "candidate": "tests/project-deletion-visual-candidates/visual-diffs/tests/editor-shell.spec.ts-snapshots/waveform-light-win32.png",
+    "test": "waveform visual light",
+    "recorded_before_F3": true,
+    "matches_prior_capture_pixels": true
+  },
+  {
+    "baseline": "tests/editor-shell.spec.ts-snapshots/timeline-dark-win32.png",
+    "candidate": "tests/project-deletion-visual-candidates/visual-diffs/tests/editor-shell.spec.ts-snapshots/timeline-dark-win32.png",
+    "test": "timeline visual dark",
+    "recorded_before_F3": true,
+    "matches_prior_capture_pixels": true
+  },
+  {
+    "baseline": "tests/editor-shell.spec.ts-snapshots/waveform-dark-win32.png",
+    "candidate": "tests/project-deletion-visual-candidates/visual-diffs/tests/editor-shell.spec.ts-snapshots/waveform-dark-win32.png",
+    "test": "waveform visual dark",
+    "recorded_before_F3": true,
+    "matches_prior_capture_pixels": true
+  },
+  {
+    "baseline": "tests/export-options.spec.ts-snapshots/export-options-light-win32.png",
+    "candidate": "tests/project-deletion-visual-candidates/visual-diffs/tests/export-options.spec.ts-snapshots/export-options-light-win32.png",
+    "test": "export options visual light",
+    "recorded_before_F3": true,
+    "matches_prior_capture_pixels": true
+  },
+  {
+    "baseline": "tests/export-options.spec.ts-snapshots/export-options-dark-win32.png",
+    "candidate": "tests/project-deletion-visual-candidates/visual-diffs/tests/export-options.spec.ts-snapshots/export-options-dark-win32.png",
+    "test": "export options visual dark",
+    "recorded_before_F3": true,
+    "matches_prior_capture_pixels": true
+  }
+]
