@@ -24,6 +24,12 @@ Object.defineProperty(HTMLDialogElement.prototype, "close", {
   },
 });
 afterEach(cleanup);
+it.each(["deleted","not-found","checking"] as const)("unavailable %s preserves recovery actions and offers no reload/recreate",kind=>{
+ const back=vi.fn();render(<ProjectConflictPanel document={createProjectDocument()} title="Draft" reload={vi.fn()} unavailable={kind} backToProjects={back}/>);
+ const panel=screen.getByRole("region",{name:"Unavailable project"});expect(panel).toHaveTextContent("Changes are not saved");
+ expect(screen.getByRole("button",{name:"Copy draft"})).toBeVisible();expect(screen.getByRole("button",{name:"Download draft"})).toBeVisible();
+ expect(screen.queryByRole("button",{name:"Reload latest"})).toBeNull();fireEvent.click(screen.getByRole("button",{name:"Back to projects"}));expect(back).toHaveBeenCalledOnce();
+});
 it("conflict reload requires confirmation, preserves Stay/Escape focus and reloads only after approval", () => {
   const reload = vi.fn();
   render(

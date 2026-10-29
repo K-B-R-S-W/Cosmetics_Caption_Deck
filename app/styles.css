@@ -2461,3 +2461,11 @@
 .cd-editor-root .cd-inspector-panel {
   min-height: 0;
 }
+
+/* Stage 5F F3: cleanup-safe deletion dialog, scoped to dashboard. */
+.cd-project-delete-dialog p { margin-block: var(--sp-3); }
+.cd-project-delete-dialog .cd-project-delete-title { overflow-wrap: anywhere; }
+.cd-project-delete-dialog .cd-dialog-actions { flex-wrap: wrap; }
+@media (max-width: 760px) {
+  .cd-project-delete-dialog .cd-dialog-actions > button { flex: 1 1 auto; }
+}

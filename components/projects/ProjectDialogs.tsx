@@ -9,6 +9,7 @@ import {
   type ProjectSummary,
 } from "@/lib/projects/projectState";
 import { projectMessage } from "@/lib/projects/projectClient";
+import { deleteMessages, type DeleteFailure } from "@/lib/projects/projectDeletionClient";
 export function ProjectDialogs({
   open,
   project,
@@ -120,6 +121,38 @@ export function ProjectDialogs({
       </form>
     </ModalDialog>
   );
+}
+
+export function DeleteProjectDialog({ project, onClose, onConfirm }: {
+  project: ProjectSummary;
+  onClose: () => void;
+  onConfirm: () => Promise<DeleteFailure | void>;
+}) {
+  const busy = useRef(false), cancel = useRef<HTMLButtonElement>(null);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<DeleteFailure | null>(null);
+  async function confirm() {
+    if (busy.current) return;
+    busy.current = true; setPending(true); setError(null);
+    try { const failure = await onConfirm(); if (failure) setError(failure); }
+    catch { setError("retryable"); }
+    finally { busy.current = false; setPending(false); }
+  }
+  return <ModalDialog isOpen title="Delete project permanently?" className="cd-project-dialog cd-project-delete-dialog"
+    initialFocusRef={cancel} dismissDisabled={pending} onClose={() => { if (!busy.current) onClose(); }}>
+    <div aria-busy={pending}>
+      <p className="cd-project-delete-title">{project.title}</p>
+      <p>The captions, title and saved settings will be permanently deleted and cannot be restored.</p>
+      <p>Any running transcription for this project will be cancelled. The video file on your device is not touched.</p>
+      <p>Temporary cloud audio cleanup finishes in the background and may take a few hours.</p>
+      <p>Duplicate the project or export your captions first if you need to keep them.</p>
+      {error && <p className="cd-project-error" role="alert">{deleteMessages[error]}</p>}
+      <div className="cd-dialog-actions">
+        <Button ref={cancel} disabled={pending} onClick={onClose}>Cancel</Button>
+        <Button variant="danger" disabled={pending} onClick={() => void confirm()}>{pending ? "Deleting..." : "Delete permanently"}</Button>
+      </div>
+    </div>
+  </ModalDialog>;
 }
 
 export function DuplicateProjectDialog({

@@ -9,6 +9,7 @@ import React, {
   useReducer,
 } from "react";
 import { useSourceReconnect } from "./useSourceReconnect";
+import { useRouter } from "next/navigation";
 import { SourceReconnect } from "./SourceReconnect";
 import { SourceVideoMenu } from "./SourceVideoMenu";
 import { createPortal } from "react-dom";
@@ -498,7 +499,11 @@ export function EditorClient({
     if(bind){sourceBindingGeneration.current++;setSourceSummary(candidate.summary);setSavedSourceIdentity(candidate.identity);if(pendingTranscriptionRef.current){setAvailableTranscription(pendingTranscriptionRef.current);setPendingTranscriptionResult(null);}}
     if(video){video.src=videoUrlRef.current;video.currentTime=0;video.load();}
   },[]);
+  const router = useRouter();
   const reconnect=useSourceReconnect(loadedProject,accountId,{cues:()=>captionDocumentRef.current.cues,attach:attachOwnedSource,release:releaseOwnedSource});
+  useEffect(() => {
+    if (persistence.state.status === "unavailable") reconnect.coordinator.sessionInvalidated();
+  }, [persistence.state.status, reconnect.coordinator]);
   const logicalDurationMs=loadedProject?Math.max(captionExtent(captionDocument.cues),Math.round(duration*1000),captionDocument.cues.length?0:2000):Math.round(duration*1000);
   const timingOutliers=videoFile?sourceOutliers(captionDocument.cues,Math.round(duration*1000)):[];
   const mediaReady=Boolean(videoFile)&&mediaState==="ready"&&reconnect.state.phase!=="session-ended";
@@ -917,8 +922,9 @@ export function EditorClient({
       />
 
       {!loadedProject && mediaReady && sourceHeaderTarget && createPortal(<SourceVideoMenu change={()=>{void handleChooseFile().then(handled=>{if(!handled)document.querySelector<HTMLInputElement>("input.cd-hidden-file-input")?.click();});}} remove={handleRemoveSource}/>,sourceHeaderTarget)}
-      {loadedProject && <SourceReconnect headerTarget={sourceHeaderTarget} onRemove={handleRemoveSource} coordinator={reconnect.coordinator} state={reconnect.state} saved={sourceSummary} savedIdentity={savedSourceIdentity} cues={captionDocument.cues} attached={mediaReady} unsaved={persistence.state.unsaved} outliers={mediaReady?timingOutliers:[]} jump={id=>{dispatchCaption({type:"selectCue",cueId:id});setActiveTab("captions");setIsInspectorOpen(true);requestAnimationFrame(()=>{const index=captionDocument.cues.findIndex(cue=>cue.id===id);document.querySelector<HTMLTextAreaElement>(`[aria-label="Caption ${index+1} text"]`)?.focus();});}} />}
+      {loadedProject && persistence.state.status !== "unavailable" && <SourceReconnect headerTarget={sourceHeaderTarget} onRemove={handleRemoveSource} coordinator={reconnect.coordinator} state={reconnect.state} saved={sourceSummary} savedIdentity={savedSourceIdentity} cues={captionDocument.cues} attached={mediaReady} unsaved={persistence.state.unsaved} outliers={mediaReady?timingOutliers:[]} jump={id=>{dispatchCaption({type:"selectCue",cueId:id});setActiveTab("captions");setIsInspectorOpen(true);requestAnimationFrame(()=>{const index=captionDocument.cues.findIndex(cue=>cue.id===id);document.querySelector<HTMLTextAreaElement>(`[aria-label="Caption ${index+1} text"]`)?.focus();});}} />}
       {loadedProject && persistence.state.status === "conflict" && <ProjectConflictPanel document={captionDocument} title={projectTitle} reload={persistence.reloadLatest} />}
+      {loadedProject && persistence.state.status === "unavailable" && <ProjectConflictPanel document={captionDocument} title={projectTitle} reload={persistence.reloadLatest} unavailable={persistence.unavailableReason} backToProjects={() => persistence.leaveUnavailable(() => router.push("/projects"))} />}
       {availableTranscription && <ReplaceTranscriptionNotice
         replace={() => {if(availableTranscription.status==="completed")setPendingOldJob(availableTranscription);}}
         dismiss={() => setAvailableTranscription(null)} />}

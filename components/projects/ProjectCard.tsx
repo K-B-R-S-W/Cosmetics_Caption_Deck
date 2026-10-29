@@ -8,11 +8,15 @@ export function ProjectCard({
   onRename,
   onDuplicate,
   duplicatePending = false,
+  onDelete,
+  deleteEnabled = false,
 }: {
   project: ProjectSummary;
   onRename: (project: ProjectSummary) => void;
   onDuplicate?: (project: ProjectSummary) => void;
   duplicatePending?: boolean;
+  onDelete?: (project: ProjectSummary) => void;
+  deleteEnabled?: boolean;
 }) {
   const source = sourceSummary(project.source);
   const deleteDescriptionId = useId();
@@ -68,12 +72,12 @@ export function ProjectCard({
         >
           Duplicate
         </Button>
-        <Button disabled aria-describedby={deleteDescriptionId}>
+        <Button disabled={!deleteEnabled} aria-describedby={deleteEnabled ? undefined : deleteDescriptionId} onClick={event => { event.currentTarget.focus(); onDelete?.(project); }}>
           Delete
         </Button>
-        <p className="cd-project-muted" id={deleteDescriptionId}>
+        {!deleteEnabled && <p className="cd-project-muted" id={deleteDescriptionId}>
           Available after cleanup-safe deletion is added
-        </p>
+        </p>}
       </div>
     </li>
   );

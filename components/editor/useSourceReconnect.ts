@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/client";
 import { SourceReconnectCoordinator, type SourceCandidate } from "@/lib/media/sourceReconnect";
 import type { EditableProject } from "@/lib/projects/projectSaveCoordinator";
 import type { CaptionCue } from "@/lib/captions/document";
+import { onProjectDeleted } from "@/lib/projects/projectLocalCleanup";
 
 const leases=new WeakMap<SourceReconnectCoordinator,number>();
 export function useSourceReconnect(project: EditableProject | undefined, accountId: string | undefined, callbacks: {
@@ -25,6 +26,9 @@ export function useSourceReconnect(project: EditableProject | undefined, account
   useEffect(()=>{
     const lease=(leases.get(coordinator)??0)+1;leases.set(coordinator,lease);
     if(project && accountId)void coordinator.recover();
+    const unsubscribeDeletion = onProjectDeleted(notice => {
+      if (notice.accountId === accountId && notice.projectId === id) void coordinator.projectDeleted().catch(() => {});
+    });
     let broadcast:BroadcastChannel | undefined;
     try { if(typeof BroadcastChannel!=="undefined") {
       broadcast=new BroadcastChannel("captiondeck-source-session-v2");channel.current=broadcast;
@@ -34,7 +38,7 @@ export function useSourceReconnect(project: EditableProject | undefined, account
     try { const {data}=createClient().auth.onAuthStateChange(event=>{
       if(event==="SIGNED_OUT"){coordinator.sessionInvalidated();}
     });unsubscribe=()=>data.subscription.unsubscribe(); }catch{ /* Reauthorization remains mandatory before access. */ }
-    return ()=>{broadcast?.close();if(channel.current===broadcast)channel.current=null;unsubscribe();queueMicrotask(()=>{if(leases.get(coordinator)===lease)coordinator.dispose();});};
+    return ()=>{unsubscribeDeletion();broadcast?.close();if(channel.current===broadcast)channel.current=null;unsubscribe();queueMicrotask(()=>{if(leases.get(coordinator)===lease)coordinator.dispose();});};
   // eslint-disable-next-line react-hooks/exhaustive-deps
   },[coordinator]);
   return {coordinator,state,signOutStart:coordinator.signOutStart,signOutFailed:coordinator.signOutFailed,signOutSuccess:async()=>{
