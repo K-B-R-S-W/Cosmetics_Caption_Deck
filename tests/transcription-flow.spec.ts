@@ -109,6 +109,7 @@ test("Transcribe decodes stereo audio to 16 kHz mono WAV and completes through m
   await signInForTest(page, editorUrl);
   await page.waitForSelector('.cd-editor-root[data-font-status="loaded"]');
   await page.locator("input.cd-hidden-file-input").setInputFiles(fixturePath);
+  await page.getByRole("button", { name: "Use this file anyway", exact: true }).click();
   await expect(page.getByRole("button", { name: "Transcribe Video" })).toBeEnabled();
 
   await page.getByRole("button", { name: "Transcribe Video" }).click();

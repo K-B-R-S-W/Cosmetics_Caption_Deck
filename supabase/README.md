@@ -711,7 +711,7 @@ The existing hourly Edge cleanup first expires/claims jobs and awaits every Stor
 
 Safe history now records bounded purge counters alongside Storage counters; no paths, tokens, raw exceptions or titles. Partial failure returns HTTP 503 with `success:false`. History insertion error or throw also returns 503 and `CLEANUP_HISTORY_WRITE_FAILED`, retaining successful work counts in the response. Early expiry/claim failure returns 500 and explicitly reports whether failure history was recorded. A failed history write cannot be durably recorded in the same unavailable history table: inspect the invocation response/platform health, not just stored history. These are operational flags, not delivered alerts.
 
-Owner and designated backup: run the following read-only query daily, during rollout, and during incidents in the privileged SQL editor. Assign named operators before release. It calls the service-only ops wrapper and uses owner-only ledger access solely for the five-failure threshold (the ops DTO does not expose failure counts). Do not grant that ledger to service_role or browsers. Query authored only; NOT RUN by this agent.
+Owner and designated backup: run the following read-only query daily, during rollout, and during incidents in the privileged SQL editor. Assign named operators before release. It calls the service-only ops wrapper and uses owner-only ledger access for purge-relative age and five-failure thresholds (the ops DTO does not expose aged overdue-barrier counts or failure counts). Do not grant that ledger to service_role or browsers. Query authored only; NOT RUN by this agent.
 
 ```sql
 WITH ops AS (SELECT public.project_deletion_ops() AS report),
@@ -719,6 +719,10 @@ last_edge AS (
   SELECT h.executed_at, h.status FROM public.cleanup_run_history h
   WHERE h.job_type = 'edge_storage_cleanup'
   ORDER BY h.executed_at DESC, h.id DESC LIMIT 1
+), barrier_delays AS (
+  SELECT count(*) FILTER (WHERE d.purge_after < now()-interval '2 hours') AS delayed,
+    count(*) FILTER (WHERE d.purge_after < now()-interval '24 hours') AS critical
+  FROM project_private.project_deletions d WHERE d.state = 'deleting'
 ), failures AS (
   SELECT count(*) AS five_failure_projects
   FROM project_private.project_deletions d
@@ -728,16 +732,20 @@ last_edge AS (
   WHERE j.cleanup_pending AND j.cleanup_attempt_count >= 5
 )
 SELECT ops.report,
-  (ops.report->>'over_two_hours')::bigint > 0 AS deletion_delayed_2h,
-  (ops.report->>'over_24_hours')::bigint > 0 AS deletion_critical_24h,
+  (ops.report->>'overdue_barrier')::bigint > 0 AND barrier_delays.delayed > 0 AS deletion_delayed_2h,
+  barrier_delays.critical > 0 AS deletion_critical_24h,
+  (ops.report->>'blocked')::bigint > 0 AS blocked_investigate,
+  failures.five_failure_projects > 0 AS repeated_purge_failures_investigate,
   failures.five_failure_projects, storage_failures.five_failure_jobs,
   (SELECT e.executed_at FROM last_edge e) AS last_edge_at,
   NOT EXISTS (SELECT 1 FROM last_edge e WHERE e.executed_at >= now()-interval '2 hours') AS heartbeat_delayed_2h,
   NOT EXISTS (SELECT 1 FROM last_edge e WHERE e.executed_at >= now()-interval '24 hours') AS heartbeat_critical_24h,
   (SELECT e.status FROM last_edge e) AS last_edge_status
-FROM ops CROSS JOIN failures CROSS JOIN storage_failures;
+FROM ops CROSS JOIN barrier_delays CROSS JOIN failures CROSS JOIN storage_failures;
 ```
 
-Expected: no owner/accounting anomalies or purged-with-project rows; no 2h delayed or 24h critical flags; no jobs/projects with five failures. Investigate failed/absent history and blocked invariants; never bypass guards or erase cleanup rows to make the report green. Existing storage-budget warning policy remains 80% warning / below 70% recovery. No quota change, pruning, scheduler or notification sender is introduced. **Delivered email alerts remain an open release gate.**
+Deletion-delay thresholds are measured against purge_after, not requested_at: delayed means overdue_barrier > 0 with at least one deleting project more than 2 hours past its purge_after; critical means more than 24 hours past purge_after. A positive overdue_barrier count alone is not an alert. The raw ops report's over_two_hours and over_24_hours are request-age diagnostics and must NOT drive these alerts. Projects with jobs normally remain deleting through their upload-slot barrier (over two hours at the repository default) plus the five-minute margin; that expected wait is not a deletion-delay alert. Projects with zero jobs are immediately eligible and normally purge on the next hourly worker run, subject to the bounded batch, invariants and successful worker execution. Heartbeat age is a separate worker-health check and is unchanged.
+
+Expected: no owner/accounting anomalies or purged-with-project rows; no purge-relative 2h delayed or 24h critical flags. blocked > 0 means investigate; five repeated purge failures (failure_count >= 5) means investigate, as do five Storage cleanup failures. Investigate failed/absent history and blocked invariants; never bypass guards or erase cleanup rows to make the report green. Existing storage-budget warning policy remains 80% warning / below 70% recovery. No quota change, pruning, scheduler or notification sender is introduced. **Delivered email alerts remain an open release gate.**
 
 Owner proof order: deploy the reviewed Edge function; issue a session-authenticated console DELETE for a throwaway owned project with its expected revision; confirm hiding, stale saves rejected, identical retry receipt and status; observe post-barrier Storage acknowledgement and purged receipt; run the provider signed-upload expiry/delayed-mint race test. Do not enable Delete until the timing proof and broader 5G live checks pass. The post-mint server check narrows disclosure races but cannot atomically revoke a capability or prove the five-minute margin sufficient.
