@@ -233,9 +233,12 @@ describe("Timeline interactions", () => {
     });
     expect(screen.getByRole("button", { name: "Caption 1: Alpha full text" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("button", { name: /Caption 2:/ })).toHaveAttribute("aria-pressed", "true");
-    fireEvent.click(screen.getByRole("button", { name: "From this caption to the end" }));
-    fireEvent.click(screen.getByRole("button", { name: "Between two captions" }));
-    fireEvent.click(screen.getByRole("button", { name: "Clear range" }));
+    fireEvent.click(screen.getByRole("button", { name: "Timing tools" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "From this caption to the end" }));
+    fireEvent.click(screen.getByRole("button", { name: "Timing tools" }));
+    fireEvent.click(screen.getByRole("menuitemcheckbox", { name: "Between two captions" }));
+    fireEvent.click(screen.getByRole("button", { name: "Timing tools" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Clear range" }));
     expect(onRangeToEnd).toHaveBeenCalledOnce();
     expect(onStartRangeBetween).toHaveBeenCalledOnce();
     expect(onClearRange).toHaveBeenCalledOnce();
@@ -255,7 +258,8 @@ describe("Timeline interactions", () => {
       "Delete",
       "Shortcuts",
     ]) {
-      expect(screen.getByRole("button", { name })).toBeInTheDocument();
+      if(name === "Shortcuts")fireEvent.click(screen.getByRole("button",{name:"Timing tools"}));
+      expect(screen.getByRole(name === "Shortcuts" ? "menuitem" : "button", { name })).toBeInTheDocument();
     }
   });
 
@@ -379,7 +383,8 @@ describe("Timeline interactions", () => {
     renderTimeline();
     expect(screen.queryByRole("button", { name: "Undo" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Redo" })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Shortcuts" }));
+    fireEvent.click(screen.getByRole("button", { name: "Timing tools" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Shortcuts" }));
     expect(screen.getByText("Ctrl/Cmd + Z")).toBeInTheDocument();
     expect(screen.getByText("Ctrl + Y or Ctrl/Cmd + Shift + Z")).toBeInTheDocument();
     expect(screen.getByText("Word chip Left / Right")).toBeInTheDocument();

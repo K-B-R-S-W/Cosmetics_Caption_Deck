@@ -283,3 +283,10 @@ describe("WordStrip", () => {
     expect(props.onCommit).not.toHaveBeenCalled();
   });
 });
+
+it.each(["approximate", "provider", "manual"] as const)("keeps the Word timing description accurate for %s words", timingSource => {
+  renderStrip({cue:{...cue,words:cue.words.map(word=>({...word,timingSource}))}});
+  const description=timingSource==="approximate"?"Approximate word timing":"Stored word timing";
+  expect(screen.getByText("Word timing",{exact:true})).toHaveAttribute("title",description);
+  expect(screen.getByText("Word timing",{exact:true})).toHaveAttribute("aria-description",description);
+});

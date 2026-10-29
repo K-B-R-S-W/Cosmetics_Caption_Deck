@@ -42,7 +42,11 @@ for(const viewport of [{name:"desktop",width:1440,height:900},{name:"mobile",wid
       await expect(page.locator("html")).toHaveAttribute("data-theme",theme);await page.evaluate(()=>document.fonts.ready);
       await page.clock.pauseAt(new Date(await page.evaluate(()=>Date.now()+100)));
       if(viewport.name==="desktop") {
-        const bar=await page.locator(".cd-source-status-bar").boundingBox();expect(bar?.height).toBeGreaterThanOrEqual(44);expect(bar?.height).toBeLessThanOrEqual(48);
+        if(state==="attached"||state==="audio-notice") {
+          const pill=page.locator("header").getByRole("button",{name:"Video attached",exact:true});await expect(pill).toBeVisible();const box=await pill.boundingBox();expect(box?.height).toBeGreaterThanOrEqual(28);expect(box?.height).toBeLessThanOrEqual(48);
+        } else {
+          const bar=await page.locator(".cd-source-status-bar").boundingBox();expect(bar?.height).toBeGreaterThanOrEqual(44);expect(bar?.height).toBeLessThanOrEqual(48);
+        }
       }
       await page.mouse.move(0,0);await page.evaluate(()=>{if(document.activeElement instanceof HTMLElement)document.activeElement.blur();window.scrollTo({top:0,left:0,behavior:"instant"});});
       await expect(page).toHaveScreenshot(`polish-source-${state}-${theme}-${viewport.name}.png`,{animations:"disabled",caret:"hide"});

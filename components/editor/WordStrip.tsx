@@ -395,13 +395,14 @@ export function WordStrip({
   if (!cue) {
     return (
       <div className="cd-word-strip" aria-label="Word timing">
-        <div className="cd-word-strip-header"><strong>Word timing</strong></div>
+        <div className="cd-word-strip-header"><strong title="Approximate word timing" aria-description="Approximate word timing">Word timing</strong></div>
         <p className="cd-word-strip-empty">Select a caption to edit its word timing.</p>
       </div>
     );
   }
 
   const automatic = !cue.words.some((word) => word.timingSource === "manual");
+  const timingDescription = cue.words.some(word => word.timingSource === "approximate") ? "Approximate word timing" : "Stored word timing";
 
   return (
     <div
@@ -411,7 +412,7 @@ export function WordStrip({
       data-speech-edges={speechEdgesMs.join(",")}
     >
       <div className="cd-word-strip-header">
-        <strong>Word timing</strong>
+        <strong title={timingDescription} aria-description={timingDescription}>Word timing</strong>
         <span>{automatic ? "Automatic" : "Hand-edited"} · {cue.words.length} {cue.words.length === 1 ? "word" : "words"}</span>
         <Button
           size="sm"
