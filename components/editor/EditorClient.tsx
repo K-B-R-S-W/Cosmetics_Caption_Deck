@@ -54,6 +54,8 @@ import { ModalDialog } from "@/components/ui/ModalDialog";
 import type { RenderStyle } from "@/lib/renderer/canvasRenderer";
 import { exportCaptionedMp4 } from "@/lib/export/mediabunnyExporter";
 import { ExportSession } from "@/lib/export/exportSession";
+import { ExportArtifact } from "@/lib/export/exportArtifact";
+import { ExportRecovery } from "./ExportRecovery";
 import { safeExportError } from "@/lib/export/exportErrors";
 import type { ExportSettings } from "@/lib/export/exportOptions";
 import { ensureFontsLoaded, ensureRenderingFontsLoaded } from "@/lib/fonts/fontLoader";
@@ -680,7 +682,15 @@ export function EditorClient({
   }, [handlePlayPause, rangeIds.length, updateRangePreview]);
 
   const exportSession = useRef(new ExportSession());
-  useEffect(() => { const session = exportSession.current; return () => session.cancel(); }, []);
+  const exportArtifact = useRef(new ExportArtifact());
+  const retryAfterLegacyConfirmation = useRef(false);
+  const [hasExportArtifact, setHasExportArtifact] = useState(false);
+  const [exportResourceFailure, setExportResourceFailure] = useState(false);
+  useEffect(() => {
+    const session = exportSession.current;
+    const artifact = exportArtifact.current;
+    return () => { session.cancel(); artifact.clear(); };
+  }, []);
   const [exportProgressText, setExportProgressText] = useState("");
 
   const performExport = async (settings: ExportSettings) => {
@@ -691,6 +701,9 @@ export function EditorClient({
       return;
     }
     const attempt = exportSession.current.begin();
+    exportArtifact.current.clear();
+    setHasExportArtifact(false);
+    setExportResourceFailure(false);
     setIsExporting(true);
     setExportNotice(null);
     setExportProgressText("Preparing · Keep this tab open");
@@ -709,33 +722,26 @@ export function EditorClient({
         },
       });
       if (!attempt.isCurrent()) return;
-      const url = URL.createObjectURL(result.blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `${projectTitle || "captioned"}.mp4`;
-      a.click();
-      URL.revokeObjectURL(url);
+      exportArtifact.current.retain(result, projectTitle || "captioned", attempt.signal);
+      setHasExportArtifact(true);
+      exportArtifact.current.requestDownload(attempt.signal);
 
       const speedInfo = `${result.elapsedSec}s (${result.speedMultiplier}x real-time)`;
-      if (result.audioWarning) {
-        setExportNotice({
-          type: "warning",
-          message: `Export finished in ${speedInfo} with audio warning: ${result.audioWarning}. (${result.audioPacketsCopied} audio packets copied).`,
-        });
-      } else if (result.audioTrackFound) {
+      if (result.audioTrackFound) {
         setExportNotice({
           type: "success",
-          message: `Export finished in ${speedInfo}! Audio: ${result.audioPacketsCopied} packets copied untouched.`,
+          message: `Export finished in ${speedInfo}! Download requested. Audio: ${result.audioPacketsCopied} packets copied untouched.`,
         });
       } else {
         setExportNotice({
           type: "success",
-          message: `Export finished in ${speedInfo}! (Source file has no audio track)`,
+          message: `Export finished in ${speedInfo}! Download requested. (Source file has no audio track)`,
         });
       }
     } catch (error) {
       if (!attempt.isCurrent()) return;
       const safe = safeExportError(error, attempt.signal);
+      setExportResourceFailure(safe.code === "OUT_OF_MEMORY" || safe.code === "EMPTY_OUTPUT");
       setExportNotice({ type: safe.code === "CANCELLED" ? "warning" : "error", message: safe.message });
     } finally {
       if (attempt.isCurrent()) {
@@ -747,6 +753,7 @@ export function EditorClient({
   };
 
   const handleExport = () => {
+    retryAfterLegacyConfirmation.current = false;
     const textLimitBlock = getCaptionExportBlock(captionDocument.cues);
     if (textLimitBlock.blocked) {
       setExportNotice({
@@ -952,6 +959,30 @@ export function EditorClient({
           </button>
         </div>
       )}
+
+      <ExportRecovery
+        hasArtifact={hasExportArtifact}
+        resourceFailure={exportResourceFailure}
+        busy={isExporting}
+        canRetry={mediaReady}
+        onDownload={() => {
+          try {
+            if (exportArtifact.current.requestDownload()) setExportNotice({ type: "success", message: "Download requested again." });
+          } catch (error) {
+            setExportNotice({ type: "error", message: safeExportError(error).message });
+          }
+        }}
+        onDiscard={() => {
+          exportArtifact.current.clear(); setHasExportArtifact(false);
+          setExportNotice({ type: "warning", message: "Export download discarded. Export again to create another download." });
+        }}
+        onRetry={() => {
+          if (legacyWarningCharacters.length > 0) {
+            retryAfterLegacyConfirmation.current = true;
+            setLegacyExportConfirmOpen(true);
+          } else void performExport({ resolution: "720p", quality: "medium" });
+        }}
+      />
 
       {legacyWarningCharacters.length > 0 && (
         <div className="cd-export-notice cd-export-warning" role="status" aria-live="polite">
@@ -1503,10 +1534,13 @@ export function EditorClient({
         isOpen={legacyExportConfirmOpen}
         characters={legacyWarningCharacters}
         fontName="the selected legacy font"
-        onCancel={() => setLegacyExportConfirmOpen(false)}
+        onCancel={() => { retryAfterLegacyConfirmation.current = false; setLegacyExportConfirmOpen(false); }}
         onConfirm={() => {
           setLegacyExportConfirmOpen(false);
-          setExportOptionsOpen(true);
+          if (retryAfterLegacyConfirmation.current) {
+            retryAfterLegacyConfirmation.current = false;
+            void performExport({ resolution: "720p", quality: "medium" });
+          } else setExportOptionsOpen(true);
         }}
       />
       {exportOptionsOpen && (
