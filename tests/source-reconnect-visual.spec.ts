@@ -1,6 +1,4 @@
 import { test, expect } from "@playwright/test";
-import path from "node:path";
-import fs from "node:fs";
 import { persistenceCompletedJob } from "./support/project-persistence-fixtures";
 import { signInForTest } from "./helpers/auth";
 import { setSourceReconnectFixture, installSourceHandleFixture, installSourceVisualAuthBridge, PROJECT_FIXTURE_ID, type SourceFixtureMode } from "./support/projects-fixtures";
@@ -36,15 +34,18 @@ for(const viewport of [{name:"desktop",width:1440,height:900},{name:"mobile",wid
         if(state==="unresolved-timing") {await page.getByRole("button",{name:"Keep all captions and review timing"}).click();await expect(page.getByText(/MP4 export is disabled until/)).toBeVisible();await expect(page.locator(".cd-owned-save")).toContainText("Saved");}
       }
       if(state==="audio-notice")await expect(page.locator(".cd-source-audio-notice")).toBeVisible();
+      // Accepted media extracts its waveform asynchronously. Never snapshot a
+      // transient progress percentage; the app exposes a stable ready signal.
+      if(state==="attached"||state==="audio-notice"||state==="unresolved-timing") {
+        await expect(page.locator(".cd-timeline-viewport")).toHaveAttribute("data-waveform-status","ready");
+      }
       await expect(page.locator("html")).toHaveAttribute("data-theme",theme);await page.evaluate(()=>document.fonts.ready);
       await page.clock.pauseAt(new Date(await page.evaluate(()=>Date.now()+100)));
       if(viewport.name==="desktop") {
         const bar=await page.locator(".cd-source-status-bar").boundingBox();expect(bar?.height).toBeGreaterThanOrEqual(44);expect(bar?.height).toBeLessThanOrEqual(48);
       }
       await page.mouse.move(0,0);await page.evaluate(()=>{if(document.activeElement instanceof HTMLElement)document.activeElement.blur();window.scrollTo({top:0,left:0,behavior:"instant"});});
-      const directory=path.join(process.cwd(),"tests/source-reconnect-visual.spec.ts-candidates");fs.mkdirSync(directory,{recursive:true});
-      // Candidate-only capture. No tracked baseline is read, replaced or adopted.
-      await page.screenshot({path:path.join(directory,`polish-source-${state}-${theme}-${viewport.name}-production-csp-win32.png`),animations:"disabled",caret:"hide"});
+      await expect(page).toHaveScreenshot(`polish-source-${state}-${theme}-${viewport.name}.png`,{animations:"disabled",caret:"hide"});
     });
   });
 }
