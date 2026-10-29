@@ -832,3 +832,127 @@ Verification counts and the final three-path scope check are appended after exec
 Follow-up results: typecheck, lint and git diff --check PASS. Targeted rollback/F1 contracts plus the four unchanged repository guards: 6 files / 115 passed. Full env-safe Vitest: 180 files passed / 6 skipped (186), 2,628 passed / 54 skipped / zero failures (2,683 reported total), 107.00s; delta +38 passing from F1, zero deleted tests and zero skip change. Every run stripped RUN_ opt-ins, used envDir:false and maxWorkers:2. Lexical delimiter/parenthesis checks are not PostgreSQL parsing. Original evidence prefix and F1 migration/verification bytes remain unchanged. Exact scope: rollback SQL, new rollback test and append-only evidence (three paths). Fixture cleanup here means temporary audio; retain project/job/account rows until their separately authorized cleanup-safe teardown.
 
 NOT RUN: all SQL (including catalog queries, migration apply and rollback), the production smoke checklist, real transcription/provider/Auth/Storage/cron calls, servers/browsers/Playwright, deployment and push. No Supabase CLI or env-file read was used in this follow-up. Rollback runtime behavior and 15-minute production outcomes remain unproven by these static tests.
+
+
+## F1 apply attempt 1
+
+2026-10-29, Asia/Colombo. Owner-reported first application failed and rolled back: **ERROR 55000: record "c" is not assigned yet**, inline_code_block line 4 at IF. The agent did not independently inspect hosted state. Because the migration was never applied, the owner explicitly authorized its narrow correction. In `DO $final_catalog_checks$`, the declared record `c` shadowed the `pg_class c` SQL aliases in the first EXISTS clauses before the record's later SELECT INTO assignment.
+
+Fix: in `supabase/migrations/20261029035714_phase5_stage_f_project_deletion.sql`, change only lines **1662, 1686, 1688-1690, 1692 and 1694**: record declaration/INTO/record fields `c` -> `idx`. SQL aliases `c` at 1664-1668 stay unchanged. No check is removed, weakened, reordered or otherwise rewritten. These seven lines are the migration's entire diff.
+
+### Name scan findings and safe cases
+
+- **Only real finding:** migration final_catalog_checks, declaration at 1662 and SQL aliases at 1664/1667; dereferences before assignment at 1665-1668 caused the reported error. Assignment is at 1686. This is fixed by the rename above.
+- No further same-block variable/record vs SQL-alias collision, ambiguous bare RETURNS TABLE/OUT reference, or declared-variable vs unqualified column collision was found after reviewing every block/body below. SQL aliases in INSERT/UPDATE as well as FROM/JOIN were reviewed; variable expressions, SQL target lists, qualified record fields, literal strings and aliases in separate scopes are distinguished from column-reference ambiguities.
+- Important safe lookalikes: migration `constraints` at 180-196 has SQL alias c but **no declared c**; `constraint_marker` at 198-207 declares c but its SELECT at 201 has **no SQL c alias** and assigns the record before 203-205 dereference it. No gratuitous rename was made there.
+- Delete request at 231-307 uses p/j as assigned row variables and x/d/c/s as SQL aliases. Its bare state/purge_after at 266 are INSERT target column names, not ambiguous expressions. Purge at 332-387 assigns OUT project_id/outcome at 348-351 as PL/pgSQL lvalues; SQL project_id references are qualified. These are safe and unchanged.
+- Cleanup claim function at 1299-1342 returns cleanup_job_id/audio_path_to_delete/claim_token/cleanup_attempt_count; its RETURNING expressions at 1337-1340 are tj-qualified. Rollback SQL-language equivalent at 968-1008 is likewise qualified. Cleanup-expiry and transcription functions use OUT names only as deliberate PL assignments, with qualified SQL expressions or distinct prefixed argument/local names. The scan found no explicit OUT/INOUT declarations beyond the existing RETURNS TABLE forms; the regression test also covers explicit OUT syntax with a synthetic example.
+- Scalar locals (including normalized/copy_title, v_* locals, cap, t, barrier/upload_window/jobs, q and table_name) do not shadow bare SQL column reads in their respective scopes. For example table_name in statement_triggers is a FOREACH/format argument, not a SELECT column, and expected_columns in final_catalog_checks is an assigned PL array value compared with the loop record. Record fields are qualified and records assigned before their legitimate uses. SQL-function wrappers contain no PL DECLARE scope.
+- `supabase/verification/phase5_stage_f_readonly.sql:1-152` is one plain WITH/SELECT query with **no DO block, PL declaration, function body or OUT parameter scope**. Reused SQL aliases/CTE field names there are not PL variable collisions. Its complete contents remain unchanged.
+
+The following inventories account for all **8 DO blocks + 35 function/trigger bodies** in the migration and **4 DO blocks + 21 restored bodies** in the rollback. Every listed object is safe after the one DO fix; there are no unreported body fixes. Empty declarations/output lists are shown as `-`. All line ranges are from the current files and include function headers.
+
+<details>
+<summary>Complete checked-object inventory with line ranges</summary>
+
+**Migration:** `supabase/migrations/20261029035714_phase5_stage_f_project_deletion.sql`
+
+| DO tag | Lines | Declared variables |
+| --- | --- | --- |
+| `$preflight$` | 9-137 | e, p, role_oid, q |
+| `$table_marker$` | 169-176 | - |
+| `$constraints$` | 180-196 | - |
+| `$constraint_marker$` | 198-207 | c |
+| `$statement_triggers$` | 1597-1605 | table_name |
+| `$policy_markers$` | 1652-1659 | p |
+| `$final_catalog_checks$` | 1661-1698 | idx, i, expected_columns |
+| `$final_functions$` | 1700-1762 | e, p |
+
+| Function / trigger function | Lines | Declared variables | RETURNS TABLE names |
+| --- | --- | --- | --- |
+| `project_private.deletion_gate` | 212-217 | - | - |
+| `project_private.deletion_statement_gate` | 218-224 | - | - |
+| `project_private.deletion_capability_margin_seconds` | 226-229 | - | - |
+| `project_private.delete_owned_project` | 231-307 | owner_uid, p, j, receipt, t, barrier, five, upload_window, jobs | state, revision, purge_after |
+| `public.delete_owned_project` | 308-312 | - | state, revision, purge_after |
+| `project_private.project_deletion_status` | 314-323 | - | state, revision, purge_after |
+| `public.project_deletion_status` | 324-328 | - | state, revision, purge_after |
+| `project_private.purge_deleted_projects` | 332-387 | d, t | project_id, outcome |
+| `public.purge_deleted_projects` | 388-393 | - | project_id, outcome |
+| `project_private.project_deletion_ops` | 395-412 | - | - |
+| `public.project_deletion_ops` | 413-416 | - | - |
+| `project_private.create_owned_project` | 418-437 | owner_uid, normalized | id, title, updated_at, version, status, source_metadata |
+| `project_private.rename_owned_project` | 439-465 | owner_uid, existing, normalized | id, title, updated_at, version, status, source_metadata |
+| `project_private.duplicate_owned_project` | 467-497 | owner_uid, source_row, copy_title | id, title, updated_at, version, status, source_metadata |
+| `project_private.save_owned_project` | 499-516 | owner_uid, existing, retained_identity | revision, updated_at, changed |
+| `project_private.save_owned_project_v2` | 518-633 | owner_uid, existing, normalized, document_keys, field_name, max_value | revision, updated_at, changed |
+| `public.reserve_transcription_job` | 635-828 | v_now, v_config, v_existing, v_active, v_usage, v_capacity, v_job_id, v_path, v_attempts | outcome_code, reserved_job_id, reserved_project_id, reserved_audio_path, reserved_expected_audio_bytes, reserved_status, reserved_upload_deadline_at, reserved_expires_at, replayed |
+| `public.reserve_transcription_media` | 830-866 | r, j | outcome_code, reserved_job_id, reserved_project_id, reserved_audio_path, reserved_expected_audio_bytes, reserved_status, reserved_upload_deadline_at, reserved_expires_at, replayed |
+| `public.claim_transcription_job` | 868-940 | v_now, v_job, v_audio_ceiling, v_object_size, v_object_mime | outcome_code, claimed_audio_path, claimed_project_id, claimed_expected_audio_bytes, claimed_actual_audio_bytes, claimed_model, claimed_attempt_count, claimed_lease_expiry, persisted_result, persisted_metadata, persisted_cleanup_pending |
+| `public.retry_transcription_job` | 942-1015 | v_now, v_job, v_audio_ceiling, v_object_size, v_object_mime | outcome_code, claimed_audio_path, claimed_project_id, claimed_expected_audio_bytes, claimed_actual_audio_bytes, claimed_model, claimed_attempt_count, claimed_lease_expiry |
+| `public.complete_transcription_job` | 1017-1079 | v_now, v_job, v_token | outcome_code, cleanup_audio_path, cleanup_token, stored_result, stored_metadata |
+| `public.fail_transcription_job` | 1081-1147 | v_now, v_job, v_config, v_retry_until, v_token, v_error | outcome_code, cleanup_audio_path, cleanup_token, retry_until |
+| `public.acquire_transcription_slot` | 1149-1170 | j, cap | - |
+| `public.release_transcription_slot` | 1172-1178 | - | - |
+| `public.set_transcription_progress` | 1180-1188 | - | - |
+| `public.cancel_transcription_job` | 1190-1217 | j, t | - |
+| `public.reject_transcription_upload` | 1219-1233 | j | - |
+| `public.cleanup_expired_jobs` | 1235-1297 | r | cleaned_job_id, audio_path_to_delete, previous_status |
+| `public.claim_pending_storage_cleanup` | 1299-1342 | - | cleanup_job_id, audio_path_to_delete, claim_token, cleanup_attempt_count |
+| `public.mark_storage_cleanup_succeeded` | 1344-1395 | v_reserved_bytes, v_already_released | - |
+| `public.mark_storage_cleanup_failed` | 1397-1440 | v_error_code, v_updated | - |
+| `public.recover_stale_leases` | 1442-1525 | v_recovered_count, v_now, v_config, v_retry_until, r | - |
+| `project_private.guard_project_deletion` | 1527-1554 | - | - |
+| `project_private.guard_job_deletion` | 1555-1583 | deleting | - |
+| `project_private.guard_account_deletion` | 1584-1594 | - | - |
+
+**Rollback:** `supabase/rollback/phase5_stage_f_f1_rollback.sql`
+
+| DO tag | Lines | Declared variables |
+| --- | --- | --- |
+| `$requires_f1$` | 11-20 | - |
+| `$rollback_preflight$` | 25-71 | e, p |
+| `$retained_endpoint_preflight$` | 73-94 | e, p |
+| `$verify_restored$` | 1223-1294 | e, p, q |
+
+| Restored function | Lines | Declared variables | RETURNS TABLE names |
+| --- | --- | --- | --- |
+| `project_private.create_owned_project` | 97-115 | owner_uid, normalized | id, title, updated_at, version, status, source_metadata |
+| `project_private.rename_owned_project` | 118-143 | owner_uid, existing, normalized | id, title, updated_at, version, status, source_metadata |
+| `project_private.duplicate_owned_project` | 146-175 | owner_uid, source_row, copy_title | id, title, updated_at, version, status, source_metadata |
+| `project_private.save_owned_project` | 178-194 | owner_uid, existing, retained_identity | revision, updated_at, changed |
+| `project_private.save_owned_project_v2` | 197-311 | owner_uid, existing, normalized, document_keys, field_name, max_value | revision, updated_at, changed |
+| `public.reserve_transcription_job` | 314-504 | v_now, v_config, v_existing, v_active, v_usage, v_capacity, v_job_id, v_path, v_attempts | outcome_code, reserved_job_id, reserved_project_id, reserved_audio_path, reserved_expected_audio_bytes, reserved_status, reserved_upload_deadline_at, reserved_expires_at, replayed |
+| `public.reserve_transcription_media` | 507-542 | r, j | outcome_code, reserved_job_id, reserved_project_id, reserved_audio_path, reserved_expected_audio_bytes, reserved_status, reserved_upload_deadline_at, reserved_expires_at, replayed |
+| `public.claim_transcription_job` | 545-617 | v_now, v_job, v_audio_ceiling, v_object_size, v_object_mime | outcome_code, claimed_audio_path, claimed_project_id, claimed_expected_audio_bytes, claimed_actual_audio_bytes, claimed_model, claimed_attempt_count, claimed_lease_expiry, persisted_result, persisted_metadata, persisted_cleanup_pending |
+| `public.retry_transcription_job` | 620-693 | v_now, v_job, v_audio_ceiling, v_object_size, v_object_mime | outcome_code, claimed_audio_path, claimed_project_id, claimed_expected_audio_bytes, claimed_actual_audio_bytes, claimed_model, claimed_attempt_count, claimed_lease_expiry |
+| `public.complete_transcription_job` | 696-756 | v_now, v_job, v_token | outcome_code, cleanup_audio_path, cleanup_token, stored_result, stored_metadata |
+| `public.fail_transcription_job` | 759-823 | v_now, v_job, v_config, v_retry_until, v_token, v_error | outcome_code, cleanup_audio_path, cleanup_token, retry_until |
+| `public.acquire_transcription_slot` | 826-845 | j, cap | - |
+| `public.release_transcription_slot` | 848-851 | - | - |
+| `public.set_transcription_progress` | 854-861 | - | - |
+| `public.cancel_transcription_job` | 864-888 | j, t | - |
+| `public.reject_transcription_upload` | 891-902 | j | - |
+| `public.cleanup_expired_jobs` | 905-965 | r | cleaned_job_id, audio_path_to_delete, previous_status |
+| `public.claim_pending_storage_cleanup` | 968-1008 | - | cleanup_job_id, audio_path_to_delete, claim_token, cleanup_attempt_count |
+| `public.mark_storage_cleanup_succeeded` | 1011-1059 | v_reserved_bytes, v_already_released | - |
+| `public.mark_storage_cleanup_failed` | 1062-1105 | v_error_code, v_updated | - |
+| `public.recover_stale_leases` | 1108-1189 | v_recovered_count, v_now, v_config, v_retry_until, r | - |
+
+</details>
+
+### Static guard and exact hash evidence
+
+New `lib/security/phase5PlpgsqlNames.test.ts` lexically scans the three SQL files' DO/function/trigger bodies for declared/input/output variable vs FROM/JOIN alias overlap and unqualified RETURNS TABLE/OUT names. It has negative fixtures reproducing the original error, derived/AS/LATERAL alias clashes, bare SQL output reads and explicit OUT syntax, and positive fixtures for distinct record names, qualified fields, PL assignments, unambiguous INSERT/SET targets and output labels. Strings/comments are masked with line offsets preserved; inventory assertions prevent empty extraction passing. This is a deliberately conservative static guard, not a PostgreSQL parser or a proof about arbitrary dynamic SQL. The dynamic statements in these files only build reviewed DDL/comments with identifiers/record fields and were manually checked.
+
+The rollback test's protectedF1Files migration SHA-256 was intentionally updated **only because this owner-approved, never-applied migration's DO block changed**:
+
+- Old normalized-LF SHA-256: `d0b98e26fbeff434351d336400756ba4ca0884b2e6de75b80ae33b6cb55b46d8`.
+- New normalized-LF SHA-256: `24a1a621437a1201376c4e18ff44bb11893bb3d585dffc342d74d2cd7f7ae558`.
+- Verification SHA-256 pin remains `d73ea67c780b9e28f7fdf8dad4f5efde75c3b1c6ee53b1689900edfb11f3a0c1`; verification SQL is unchanged. Rollback SQL is also byte-for-byte unchanged.
+
+All **35 migration function-body MD5s** and **21 rollback function-body MD5s** were captured before editing and compared after the fix using exactly md5(replace(prosrc, E'\r\n', E'\n')) semantics (UTF-8 body bytes between dollar delimiters, CRLF normalized to LF). All match. Therefore the old/new function hash lists in the F1 preflight, final checks, owner pre-check, verification and rollback remain valid and were **not edited**. This correction affects an anonymous DO block, not a named/catalog RPC function body. Earlier evidence remains historical and unchanged.
+
+Verification counts and final scope checks are appended below. SQL execution, hosted reapply, rollback execution, live smoke, server/browser and push remain NOT RUN. The owner's failure is evidence that prior static-only checks did not prove SQL runtime validity; the new static guard catches this class, not all PostgreSQL errors.
+
+Apply-attempt-1 fix verification: typecheck and lint PASS. Targeted name-scan/F1/rollback contracts plus all four unchanged guards: 7 files / 125 passed. Full env-safe Vitest: 181 files passed / 6 skipped (187), 2,638 passed / 54 skipped / zero failures (2,693 reported total), 94.03s; delta +10 passing, zero deleted tests and zero skip change. RUN_ opt-ins were stripped, envDir:false and maxWorkers:2 used throughout. git diff --check and staged whitespace/scope checks PASS. Only the seven DO-block lines, the explicitly authorized migration SHA pin, the new lexical test, and this append-only evidence are changed. All 35 migration / 21 rollback named-function body hashes remain identical; verification and rollback SQL are untouched. No SQL execution, reapply, rollback, server/browser, live suite, deployment or push occurred. Owner-run runtime revalidation remains required.

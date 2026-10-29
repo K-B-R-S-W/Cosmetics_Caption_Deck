@@ -1659,7 +1659,7 @@ END;
 $policy_markers$;
 
 DO $final_catalog_checks$
-DECLARE c record; i record; expected_columns text[];
+DECLARE idx record; i record; expected_columns text[];
 BEGIN
   IF EXISTS(SELECT 1 FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
     CROSS JOIN LATERAL pg_catalog.aclexplode(coalesce(c.relacl,pg_catalog.acldefault('r',c.relowner))) a
@@ -1683,15 +1683,15 @@ BEGIN
     ('public.projects_deletion_due','public.projects',ARRAY['purge_after','id']::text[],'deletion_requested_atisnotnull'),
     ('project_private.project_deletions_due','project_private.project_deletions',ARRAY['purge_after','project_id']::text[],null)
   ) e(index_name,table_name,columns,predicate) LOOP
-    SELECT x.*,pg_catalog.pg_get_expr(x.indpred,x.indrelid) AS predicate INTO c FROM pg_catalog.pg_index x WHERE x.indexrelid=pg_catalog.to_regclass(i.index_name);
+    SELECT x.*,pg_catalog.pg_get_expr(x.indpred,x.indrelid) AS predicate INTO idx FROM pg_catalog.pg_index x WHERE x.indexrelid=pg_catalog.to_regclass(i.index_name);
     IF NOT FOUND THEN RAISE EXCEPTION 'PROJECT_F1_INDEX_DRIFT'; END IF;
-    SELECT array_agg(a.attname::text ORDER BY k.ordinality) INTO expected_columns FROM pg_catalog.unnest(c.indkey) WITH ORDINALITY k(attnum,ordinality) JOIN pg_catalog.pg_attribute a ON a.attrelid=c.indrelid AND a.attnum=k.attnum;
-    IF c.indrelid<>pg_catalog.to_regclass(i.table_name) OR NOT c.indisvalid OR NOT c.indisready OR c.indisunique OR expected_columns IS DISTINCT FROM i.columns
-      OR c.indpred IS NULL OR c.indexprs IS NOT NULL
+    SELECT array_agg(a.attname::text ORDER BY k.ordinality) INTO expected_columns FROM pg_catalog.unnest(idx.indkey) WITH ORDINALITY k(attnum,ordinality) JOIN pg_catalog.pg_attribute a ON a.attrelid=idx.indrelid AND a.attnum=k.attnum;
+    IF idx.indrelid<>pg_catalog.to_regclass(i.table_name) OR NOT idx.indisvalid OR NOT idx.indisready OR idx.indisunique OR expected_columns IS DISTINCT FROM i.columns
+      OR idx.indpred IS NULL OR idx.indexprs IS NOT NULL
     THEN RAISE EXCEPTION 'PROJECT_F1_INDEX_DRIFT'; END IF;
-    IF i.predicate IS NOT NULL AND pg_catalog.regexp_replace(pg_catalog.lower(c.predicate),'[[:space:]()]','','g')<>i.predicate
+    IF i.predicate IS NOT NULL AND pg_catalog.regexp_replace(pg_catalog.lower(idx.predicate),'[[:space:]()]','','g')<>i.predicate
     THEN RAISE EXCEPTION 'PROJECT_F1_INDEX_PREDICATE_DRIFT'; END IF;
-    IF i.predicate IS NULL AND pg_catalog.regexp_replace(pg_catalog.lower(c.predicate),'[[:space:]()]','','g')<>$q$state='deleting'::text$q$
+    IF i.predicate IS NULL AND pg_catalog.regexp_replace(pg_catalog.lower(idx.predicate),'[[:space:]()]','','g')<>$q$state='deleting'::text$q$
     THEN RAISE EXCEPTION 'PROJECT_F1_INDEX_PREDICATE_DRIFT'; END IF;
   END LOOP;
 END;

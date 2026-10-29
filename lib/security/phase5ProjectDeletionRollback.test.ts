@@ -141,7 +141,7 @@ describe("Stage 5F F1 rollback static contracts - SQL NOT executed", () => {
 });
 
 const protectedF1Files = {
-  "supabase/migrations/20261029035714_phase5_stage_f_project_deletion.sql": "d0b98e26fbeff434351d336400756ba4ca0884b2e6de75b80ae33b6cb55b46d8",
+  "supabase/migrations/20261029035714_phase5_stage_f_project_deletion.sql": "24a1a621437a1201376c4e18ff44bb11893bb3d585dffc342d74d2cd7f7ae558",
   "supabase/verification/phase5_stage_f_readonly.sql": "d73ea67c780b9e28f7fdf8dad4f5efde75c3b1c6ee53b1689900edfb11f3a0c1"
 };
 it.each(Object.entries(protectedF1Files))("does not modify protected F1 artifact %s", (file, digest) => {
