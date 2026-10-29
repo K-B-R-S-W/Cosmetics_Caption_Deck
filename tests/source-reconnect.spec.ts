@@ -10,7 +10,7 @@ async function setup(page:Page,request:APIRequestContext,mode:SourceFixtureMode=
   await signInForTest(page,editor);await expect(page.locator('.cd-editor-root[data-font-status="loaded"]')).toBeVisible();return media;
 }
 async function pick(page:Page){await page.locator(".cd-source-picker").setInputFiles(sample);await expect(page.getByRole("dialog",{name:"Reconnect this video?"})).toBeVisible();}
-async function attached(page:Page){await expect(page.getByText("Video attached")).toBeVisible();}
+async function attached(page:Page){await expect(page.getByText("Video attached")).toBeVisible();await expect(page.getByRole("button",{name:"Change video",exact:true})).toBeVisible();await expect(page.getByRole("button",{name:"Replace video",exact:true})).toHaveCount(0);}
 for(const name of ["source.mp4","renamed-identical.mp4"])test(`passive exact ${name} attaches without save or title rewrite`,async({page,request})=>{
   await setup(page,request,"exact",{stored:true,name});await attached(page);await expect(page.getByLabel("Project title",{exact:true})).toHaveValue("Reconnect project");
   expect((await(await request.get("http://127.0.0.1:54329/__test/persistence")).json()).writes).toBe(0);

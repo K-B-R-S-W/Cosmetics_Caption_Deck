@@ -41,4 +41,5 @@ it("keeps the old access action with accessible failure feedback",()=>{
 it.each([{phase:"attached" as const,attached:true,label:"Video attached",detail:"Stays on this device"},{phase:"checking" as const,attached:false,label:"Checking video?",detail:undefined},{phase:"session-ended" as const,attached:false,label:"Video not connected",detail:"Sign in again before reconnecting a local video."}])("retains status semantics for $phase",({phase,attached,label,detail})=>{
  render(<SourceReconnect coordinator={methods() as unknown as SourceReconnectCoordinator} state={{phase}} saved={{}} cues={[]} attached={attached} unsaved={false} outliers={[]} jump={vi.fn()}/>);
  expect(screen.getByRole("status")).toHaveTextContent(label);if(detail)expect(screen.getByRole("status")).toHaveTextContent(detail);
+ expect(screen.getByRole("button",{name:attached?"Change video":"Reconnect video"})).toBeInTheDocument();expect(screen.queryByRole("button",{name:"Replace video"})).not.toBeInTheDocument();
 });

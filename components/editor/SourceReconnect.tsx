@@ -30,7 +30,7 @@ export function SourceReconnect({coordinator,state,saved,savedIdentity,cues,atta
       </div>
       <div className="cd-source-actions">
         {state.phase==="permission-needed"&&<Button size="sm" onClick={()=>void coordinator.retryAccess()}>Retry access</Button>}
-        <Button ref={trigger} size="sm" variant="secondary" disabled={checking||ended} onClick={()=>void pick()}>{attached?"Replace video":"Reconnect video"}</Button>
+        <Button ref={trigger} size="sm" variant="secondary" disabled={checking||ended} onClick={()=>void pick()}>{attached?"Change video":"Reconnect video"}</Button>
         {checking&&<Button size="sm" variant="ghost" onClick={cancel}>Cancel inspection</Button>}
         {state.legacyHandle&&<Button size="sm" variant="ghost" className="cd-source-legacy-action" onClick={()=>void coordinator.forgetLegacy()}>Remove old saved access</Button>}
       </div>
