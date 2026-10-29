@@ -295,3 +295,184 @@ Conflicts/deviations requiring explicit decisions, rather than silently resolved
 Audit checks: only this report was created/edited by this task. Existing fifteen pending paths are preserved byte-for-byte and remain unstaged; they are excluded from this commit. Citation ranges were checked from current files; git diff --check and evidence-only staged diff/commit checks are required before the docs commit. No code/test/migration/snapshot/config change was made by this audit. No Part 2 implementation or image regeneration was performed.
 
 NOT RUN: typecheck, lint, Vitest/guards, mocked or live Playwright, servers/browsers, screenshot generation/promotion, SQL of any kind (including read-only catalog queries), Supabase CLI, live database/Auth/Storage/provider calls, email/alerts, migration generation/application, deployment and push. These are intentional docs-only limits, not passing checks. The pending rename's earlier results are not rerun or repurposed as 5F evidence.
+
+
+## Stage 5F Part F1 - deletion database foundation (NOT APPLIED)
+
+2026-10-29, Asia/Colombo. Starting HEAD `3fc242d`; initial `git status --short` empty. The Change video rename and its twelve baselines are committed and unchanged. AGENTS.md and CLAUDE.md re-read. Owner accepts Part 1 decisions 1-8 with explicit amendments: irreversible Delete/no Trash/Undo; UI stays disabled; **retention pruning is excluded from ALL of 5F**, and usage aggregates have a documented default of **12 months**, replacing the proposed 90 days. Other documented defaults remain 30 days for terminal results/history/receipts, existing temporary-audio windows and existing one-day reservation-attempt history. These are policy defaults only: no new pruning function, schedule or policy enforces them. Explicit project deletion still scrubs that project's results and eventually removes its jobs. Earlier report sections above are unchanged, including their historical observations and proposals.
+
+### Approved allowlist and actual scope
+
+Exactly four files: new `supabase/migrations/20261029035714_phase5_stage_f_project_deletion.sql`, new `supabase/verification/phase5_stage_f_readonly.sql`, new `lib/security/phase5ProjectDeletionMigration.test.ts`, and this append-only evidence section. No routes, server TypeScript, worker TypeScript, UI, config, PNG, historical migration/verification/evidence section, guard or allowlist changed. Three commits: migration; verification+test; evidence. No push.
+
+The local CLI was used ONLY for `migration new --help` and filename creation, never against a project or to execute SQL. It touched tracked `supabase/.temp/cli-latest`; `git restore -- supabase/.temp/cli-latest` restored it immediately and a scoped status check showed no remaining temp changes. Local `postgres`/`psql` commands were not found on PATH; **no local PostgreSQL is available for this task and no SQL was executed**. No env file was manually opened/read/printed.
+
+### Final contracts, state and privileges
+
+New function signatures (full argument identities):
+
+- `project_private.deletion_gate()`: SECURITY DEFINER; postgres only.
+- `project_private.deletion_statement_gate()`: SECURITY DEFINER; postgres only.
+- `project_private.deletion_capability_margin_seconds()`: SECURITY INVOKER; postgres only.
+- `project_private.delete_owned_project(uuid,integer)`: SECURITY DEFINER; authenticated.
+- `public.delete_owned_project(uuid,integer)`: SECURITY INVOKER; authenticated.
+- `project_private.project_deletion_status(uuid)`: SECURITY DEFINER; authenticated.
+- `public.project_deletion_status(uuid)`: SECURITY INVOKER; authenticated.
+- `project_private.purge_deleted_projects(uuid[],timestamp with time zone,integer)`: SECURITY DEFINER; postgres only.
+- `public.purge_deleted_projects(uuid[],timestamp with time zone,integer)`: SECURITY DEFINER; service_role.
+- `project_private.project_deletion_ops()`: SECURITY DEFINER; postgres only.
+- `public.project_deletion_ops()`: SECURITY DEFINER; service_role.
+- `project_private.guard_project_deletion()`: SECURITY DEFINER; postgres only.
+- `project_private.guard_job_deletion()`: SECURITY DEFINER; postgres only.
+- `project_private.guard_account_deletion()`: SECURITY DEFINER; postgres only.
+
+Existing twenty-one replaced functions preserve their signatures and ACLs; the five existing public owner invoker wrappers are unchanged and also checked. The preflight/final checks and verification cover **40** exact function contracts. Public owner wrappers remain invokers and authenticated helpers independently check auth.uid/owner on every data mutation. Trusted purge/ops wrappers are public **definers** delegating to postgres-only private implementations; this supplies service-role RPC entrypoints without any service_role EXECUTE or table grant in project_private. Owner helper/wrapper pairs get only the specific authenticated EXECUTE grants after explicit PUBLIC/anon/authenticated/service-role revokes. Private schema USAGE remains the existing authenticated grant; no exposed-schema or default-privilege change. Existing trusted public job definers retain their service-role ACLs. Supabase's default service_role EXECUTE is accepted on known public functions only, never on private functions; PUBLIC/anon/unknown executors and grant options are rejected. All functions use empty search_path; mutation entrypoints have a five-second lock_timeout. The private ledger has RLS, no browser/service table or column grants, no FK to projects/profiles and content-free bounded fields only.
+
+`delete_owned_project(uuid,integer)` returns state, accepted revision and purge_after. Ownership/missing precedes revision diagnostics; own receipt lookup makes an acknowledged/lost-ACK repeat idempotent even after physical purge. Unknown/foreign ID never gets a synthetic success receipt. First request increments revision once, uses Deleted project / legacy empty sentinel / NULL schema, empty summary, NULL fingerprint, and clears job results/retries/leases. It cancels only this project's active jobs; terminal completed status may remain but its stored result is scrubbed. Strict guarded usage decrement releases reservation once; completed counters are unchanged. Unexpected usage/missing release evidence or owner mismatch raises a stable drift error and rolls back the whole transaction. All extant project rows, including tombstones, still count toward the existing 100 cap; no create/quota/billing adjustment.
+
+Signed uploads are not revocable. One postgres-only constant function returns proposed **300 seconds**; the barrier covers the later of every existing upload deadline and request time plus configured active upload window, then adds that margin. Projects with zero jobs have no issued job capability and barrier=request time. Cleared job paths are re-armed to their canonical owner/project/job/audio path for a FINAL cleanup pass; release markers stay intact, so confirmation cannot decrement storage budget twice. Noncanonical legacy objects are caught by the final prefix inventory check and require operator reconciliation, not invented success. Existing live cleanup claims are retained; claim/mark-success SQL rejects a tombstone's premature cleanup acknowledgement before its barrier. Storage or mark failure retains durable path/claim/accounting evidence.
+
+The barrier remains **UNPROVEN**: an already-running external signed-token mint can be arbitrarily delayed after the SQL reservation returns; SQL cannot atomically stop it or prove Storage's latest completion time. No worker or server adapter is changed in F1. The UI therefore stays disabled. A later separately authorized token/worker lifecycle plus owner-run Storage timing/race proof is required before enabling Delete. No statement here claims the five-minute margin is sufficient in production.
+
+`purge_deleted_projects(uuid[],timestamptz,integer)` is a trusted worker RPC: 1-100 IDs, default batch 25/max 100, explicit finite nonfuture **post-barrier Storage reconciliation timestamp**. It returns project ID plus safe purged/BARRIER_PENDING/INVARIANT_BLOCKED outcome. It locks known receipts/projects/jobs deterministically, checks exact job count, terminal states, empty result/retry/lease fields, absent paths/pending claims/slots, all usage/capacity release markers and referenced daily usage rows, and absence of objects under the project prefix in Storage metadata. Failed checks retain state, update only a bounded failure count/stable code where appropriate, and skip deletion. The worker attestation is trusted input, not proof from SQL; a real final Storage API pass is mandatory. Successful transition marks deleted with the attestation, removes jobs/slots/project, then marks the content-free receipt purged in one transaction. Repeating a purged receipt does nothing destructive. No history/result/usage/receipt TTL prune exists.
+
+`project_deletion_ops()` is read-only counts plus at most 100 project IDs: pending, >2h/>24h, overdue barrier, blocked/missing project, usage/storage release backlog and ownership/purged-state anomalies. Counts of unreleased storage while cleanup waits are informational backlog, not automatic evidence of corruption. No document, source identity, object path, cookie, token, recipient or raw diagnostic is returned; no alerts are sent.
+
+### Admission coverage and explicit F1 limits
+
+The SQL fences owned rename, Duplicate, both save interfaces and reservation replay **before** its old early return. Reserve/media/claim/retry/result completion/failure/slot/progress/cancel/reject paths use the same transaction gate and check active project eligibility where admission/result disclosure is possible. Cleanup/recovery keep their original accounting/backoff mechanics and terminal-only work; new job/project row guards prevent resurrection and moved-owner/project bypass. Owner project SELECT policy hides tombstones from existing list/load/access queries; job SELECT policy hides them from direct authenticated status reads. No DAL change was needed for those session/RLS paths.
+
+**Service-role reads bypass RLS:** existing job status/latest-job routes and executor cancellation checks can still see an owned tombstone's terminal job row through their admin client until purge. They cannot retrieve the erased result, and admission/result RPCs reject it. F1 does not promise generic 404 on those trusted reads or immediate remote-editor detection. Future API/editor work must explicitly handle deletion/unavailable state, Copy draft and reconnect fencing. Current save not-found still yields the existing generic failed UI. This is why F1 alone does not enable Delete or close 5F/5G.
+
+### Lock graph and runtime cost
+
+Conservative global transaction advisory key **(53715,1)** is acquired BEFORE row locking by every replaced mutation function and before direct DML row locking through statement triggers on profiles, projects, jobs, slots, daily usage, capacity, reservation/execution config and reservation attempts. There are nine statement triggers plus three row guards. New owner deletion: global gate -> existing owner advisory key 5371 -> profile -> owned project -> jobs in ID order -> usage/slots. Purge: global gate -> ordered owner/project receipts -> owned project -> ordered jobs -> slots/jobs/project removal. Cleanup/claim/mark/recovery acquire the gate first, then keep their existing row-lock order. The gate removes competing interleavings among these controlled paths, including old job->project vs project->job order, rather than pretending that the old individual orders already match. No network/Storage/provider operation occurs while this SQL transaction gate is held.
+
+Cost: short SQL mutations across accounts serialize, including configuration/usage DML. This is a deliberate conservative foundation, not a measured throughput improvement. Statement triggers do not protect arbitrary manually opened SELECT FOR UPDATE transactions or TRUNCATE/disabled-trigger superuser actions. Trusted production callers must use the reviewed APIs/guarded DML; operator transactions, DDL and account cascades need real lock/deadlock/timeout tests. The migration itself uses bounded table locks/preflight and rolls back on timeout. This lock graph and the larger batch/job-volume cost are **not proven offline**; later tuning must preserve the safety invariant and receive separate review.
+
+### Cascade/fixture impact
+
+Project raw DELETE requires a verified deleted receipt, elapsed barrier and no remaining jobs. Job raw DELETE refuses active/unreleased/path/claim/slot/capability work and refuses bypassing an ongoing deletion receipt. Profile DELETE (including auth.users cascade) refuses while any project, job or unfinished receipt remains. No caller-controlled bypass setting, fixture exemption or relaxed guard exists. A completed project deletion is the prerequisite for later account removal; no account-delete UI was added.
+
+Live suites read, not edited/run; fixture deletion callsites checked now:
+
+- `tests/platform-spike.test.ts:136-138,378,431,638,1006`: direct job/project cleanup may now be refused; arbitrary old seeded accounting requires explicit reconciliation, not guard bypass.
+- `tests/reservation-live.test.ts:105-113,215`: direct job/usage fixture teardown followed by project delete needs cleanup-safe order and capability completion.
+- `tests/transcription-executor-live.test.ts:116-118,167`: same job/project teardown incompatibility.
+- `tests/transcription-executor-gate.spec.ts:766`: direct project cleanup refused until verified purge.
+- `tests/tenant-isolation.test.ts:110,114`: trusted project teardown needs the new workflow; existing browser denial assertions remain denial assertions, not a reason to grant DELETE.
+- Auth-admin user deletion in these suites also cascades through the new profile guard if rows remain. `tests/caption-presets-live.test.ts:88-92,112,143` deletes account presets, which have no project relation; its direct preset deletes are not changed, but user teardown will be blocked if unrelated unfinished projects/jobs exist.
+
+These opt-in suites must not be run against F1 hosting until owner-approved fixture updates are separately scoped. No test/guard was weakened or deleted here.
+
+### Replaced functions and exact old/new hashes
+
+Hash algorithm is exactly md5(replace(prosrc, E'\r\n', E'\n')); local computation uses only text between each SQL dollar-quote delimiter, UTF-8 with CRLF -> LF, **including body-leading/trailing newlines/comments**. No hash is computed over the whole CREATE statement. The preflight permits only reviewed old/new body hashes for reruns and checks owner, security mode, empty path, exact executor model, policy/ACL/schema/constraint/index drift. Final transaction checks require new body hashes. Table/constraint/policy catalog fingerprints detect incompatible repeat state. Historical functions keep their signatures and ACLs; language-only conversion of the old SQL claim/release bodies to PL/pgSQL permits the gate while retaining return contracts. Five public owner wrappers are unchanged and still verified.
+
+| Replaced signature | Expected before | Expected after | Current original source range |
+| --- | --- | --- | --- |
+| `project_private.create_owned_project(text)` | `ee78cf382f43dcff9bd25ec950bfbb5f` | `6905b42f462e5be108cf2c91d999dab9` | `supabase/migrations/20261027113758_phase5_stage_c_project_mutations.sql:53-71` |
+| `project_private.rename_owned_project(uuid,integer,text)` | `19f74caf9c24d7edb0f3d6341b59730a` | `151a95ac62e322e34d05f5505a7dffb0` | `supabase/migrations/20261027113758_phase5_stage_c_project_mutations.sql:73-98` |
+| `project_private.duplicate_owned_project(uuid)` | `cf13ca3c31a485c19540aa21787ee711` | `a03ca240df75b09fcc40ef5b879e40c3` | `supabase/migrations/20261028100000_phase5_stage_d_project_duplicate.sql:55-84` |
+| `project_private.save_owned_project(uuid,integer,jsonb,integer,text,jsonb)` | `8e0a4d67f00b0dfba698703a3d3dfa45` | `6769abc3053a8576e284f91915da73c9` | `supabase/migrations/20261028100001_phase5_stage_e_source_identity.sql:180-196` |
+| `project_private.save_owned_project_v2(uuid,integer,jsonb,integer,text,jsonb,jsonb)` | `7d514ae7f264f35efce32ef4010c4f4c` | `cc25d52b8b83f3ad2f1c63193d96eb5d` | `supabase/migrations/20261028100001_phase5_stage_e_source_identity.sql:57-171` |
+| `public.reserve_transcription_job(uuid,uuid,bigint,uuid,text)` | `d33efcc49494156e30d0a98ccfa8ce9a` | `26628a45702399bb850fd28e3e090ce0` | `supabase/migrations/20261015074848_phase2_step7_executor_lifecycle.sql:86-276` |
+| `public.reserve_transcription_media(uuid,uuid,bigint,uuid,text,bigint,text,double precision)` | `94a6508fbaac556d1a96297dd56a3771` | `ef5ab49e43316e8869b7782753ef4147` | `supabase/migrations/20261026070409_phase4_stage_a_hardening.sql:41-76` |
+| `public.claim_transcription_job(uuid,uuid,text)` | `c2e9af624864c7b1023beb28a769a7a2` | `8b21b0c3223dadd12066cdf7eec7b885` | `supabase/migrations/20261026070409_phase4_stage_a_hardening.sql:185-257` |
+| `public.retry_transcription_job(uuid,uuid,text)` | `7a44efd5491e94cf9ea839475c511d96` | `9b35b02fc16d81a13a3e96c26d20e818` | `supabase/migrations/20261015074848_phase2_step7_executor_lifecycle.sql:351-424` |
+| `public.complete_transcription_job(uuid,text,jsonb,jsonb)` | `2fc22ca5aed760649a9f85909e482b0d` | `c555da0e4ece1b4d1a377478602d9ec6` | `supabase/migrations/20261026070409_phase4_stage_a_hardening.sql:260-320` |
+| `public.fail_transcription_job(uuid,text,text)` | `c5cd232415a8708c9558a8d3f94a2673` | `cd136fa34a58853a9ff4e628632cbce9` | `supabase/migrations/20261026070409_phase4_stage_a_hardening.sql:323-387` |
+| `public.acquire_transcription_slot(uuid,text)` | `06881ddd1e4c20a2bc82a5ee294caa44` | `1a7b1867b597ede019db4224c6a7a406` | `supabase/migrations/20261026070409_phase4_stage_a_hardening.sql:78-97` |
+| `public.release_transcription_slot(uuid,text)` | `676a1b55bd93826005e83ff214a9df71` | `45aebe8301b5a93bab38d52fcbb97926` | `supabase/migrations/20261026070409_phase4_stage_a_hardening.sql:99-102` |
+| `public.set_transcription_progress(uuid,text,text,integer)` | `b630ec9af10d26acd29b5d78ec7ab499` | `d64d56aa171bffcd243fa492ec1929fb` | `supabase/migrations/20261026070409_phase4_stage_a_hardening.sql:103-110` |
+| `public.cancel_transcription_job(uuid,uuid)` | `bcc325b5c665cc3cfe329c221e732e2c` | `fa01a5139969125dfed7290679adb245` | `supabase/migrations/20261026070409_phase4_stage_a_hardening.sql:112-136` |
+| `public.reject_transcription_upload(uuid,uuid,text)` | `643f445e5e95c74e627b67179c174820` | `3c3328bbf9561dd2784f0e0bd76af1e6` | `supabase/migrations/20261026070409_phase4_stage_a_hardening.sql:151-162` |
+| `public.cleanup_expired_jobs(integer)` | `58910f18fe441610d7f6691bcec979d3` | `c86b2028f4b684e8c32ee5c3a450decb` | `supabase/migrations/20261015064700_phase2_step6_atomic_reservation.sql:553-613` |
+| `public.claim_pending_storage_cleanup(integer,integer)` | `63c28b1321235c5267634136823b40f0` | `51105eea020cf8b7538587b63cb4cb0c` | `supabase/migrations/20261014082501_make_storage_cleanup_retryable.sql:131-171` |
+| `public.mark_storage_cleanup_succeeded(uuid,uuid)` | `9e70c69cb97835c3f3ac182f74a29f2f` | `c7846fb7c7141c21202d5001044e439b` | `supabase/migrations/20261015064700_phase2_step6_atomic_reservation.sql:615-663` |
+| `public.mark_storage_cleanup_failed(uuid,uuid,text)` | `6d67bde9a5072b586fb6313a5eaf19ff` | `3a9fd6abfbdcf8c88995242aae762a9c` | `supabase/migrations/20261014082501_make_storage_cleanup_retryable.sql:203-246` |
+| `public.recover_stale_leases()` | `a244a31e382d10d45a3ff9b5530130ca` | `c20218c07a4db42c6acae2cae30ef30f` | `supabase/migrations/20261015074848_phase2_step7_executor_lifecycle.sql:555-636` |
+
+### Owner-run PRE-CHECK - one read-only result, NOT RUN
+
+Run only under owner authorization in SQL editor **before** applying F1. It reports all 21 replacements plus five unchanged owner wrappers, actual/expected hashes, postgres owner, empty search_path, mode and actual/expected EXECUTE grantees. A missing function or false match is a stop/review condition, not permission to normalize unknown state. This query contains no writes or secret values. New signatures are absent before first application and are independently checked if present by migration preflight; deployed routing/Storage behavior is not proven by this query.
+
+```sql
+WITH expected(signature,expected_before,expected_after,expected_definer,expected_authenticated,expected_service_required) AS (VALUES
+ ('project_private.create_owned_project(text)','ee78cf382f43dcff9bd25ec950bfbb5f','6905b42f462e5be108cf2c91d999dab9',true,true,false),
+ ('project_private.rename_owned_project(uuid,integer,text)','19f74caf9c24d7edb0f3d6341b59730a','151a95ac62e322e34d05f5505a7dffb0',true,true,false),
+ ('project_private.duplicate_owned_project(uuid)','cf13ca3c31a485c19540aa21787ee711','a03ca240df75b09fcc40ef5b879e40c3',true,true,false),
+ ('project_private.save_owned_project(uuid,integer,jsonb,integer,text,jsonb)','8e0a4d67f00b0dfba698703a3d3dfa45','6769abc3053a8576e284f91915da73c9',true,true,false),
+ ('project_private.save_owned_project_v2(uuid,integer,jsonb,integer,text,jsonb,jsonb)','7d514ae7f264f35efce32ef4010c4f4c','cc25d52b8b83f3ad2f1c63193d96eb5d',true,true,false),
+ ('public.reserve_transcription_job(uuid,uuid,bigint,uuid,text)','d33efcc49494156e30d0a98ccfa8ce9a','26628a45702399bb850fd28e3e090ce0',true,false,true),
+ ('public.reserve_transcription_media(uuid,uuid,bigint,uuid,text,bigint,text,double precision)','94a6508fbaac556d1a96297dd56a3771','ef5ab49e43316e8869b7782753ef4147',true,false,true),
+ ('public.claim_transcription_job(uuid,uuid,text)','c2e9af624864c7b1023beb28a769a7a2','8b21b0c3223dadd12066cdf7eec7b885',true,false,true),
+ ('public.retry_transcription_job(uuid,uuid,text)','7a44efd5491e94cf9ea839475c511d96','9b35b02fc16d81a13a3e96c26d20e818',true,false,true),
+ ('public.complete_transcription_job(uuid,text,jsonb,jsonb)','2fc22ca5aed760649a9f85909e482b0d','c555da0e4ece1b4d1a377478602d9ec6',true,false,true),
+ ('public.fail_transcription_job(uuid,text,text)','c5cd232415a8708c9558a8d3f94a2673','cd136fa34a58853a9ff4e628632cbce9',true,false,true),
+ ('public.acquire_transcription_slot(uuid,text)','06881ddd1e4c20a2bc82a5ee294caa44','1a7b1867b597ede019db4224c6a7a406',true,false,true),
+ ('public.release_transcription_slot(uuid,text)','676a1b55bd93826005e83ff214a9df71','45aebe8301b5a93bab38d52fcbb97926',true,false,true),
+ ('public.set_transcription_progress(uuid,text,text,integer)','b630ec9af10d26acd29b5d78ec7ab499','d64d56aa171bffcd243fa492ec1929fb',true,false,true),
+ ('public.cancel_transcription_job(uuid,uuid)','bcc325b5c665cc3cfe329c221e732e2c','fa01a5139969125dfed7290679adb245',true,false,true),
+ ('public.reject_transcription_upload(uuid,uuid,text)','643f445e5e95c74e627b67179c174820','3c3328bbf9561dd2784f0e0bd76af1e6',true,false,true),
+ ('public.cleanup_expired_jobs(integer)','58910f18fe441610d7f6691bcec979d3','c86b2028f4b684e8c32ee5c3a450decb',true,false,true),
+ ('public.claim_pending_storage_cleanup(integer,integer)','63c28b1321235c5267634136823b40f0','51105eea020cf8b7538587b63cb4cb0c',true,false,true),
+ ('public.mark_storage_cleanup_succeeded(uuid,uuid)','9e70c69cb97835c3f3ac182f74a29f2f','c7846fb7c7141c21202d5001044e439b',true,false,true),
+ ('public.mark_storage_cleanup_failed(uuid,uuid,text)','6d67bde9a5072b586fb6313a5eaf19ff','3a9fd6abfbdcf8c88995242aae762a9c',true,false,true),
+ ('public.recover_stale_leases()','a244a31e382d10d45a3ff9b5530130ca','c20218c07a4db42c6acae2cae30ef30f',true,false,true),
+ ('public.create_owned_project(text)','b10f016a60b8688e1e832be8bcb24492','b10f016a60b8688e1e832be8bcb24492',false,true,false),
+ ('public.rename_owned_project(uuid,integer,text)','48700d970e5d816935da175e919dab90','48700d970e5d816935da175e919dab90',false,true,false),
+ ('public.save_owned_project(uuid,integer,jsonb,integer,text,jsonb)','cb42c3a2f5750a334b062e11b13f5bd1','cb42c3a2f5750a334b062e11b13f5bd1',false,true,false),
+ ('public.duplicate_owned_project(uuid)','d6dd2a156c8aee9b3bd23496418fac1d','d6dd2a156c8aee9b3bd23496418fac1d',false,true,false),
+ ('public.save_owned_project_v2(uuid,integer,jsonb,integer,text,jsonb,jsonb)','e193e1df3db877dcd4d37bc989c7b270','e193e1df3db877dcd4d37bc989c7b270',false,true,false)
+), checks AS (
+ SELECT e.*,p.oid IS NOT NULL AS function_exists,
+   pg_catalog.md5(pg_catalog.replace(p.prosrc,E'\r\n',E'\n')) AS current_body_hash,
+   pg_catalog.pg_get_userbyid(p.proowner) AS actual_owner,'postgres'::text AS expected_owner,
+   p.prosecdef AS actual_definer,p.proconfig AS actual_settings,ARRAY['search_path=""']::text[] AS expected_search_path_setting,
+   pg_catalog.has_function_privilege('authenticated',p.oid,'EXECUTE') AS actual_authenticated,
+   pg_catalog.has_function_privilege('anon',p.oid,'EXECUTE') AS actual_anon,
+   pg_catalog.has_function_privilege('service_role',p.oid,'EXECUTE') AS actual_service_role,
+   (SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
+      'grantee',CASE WHEN a.grantee=0 THEN 'PUBLIC' ELSE pg_catalog.pg_get_userbyid(a.grantee) END,
+      'grant_option',a.is_grantable) ORDER BY a.grantee)
+    FROM pg_catalog.aclexplode(coalesce(p.proacl,pg_catalog.acldefault('f',p.proowner))) a WHERE a.privilege_type='EXECUTE') AS actual_execute_grantees,
+   CASE WHEN e.expected_authenticated AND p.pronamespace='public'::regnamespace THEN ARRAY['postgres','authenticated','service_role (optional default)']::text[]
+        WHEN e.expected_authenticated THEN ARRAY['postgres','authenticated']::text[]
+        ELSE ARRAY['postgres','service_role']::text[] END AS expected_execute_grantees,
+   coalesce(p.proowner='postgres'::regrole AND p.prosecdef=e.expected_definer
+     AND p.proconfig @> ARRAY['search_path=""']::text[]
+     AND pg_catalog.md5(pg_catalog.replace(p.prosrc,E'\r\n',E'\n')) IN (e.expected_before,e.expected_after)
+     AND pg_catalog.has_function_privilege('authenticated',p.oid,'EXECUTE')=e.expected_authenticated
+     AND NOT pg_catalog.has_function_privilege('anon',p.oid,'EXECUTE')
+     AND (NOT e.expected_service_required OR pg_catalog.has_function_privilege('service_role',p.oid,'EXECUTE'))
+     AND (p.pronamespace<>'project_private'::regnamespace OR NOT pg_catalog.has_function_privilege('service_role',p.oid,'EXECUTE'))
+     AND NOT EXISTS(SELECT 1 FROM pg_catalog.aclexplode(coalesce(p.proacl,pg_catalog.acldefault('f',p.proowner))) a WHERE a.privilege_type='EXECUTE' AND (
+       (a.grantee<>'postgres'::regrole AND NOT(a.grantee='authenticated'::regrole AND e.expected_authenticated)
+        AND NOT(a.grantee='service_role'::regrole AND p.pronamespace='public'::regnamespace))
+       OR (a.grantee<>'postgres'::regrole AND a.is_grantable))),false) AS catalog_contract_matches
+ FROM expected e LEFT JOIN pg_catalog.pg_proc p ON p.oid=pg_catalog.to_regprocedure(e.signature)
+)
+SELECT pg_catalog.jsonb_build_object('functions',(SELECT pg_catalog.jsonb_agg(pg_catalog.to_jsonb(c) ORDER BY signature) FROM checks c),
+  'all_match',(SELECT pg_catalog.bool_and(function_exists AND catalog_contract_matches) FROM checks)) AS phase5_f1_precheck;
+```
+
+### Apply/verification order and evidence limits
+
+1. Owner reviews the pre-check result and migration, resolves every *_DRIFT mismatch, and obtains real PostgreSQL parse/runtime/concurrency proof. No local PostgreSQL is available to this agent and SQL was not executed. Static tests cannot certify migration validity.
+2. Owner alone may apply the one forward migration in a separately authorized step. Do not modify or reapply historical migrations to force hashes/ACLs to match. Keep Delete disabled and no worker invocation/purge attestation until the worker contract is reviewed.
+3. Run `supabase/verification/phase5_stage_f_readonly.sql` after application: ONE jsonb result covers 40 function hashes/modes/ACLs, unexpected private executors/table or column grants, direct browser writes, lifecycle checks, twelve trigger contracts, indexes/RLS/read policies, safe anomaly counts and Data API exposure/settings. All pass booleans and empty unexpected arrays matter; exposed_schemas=NULL is unknown, not a passed private-schema exposure check. Verify Dashboard's actual exposed-schema list separately.
+4. Later separately approved worker/API/editor/UI work must prove no post-fence token admission, final post-barrier object absence and real worker attestation, correct no-double-release ledgers, unchanged surviving Duplicate, lost ACK/idempotence, rollback after each partial failure and raw/account cascade rejection. Concurrency matrix: save/delete/reserve/replay/retry/claim/complete/purge, running provider returning late, late signed upload on queued/completed jobs, two tabs/devices, large history/batch saturation and lock timeouts/deadlocks. No genuine race/Storage/SQL acceptance is replaced with static test results.
+5. Retain Stage 5G Auth/Storage/RLS/Cron/session/cookie/permission and worker concurrency acceptance and owner visual review. No notification delivery or retention pruning closes in F1. No hosted/production readiness claim.
+
+### Offline verification and commits
+
+Typecheck, lint and targeted contracts/guards are verified before commits; full-suite counts and final path checks are recorded below after the final run.
+
+NOT RUN: SQL of any kind, database/catalog queries, PostgreSQL parser/runtime, migration application, Supabase CLI against a project, live Auth/Storage/provider/cron services, server/browser/Playwright or PNG generation, worker deployment/invocation, email/alerts, retention pruning, deployment and push. Repo env files were not manually read. No guard, allowlist, live suite, historical migration or previous evidence section changed.
+
+F1 verification finding: the first full run had 2 files failing / 7 static-contract failures, 2,583 passed / 54 skipped (98.44s). Existing reservation/executor latest-function scanners require plain $$ delimiters; named tags in the new forward replacements were changed to that existing convention. All 21 body hashes were byte-for-byte unchanged, and no historical test or assertion was edited. An initial delimiter-edit validation stopped before writing because its regex omitted the v2 tag; the interim targeted run therefore repeated the same seven failures. The corrected tag edit preserves all 35 body hashes. The final full rerun below determines acceptance; the initial failures are retained here.
+
+Final F1 offline verification: typecheck and lint PASS. Targeted new/legacy migration contracts plus all four unchanged guards: 7 files / 98 passed. Final full env-safe Vitest: 179 files passed / 6 skipped (185), 2,590 passed / 54 skipped / zero failures (2,645 reported total), 91.93s. Delta versus starting 2,527 passed / 54 skipped: +63 passing, zero deleted tests, zero added/removed skips. Every Vitest invocation stripped RUN_ opt-ins, used envDir:false and maxWorkers:2. The first full/static delimiter failures above were fixed in the new SQL only; no retry option or weakened assertion was used. git diff --check, staged whitespace, append-only prefix and exact four-path allowlist checks PASS. No supabase/.temp file remains changed. Migration NOT APPLIED; no push.
+
+F1 commits: migration 319d5f2; verification SQL + contract tests ef3053e; this evidence is the separate third commit. Actual scope is exactly the four declared allowlist files (no other source, test, migration, snapshot or config changes). Working tree is checked clean after the evidence commit. All commits are local; no push or migration application.
