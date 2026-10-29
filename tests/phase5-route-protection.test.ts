@@ -1,3 +1,8 @@
+import {
+  createProjectDelete,
+  createProjectPatch,
+} from "@/app/api/projects/[projectId]/route";
+import { createDeletionGet } from "@/app/api/projects/[projectId]/deletion/route";
 import { createProjectDuplicate } from "@/app/api/projects/[projectId]/duplicate/route";
 import fs from "node:fs";
 import path from "node:path";
@@ -120,7 +125,10 @@ describe("current API boundary contracts", () => {
       }
     };
     walk("app/api");
-    expect(routes).toHaveLength(14);
+    expect(routes).toHaveLength(15);
+    expect(routes.map((file) => file.replaceAll("\\", "/"))).toContain(
+      "app/api/projects/[projectId]/deletion/route.ts",
+    );
     for (const file of routes.filter(
       (p) => !p.replaceAll("\\", "/").includes("/transcribe/executor/"),
     )) {
@@ -139,8 +147,15 @@ describe("current API boundary contracts", () => {
       if (file.replaceAll("\\", "/").includes("/api/projects/")) {
         expect(source, file).toContain("return projectHandler");
         expect(source, file).toMatch(
-          /export const (?:GET|POST|PATCH) = create/,
+          /export const (?:GET|POST|PATCH|DELETE) = create/,
         );
+        // Check every method, including DELETE alongside PATCH on one route.
+        for (const [, method] of source.matchAll(
+          /export const (GET|POST|PATCH|PUT|DELETE)\s*=/g,
+        ))
+          expect(source, `${file}:${method}`).toMatch(
+            new RegExp(`export const ${method} = create\\w+\\(\\)`),
+          );
         const guard = fs.readFileSync("lib/projects/projectHttp.ts", "utf8");
         expect(guard).toContain("withVerifiedUser<C>(handler, verify)");
         expect(guard).toContain("await verified(request, context)");
@@ -233,4 +248,123 @@ it("Duplicate denies anon before touching the DAL and adds no-store headers", as
   expect(duplicate).not.toHaveBeenCalled();
   for (const [name, value] of Object.entries(PROJECT_HEADERS))
     expect(response.headers.get(name)).toBe(value);
+});
+
+// The same runtime matrix covers existing mutations and both F2 methods.
+const projectMethods = ["PATCH", "POST", "DELETE", "GET"] as const;
+const boundaryWork = () =>
+  vi.fn(async () => ({
+    state: "deleting" as const,
+    revision: 2,
+    purgeAfter: "2026-10-29T10:00:00Z",
+    id: projectId,
+    title: "Title",
+    updatedAt: "2026-10-29T10:00:00Z",
+    status: "draft" as const,
+    source: {},
+  }));
+function projectBoundary(
+  method: (typeof projectMethods)[number],
+  work: ReturnType<typeof boundaryWork>,
+) {
+  if (method === "GET")
+    return createDeletionGet({ status: work, remove: vi.fn() });
+  if (method === "DELETE")
+    return createProjectDelete({ remove: work, status: vi.fn() });
+  if (method === "POST") return createProjectDuplicate({ duplicate: work });
+  return createProjectPatch({ rename: work, create: vi.fn(), list: vi.fn() });
+}
+function boundaryRequest(
+  method: (typeof projectMethods)[number],
+  headers: Record<string, string>,
+) {
+  return new Request(
+    `https://offline.invalid/api/projects/${projectId}${method === "GET" ? "/deletion" : method === "POST" ? "/duplicate" : ""}`,
+    {
+      method,
+      headers: { "Content-Type": "application/json", ...headers },
+      ...(method === "GET"
+        ? {}
+        : {
+            body: JSON.stringify(
+              method === "POST"
+                ? {}
+                : method === "PATCH"
+                  ? { expectedRevision: 1, title: "Title" }
+                  : { expectedRevision: 1 },
+            ),
+          }),
+    },
+  );
+}
+describe.each(projectMethods)("project %s boundary", (method) => {
+  const context = () => ({ params: Promise.resolve({ projectId }) });
+  const headers = (response: Response) => {
+    for (const [name, value] of Object.entries(PROJECT_HEADERS))
+      expect(response.headers.get(name)).toBe(value);
+  };
+  it.each([true, false])(
+    "requires auth and no-store (authenticated=%s)",
+    async (authenticated) => {
+      if (!authenticated)
+        vi.mocked(requireVerifiedUser).mockRejectedValue(
+          new AuthenticationRequiredError(),
+        );
+      const work = vi.fn().mockResolvedValue({
+        state: "deleting",
+        revision: 2,
+        purgeAfter: "2026-10-29T10:00:00Z",
+      });
+      const response = await projectBoundary(method, work)(
+        boundaryRequest(method, { Origin: "https://offline.invalid" }),
+        context(),
+      );
+      expect(response.status).toBe(
+        authenticated
+          ? method === "DELETE"
+            ? 202
+            : method === "POST"
+              ? 201
+              : 200
+          : 401,
+      );
+      headers(response);
+      expect(work).toHaveBeenCalledTimes(authenticated ? 1 : 0);
+    },
+  );
+  if (method !== "GET")
+    it.each([
+      [{}, 400],
+      [{ "Sec-Fetch-Site": "same-origin" }, 200],
+      [{ Origin: "null", "Sec-Fetch-Site": "same-origin" }, 200],
+      [{ Origin: "null" }, 400],
+      [
+        { Origin: "https://foreign.invalid", "Sec-Fetch-Site": "same-origin" },
+        400,
+      ],
+      [
+        { Origin: "https://offline.invalid", "Sec-Fetch-Site": "cross-site" },
+        400,
+      ],
+    ] as const)(
+      "enforces mutation Origin/Fetch-Metadata %#",
+      async (metadata, status) => {
+        const work = boundaryWork();
+        const response = await projectBoundary(method, work)(
+          boundaryRequest(method, metadata),
+          context(),
+        );
+        expect(response.status).toBe(
+          status === 400
+            ? 400
+            : method === "DELETE"
+              ? 202
+              : method === "POST"
+                ? 201
+                : 200,
+        );
+        headers(response);
+        expect(work).toHaveBeenCalledTimes(status === 400 ? 0 : 1);
+      },
+    );
 });

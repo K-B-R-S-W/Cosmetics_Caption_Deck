@@ -1,3 +1,4 @@
+import { projectDeletionRepository } from "@/lib/projects/projectDeletionServer";
 import { projectHandler, projectBody } from "@/lib/projects/projectHttp";
 import {
   isUuid,
@@ -29,3 +30,22 @@ export function createProjectPatch(
   }, verify);
 }
 export const PATCH = createProjectPatch();
+
+export function createProjectDelete(
+  repository = projectDeletionRepository,
+  verify = requireVerifiedUser,
+) {
+  return projectHandler<Context>(async (request, _user, context) => {
+    const { projectId } = await context.params;
+    if (!isUuid(projectId)) throw new ProjectError("NOT_FOUND");
+    const body = await projectBody(request, ["expectedRevision"]);
+    const receipt = await repository.remove(
+      projectId,
+      parseRevision(body.expectedRevision),
+    );
+    return Response.json(receipt, {
+      status: receipt.state === "deleting" ? 202 : 200,
+    });
+  }, verify);
+}
+export const DELETE = createProjectDelete();

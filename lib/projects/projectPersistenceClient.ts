@@ -6,14 +6,16 @@ import {
   type SaveReceipt,
 } from "./projectDocument";
 
-export type TransportFailure = {
+// Non-enumerating: missing, foreign, deleting and purged projects all use this
+// unavailable outcome. Only the separate owned receipt endpoint reveals state.
+export type ProjectUnavailable = { kind: "not-found" };
+export type TransportFailure = ProjectUnavailable | {
   kind:
     | "conflict"
     | "overflow"
     | "too-large"
     | "invalid"
     | "unsupported"
-    | "not-found"
     | "signed-out"
     | "network"
     | "offline"

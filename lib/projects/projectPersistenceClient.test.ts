@@ -202,3 +202,16 @@ describe("identity browser transport", () => {
     expect(await getProjectSnapshot(id)).toMatchObject({kind:"loaded",snapshot:{sourceFingerprint:null}});
   });
 });
+
+it.each(["missing", "foreign", "deleting", "purged"])(
+  "maps %s to the same unavailable outcome without enumeration",
+  async () => {
+    fetcher.mockImplementation(async () =>
+      Response.json({ errorCode: "PROJECT_NOT_FOUND" }, { status: 404 }),
+    );
+    expect(await getProjectSnapshot(id)).toEqual({ kind: "not-found" });
+    expect(await saveProjectDocument(id, input, generation)).toEqual({
+      kind: "not-found",
+    });
+  },
+);
