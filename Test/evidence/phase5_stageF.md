@@ -1319,3 +1319,215 @@ index 7ee2b85..d128737 100644
 Follow-up verification: typecheck, lint and git diff --check PASS. Targeted project/reservation/worker/boundary plus all four guards: 26 files / 668 passed. Fresh full env-safe Vitest: 185 files passed / 6 skipped (191), 2,741 passed / 54 skipped / zero failures (2,796 runner-reported total), 64.07s; delta 0 passing / 0 skipped, zero deleted. RUN_ opt-ins removed, envDir:false, maxWorkers:2 throughout. Mocked Playwright: isolated transcription 4/4 (19.4s); complete four-spec group 40/40 (2.0m), one worker, no retries, no snapshot updates. Breakdown: projects 17, persistence 10, persistence-2b2 9, transcription 4. The former WAV-flow failure is resolved by the single source-confirmation click, with every assertion and timeout retained.
 
 All servers exited; ports 3000/3100/54329 are clear. Exact scope: only this report's F2 section, the README's F2 section, and one line in tests/transcription-flow.spec.ts. No tracked PNG, SQL file, production code, guard, config, live fixture or other spec changed. Repo env files were not manually read. NOT RUN: SQL execution/application, live services/suites, hosted or Edge invocation/deployment, scheduling, visual suites/snapshot regeneration, email or push. The documented read-only query remains unexecuted; real provider/hosting/cron/alert-delivery proof remains open and dashboard Delete remains disabled. One local commit uses the owner-requested message.
+
+
+## F3 - gated Delete UI, unavailable editor and local cleanup (offline)
+
+### Scope and production gate
+
+Starting HEAD: 29d6d58, clean working tree. The separate editor-layout work was already committed; there was no concurrent agent work. F1/F2 hosted completion is owner-supplied context, not a new live verification by this agent. `PROJECT_DELETE_ENABLED` in `lib/projects/projectDeleteFlag.ts` remains false. The dashboard therefore retains its existing disabled Delete button and explanation. Enabled UI tests pass a prop, or use the server-page override only when both the existing dev runner's `PLAYWRIGHT_TEST=1` and the child-only `PROJECT_DELETE_TEST_ENABLED=1` are present. Production activation requires a later owner-approved flag change.
+
+The announced allowlist covered lib/projects deletion/transport/coordinator logic and tests; lib/media/sourceReconnect lifecycle and tests; app/projects/page.tsx; dashboard card/dialog/dashboard components and tests; editor persistence/reconnect hooks, EditorClient, save status and conflict recovery panel/tests; append-only dashboard-scoped app/styles.css; mocked deletion specs/fixture extensions and existing project/persistence spec assertions affected by integration; this evidence and supabase/README.md. A subsequent announced addition allowed optional initial-focus/disabled-dismissal props in components/ui/ModalDialog.tsx. New unavailable presentation extends the existing ProjectConflictPanel rather than duplicating recovery serialization. No SQL, API route, worker, auth, renderer/export, caption document model or tracked PNG changes are allowed or made.
+
+### Behavior and outcome mapping
+
+- Confirmation includes the current project title, permanent loss of captions/title/settings, no restore, transcription cancellation, the untouched local video file, background audio cleanup taking a few hours, and Duplicate/export advice. Cancel is initially focused. The existing native modal handles focus trap, Escape, backdrop and focus restoration; its new optional props leave other callers unchanged. All dialog buttons are disabled while pending. There is no form submission or title Enter handler; a synchronous busy ref fences duplicate clicks.
+- DELETE uses the card's current expectedRevision. Validated 202/200 removes the card immediately and focuses "Project deleted. Cleanup continues in the background." A 404 removes the card with "This project is no longer available." but does not confirm deletion or erase handles. 409 keeps it and says "This project changed elsewhere. Refresh and try again." 503/network/offline offers retry within the same dialog. 500 uses "Couldn't delete this project. Please try again later or contact an admin." No message claims physical purge. Failure does not remove the card or erase local access.
+- The existing cap copy now states that projects still being deleted count until cleanup finishes. The cap itself is unchanged. Only the two exact-copy expectations in tests/projects.spec.ts changed; no assertion or timeout was weakened.
+- Any observed owned load/save/rename/Duplicate HTTP 404, including HTML/non-JSON responses, places the matching open editor into typed `unavailable`. GET/rename/Duplicate clients notify its coordinator; save and reconciliation outcomes do so directly. The coordinator aborts the flight and cancels debounce/retry, fences late acknowledgements and blocks manual Retry, online events, further edits and failed-sign-out resumption from restarting saves. The in-memory draft stays in the editor, never rebased or recreated.
+- The owned deletion receipt endpoint is checked without caching. Only valid deleting/deleted/purged confirms "This project was deleted". A missing/foreign/malformed/failed receipt uses "This project is no longer available". The pending panel never shows Saved. Copy draft and Download draft reuse the conflict panel's cue-text copy/Unicode SRT download behavior and safe unsaved filename; Back to projects clears the native unload guard then uses Next navigation. Initial server-side not-found routing remains unchanged; this state is for a project already open.
+- Confirmed deletion notifies/fences local listeners before clearing exactly `sourceHandleKey(accountId,projectId)` through the existing store API. The source coordinator aborts pending probes, drops candidates, releases accepted media via the existing release callback and blocks late writes; a delayed accepted-handle save clears the exact key again after finishing. Repeated confirmed receipts do not release the same accepted generation twice. Broadcast notices are advisory: the owned status endpoint must validate them before cleanup listeners run, then account/project identity is checked again. There is no real-time server subscription: remote deletion is discovered on a relevant request, or through a verified same-origin notice.
+- Generic unavailability/session invalidation fences recovery without erasing handles or accepted media. Failed sign-out/Stay remains unchanged. No local file, other project/account handle, legacy unscoped key or account-wide source store is deleted by the project-deletion path. Storage failures remain possible and are not reported as physical purge.
+
+### Test fixtures and visual candidates
+
+New mock-only delete/status RPC handlers extend the existing Auth stub, enforce its mocked owner boundary, validate revision/idempotency outcomes and remove/scrub the mocked row/document so existing load/save/rename/Duplicate paths naturally return not-found. Fixture setup clears deletion receipts between suites. No production route/stub import, SQL or live request was added. tests/project-deletion.spec.ts covers both gate modes; confirmation/cancel/Escape/focus/Enter; 202/double-click; 409/404/503/offline retry/500; mobile keyboard; and an editor observing deletion with retained Copy/Download, stopped writes and scoped handle cleanup. New component/transport/coordinator tests cover 200 as well, all receipt states, HTML 404, account/project isolation, late saves/probes/handle writes, sign-out boundaries and remote-notice confirmation.
+
+The first enabled browser pass had 30 passed, 1 failed, 1 gate-mode skip and 3 not run: a new offline-retry test used a global alert selector that also matched Next's route announcer. The selector was scoped to the deletion dialog in both new specs. The complete corrected rerun had 34 passed / 1 gate-mode skip; it included all 24 candidate captures. No retry, tolerance increase, timeout increase or assertion removal was used. A later final run records the strengthened attached-media assertions below.
+
+New review-only candidates are captured at 1440x900 and 390x844, light and dark, with animations disabled, caret hidden and hover/focus removed. Exact names:
+- tests/project-deletion-visual-candidates/deletion-confirm-light-desktop.png
+- tests/project-deletion-visual-candidates/deletion-confirm-light-mobile.png
+- tests/project-deletion-visual-candidates/deletion-confirm-dark-desktop.png
+- tests/project-deletion-visual-candidates/deletion-confirm-dark-mobile.png
+- tests/project-deletion-visual-candidates/deletion-conflict-light-desktop.png
+- tests/project-deletion-visual-candidates/deletion-conflict-light-mobile.png
+- tests/project-deletion-visual-candidates/deletion-conflict-dark-desktop.png
+- tests/project-deletion-visual-candidates/deletion-conflict-dark-mobile.png
+- tests/project-deletion-visual-candidates/deletion-retryable-light-desktop.png
+- tests/project-deletion-visual-candidates/deletion-retryable-light-mobile.png
+- tests/project-deletion-visual-candidates/deletion-retryable-dark-desktop.png
+- tests/project-deletion-visual-candidates/deletion-retryable-dark-mobile.png
+- tests/project-deletion-visual-candidates/deletion-failed-light-desktop.png
+- tests/project-deletion-visual-candidates/deletion-failed-light-mobile.png
+- tests/project-deletion-visual-candidates/deletion-failed-dark-desktop.png
+- tests/project-deletion-visual-candidates/deletion-failed-dark-mobile.png
+- tests/project-deletion-visual-candidates/deletion-deleted-light-desktop.png
+- tests/project-deletion-visual-candidates/deletion-deleted-light-mobile.png
+- tests/project-deletion-visual-candidates/deletion-deleted-dark-desktop.png
+- tests/project-deletion-visual-candidates/deletion-deleted-dark-mobile.png
+- tests/project-deletion-visual-candidates/deletion-not-found-light-desktop.png
+- tests/project-deletion-visual-candidates/deletion-not-found-light-mobile.png
+- tests/project-deletion-visual-candidates/deletion-not-found-dark-desktop.png
+- tests/project-deletion-visual-candidates/deletion-not-found-dark-mobile.png
+
+Representative mobile confirmation and desktop unavailable-panel candidates were visually inspected. All candidates remain UNTRACKED/UNSTAGED and PENDING owner approval; no baseline is promoted. Existing tracked visual comparison results and exact differing names are recorded below after the report-only run.
+
+### Allowlist versus actual files
+
+Actual implementation/spec paths (all inside the announced families; ModalDialog addition separately announced):
+- app/projects/page.tsx
+- app/styles.css
+- components/editor/EditorClient.tsx
+- components/editor/ProjectConflictPanel.test.tsx
+- components/editor/ProjectConflictPanel.tsx
+- components/editor/ProjectSaveStatus.tsx
+- components/editor/useProjectPersistence.test.tsx
+- components/editor/useProjectPersistence.ts
+- components/editor/useSourceReconnect.test.tsx
+- components/editor/useSourceReconnect.ts
+- components/projects/ProjectCard.tsx
+- components/projects/ProjectDialogs.test.tsx
+- components/projects/ProjectDialogs.tsx
+- components/projects/ProjectsDashboard.test.tsx
+- components/projects/ProjectsDashboard.tsx
+- components/ui/ModalDialog.tsx
+- lib/media/sourceReconnect.test.ts
+- lib/media/sourceReconnect.ts
+- lib/projects/projectClient.test.ts
+- lib/projects/projectClient.ts
+- lib/projects/projectDeleteFlag.ts
+- lib/projects/projectDeletionClient.test.ts
+- lib/projects/projectDeletionClient.ts
+- lib/projects/projectLocalCleanup.test.ts
+- lib/projects/projectLocalCleanup.ts
+- lib/projects/projectPersistenceClient.test.ts
+- lib/projects/projectPersistenceClient.ts
+- lib/projects/projectSaveCoordinator.test.ts
+- lib/projects/projectSaveCoordinator.ts
+- lib/projects/projectState.ts
+- tests/project-deletion-candidates.spec.ts
+- tests/project-deletion.spec.ts
+- tests/projects.spec.ts
+- tests/support/supabase-auth-stub.mjs
+- Test/evidence/phase5_stageF.md (this appended F3 section)
+- supabase/README.md (appended F3 usage/limitations)
+
+Commit split: (1) logic/API typing/local cleanup and tests, including the typed save-status label; (2) dashboard/editor UI and hook integration/tests; (3) mock specs/stub fixtures; (4) evidence/README. Images are excluded from every commit.
+
+### Limits / NOT RUN
+
+Mocks do not prove real cross-tab delivery, native persisted FileSystemFileHandle permissions/transaction durability, other-device cleanup, hosted authorization/RLS/cookies, worker scheduling, physical purge or the over-two-hour barrier. They prove the authored client behavior against controlled receipts, transport failures and simulated local records. The worker and F1/F2 state were not reverified live. NOT RUN: SQL execution/migration apply/rollback, Supabase CLI/MCP, real Auth/transcription/provider/storage calls, hosted smoke/live suites, deployment, email, scheduling, production activation or git push. No env file was manually opened/read/printed. Existing Next runners load .env.local automatically and override the public URL/key for their local stub; other env values remain in the process, an already documented runner limitation.
+
+
+### Mocked browser and report-only visual results
+
+- Enabled F3 full group: 34 passed / 1 intentional gate-off skip, including all 24 captures. Final functional-only enabled rerun after strengthening the accepted-media/handle assertions: 10 passed / 1 intentional gate-off skip (21.4s). No retries. The disabled-gate assertion passed separately in the broad default-mode run, so both modes were exercised.
+- Broad default-gate regression command: `playwright test tests/login.spec.ts tests/auth-recovery.spec.ts tests/projects.spec.ts tests/project-persistence.spec.ts tests/project-persistence-2b2.spec.ts tests/source-reconnect.spec.ts tests/editor-layout.spec.ts tests/editor-shell.spec.ts tests/transcription-flow.spec.ts tests/transitions.spec.ts tests/modal-dialog.spec.ts tests/export-options.spec.ts tests/project-deletion.spec.ts --workers=1 --reporter=json`. Result: 149 passed / 8 intentional enabled-gate skips / 6 screenshot failures (465.67s), zero non-visual failures and zero flaky results. This includes the complete local MP4 resolution/quality matrix; no export implementation changed. Of the 149 passed cases, 18 are embedded visual assertions and 131 are functional. The 8 enabled-only cases passed in the enabled run.
+- The 6 embedded screenshot differences are timeline light/dark, waveform light/dark and export-options light/dark. All six actual images are pixel-identical to the pre-F3 candidates already committed by the owner under tests/editor-layout-candidates. No regression was hidden by skipping those tests.
+- Production-CSP report-only command: `playwright test --config=playwright.production.config.ts tests/visual-shell.spec.ts tests/projects-visual.spec.ts tests/project-persistence-visual.spec.ts tests/source-reconnect-visual.spec.ts tests/auth-recovery-visual.spec.ts --workers=1 --reporter=json`. Result: 62 passed / 72 screenshot failures (285.45s), zero non-visual failures, skips or flaky results. Projects 24/24 passed; recovery 24/24 passed; shell 8 passed / 10 screenshot differences; persistence 20 screenshot differences; source 6 passed / 42 screenshot differences. Existing transport tests stop at their first differing empty-state assertion; the six later scrubber assertions were not reached and are not claimed as passing.
+- Combined exact observed baseline inventory: 78 unique paths, all previously recorded by the separate layout task. 77 actual outputs are pixel-identical to the owner's pre-F3 candidates. The remaining `polish-source-audio-notice-dark-desktop-production-csp-win32.png` has just 2 changed pixels relative to that prior candidate, within the half-open box (17,706)-(19,708) at a timeline corner. Both full images were inspected; all other pixels are identical. The cause of that tiny corner variation is not established by this run. No tolerance, source workaround, image update or baseline promotion was used.
+- The complete machine-readable inventory is tests/project-deletion-visual-candidates/differing-baselines.json, with per-path prior-capture comparisons. Regression/production summary JSON and actual screenshots are in that same UNTRACKED/UNSTAGED candidate directory. There are 102 PNGs: 24 new F3 state candidates plus 78 report-only actual images. No tracked PNG changed. These comparisons remain PENDING owner review; they are not a clean visual-baseline pass.
+
+Exact tracked baseline paths with differing renders in this run (not modified):
+- tests/editor-shell.spec.ts-snapshots/timeline-dark-win32.png
+- tests/editor-shell.spec.ts-snapshots/timeline-light-win32.png
+- tests/editor-shell.spec.ts-snapshots/waveform-dark-win32.png
+- tests/editor-shell.spec.ts-snapshots/waveform-light-win32.png
+- tests/export-options.spec.ts-snapshots/export-options-dark-win32.png
+- tests/export-options.spec.ts-snapshots/export-options-light-win32.png
+- tests/project-persistence-visual.spec.ts-snapshots/persistence-conflict-dark-desktop-production-csp-win32.png
+- tests/project-persistence-visual.spec.ts-snapshots/persistence-conflict-dark-mobile-production-csp-win32.png
+- tests/project-persistence-visual.spec.ts-snapshots/persistence-conflict-light-desktop-production-csp-win32.png
+- tests/project-persistence-visual.spec.ts-snapshots/persistence-conflict-light-mobile-production-csp-win32.png
+- tests/project-persistence-visual.spec.ts-snapshots/persistence-failed-dark-desktop-production-csp-win32.png
+- tests/project-persistence-visual.spec.ts-snapshots/persistence-failed-dark-mobile-production-csp-win32.png
+- tests/project-persistence-visual.spec.ts-snapshots/persistence-failed-light-desktop-production-csp-win32.png
+- tests/project-persistence-visual.spec.ts-snapshots/persistence-failed-light-mobile-production-csp-win32.png
+- tests/project-persistence-visual.spec.ts-snapshots/persistence-offline-dark-desktop-production-csp-win32.png
+- tests/project-persistence-visual.spec.ts-snapshots/persistence-offline-dark-mobile-production-csp-win32.png
+- tests/project-persistence-visual.spec.ts-snapshots/persistence-offline-light-desktop-production-csp-win32.png
+- tests/project-persistence-visual.spec.ts-snapshots/persistence-offline-light-mobile-production-csp-win32.png
+- tests/project-persistence-visual.spec.ts-snapshots/persistence-saved-dark-desktop-production-csp-win32.png
+- tests/project-persistence-visual.spec.ts-snapshots/persistence-saved-dark-mobile-production-csp-win32.png
+- tests/project-persistence-visual.spec.ts-snapshots/persistence-saved-light-desktop-production-csp-win32.png
+- tests/project-persistence-visual.spec.ts-snapshots/persistence-saved-light-mobile-production-csp-win32.png
+- tests/project-persistence-visual.spec.ts-snapshots/persistence-saving-dark-desktop-production-csp-win32.png
+- tests/project-persistence-visual.spec.ts-snapshots/persistence-saving-dark-mobile-production-csp-win32.png
+- tests/project-persistence-visual.spec.ts-snapshots/persistence-saving-light-desktop-production-csp-win32.png
+- tests/project-persistence-visual.spec.ts-snapshots/persistence-saving-light-mobile-production-csp-win32.png
+- tests/source-reconnect-visual.spec.ts-snapshots/polish-source-attached-dark-desktop-production-csp-win32.png
+- tests/source-reconnect-visual.spec.ts-snapshots/polish-source-attached-dark-mobile-production-csp-win32.png
+- tests/source-reconnect-visual.spec.ts-snapshots/polish-source-attached-light-desktop-production-csp-win32.png
+- tests/source-reconnect-visual.spec.ts-snapshots/polish-source-attached-light-mobile-production-csp-win32.png
+- tests/source-reconnect-visual.spec.ts-snapshots/polish-source-audio-notice-dark-desktop-production-csp-win32.png
+- tests/source-reconnect-visual.spec.ts-snapshots/polish-source-audio-notice-dark-mobile-production-csp-win32.png
+- tests/source-reconnect-visual.spec.ts-snapshots/polish-source-audio-notice-light-desktop-production-csp-win32.png
+- tests/source-reconnect-visual.spec.ts-snapshots/polish-source-audio-notice-light-mobile-production-csp-win32.png
+- tests/source-reconnect-visual.spec.ts-snapshots/polish-source-checking-dark-desktop-production-csp-win32.png
+- tests/source-reconnect-visual.spec.ts-snapshots/polish-source-checking-dark-mobile-production-csp-win32.png
+- tests/source-reconnect-visual.spec.ts-snapshots/polish-source-checking-light-desktop-production-csp-win32.png
+- tests/source-reconnect-visual.spec.ts-snapshots/polish-source-checking-light-mobile-production-csp-win32.png
+- tests/source-reconnect-visual.spec.ts-snapshots/polish-source-compare-mismatch-light-desktop-production-csp-win32.png
+- tests/source-reconnect-visual.spec.ts-snapshots/polish-source-compare-mismatch-light-mobile-production-csp-win32.png
+- tests/source-reconnect-visual.spec.ts-snapshots/polish-source-compare-probable-light-desktop-production-csp-win32.png
+- tests/source-reconnect-visual.spec.ts-snapshots/polish-source-compare-probable-light-mobile-production-csp-win32.png
+- tests/source-reconnect-visual.spec.ts-snapshots/polish-source-legacy-access-dark-desktop-production-csp-win32.png
+- tests/source-reconnect-visual.spec.ts-snapshots/polish-source-legacy-access-dark-mobile-production-csp-win32.png
+- tests/source-reconnect-visual.spec.ts-snapshots/polish-source-legacy-access-light-desktop-production-csp-win32.png
+- tests/source-reconnect-visual.spec.ts-snapshots/polish-source-legacy-access-light-mobile-production-csp-win32.png
+- tests/source-reconnect-visual.spec.ts-snapshots/polish-source-legacy-removed-dark-desktop-production-csp-win32.png
+- tests/source-reconnect-visual.spec.ts-snapshots/polish-source-legacy-removed-dark-mobile-production-csp-win32.png
+- tests/source-reconnect-visual.spec.ts-snapshots/polish-source-legacy-removed-light-desktop-production-csp-win32.png
+- tests/source-reconnect-visual.spec.ts-snapshots/polish-source-legacy-removed-light-mobile-production-csp-win32.png
+- tests/source-reconnect-visual.spec.ts-snapshots/polish-source-permission-needed-dark-desktop-production-csp-win32.png
+- tests/source-reconnect-visual.spec.ts-snapshots/polish-source-permission-needed-dark-mobile-production-csp-win32.png
+- tests/source-reconnect-visual.spec.ts-snapshots/polish-source-permission-needed-light-desktop-production-csp-win32.png
+- tests/source-reconnect-visual.spec.ts-snapshots/polish-source-permission-needed-light-mobile-production-csp-win32.png
+- tests/source-reconnect-visual.spec.ts-snapshots/polish-source-session-ended-dark-desktop-production-csp-win32.png
+- tests/source-reconnect-visual.spec.ts-snapshots/polish-source-session-ended-dark-mobile-production-csp-win32.png
+- tests/source-reconnect-visual.spec.ts-snapshots/polish-source-session-ended-light-desktop-production-csp-win32.png
+- tests/source-reconnect-visual.spec.ts-snapshots/polish-source-session-ended-light-mobile-production-csp-win32.png
+- tests/source-reconnect-visual.spec.ts-snapshots/polish-source-timing-review-light-desktop-production-csp-win32.png
+- tests/source-reconnect-visual.spec.ts-snapshots/polish-source-timing-review-light-mobile-production-csp-win32.png
+- tests/source-reconnect-visual.spec.ts-snapshots/polish-source-unavailable-dark-desktop-production-csp-win32.png
+- tests/source-reconnect-visual.spec.ts-snapshots/polish-source-unavailable-dark-mobile-production-csp-win32.png
+- tests/source-reconnect-visual.spec.ts-snapshots/polish-source-unavailable-light-desktop-production-csp-win32.png
+- tests/source-reconnect-visual.spec.ts-snapshots/polish-source-unavailable-light-mobile-production-csp-win32.png
+- tests/source-reconnect-visual.spec.ts-snapshots/polish-source-unresolved-timing-dark-desktop-production-csp-win32.png
+- tests/source-reconnect-visual.spec.ts-snapshots/polish-source-unresolved-timing-dark-mobile-production-csp-win32.png
+- tests/source-reconnect-visual.spec.ts-snapshots/polish-source-unresolved-timing-light-desktop-production-csp-win32.png
+- tests/source-reconnect-visual.spec.ts-snapshots/polish-source-unresolved-timing-light-mobile-production-csp-win32.png
+- tests/visual-shell.spec.ts-snapshots/editor-empty-dark-desktop-production-csp-win32.png
+- tests/visual-shell.spec.ts-snapshots/editor-empty-dark-mobile-production-csp-win32.png
+- tests/visual-shell.spec.ts-snapshots/editor-empty-light-desktop-production-csp-win32.png
+- tests/visual-shell.spec.ts-snapshots/editor-empty-light-mobile-production-csp-win32.png
+- tests/visual-shell.spec.ts-snapshots/editor-loaded-dark-desktop-production-csp-win32.png
+- tests/visual-shell.spec.ts-snapshots/editor-loaded-dark-mobile-production-csp-win32.png
+- tests/visual-shell.spec.ts-snapshots/editor-loaded-light-desktop-production-csp-win32.png
+- tests/visual-shell.spec.ts-snapshots/editor-loaded-light-mobile-production-csp-win32.png
+- tests/visual-shell.spec.ts-snapshots/transport-empty-dark-production-csp-win32.png
+- tests/visual-shell.spec.ts-snapshots/transport-empty-light-production-csp-win32.png
+
+### Offline check method
+
+Typecheck and lint pass. Targeted Vitest: 19 files / 260 tests passed, including the four repository guards (text encoding, committed secrets, client/server boundary and Auth-stub boundary). Tests include the three new transport/notification cases added after the first full run; the final full-suite result is recorded below. The initial full suite had 189 passed / 6 skipped files and 2,792 passed / 54 skipped tests (105.96s), before those three cases were added. Zero tests were deleted or weakened; existing expected not-found state assertions now require unavailable instead of retryable failure, and the two project-cap copy expectations were expanded without changing their meanings or timeouts.
+
+Every Vitest invocation removes all case-insensitive RUN_ environment opt-ins and uses the Node startVitest API with run:true, watch:false, maxWorkers:2 and Vite envDir:false. The final full suite is run without browser servers competing for CPU. Playwright subprocesses also remove RUN_ opt-ins, explicitly target only the local mocked suites above, and use one worker; no update-snapshots or -u flag is used. No tracked snapshot, timeout, project configuration, retry count or screenshot threshold changed. The original normalized contents of app/styles.css, this evidence report and supabase/README.md remain intact as prefixes; all additions are appended. API/auth/SQL/worker/renderer/export protected paths have an empty diff.
+
+
+### Final verification
+
+Final isolated full Vitest: **189 files passed / 6 skipped; 2,795 tests passed / 54 skipped / 0 failed (72.61s)**. Delta versus the last reported pre-F3 baseline of 2,751 passed / 54 skipped: **+44 passed / unchanged skips**, with zero tests deleted; the baseline was not rerun on a separate checkout. Final typecheck and lint both pass with no lint warnings. Targeted suite remains 19 files / 260 passed; all four guards are also rerun after final evidence edits. git diff --check passes. Browser servers have exited and ports 3000, 3100 and 54329 are clear. The VS Code Playwright test-server process is editor infrastructure and was not stopped; it is not listening on those application/stub ports.
+
+The final enabled functional run is 10 passed / 1 intentionally gate-off skipped, and the gate-off case passed in the broad default-mode run. The exact report-only screenshot results, prior-output comparison and all names above are retained openly. No tracked PNG was changed, no candidate was staged, and the production feature flag remains false. Nothing was applied, deployed, scheduled or pushed during F3.
+
+
+### Commit boundaries and final disposition
+
+1. `f078cf1` - feat: add gated project deletion client and terminal unavailable logic (15 files).
+2. `8769274` - feat: add project delete dialog and unavailable draft recovery (15 files).
+3. `36c42e9` - test: cover gated project deletion and local cleanup with mocks (4 files).
+4. Evidence/README-only commit follows these three; no image is included.
+
+The actual 36 tracked paths match the allowlist listed above (15 logic/typed-status paths, 15 UI/hook paths, 4 spec/stub paths and 2 docs). There are no API route, SQL/migration/verification/rollback, auth, worker, renderer/export, Playwright config, guard or tracked-image edits. Final state is expected to contain only `?? tests/project-deletion-visual-candidates/`; every PNG and its comparison JSON remains unstaged. Four final guards pass (14 tests), and the feature constant remains false. No apply/deploy/push occurred during F3.
