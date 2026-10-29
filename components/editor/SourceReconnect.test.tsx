@@ -25,3 +25,21 @@ it("Retry access is a direct user-event call and warning cues jump to text",()=>
  fireEvent.click(screen.getByRole("button",{name:"Retry access"}));expect(controller.retryAccess).toHaveBeenCalledOnce();
  fireEvent.click(screen.getByRole("button",{name:"Review caption: Outlier"}));expect(jump).toHaveBeenCalledExactlyOnceWith("c");expect(screen.getByText(/MP4 export is disabled/)).toBeVisible();
 });
+
+it("shows old access only when detected, then confirms and hides it after successful removal",()=>{
+ const controller=methods();const props={coordinator:controller as unknown as SourceReconnectCoordinator,saved:{},cues:[],attached:false,unsaved:false,outliers:[],jump:vi.fn()};
+ const {rerender}=render(<SourceReconnect {...props} state={{phase:"unavailable",legacyHandle:false}}/>);
+ expect(screen.queryByRole("button",{name:"Remove old saved access"})).not.toBeInTheDocument();
+ rerender(<SourceReconnect {...props} state={{phase:"unavailable",legacyHandle:true}}/>);fireEvent.click(screen.getByRole("button",{name:"Remove old saved access"}));expect(controller.forgetLegacy).toHaveBeenCalledOnce();
+ rerender(<SourceReconnect {...props} state={{phase:"unavailable",legacyHandle:false,legacyFeedback:{kind:"status",message:"Old saved access removed"}}}/>);
+ expect(screen.getByText("Old saved access removed")).toHaveAttribute("role","status");expect(screen.queryByRole("button",{name:"Remove old saved access"})).not.toBeInTheDocument();
+});
+it("keeps the old access action with accessible failure feedback",()=>{
+ render(<SourceReconnect coordinator={methods() as unknown as SourceReconnectCoordinator} state={{phase:"unavailable",legacyHandle:true,legacyFeedback:{kind:"error",message:"Old saved access could not be removed. Try again."}}} saved={{}} cues={[]} attached={false} unsaved={false} outliers={[]} jump={vi.fn()}/>);
+ expect(screen.getByRole("alert")).toHaveTextContent("could not be removed");expect(screen.getByRole("button",{name:"Remove old saved access"})).toBeEnabled();
+});
+it.each([{phase:"attached" as const,attached:true,label:"Video attached",detail:"Stays on this device"},{phase:"checking" as const,attached:false,label:"Checking video?",detail:undefined},{phase:"session-ended" as const,attached:false,label:"Video not connected",detail:"Sign in again before reconnecting a local video."}])("retains status semantics for $phase",({phase,attached,label,detail})=>{
+ render(<SourceReconnect coordinator={methods() as unknown as SourceReconnectCoordinator} state={{phase}} saved={{}} cues={[]} attached={attached} unsaved={false} outliers={[]} jump={vi.fn()}/>);
+ expect(screen.getByRole("status")).toHaveTextContent(label);if(detail)expect(screen.getByRole("status")).toHaveTextContent(detail);
+ expect(screen.getByRole("button",{name:attached?"Change video":"Reconnect video"})).toBeInTheDocument();expect(screen.queryByRole("button",{name:"Replace video"})).not.toBeInTheDocument();
+});

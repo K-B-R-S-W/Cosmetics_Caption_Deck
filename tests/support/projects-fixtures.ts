@@ -39,18 +39,18 @@ export async function setSourceReconnectFixture(request:APIRequestContext,mode:S
   const response=await request.post("http://127.0.0.1:54329/__test/source-reconnect",{data:{identity,summary,document}});
   if(!response.ok())throw new Error("Local reconnect fixture setup failed");return media;
 }
-export async function installSourceHandleFixture(page:Page,media:Awaited<ReturnType<typeof sourceMediaFixture>>,options:{stored?:boolean;permission?:"granted"|"prompt"|"denied";retry?:"granted"|"denied";picker?:boolean;name?:string}={}) {
+export async function installSourceHandleFixture(page:Page,media:Awaited<ReturnType<typeof sourceMediaFixture>>,options:{stored?:boolean;permission?:"granted"|"prompt"|"denied";retry?:"granted"|"denied";picker?:boolean;name?:string;legacy?:boolean;failLegacyClear?:boolean;holdFile?:boolean}={}) {
   await page.addInitScript(({media,options,projectId})=>{
     const key="captiondeck-test-source-records";
     const account="00000000-0000-4000-8000-000000000001";
-    if(!sessionStorage.getItem(key))sessionStorage.setItem(key,JSON.stringify({[projectId]:{name:"legacy.mp4"},...(options.stored?{[`v2:${account}:${projectId}`]:{name:options.name??"source.mp4"}}:{}),"v2:other-account:other-project":{name:"other.mp4"}}));
+    if(!sessionStorage.getItem(key))sessionStorage.setItem(key,JSON.stringify({...(options.legacy===false?{}:{[projectId]:{name:"legacy.mp4"}}),...(options.stored?{[`v2:${account}:${projectId}`]:{name:options.name??"source.mp4"}}:{}),"v2:other-account:other-project":{name:"other.mp4"}}));
     const records=()=>JSON.parse(sessionStorage.getItem(key)??"{}");
     const write=(value:unknown)=>sessionStorage.setItem(key,JSON.stringify(value));
     let permission=options.permission??"granted";
     const handle=(name:string)=>({kind:"file",name,
       queryPermission:async()=>permission,
       requestPermission:()=>{localStorage.setItem("source-permission-activation",String(navigator.userActivation.isActive));permission=options.retry??"granted";return Promise.resolve(permission);},
-      getFile:async()=>new File([Uint8Array.from(atob(media.base64),c=>c.charCodeAt(0))],name,{type:"video/mp4",lastModified:0}),
+      getFile:async()=>options.holdFile?new Promise<File>(()=>{}):new File([Uint8Array.from(atob(media.base64),c=>c.charCodeAt(0))],name,{type:"video/mp4",lastModified:0}),
     });
     if(options.picker)Object.defineProperty(window,"showOpenFilePicker",{configurable:true,value:async()=>[handle(options.name??"source.mp4")]});
     else Object.defineProperty(window,"showOpenFilePicker",{configurable:true,value:undefined});
@@ -60,7 +60,7 @@ export async function installSourceHandleFixture(page:Page,media:Awaited<ReturnT
       const tx={oncomplete:null as null|(()=>void),onabort:null,onerror:null,objectStore:()=>({
         get:(k:string)=>{localStorage.setItem("source-handle-lookups",JSON.stringify([...JSON.parse(localStorage.getItem("source-handle-lookups")??"[]"),k]));const row=records()[k];return request(row?handle(row.name):undefined);},
         put:(h:{name:string},k:string)=>{const rows=records();rows[k]={name:h.name};write(rows);return request(k);},
-        delete:(k:string)=>{const rows=records();delete rows[k];write(rows);return request(undefined);},
+        delete:(k:string)=>{if(k===projectId&&options.failLegacyClear){const failed={error:new Error("Injected old access removal failure"),onerror:null as null|(()=>void),onsuccess:null};queueMicrotask(()=>failed.onerror?.());return failed;}const rows=records();delete rows[k];write(rows);return request(undefined);},
         openCursor:()=>{const keys=Object.keys(records());let index=0;const cursor={result:null as unknown,onsuccess:null as null|(()=>void)};
           const next=()=>queueMicrotask(()=>{const k=keys[index++];cursor.result=k===undefined?null:{key:k,delete:()=>{const rows=records();delete rows[k];write(rows);},continue:next};cursor.onsuccess?.();if(k===undefined)queueMicrotask(()=>tx.oncomplete?.());});next();return cursor;
         },

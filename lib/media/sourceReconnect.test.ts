@@ -8,7 +8,7 @@ const identity: SourceIdentity={version:"v1",size:5,lastModified:0,duration:2,wi
 function fixture(saved: SourceIdentity | null=identity) {
   const file=new File(["local"],"source.mp4",{lastModified:0});
   const handle={kind:"file" as const,name:file.name,getFile:vi.fn(async()=>file),queryPermission:vi.fn(async()=>"granted" as PermissionState),requestPermission:vi.fn(async()=>"granted" as PermissionState)};
-  const store={load:vi.fn(async()=>handle),save:vi.fn(async()=>{}),clear:vi.fn(async()=>{}),clearAccount:vi.fn(async()=>{})};
+  const store={load:vi.fn(async(_key: string):Promise<typeof handle|null>=>handle),save:vi.fn(async()=>{}),clear:vi.fn(async()=>{}),clearAccount:vi.fn(async()=>{})};
   const authorize=vi.fn(async()=>true),attach=vi.fn(),release=vi.fn(),cues=vi.fn(()=>createProjectDocument().cues);
   const probe=vi.fn(async()=>({ok:true as const,metadata})),fingerprint=vi.fn(async()=>identity);
   const context={accountId:"A",projectId:"P",editable:true,identity:saved,summary:{}};
@@ -19,7 +19,7 @@ describe("local reconnect lifecycle",()=>{
   it("authorizes before the account-keyed lookup and attaches passive exact without a binding",async()=>{
     const f=fixture();await f.coordinator.recover();
     expect(f.authorize.mock.invocationCallOrder[0]).toBeLessThan(f.store.load.mock.invocationCallOrder[0]);
-    expect(f.store.load).toHaveBeenCalledExactlyOnceWith("v2:A:P");
+    expect(f.store.load.mock.calls.map(call=>call[0])).toEqual(["v2:A:P","P"]);
     expect(f.attach.mock.calls[0][1]).toBe(false);expect(f.store.save).not.toHaveBeenCalled();
   });
   it.each([false,true])("ineligible/rejected session never reads handles (%s)",async editable=>{
@@ -75,7 +75,7 @@ describe("local reconnect lifecycle",()=>{
     const f=fixture();await f.coordinator.recover();f.coordinator.signOutStart();f.authorize.mockResolvedValue(valid);await f.coordinator.signOutFailed();
     expect(f.release).not.toHaveBeenCalled();expect(f.store.clearAccount).not.toHaveBeenCalled();expect(f.store.clear).not.toHaveBeenCalled();
     expect(f.coordinator.getSnapshot().phase).toBe(valid?"attached":"session-ended");
-    if(!valid){await f.coordinator.recover();expect(f.store.load).toHaveBeenCalledTimes(1);}
+    if(!valid){await f.coordinator.recover();expect(f.store.load.mock.calls.map(call=>call[0])).toEqual(["v2:A:P","P"]);}
   });
   it("Stay/cancel retains accepted media without running sign-out lifecycle",async()=>{
     const f=fixture();await f.coordinator.recover();f.coordinator.cancel();expect(f.coordinator.getSnapshot().phase).toBe("attached");
@@ -85,7 +85,7 @@ describe("local reconnect lifecycle",()=>{
 
 it("invalidation and other-tab sign-out fence accepted media without successful cleanup",async()=>{
  const f=fixture();await f.coordinator.recover();f.coordinator.sessionInvalidated();await f.coordinator.recover();
- expect(f.coordinator.getSnapshot().phase).toBe("session-ended");expect(f.store.load).toHaveBeenCalledOnce();expect(f.release).not.toHaveBeenCalled();expect(f.store.clearAccount).not.toHaveBeenCalled();
+ expect(f.coordinator.getSnapshot().phase).toBe("session-ended");expect(f.store.load.mock.calls.map(call=>call[0])).toEqual(["v2:A:P","P"]);expect(f.release).not.toHaveBeenCalled();expect(f.store.clearAccount).not.toHaveBeenCalled();
  f.authorize.mockResolvedValue(true);await f.coordinator.signOutFailed();expect(f.coordinator.getSnapshot().phase).toBe("attached");
 });
 
@@ -102,4 +102,41 @@ it("a handle write finishing after confirmed success cannot recreate an account 
 
 it("account/project disposal releases accepted File and URL resources without erasing stored handles",async()=>{
  const f=fixture();await f.coordinator.recover();f.coordinator.dispose();expect(f.release).toHaveBeenCalledOnce();expect(f.store.clear).not.toHaveBeenCalled();expect(f.store.clearAccount).not.toHaveBeenCalled();
+});
+
+describe("old saved access visibility and removal",()=>{
+ it.each([true,false])("detects an eligible project's legacy handle (exists=%s)",async exists=>{
+  const f=fixture();f.store.load.mockImplementation(async key=>key==="P"&&!exists?null:f.handle);
+  await f.coordinator.recover();expect(f.coordinator.getSnapshot().legacyHandle).toBe(exists);
+  expect(f.store.load.mock.calls.map(call=>call[0])).toEqual(["v2:A:P","P"]);
+ });
+ it("clears only the project-only key and confirms removal without disturbing accepted media",async()=>{
+  const f=fixture();await f.coordinator.recover();await f.coordinator.forgetLegacy();
+  expect(f.store.clear).toHaveBeenCalledExactlyOnceWith("P");expect(f.store.clearAccount).not.toHaveBeenCalled();expect(f.release).not.toHaveBeenCalled();
+  expect(f.coordinator.getSnapshot()).toMatchObject({phase:"attached",legacyHandle:false,legacyFeedback:{kind:"status",message:"Old saved access removed"}});
+ });
+ it("keeps the control and exposes an error when removal fails",async()=>{
+  const f=fixture();await f.coordinator.recover();f.store.clear.mockRejectedValue(new Error("Injected IDB failure"));await f.coordinator.forgetLegacy();
+  expect(f.coordinator.getSnapshot()).toMatchObject({legacyHandle:true,legacyFeedback:{kind:"error",message:"Old saved access could not be removed. Try again."}});expect(f.store.clear).toHaveBeenCalledExactlyOnceWith("P");
+ });
+ it("a missing legacy record produces no false success",async()=>{
+  const f=fixture();await f.coordinator.recover();f.store.load.mockResolvedValue(null);await f.coordinator.forgetLegacy();
+  expect(f.store.clear).not.toHaveBeenCalled();expect(f.coordinator.getSnapshot()).toMatchObject({legacyHandle:false,legacyFeedback:undefined});
+ });
+ it("ineligible removal never reads or clears handles and never confirms success",async()=>{
+  const f=fixture();f.authorize.mockResolvedValue(false);await f.coordinator.forgetLegacy();
+  expect(f.store.load).not.toHaveBeenCalled();expect(f.store.clear).not.toHaveBeenCalled();expect(f.coordinator.getSnapshot().legacyFeedback).toBeUndefined();
+ });
+ it("fences an old-handle detection completing after sign-out starts",async()=>{
+  const f=fixture();let finish!:(value:typeof f.handle)=>void;f.store.load.mockImplementation(async key=>key==="P"?new Promise(resolve=>{finish=resolve;}):f.handle);
+  await f.coordinator.recover();f.coordinator.signOutStart();finish(f.handle);await Promise.resolve();await Promise.resolve();expect(f.coordinator.getSnapshot().legacyHandle).toBe(false);
+ });
+ it("fences removal eligibility and refuses to clear after generation changes",async()=>{
+  const f=fixture();await f.coordinator.recover();let finish!:(value:boolean)=>void;f.authorize.mockImplementationOnce(()=>new Promise(resolve=>{finish=resolve;}));
+  const pending=f.coordinator.forgetLegacy();f.coordinator.signOutStart();finish(true);await pending;expect(f.store.clear).not.toHaveBeenCalled();expect(f.coordinator.getSnapshot().legacyFeedback).toBeUndefined();
+ });
+ it("fences feedback from an already-started clear when the session ends",async()=>{
+  const f=fixture();await f.coordinator.recover();let finish!:()=>void;f.store.clear.mockImplementationOnce(()=>new Promise(resolve=>{finish=resolve;}));const pending=f.coordinator.forgetLegacy();await Promise.resolve();await Promise.resolve();await Promise.resolve();f.coordinator.sessionInvalidated();finish();await pending;
+  expect(f.coordinator.getSnapshot().legacyFeedback).toBeUndefined();expect(f.store.clear).toHaveBeenCalledExactlyOnceWith("P");
+ });
 });

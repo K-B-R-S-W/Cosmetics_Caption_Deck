@@ -2247,3 +2247,30 @@
 .cd-source-timing-warning { margin-top:var(--sp-3); color:var(--warning); }
 .cd-source-timing-warning ul { padding-left:var(--sp-4); }
 @media(max-width:760px) { .cd-source-comparison { grid-template-columns:minmax(0,1fr); } }
+
+
+/* Stage 5E UI polish: source status toolbar and submitted-audio notice only. */
+.cd-source-reconnect { padding:0; background:var(--surface-2); }
+.cd-source-status-bar { display:flex; align-items:center; justify-content:space-between; gap:var(--sp-3); min-height:46px; padding:var(--sp-2) var(--sp-4); }
+.cd-source-status { display:flex; align-items:center; gap:var(--sp-2); min-width:0; font-size:var(--fs-caption); }
+.cd-source-status-dot { width:8px; height:8px; border-radius:var(--r-sm); background:var(--text-secondary); flex:none; }
+.cd-source-status-dot.is-attached { background:var(--success); }
+.cd-source-status-dot.is-disconnected { background:var(--warning); }
+.cd-source-status-label { font-weight:600; white-space:nowrap; color:var(--text-primary); }
+.cd-source-status-detail { color:var(--text-secondary); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.cd-source-reconnect .cd-source-actions { flex:none; flex-wrap:nowrap; gap:var(--sp-2); }
+.cd-source-reconnect .cd-source-legacy-action { color:var(--text-secondary); font-size:var(--fs-caption); }
+.cd-source-legacy-action:hover { color:var(--text-primary); text-decoration:underline; }
+.cd-source-reconnect .cd-source-feedback, .cd-source-reconnect .cd-source-detail-note { padding:0 var(--sp-4) var(--sp-2); margin:0; font-size:var(--fs-caption); color:var(--text-secondary); }
+.cd-source-reconnect .cd-source-feedback.is-success { color:var(--success); }
+.cd-source-reconnect .cd-source-feedback.is-error { color:var(--danger); }
+.cd-source-reconnect .cd-source-timing-warning { padding:0 var(--sp-4) var(--sp-2); margin:0; font-size:var(--fs-caption); }
+.cd-source-reconnect .cd-source-timing-warning .cd-btn { font-size:var(--fs-caption); }
+.cd-source-reconnect .cd-source-comparison { font-size:var(--fs-caption); }
+.cd-editor-root .cd-source-audio-notice { font-size:var(--fs-caption); font-weight:400; color:var(--text-secondary); border-inline-start:2px solid var(--border); padding-inline-start:var(--sp-2); margin:var(--sp-2) 0; }
+@media(max-width:760px) {
+  .cd-source-status-bar { flex-wrap:wrap; gap:var(--sp-2); padding:var(--sp-2) var(--sp-3); }
+  .cd-source-status { flex:1 1 100%; flex-wrap:nowrap; gap:var(--sp-2); }
+  .cd-source-status-detail { flex:1; }
+  .cd-source-reconnect .cd-source-actions { flex-wrap:wrap; }
+}

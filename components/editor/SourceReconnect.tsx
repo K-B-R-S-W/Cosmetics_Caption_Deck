@@ -17,16 +17,27 @@ export function SourceReconnect({coordinator,state,saved,savedIdentity,cues,atta
     if(result.status==="unsupported")input.current?.click();
     else if(result.status==="selected")await coordinator.pick(result.file,result.handle);
   };
+  const checking=state.phase==="checking";
+  const ended=state.phase==="session-ended";
+  const label=checking?"Checking video?":attached&&!ended?"Video attached":"Video not connected";
+  const detail=ended?"Sign in again before reconnecting a local video.":checking?undefined:attached?"Stays on this device":unsaved?"Your captions are retained in this editor. Reconnect to preview, play or export.":"Your captions are saved. Reconnect to preview, play or export.";
   return <section className="cd-source-reconnect" aria-label="Local video source">
-    <p role="status">{state.phase==="session-ended"?"Sign in again before reconnecting a local video.":state.phase==="checking"?"Checking local video…":attached?"Local video attached. Source video stays on this device.":unsaved?"Your captions are retained in this editor. Reconnect a local video to preview, play or export.":"Your captions are saved. Reconnect a local video to preview, play or export."}</p>
-    {cues.length===0&&<p>New captions use an explicit 2-second edit range. This is not a video duration.</p>}
-    {state.message&&state.phase!=="session-ended"&&<p>{state.message}</p>}
-    <div className="cd-source-actions">
-      {state.phase==="permission-needed"&&<Button onClick={()=>void coordinator.retryAccess()}>Retry access</Button>}
-      <Button ref={trigger} variant="secondary" disabled={state.phase==="checking"||state.phase==="session-ended"} onClick={()=>void pick()}>{attached?"Replace video":"Reconnect video"}</Button>
-      {state.phase==="checking"&&<Button variant="ghost" onClick={cancel}>Cancel inspection</Button>}
-      <Button variant="ghost" onClick={()=>void coordinator.forgetLegacy()}>Forget legacy local access</Button>
+    <div className="cd-source-status-bar">
+      <div className="cd-source-status" role="status">
+        <span className={`cd-source-status-dot ${checking?"is-checking":attached&&!ended?"is-attached":"is-disconnected"}`} aria-hidden="true" />
+        <span className="cd-source-status-label">{label}</span>
+        {detail&&<span className="cd-source-status-detail" title={detail}>{detail}</span>}
+      </div>
+      <div className="cd-source-actions">
+        {state.phase==="permission-needed"&&<Button size="sm" onClick={()=>void coordinator.retryAccess()}>Retry access</Button>}
+        <Button ref={trigger} size="sm" variant="secondary" disabled={checking||ended} onClick={()=>void pick()}>{attached?"Change video":"Reconnect video"}</Button>
+        {checking&&<Button size="sm" variant="ghost" onClick={cancel}>Cancel inspection</Button>}
+        {state.legacyHandle&&<Button size="sm" variant="ghost" className="cd-source-legacy-action" onClick={()=>void coordinator.forgetLegacy()}>Remove old saved access</Button>}
+      </div>
     </div>
+    {state.legacyFeedback&&<p className={`cd-source-feedback ${state.legacyFeedback.kind==="error"?"is-error":"is-success"}`} role={state.legacyFeedback.kind==="error"?"alert":"status"}>{state.legacyFeedback.message}</p>}
+    {cues.length===0&&<p className="cd-source-detail-note">New captions use an explicit 2-second edit range. This is not a video duration.</p>}
+    {state.message&&!ended&&<p className="cd-source-detail-note">{state.message}</p>}
     <input ref={input} type="file" accept="video/mp4,video/quicktime,.mp4,.m4v,.mov" className="cd-source-picker" hidden aria-label="Reconnect local video" onChange={event=>{const file=event.target.files?.[0];event.target.value="";if(file)void coordinator.pick(file);}} />
     {outliers.length>0&&<div className="cd-source-timing-warning" role="status"><p>Caption timing needs review. MP4 export is disabled until all captions and words fit the video.</p><ul>{outliers.map(cue=><li key={cue.id}><Button variant="ghost" onClick={()=>jump(cue.id)}>Review caption: {cue.text}</Button></li>)}</ul></div>}
     <SourceComparison candidate={state.phase==="comparison"?state.candidate:undefined} comparison={state.comparison} saved={saved} savedIdentity={savedIdentity} cancel={cancel} confirm={coordinator.confirm} pick={()=>void pick()} />
