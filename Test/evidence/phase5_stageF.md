@@ -476,3 +476,359 @@ F1 verification finding: the first full run had 2 files failing / 7 static-contr
 Final F1 offline verification: typecheck and lint PASS. Targeted new/legacy migration contracts plus all four unchanged guards: 7 files / 98 passed. Final full env-safe Vitest: 179 files passed / 6 skipped (185), 2,590 passed / 54 skipped / zero failures (2,645 reported total), 91.93s. Delta versus starting 2,527 passed / 54 skipped: +63 passing, zero deleted tests, zero added/removed skips. Every Vitest invocation stripped RUN_ opt-ins, used envDir:false and maxWorkers:2. The first full/static delimiter failures above were fixed in the new SQL only; no retry option or weakened assertion was used. git diff --check, staged whitespace, append-only prefix and exact four-path allowlist checks PASS. No supabase/.temp file remains changed. Migration NOT APPLIED; no push.
 
 F1 commits: migration 319d5f2; verification SQL + contract tests ef3053e; this evidence is the separate third commit. Actual scope is exactly the four declared allowlist files (no other source, test, migration, snapshot or config changes). Working tree is checked clean after the evidence commit. All commits are local; no push or migration application.
+
+
+## F1 apply and smoke test
+
+2026-10-29, Asia/Colombo. Docs/SQL/static-tests follow-up only; initial `git status --short` clean at `955e224`. New manual-only rollback: `supabase/rollback/phase5_stage_f_f1_rollback.sql` (outside migrations); new tests: `lib/security/phase5ProjectDeletionRollback.test.ts`; this section is append-only. The F1 migration, existing verification SQL, application code, other tests, snapshots, config and earlier evidence are unchanged. No SQL, server/browser, live service, migration, provider call or push was executed by this agent.
+
+### Apply order and rollback boundary
+
+1. **Before the timed smoke window:** owner reviews F1 and this rollback; retains the reviewed pre-F1 function/ACL inventory and a normal provider backup/recovery plan. Prepare the isolated fixtures below and arrange a short controlled maintenance window. Run the read-only PRE-CHECK below before applying. `all_match` must be true; each current hash must be the reviewed expected-before hash (or the expected-after hash on a reviewed repeat). Resolve mismatches; do not normalize unknown state or edit historical migrations to bypass them.
+2. Owner alone applies `supabase/migrations/20261029035714_phase5_stage_f_project_deletion.sql`. This authoring task authorizes **no agent apply**. If application fails before commit, end the aborted transaction with ROLLBACK as appropriate and confirm the prior state; do not run the manual rollback against an unapplied foundation. It is not an automatic down migration.
+3. After a successful commit, start the **15-minute smoke clock** and run the complete read-only verification query below. Require all safety booleans true, unexpected grant arrays empty and anomaly counts zero. Confirm actual Dashboard Data API exposure excludes project_private; NULL exposed_schemas is unknown. Keep Delete disabled and do not invoke delete/purge/status mutation workflows as smoke fixtures.
+4. Perform the timed checklist. Record outcomes, fixture IDs, UTC timestamps and safe error enums only, without captions, fingerprints, object paths, signed tokens, service keys, cookies or raw provider diagnostics. A timeout/external provider outage is a failed/incomplete smoke item requiring investigation, not automatically proof of a migration defect. Do not mark an unexecuted family as passed.
+5. **Only if F1 was applied and a smoke test failed:** quiesce application RPC traffic and workers/in-flight provider work before the owner considers `supabase/rollback/phase5_stage_f_f1_rollback.sql`. The file acquires the same advisory gate then bounded table locks, accepts only known F1/pre-F1 body hashes, restores all 21 pre-F1 definitions and their original language/settings, drops exactly twelve phase5f triggers, restores both prior owner read predicates and revokes PUBLIC/anon/authenticated/service-role EXECUTE on all eight retained new endpoint functions. It does not change their bodies, drop them, grant new rights, edit migration history or alter/drop the private ledger, lifecycle columns or constraint. It verifies the 21 restored hashes/languages/ACLs before commit, then reloads PostgREST schema. Any error rolls back its changes; confirm transaction state rather than assuming a trailing notification proves success.
+6. The rollback **refuses** if any project has a lifecycle timestamp or any deletion record is not purged (`F1_ROLLBACK_UNFINISHED_DELETION_REQUIRES_REVIEW`). It leaves all such data intact. Older read policies must not expose live tombstones, and older save/admission behavior must not run around unfinished deletion work. Already-erased captions or purged projects cannot be reconstructed by a function rollback. Such an incident needs owner review/forward repair or a separately reviewed data recovery plan, never raw row deletion to make the guard pass. A quiescent window is essential: SQL checks alone cannot prove that an already-authorized RPC will not resume after rollback.
+7. After rollback, use the PRE-CHECK output to require current_body_hash = expected_before for all 21 restored functions (the five unchanged wrappers already match), and the SQL file's final successful assertions to confirm endpoint revocation/trigger/policy state. PostgreSQL owners retain administrative function access; application roles do not. The unchanged F1 verification is an **F1-applied-state** checker and is expected to fail its F1 hashes/endpoint ACL checks after rollback; do not weaken it to label rollback as F1 success. Record the manual rollback without changing supabase_migrations history. Do not blindly reapply F1: its new-function ACL preflight will detect the deliberately revoked endpoint grants; a reviewed forward recovery is needed. No automated rollback or roll-forward is introduced.
+
+### Read-only PRE-CHECK query - before apply (NOT RUN)
+
+This is the existing F1 PRE-CHECK reproduced for a self-contained owner runbook: one JSON result; actual/expected hashes, owner, empty search_path and EXECUTE grantees for every replacement plus the five unchanged wrappers. It contains no writes or secret values.
+
+```sql
+WITH expected(signature,expected_before,expected_after,expected_definer,expected_authenticated,expected_service_required) AS (VALUES
+ ('project_private.create_owned_project(text)','ee78cf382f43dcff9bd25ec950bfbb5f','6905b42f462e5be108cf2c91d999dab9',true,true,false),
+ ('project_private.rename_owned_project(uuid,integer,text)','19f74caf9c24d7edb0f3d6341b59730a','151a95ac62e322e34d05f5505a7dffb0',true,true,false),
+ ('project_private.duplicate_owned_project(uuid)','cf13ca3c31a485c19540aa21787ee711','a03ca240df75b09fcc40ef5b879e40c3',true,true,false),
+ ('project_private.save_owned_project(uuid,integer,jsonb,integer,text,jsonb)','8e0a4d67f00b0dfba698703a3d3dfa45','6769abc3053a8576e284f91915da73c9',true,true,false),
+ ('project_private.save_owned_project_v2(uuid,integer,jsonb,integer,text,jsonb,jsonb)','7d514ae7f264f35efce32ef4010c4f4c','cc25d52b8b83f3ad2f1c63193d96eb5d',true,true,false),
+ ('public.reserve_transcription_job(uuid,uuid,bigint,uuid,text)','d33efcc49494156e30d0a98ccfa8ce9a','26628a45702399bb850fd28e3e090ce0',true,false,true),
+ ('public.reserve_transcription_media(uuid,uuid,bigint,uuid,text,bigint,text,double precision)','94a6508fbaac556d1a96297dd56a3771','ef5ab49e43316e8869b7782753ef4147',true,false,true),
+ ('public.claim_transcription_job(uuid,uuid,text)','c2e9af624864c7b1023beb28a769a7a2','8b21b0c3223dadd12066cdf7eec7b885',true,false,true),
+ ('public.retry_transcription_job(uuid,uuid,text)','7a44efd5491e94cf9ea839475c511d96','9b35b02fc16d81a13a3e96c26d20e818',true,false,true),
+ ('public.complete_transcription_job(uuid,text,jsonb,jsonb)','2fc22ca5aed760649a9f85909e482b0d','c555da0e4ece1b4d1a377478602d9ec6',true,false,true),
+ ('public.fail_transcription_job(uuid,text,text)','c5cd232415a8708c9558a8d3f94a2673','cd136fa34a58853a9ff4e628632cbce9',true,false,true),
+ ('public.acquire_transcription_slot(uuid,text)','06881ddd1e4c20a2bc82a5ee294caa44','1a7b1867b597ede019db4224c6a7a406',true,false,true),
+ ('public.release_transcription_slot(uuid,text)','676a1b55bd93826005e83ff214a9df71','45aebe8301b5a93bab38d52fcbb97926',true,false,true),
+ ('public.set_transcription_progress(uuid,text,text,integer)','b630ec9af10d26acd29b5d78ec7ab499','d64d56aa171bffcd243fa492ec1929fb',true,false,true),
+ ('public.cancel_transcription_job(uuid,uuid)','bcc325b5c665cc3cfe329c221e732e2c','fa01a5139969125dfed7290679adb245',true,false,true),
+ ('public.reject_transcription_upload(uuid,uuid,text)','643f445e5e95c74e627b67179c174820','3c3328bbf9561dd2784f0e0bd76af1e6',true,false,true),
+ ('public.cleanup_expired_jobs(integer)','58910f18fe441610d7f6691bcec979d3','c86b2028f4b684e8c32ee5c3a450decb',true,false,true),
+ ('public.claim_pending_storage_cleanup(integer,integer)','63c28b1321235c5267634136823b40f0','51105eea020cf8b7538587b63cb4cb0c',true,false,true),
+ ('public.mark_storage_cleanup_succeeded(uuid,uuid)','9e70c69cb97835c3f3ac182f74a29f2f','c7846fb7c7141c21202d5001044e439b',true,false,true),
+ ('public.mark_storage_cleanup_failed(uuid,uuid,text)','6d67bde9a5072b586fb6313a5eaf19ff','3a9fd6abfbdcf8c88995242aae762a9c',true,false,true),
+ ('public.recover_stale_leases()','a244a31e382d10d45a3ff9b5530130ca','c20218c07a4db42c6acae2cae30ef30f',true,false,true),
+ ('public.create_owned_project(text)','b10f016a60b8688e1e832be8bcb24492','b10f016a60b8688e1e832be8bcb24492',false,true,false),
+ ('public.rename_owned_project(uuid,integer,text)','48700d970e5d816935da175e919dab90','48700d970e5d816935da175e919dab90',false,true,false),
+ ('public.save_owned_project(uuid,integer,jsonb,integer,text,jsonb)','cb42c3a2f5750a334b062e11b13f5bd1','cb42c3a2f5750a334b062e11b13f5bd1',false,true,false),
+ ('public.duplicate_owned_project(uuid)','d6dd2a156c8aee9b3bd23496418fac1d','d6dd2a156c8aee9b3bd23496418fac1d',false,true,false),
+ ('public.save_owned_project_v2(uuid,integer,jsonb,integer,text,jsonb,jsonb)','e193e1df3db877dcd4d37bc989c7b270','e193e1df3db877dcd4d37bc989c7b270',false,true,false)
+), checks AS (
+ SELECT e.*,p.oid IS NOT NULL AS function_exists,
+   pg_catalog.md5(pg_catalog.replace(p.prosrc,E'\r\n',E'\n')) AS current_body_hash,
+   pg_catalog.pg_get_userbyid(p.proowner) AS actual_owner,'postgres'::text AS expected_owner,
+   p.prosecdef AS actual_definer,p.proconfig AS actual_settings,ARRAY['search_path=""']::text[] AS expected_search_path_setting,
+   pg_catalog.has_function_privilege('authenticated',p.oid,'EXECUTE') AS actual_authenticated,
+   pg_catalog.has_function_privilege('anon',p.oid,'EXECUTE') AS actual_anon,
+   pg_catalog.has_function_privilege('service_role',p.oid,'EXECUTE') AS actual_service_role,
+   (SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
+      'grantee',CASE WHEN a.grantee=0 THEN 'PUBLIC' ELSE pg_catalog.pg_get_userbyid(a.grantee) END,
+      'grant_option',a.is_grantable) ORDER BY a.grantee)
+    FROM pg_catalog.aclexplode(coalesce(p.proacl,pg_catalog.acldefault('f',p.proowner))) a WHERE a.privilege_type='EXECUTE') AS actual_execute_grantees,
+   CASE WHEN e.expected_authenticated AND p.pronamespace='public'::regnamespace THEN ARRAY['postgres','authenticated','service_role (optional default)']::text[]
+        WHEN e.expected_authenticated THEN ARRAY['postgres','authenticated']::text[]
+        ELSE ARRAY['postgres','service_role']::text[] END AS expected_execute_grantees,
+   coalesce(p.proowner='postgres'::regrole AND p.prosecdef=e.expected_definer
+     AND p.proconfig @> ARRAY['search_path=""']::text[]
+     AND pg_catalog.md5(pg_catalog.replace(p.prosrc,E'\r\n',E'\n')) IN (e.expected_before,e.expected_after)
+     AND pg_catalog.has_function_privilege('authenticated',p.oid,'EXECUTE')=e.expected_authenticated
+     AND NOT pg_catalog.has_function_privilege('anon',p.oid,'EXECUTE')
+     AND (NOT e.expected_service_required OR pg_catalog.has_function_privilege('service_role',p.oid,'EXECUTE'))
+     AND (p.pronamespace<>'project_private'::regnamespace OR NOT pg_catalog.has_function_privilege('service_role',p.oid,'EXECUTE'))
+     AND NOT EXISTS(SELECT 1 FROM pg_catalog.aclexplode(coalesce(p.proacl,pg_catalog.acldefault('f',p.proowner))) a WHERE a.privilege_type='EXECUTE' AND (
+       (a.grantee<>'postgres'::regrole AND NOT(a.grantee='authenticated'::regrole AND e.expected_authenticated)
+        AND NOT(a.grantee='service_role'::regrole AND p.pronamespace='public'::regnamespace))
+       OR (a.grantee<>'postgres'::regrole AND a.is_grantable))),false) AS catalog_contract_matches
+ FROM expected e LEFT JOIN pg_catalog.pg_proc p ON p.oid=pg_catalog.to_regprocedure(e.signature)
+)
+SELECT pg_catalog.jsonb_build_object('functions',(SELECT pg_catalog.jsonb_agg(pg_catalog.to_jsonb(c) ORDER BY signature) FROM checks c),
+  'all_match',(SELECT pg_catalog.bool_and(function_exists AND catalog_contract_matches) FROM checks)) AS phase5_f1_precheck;
+```
+
+### Read-only verification query - after apply (NOT RUN)
+
+Exact text of `supabase/verification/phase5_stage_f_readonly.sql`, reproduced without editing that file. One JSON result. Runtime locks, provider behavior, real Storage deletion and worker truthfulness remain outside what this query can prove.
+
+```sql
+-- Stage 5F F1; SELECT-only, ONE jsonb result. Owner-run AFTER migration application.
+-- Catalog checks and counts cannot prove Storage bytes, races or SQL runtime safety.
+WITH expected(signature,definer,source_hash,authenticated_execute,service_execute) AS (VALUES
+ ('project_private.deletion_gate()',true,'3dc07d242b14c89e483819ef0ff9b5c1',false,false),
+ ('project_private.deletion_statement_gate()',true,'c0a89d2960d74d6008ac7b3b36da6abe',false,false),
+ ('project_private.deletion_capability_margin_seconds()',false,'930bd2ae77dced9df6e1bde1c46a216c',false,false),
+ ('project_private.delete_owned_project(uuid,integer)',true,'a57720057cd9c04d4bfee7453a4c957a',true,false),
+ ('public.delete_owned_project(uuid,integer)',false,'5e5025241c0f1eb1a0c459fcb6ffc098',true,false),
+ ('project_private.project_deletion_status(uuid)',true,'5e5f9a933a263b2f415787fe9aa56fe9',true,false),
+ ('public.project_deletion_status(uuid)',false,'6061065cb3716945f97d5068be7c75fc',true,false),
+ ('project_private.purge_deleted_projects(uuid[],timestamp with time zone,integer)',true,'d475a8751deaa48069a71a4725bf2a6f',false,false),
+ ('public.purge_deleted_projects(uuid[],timestamp with time zone,integer)',true,'186c95cfa6991587100ddc6103b6b4d8',false,true),
+ ('project_private.project_deletion_ops()',true,'28a5eef3e56af61488586c682a282d4a',false,false),
+ ('public.project_deletion_ops()',true,'a901732f03b7c88ec297037a79fd053e',false,true),
+ ('project_private.create_owned_project(text)',true,'6905b42f462e5be108cf2c91d999dab9',true,false),
+ ('project_private.rename_owned_project(uuid,integer,text)',true,'151a95ac62e322e34d05f5505a7dffb0',true,false),
+ ('project_private.duplicate_owned_project(uuid)',true,'a03ca240df75b09fcc40ef5b879e40c3',true,false),
+ ('project_private.save_owned_project(uuid,integer,jsonb,integer,text,jsonb)',true,'6769abc3053a8576e284f91915da73c9',true,false),
+ ('project_private.save_owned_project_v2(uuid,integer,jsonb,integer,text,jsonb,jsonb)',true,'cc25d52b8b83f3ad2f1c63193d96eb5d',true,false),
+ ('public.reserve_transcription_job(uuid,uuid,bigint,uuid,text)',true,'26628a45702399bb850fd28e3e090ce0',false,true),
+ ('public.reserve_transcription_media(uuid,uuid,bigint,uuid,text,bigint,text,double precision)',true,'ef5ab49e43316e8869b7782753ef4147',false,true),
+ ('public.claim_transcription_job(uuid,uuid,text)',true,'8b21b0c3223dadd12066cdf7eec7b885',false,true),
+ ('public.retry_transcription_job(uuid,uuid,text)',true,'9b35b02fc16d81a13a3e96c26d20e818',false,true),
+ ('public.complete_transcription_job(uuid,text,jsonb,jsonb)',true,'c555da0e4ece1b4d1a377478602d9ec6',false,true),
+ ('public.fail_transcription_job(uuid,text,text)',true,'cd136fa34a58853a9ff4e628632cbce9',false,true),
+ ('public.acquire_transcription_slot(uuid,text)',true,'1a7b1867b597ede019db4224c6a7a406',false,true),
+ ('public.release_transcription_slot(uuid,text)',true,'45aebe8301b5a93bab38d52fcbb97926',false,true),
+ ('public.set_transcription_progress(uuid,text,text,integer)',true,'d64d56aa171bffcd243fa492ec1929fb',false,true),
+ ('public.cancel_transcription_job(uuid,uuid)',true,'fa01a5139969125dfed7290679adb245',false,true),
+ ('public.reject_transcription_upload(uuid,uuid,text)',true,'3c3328bbf9561dd2784f0e0bd76af1e6',false,true),
+ ('public.cleanup_expired_jobs(integer)',true,'c86b2028f4b684e8c32ee5c3a450decb',false,true),
+ ('public.claim_pending_storage_cleanup(integer,integer)',true,'51105eea020cf8b7538587b63cb4cb0c',false,true),
+ ('public.mark_storage_cleanup_succeeded(uuid,uuid)',true,'c7846fb7c7141c21202d5001044e439b',false,true),
+ ('public.mark_storage_cleanup_failed(uuid,uuid,text)',true,'3a9fd6abfbdcf8c88995242aae762a9c',false,true),
+ ('public.recover_stale_leases()',true,'c20218c07a4db42c6acae2cae30ef30f',false,true),
+ ('project_private.guard_project_deletion()',true,'ce2fa8ad7ccd00a2289b1d4a7760ff00',false,false),
+ ('project_private.guard_job_deletion()',true,'7c449239c1801ddfbc4cdd7a18db77c0',false,false),
+ ('project_private.guard_account_deletion()',true,'e9d9cc970d735b08e7ee2960b23c8b16',false,false),
+ ('public.create_owned_project(text)',false,'b10f016a60b8688e1e832be8bcb24492',true,false),
+ ('public.rename_owned_project(uuid,integer,text)',false,'48700d970e5d816935da175e919dab90',true,false),
+ ('public.save_owned_project(uuid,integer,jsonb,integer,text,jsonb)',false,'cb42c3a2f5750a334b062e11b13f5bd1',true,false),
+ ('public.duplicate_owned_project(uuid)',false,'d6dd2a156c8aee9b3bd23496418fac1d',true,false),
+ ('public.save_owned_project_v2(uuid,integer,jsonb,integer,text,jsonb,jsonb)',false,'e193e1df3db877dcd4d37bc989c7b270',true,false)
+), functions AS (
+ SELECT e.signature,e.source_hash AS expected_body_hash,
+   pg_catalog.md5(pg_catalog.replace(p.prosrc,E'\r\n',E'\n')) AS actual_body_hash,
+   p.oid IS NOT NULL AS function_exists,p.proowner='postgres'::regrole AS owner_matches,
+   p.prosecdef=e.definer AS security_matches,p.proconfig @> ARRAY['search_path=""']::text[] AS empty_search_path,
+   pg_catalog.has_function_privilege('authenticated',p.oid,'EXECUTE') AS authenticated_execute,
+   pg_catalog.has_function_privilege('service_role',p.oid,'EXECUTE') AS service_execute,
+   NOT pg_catalog.has_function_privilege('anon',p.oid,'EXECUTE') AS anon_denied,
+   coalesce((SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('grantee',a.grantee::regrole::text,'grant_option',a.is_grantable) ORDER BY a.grantee)
+     FROM pg_catalog.aclexplode(coalesce(p.proacl,pg_catalog.acldefault('f',p.proowner))) a WHERE a.privilege_type='EXECUTE'),'[]'::jsonb) AS grantees,
+   NOT EXISTS(SELECT 1 FROM pg_catalog.aclexplode(coalesce(p.proacl,pg_catalog.acldefault('f',p.proowner))) a
+     WHERE a.privilege_type='EXECUTE' AND (
+       (a.grantee<>'postgres'::regrole AND NOT(a.grantee='authenticated'::regrole AND e.authenticated_execute)
+         AND NOT(a.grantee='service_role'::regrole AND p.pronamespace='public'::regnamespace))
+       OR (a.grantee<>'postgres'::regrole AND a.is_grantable))) AS grantees_match,
+   pg_catalog.has_function_privilege('authenticated',p.oid,'EXECUTE')=e.authenticated_execute AS authenticated_matches,
+   (NOT e.service_execute OR pg_catalog.has_function_privilege('service_role',p.oid,'EXECUTE'))
+     AND (p.pronamespace<>'project_private'::regnamespace OR NOT pg_catalog.has_function_privilege('service_role',p.oid,'EXECUTE')) AS service_matches
+ FROM expected e LEFT JOIN pg_catalog.pg_proc p ON p.oid=pg_catalog.to_regprocedure(e.signature)
+), private_grants AS (
+ SELECT c.relname,'table'::text AS kind,a.grantee::regrole::text AS grantee
+ FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
+ CROSS JOIN LATERAL pg_catalog.aclexplode(coalesce(c.relacl,pg_catalog.acldefault('r',c.relowner))) a
+ WHERE n.nspname='project_private' AND c.relkind IN ('r','p','S') AND a.grantee<>c.relowner
+ UNION ALL
+ SELECT c.relname,'column',a.grantee::regrole::text FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
+ JOIN pg_catalog.pg_attribute att ON att.attrelid=c.oid CROSS JOIN LATERAL pg_catalog.aclexplode(att.attacl) a
+ WHERE n.nspname='project_private' AND a.grantee<>c.relowner
+), direct_writes AS (
+ SELECT role_name,table_name,pg_catalog.has_table_privilege(role_name,table_name,'INSERT,UPDATE,DELETE')
+   OR pg_catalog.has_any_column_privilege(role_name,table_name,'INSERT,UPDATE') AS allowed
+ FROM (VALUES('anon'),('authenticated')) roles(role_name) CROSS JOIN (VALUES('public.projects'),('public.transcription_jobs')) targets(table_name)
+), public_writes AS (
+ SELECT a.privilege_type FROM pg_catalog.pg_class c CROSS JOIN LATERAL pg_catalog.aclexplode(coalesce(c.relacl,pg_catalog.acldefault('r',c.relowner))) a
+ WHERE c.oid IN ('public.projects'::regclass,'public.transcription_jobs'::regclass) AND a.grantee=0 AND a.privilege_type IN ('INSERT','UPDATE','DELETE')
+ UNION ALL
+ SELECT a.privilege_type FROM pg_catalog.pg_attribute att CROSS JOIN LATERAL pg_catalog.aclexplode(att.attacl) a
+ WHERE att.attrelid IN ('public.projects'::regclass,'public.transcription_jobs'::regclass) AND a.grantee=0 AND a.privilege_type IN ('INSERT','UPDATE')
+), unexpected_private AS (
+ SELECT p.oid::regprocedure::text AS signature FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid=p.pronamespace
+ WHERE n.nspname='project_private' AND (pg_catalog.has_function_privilege('anon',p.oid,'EXECUTE')
+   OR pg_catalog.has_function_privilege('service_role',p.oid,'EXECUTE')
+   OR (pg_catalog.has_function_privilege('authenticated',p.oid,'EXECUTE') AND NOT EXISTS(
+     SELECT 1 FROM expected e WHERE pg_catalog.to_regprocedure(e.signature)=p.oid AND e.authenticated_execute)))
+), constraints AS (
+ SELECT c.conrelid::regclass::text AS relation,c.conname,c.contype,c.convalidated,pg_catalog.pg_get_constraintdef(c.oid) AS definition,
+   pg_catalog.obj_description(c.oid,'pg_constraint') AS marker
+ FROM pg_catalog.pg_constraint c WHERE c.conrelid='project_private.project_deletions'::regclass
+   OR (c.conrelid='public.projects'::regclass AND c.conname='projects_deletion_lifecycle_check')
+), expected_triggers(table_name,trigger_name,function_signature,expected_type) AS (VALUES
+ ('public.profiles','phase5f_statement_gate','project_private.deletion_statement_gate()',30),
+ ('public.projects','phase5f_statement_gate','project_private.deletion_statement_gate()',30),
+ ('public.transcription_jobs','phase5f_statement_gate','project_private.deletion_statement_gate()',30),
+ ('public.transcription_execution_slots','phase5f_statement_gate','project_private.deletion_statement_gate()',30),
+ ('public.user_usage_daily','phase5f_statement_gate','project_private.deletion_statement_gate()',30),
+ ('public.transcription_storage_capacity','phase5f_statement_gate','project_private.deletion_statement_gate()',30),
+ ('public.transcription_reservation_config','phase5f_statement_gate','project_private.deletion_statement_gate()',30),
+ ('public.transcription_execution_config','phase5f_statement_gate','project_private.deletion_statement_gate()',30),
+ ('public.transcription_reservation_attempts','phase5f_statement_gate','project_private.deletion_statement_gate()',30),
+ ('public.projects','phase5f_project_guard','project_private.guard_project_deletion()',31),
+ ('public.transcription_jobs','phase5f_job_guard','project_private.guard_job_deletion()',31),
+ ('public.profiles','phase5f_account_guard','project_private.guard_account_deletion()',11)
+), triggers AS (
+ SELECT e.*,t.tgenabled,t.tgtype,t.tgfoid=pg_catalog.to_regprocedure(e.function_signature) AS function_matches,
+   pg_catalog.pg_get_triggerdef(t.oid) AS definition
+ FROM expected_triggers e LEFT JOIN pg_catalog.pg_trigger t ON t.tgrelid=pg_catalog.to_regclass(e.table_name) AND t.tgname=e.trigger_name AND NOT t.tgisinternal
+), policies AS (
+ SELECT p.polrelid::regclass::text AS relation,p.polname,p.polcmd,p.polroles,p.polpermissive,
+   pg_catalog.pg_get_expr(p.polqual,p.polrelid) AS predicate,
+   pg_catalog.obj_description(p.oid,'pg_policy')='phase5-f1:'||pg_catalog.md5(pg_catalog.pg_get_expr(p.polqual,p.polrelid)) AS marker_matches
+ FROM pg_catalog.pg_policy p WHERE p.polrelid IN ('public.projects'::regclass,'public.transcription_jobs'::regclass)
+), indexes AS (
+ SELECT c.relname,i.indisready,i.indisvalid,pg_catalog.pg_get_indexdef(i.indexrelid) AS definition
+ FROM pg_catalog.pg_index i JOIN pg_catalog.pg_class c ON c.oid=i.indexrelid
+ WHERE i.indexrelid IN (pg_catalog.to_regclass('public.projects_deletion_due'),pg_catalog.to_regclass('project_private.project_deletions_due'))
+)
+SELECT pg_catalog.jsonb_build_object(
+ 'functions',(SELECT pg_catalog.jsonb_agg(pg_catalog.to_jsonb(f) ORDER BY signature) FROM functions f),
+ 'function_bodies_hash_list',(SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('signature',signature,'expected',expected_body_hash,'actual',actual_body_hash) ORDER BY signature) FROM functions),
+ 'functions_pass',(SELECT pg_catalog.bool_and(coalesce(function_exists AND owner_matches AND security_matches AND empty_search_path AND anon_denied AND grantees_match AND authenticated_matches AND service_matches AND expected_body_hash=actual_body_hash,false)) FROM functions),
+ 'unexpected_private_execute',coalesce((SELECT pg_catalog.jsonb_agg(u) FROM unexpected_private u),'[]'::jsonb),
+ 'private_table_grants',coalesce((SELECT pg_catalog.jsonb_agg(g) FROM private_grants g),'[]'::jsonb),
+ 'private_tables_pass',NOT EXISTS(SELECT 1 FROM private_grants),
+ 'direct_table_writes',(SELECT pg_catalog.jsonb_agg(d) FROM direct_writes d),
+ 'direct_writes_denied',NOT EXISTS(SELECT 1 FROM direct_writes WHERE allowed) AND NOT EXISTS(SELECT 1 FROM public_writes),
+ 'constraints',(SELECT pg_catalog.jsonb_agg(c) FROM constraints c),
+ 'constraints_validated',(SELECT pg_catalog.bool_and(convalidated) FROM constraints)
+   AND EXISTS(SELECT 1 FROM constraints WHERE relation='projects' OR relation='public.projects')
+   AND NOT EXISTS(SELECT 1 FROM constraints WHERE contype='f'),
+ 'triggers',(SELECT pg_catalog.jsonb_agg(t) FROM triggers t),
+ 'triggers_pass',(SELECT pg_catalog.bool_and(coalesce(tgenabled='O' AND function_matches AND tgtype=expected_type,false)) FROM triggers),
+ 'policies',(SELECT pg_catalog.jsonb_agg(p) FROM policies p),
+ 'read_policies_pass',(SELECT count(*)=2 AND pg_catalog.bool_and(coalesce(marker_matches,false) AND polroles=ARRAY['authenticated'::regrole::oid] AND polpermissive AND predicate LIKE '%deletion_requested_at%') FROM policies WHERE polcmd='r'),
+ 'indexes',(SELECT pg_catalog.jsonb_agg(i) FROM indexes i),
+ 'indexes_ready',(SELECT count(*)=2 AND pg_catalog.bool_and(indisready AND indisvalid) FROM indexes),
+ 'lifecycle_anomalies',(SELECT count(*) FROM public.projects p WHERE p.deletion_requested_at IS NOT NULL AND (
+   p.purge_after IS NULL OR p.caption_document<>'{}'::jsonb OR p.document_schema_version IS NOT NULL OR p.source_metadata<>'{}'::jsonb OR p.source_fingerprint IS NOT NULL OR p.title<>'Deleted project'
+   OR NOT EXISTS(SELECT 1 FROM project_private.project_deletions d WHERE d.project_id=p.id AND d.owner_id=p.owner_id AND d.requested_at=p.deletion_requested_at AND d.purge_after=p.purge_after))),
+ 'job_anomalies',(SELECT count(*) FROM public.transcription_jobs j JOIN public.projects p ON p.id=j.project_id WHERE p.deletion_requested_at IS NOT NULL AND (
+   j.owner_id<>p.owner_id OR j.status IN ('reserved','uploading','queued','processing') OR j.result_document IS NOT NULL OR j.result_metadata IS NOT NULL OR j.retry_available_until IS NOT NULL OR j.lease_owner IS NOT NULL OR j.lease_expiry IS NOT NULL OR j.usage_reservation_released_at IS NULL)),
+ 'missing_project_receipts',(SELECT count(*) FROM project_private.project_deletions d WHERE d.state<>'purged' AND NOT EXISTS(SELECT 1 FROM public.projects p WHERE p.id=d.project_id AND p.owner_id=d.owner_id)),
+ 'ledger_rls',(SELECT relrowsecurity AND relowner='postgres'::regrole FROM pg_catalog.pg_class WHERE oid='project_private.project_deletions'::regclass),
+ 'project_rls',(SELECT relrowsecurity FROM pg_catalog.pg_class WHERE oid='public.projects'::regclass),
+ 'jobs_rls',(SELECT relrowsecurity FROM pg_catalog.pg_class WHERE oid='public.transcription_jobs'::regclass),
+ 'private_schema_usage',pg_catalog.has_schema_privilege('authenticated','project_private','USAGE'),
+ 'exposed_schemas',pg_catalog.current_setting('pgrst.db_schemas',true),
+ 'exposure_role_settings',(SELECT pg_catalog.jsonb_agg(pg_catalog.to_jsonb(x)) FROM pg_catalog.pg_db_role_setting x WHERE EXISTS(SELECT 1 FROM pg_catalog.unnest(x.setconfig) v WHERE v LIKE 'pgrst.db_schemas=%')),
+ 'runtime_proof','NOT RUN: catalog/data counts cannot prove Storage reconciliation, lock safety, capability expiry or worker truthfulness'
+) AS phase5_stage_f_verification;
+```
+
+### Preparation outside the 15-minute window
+
+Use consenting isolated test accounts A and B with spare existing project/storage/rate capacity; never raise quotas or change credentials for this check. Close other editing tabs and take a safe baseline of their daily usage counters and global storage reservations. Have one supported 10-20 second local MP4 ready for real end-to-end transcription, and a somewhat longer supported clip ready so cancellation can catch an actual processing job. Source video stays local; only the normal extracted audio is uploaded. A paid real transcription is an **owner-run** action, not something performed by this agent.
+
+Prepare one dedicated B-owned failure project and a valid uploaded audio/wav reservation **without starting its executor**. Use the existing trusted fixture setup mechanism (not a whole live suite), with correct declared source duration/size/type and exact expected audio bytes/MIME. Record B's account/project/job IDs. Keep this fixture younger than its existing upload deadline and not leased/claimed. Preparing it on B avoids blocking A's one-active-job limit. No service key/signed URL is pasted into the runbook or output. If this fixture cannot be prepared safely, mark the failure/retry/cleanup-injection items NOT RUN; the 15-minute check then is incomplete, not a pass. Do not run the old live fixture suites: F1 guards intentionally reject their unsafe teardown.
+
+The timed checklist is a fast smoke gate **assuming this preparation**, not a proof that any provider request finishes within 15 minutes. Stop and record a slow/failed external dependency; do not weaken a bound, bypass a guard or modify production settings to force a green result. Mutation examples below are owner-only fixture actions, clearly distinct from the two read-only catalog queries. Replace every `<...>` UUID placeholder and confirm ownership before running. Run each indicated action to completion/autocommit; never wrap this whole checklist in BEGIN, because the Edge callback needs an independent committed connection.
+
+### Timed smoke checklist - target 15 minutes after successful apply
+
+| Time | Owner action and function family | Expected result / failure criterion |
+| --- | --- | --- |
+| 0-2 min | Run the verification query above; check Cron's existing enabled recovery/cleanup schedules in Dashboard. | All relevant pass booleans true, unexpected arrays empty, anomaly counts zero. Schedules remain five-minute recovery and hourly cleanup. This checks configuration, not an elapsed-hour SLO. |
+| 2-4 min | On A, New project; open it; add/edit a cue and wait for Saved. Reopen and confirm the edit. Rename from dashboard, then Duplicate and open the copy. | Create succeeds within the existing cap, edited document persists, rename increments revision, copy has saved captions/settings but no jobs/local source/fingerprint. No permission/SQL errors. Covers private create, v2 save, rename and Duplicate. |
+| 4-5 min | With A's supported saved project idle, perform the same-document legacy PUT below. | HTTP 200, changed:false, same revision; legacy save delegates safely and preserves source identity when summary is unchanged. Do not race an autosave or rebase a 409 automatically. |
+| 5-8 min | On A, create a fresh empty transcription-smoke project, select the short local video, accept the normal source confirmation and transcribe to completion. | Upload/reservation succeeds, job moves through processing, captions appear, editor reaches Saved. Reserve media + reserve job, initial claim, slot acquisition/progress, completion and slot release all work. Completed usage increments once; immediate cleanup should clear the job's object path and pending flag and release storage once. Provider slowness is recorded, not hidden. |
+| 8-10 min | Use another fresh A-owned cancellation-smoke project and start the longer fixture. Observe an actual processing/running state, then Cancel. | Job becomes cancelled, no late completion replaces captions, lease/slot and reserved usage are released once. A job that completed before Cancel does **not** prove the running cancellation path; record it as not exercised. Only this fixture is cancelled. |
+| 10-12 min | On B's prepared fixture, execute the controlled claim/fail/retry/fail/mark-cleanup-failed sequence below. Then call reject-upload on this terminal fixture as the documented safe no-op. | First failure has a retry window and releases usage once; retry is attempt 2 without a second usage reservation; second failure is terminal, no result, and issues a cleanup claim. Stable cleanup failure clears that claim and schedules backoff. Terminal reject-upload call leaves status/error unchanged. This is a synthetic DB failure path, **not** a claimed natural Gemini outage. |
+| 12-14 min | After the fixture's cleanup_next_attempt_at is due (normally one-minute backoff), run recover_stale_leases and trigger the existing cleanup Edge function in separate committed calls. Poll safe history/fixture status. | Recovery returns >=0, never -1. Edge reports success:true/retryable mode and history completed; at least the eligible known pending fixture object is actually removed, cleanup_pending=false, path cleared and storage release marker present. HTTP 200 alone or an empty batch is insufficient. Do not shorten a deadline or forge a worker acknowledgement. |
+| 14-15 min | Recheck A's saved document/rename/copy, fixture statuses, slots and usage baselines; inspect latest cleanup run. | Surviving saved captions remain; no processing slot for terminal fixtures; no double usage/storage release; no new SQL/permission errors. Existing Delete stays disabled. Record each item PASS/FAIL/NOT RUN. |
+
+**Legacy no-op save:** in the logged-in production app's DevTools console, on the A-owned current project URL, with no pending edits or other tabs writing. Uses only existing same-origin APIs and prints only a receipt, never document content or credentials. GET returns the snapshot directly; supported persisted document kind must be current. The omitted sourceFingerprint selects the existing legacy contract. A 409 means stop/recheck the latest saved state, not force a revision.
+
+```javascript
+const projectId = new URL(location.href).searchParams.get('project');
+if (!projectId) throw new Error('Open the isolated owned smoke project first.');
+const endpoint = `/api/projects/${encodeURIComponent(projectId)}/document`;
+const loaded = await fetch(endpoint, { credentials: 'same-origin', cache: 'no-store' });
+if (!loaded.ok) throw new Error(`Load failed: ${loaded.status}`);
+const snapshot = await loaded.json();
+if (snapshot.kind !== 'current') throw new Error('Save a supported document first.');
+const saved = await fetch(endpoint, {
+  method: 'PUT', credentials: 'same-origin', cache: 'no-store',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ expectedRevision: snapshot.revision, document: snapshot.document,
+    documentSchemaVersion: snapshot.document.version, title: snapshot.title,
+    sourceMetadata: snapshot.sourceMetadata })
+});
+if (!saved.ok) throw new Error(`Legacy save failed: ${saved.status}`);
+const receipt = await saved.json();
+if (receipt.changed !== false || receipt.revision !== snapshot.revision)
+  throw new Error('Expected an unchanged saved snapshot; investigate.');
+console.log({ status: saved.status, changed: receipt.changed, revision: receipt.revision });
+```
+
+**Controlled B-only failure sequence (MUTATING, owner-run, NOT RUN by agent):** fill the same B account/job UUIDs consistently. Check the selected row belongs to B and is the prepared unclaimed audio fixture before running; never substitute a real user's live job. Each statement is a separate intentional fixture transition, with normal database counters/leases; do not edit job status/counters directly. First CLAIMED -> FAILED with retry_available:true -> retry CLAIMED -> FAILED with retry_available:false/cleanup_claim_issued:true -> recorded:true. The final rejection call is expected to be a no-op on the already-terminal job, not a full invalid-upload integration test.
+
+```sql
+SELECT outcome_code
+FROM public.claim_transcription_job('<OWNER_B_UUID>'::uuid,'<FAIL_JOB_UUID>'::uuid,'f1-smoke-failure');
+
+SELECT outcome_code,retry_until IS NOT NULL AS retry_available
+FROM public.fail_transcription_job('<FAIL_JOB_UUID>'::uuid,'f1-smoke-failure','PROVIDER_FAILED');
+
+SELECT outcome_code
+FROM public.retry_transcription_job('<OWNER_B_UUID>'::uuid,'<FAIL_JOB_UUID>'::uuid,'f1-smoke-retry');
+
+SELECT outcome_code,retry_until IS NOT NULL AS retry_available,cleanup_token IS NOT NULL AS cleanup_claim_issued
+FROM public.fail_transcription_job('<FAIL_JOB_UUID>'::uuid,'f1-smoke-retry','PROVIDER_FAILED');
+
+SELECT public.mark_storage_cleanup_failed('<FAIL_JOB_UUID>'::uuid,
+  (SELECT j.cleanup_claim_token FROM public.transcription_jobs j
+    WHERE j.id='<FAIL_JOB_UUID>'::uuid AND j.owner_id='<OWNER_B_UUID>'::uuid),
+  'STORAGE_DELETE_FAILED') AS recorded;
+
+SELECT public.reject_transcription_upload('<OWNER_B_UUID>'::uuid,'<FAIL_JOB_UUID>'::uuid,'MEDIA_MISMATCH');
+```
+
+Stop at the first unexpected outcome; do not continue the sequence after a claim failure. The injected cleanup failure deliberately tests retry persistence against the valid object; it is not an instruction to cause an actual Storage outage. Expect error_code=PROVIDER_FAILED after the terminal rejection no-op, attempt_count=2, no result/lease/retry window and one cleanup attempt/backoff. Check UI/API status as B to confirm a safe failed-job presentation. The invalid-upload *active-job* branch, real provider error delivery, repeated five-failure alert threshold and actual two-hour retry expiry remain separate runtime tests; smoke invocation is not full branch coverage.
+
+**Existing cleanup/recovery invocation (MUTATING operational calls, NOT RUN):** these are the routines already invoked by Cron, not new schedules or new worker code. Owner-triggered cleanup can process other genuinely due jobs exactly as the existing scheduled worker would, so use the agreed maintenance window. First call returns a nonnegative recovered count; the second returns a pg_net request ID, not proof of successful cleanup. Run the second only once the B fixture's normal next attempt is due. If scheduled cleanup already cleared the fixture, record that observed nonempty run and the fixture transition instead; an additional empty manual run is not a failure by itself. The request is dispatched after commit. Do not print/decrypt Vault secrets or use force-failure hooks.
+
+```sql
+SELECT public.recover_stale_leases() AS recovered;
+```
+
+```sql
+SELECT public.trigger_cleanup_edge_function() AS request_id;
+```
+
+Then read the following owner-only **safe monitoring query** (fill UUIDs). It returns flags/counts, not audio paths, tokens or result content. Require a new completed edge cleanup run with items_processed>=1 **and** cleared fixture path/pending state with release markers; verify the fixture rather than assuming a successful unrelated batch proves it. If scheduled cleanup won the race, inspect the recorded run that cleared the fixture rather than only the newest empty run. Inspect the Edge response/history for partial failure (the function may return HTTP 200 with success:false). If an unrelated backlog prevents this within the window, record the smoke incomplete; do not delete rows or release capacity manually.
+
+```sql
+SELECT pg_catalog.jsonb_build_object(
+  'fixture',(SELECT pg_catalog.jsonb_build_object('id',j.id,'status',j.status,'attempt',j.attempt_count,
+    'error_code',j.error_code,'has_result',j.result_document IS NOT NULL,
+    'cleanup_pending',j.cleanup_pending,'has_path',j.audio_path IS NOT NULL,
+    'cleanup_attempts',j.cleanup_attempt_count,'cleanup_due',j.cleanup_next_attempt_at<=pg_catalog.clock_timestamp(),
+    'usage_released',j.usage_reservation_released_at IS NOT NULL,
+    'storage_released',j.storage_budget_released_at IS NOT NULL,
+    'has_lease',j.lease_owner IS NOT NULL OR j.lease_expiry IS NOT NULL,
+    'has_slot',EXISTS(SELECT 1 FROM public.transcription_execution_slots s WHERE s.job_id=j.id))
+    FROM public.transcription_jobs j WHERE j.id='<FAIL_JOB_UUID>'::uuid AND j.owner_id='<OWNER_B_UUID>'::uuid),
+  'latest_cleanup',(SELECT pg_catalog.to_jsonb(r) FROM (SELECT executed_at,status,items_processed
+    FROM public.cleanup_run_history WHERE job_type='edge_storage_cleanup'
+      AND executed_at>=pg_catalog.clock_timestamp()-interval '15 minutes'
+    ORDER BY executed_at DESC LIMIT 1) r),
+  'usage',(SELECT pg_catalog.jsonb_agg(u) FROM (SELECT user_id,usage_date,reserved_count,completed_count,reserved_audio_bytes,completed_audio_bytes
+    FROM public.user_usage_daily WHERE user_id IN ('<OWNER_A_UUID>'::uuid,'<OWNER_B_UUID>'::uuid)
+      AND usage_date=(pg_catalog.clock_timestamp() AT TIME ZONE 'utc')::date) u),
+  'reserved_storage',(SELECT reserved_bytes FROM public.transcription_storage_capacity WHERE singleton)
+) AS f1_smoke_monitor;
+```
+
+Function-family coverage: create; rename; Duplicate; legacy/v2 save; media/job reservation; initial claim; slot acquire/progress/complete/release; running cancel; controlled fail/retry; terminal rejected-upload no-op; expire/claim/mark-success via the existing Edge pipeline; explicit mark-failure/backoff; lease recovery. This accounts for all **21 replaced functions**. No live fixture teardown is attempted through raw project/job/account DELETE: F1 deliberately blocks unsafe cascades. Leave fixture cleanup to its normal durable workflow and record any remaining valid barrier/backoff rather than bypassing it.
+
+### What this smoke cannot prove
+
+The 15-minute target does not establish expired 23h objects, the healthy-scheduler 24h SLO, real elapsed Cron scheduling, prolonged lease death/recovery, old signed capabilities, delayed token mint, fifth-slot/account races, complete provider error branches, new delete/purge runtime correctness, cross-tab/session/cookie races or production throughput under the global gate. Keep Stage 5G and the later worker/API/UI gates open. Delete stays disabled. No retention pruning or notification sender is introduced. Rollback hash/language/ACL checks are authored static contracts, not proof that PostgreSQL executes the script successfully; no SQL was parsed/executed against a database here.
+
+### Follow-up verification
+
+Verification counts and the final three-path scope check are appended after execution below. No apply or push.
+
+Follow-up results: typecheck, lint and git diff --check PASS. Targeted rollback/F1 contracts plus the four unchanged repository guards: 6 files / 115 passed. Full env-safe Vitest: 180 files passed / 6 skipped (186), 2,628 passed / 54 skipped / zero failures (2,683 reported total), 107.00s; delta +38 passing from F1, zero deleted tests and zero skip change. Every run stripped RUN_ opt-ins, used envDir:false and maxWorkers:2. Lexical delimiter/parenthesis checks are not PostgreSQL parsing. Original evidence prefix and F1 migration/verification bytes remain unchanged. Exact scope: rollback SQL, new rollback test and append-only evidence (three paths). Fixture cleanup here means temporary audio; retain project/job/account rows until their separately authorized cleanup-safe teardown.
+
+NOT RUN: all SQL (including catalog queries, migration apply and rollback), the production smoke checklist, real transcription/provider/Auth/Storage/cron calls, servers/browsers/Playwright, deployment and push. No Supabase CLI or env-file read was used in this follow-up. Rollback runtime behavior and 15-minute production outcomes remain unproven by these static tests.
