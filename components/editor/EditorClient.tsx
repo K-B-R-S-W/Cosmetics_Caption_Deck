@@ -53,6 +53,8 @@ import { Button } from "@/components/ui/Button";
 import { ModalDialog } from "@/components/ui/ModalDialog";
 import type { RenderStyle } from "@/lib/renderer/canvasRenderer";
 import { exportCaptionedMp4 } from "@/lib/export/mediabunnyExporter";
+import { ExportSession } from "@/lib/export/exportSession";
+import { safeExportError } from "@/lib/export/exportErrors";
 import type { ExportSettings } from "@/lib/export/exportOptions";
 import { ensureFontsLoaded, ensureRenderingFontsLoaded } from "@/lib/fonts/fontLoader";
 import {
@@ -677,7 +679,8 @@ export function EditorClient({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [handlePlayPause, rangeIds.length, updateRangePreview]);
 
-  const exportAbortRef = useRef<AbortController | null>(null);
+  const exportSession = useRef(new ExportSession());
+  useEffect(() => { const session = exportSession.current; return () => session.cancel(); }, []);
   const [exportProgressText, setExportProgressText] = useState("");
 
   const performExport = async (settings: ExportSettings) => {
@@ -687,11 +690,10 @@ export function EditorClient({
       setExportNotice({ type: "error", message: textLimitBlock.message });
       return;
     }
-    const controller = new AbortController();
-    exportAbortRef.current = controller;
+    const attempt = exportSession.current.begin();
     setIsExporting(true);
     setExportNotice(null);
-    setExportProgressText("Preparing…");
+    setExportProgressText("Preparing · Keep this tab open");
 
     try {
       const result = await exportCaptionedMp4({
@@ -700,11 +702,13 @@ export function EditorClient({
         style,
         resolution: settings.resolution,
         quality: settings.quality,
-        signal: controller.signal,
+        signal: attempt.signal,
         onProgress: (p) => {
-          setExportProgressText(`${p.percent}% · ${p.speedMultiplier || 1}x`);
+          if (!attempt.isCurrent()) return;
+          setExportProgressText(`${p.stage}${p.stage === "Encoding" ? ` ${p.percent}%` : ""} · Keep this tab open`);
         },
       });
+      if (!attempt.isCurrent()) return;
       const url = URL.createObjectURL(result.blob);
       const a = document.createElement("a");
       a.href = url;
@@ -729,17 +733,16 @@ export function EditorClient({
           message: `Export finished in ${speedInfo}! (Source file has no audio track)`,
         });
       }
-    } catch {
-      setExportNotice({
-        type: controller.signal.aborted ? "warning" : "error",
-        message: controller.signal.aborted
-          ? "Export canceled."
-          : "Export could not be completed. Your project is unchanged. Check the source video and try again.",
-      });
+    } catch (error) {
+      if (!attempt.isCurrent()) return;
+      const safe = safeExportError(error, attempt.signal);
+      setExportNotice({ type: safe.code === "CANCELLED" ? "warning" : "error", message: safe.message });
     } finally {
-      setIsExporting(false);
-      setExportProgressText("");
-      exportAbortRef.current = null;
+      if (attempt.isCurrent()) {
+        setIsExporting(false);
+        setExportProgressText("");
+        attempt.finish();
+      }
     }
   };
 
@@ -760,7 +763,10 @@ export function EditorClient({
   };
 
   const handleCancelExport = () => {
-    exportAbortRef.current?.abort();
+    exportSession.current.cancel();
+    setIsExporting(false);
+    setExportProgressText("");
+    setExportNotice({ type: "warning", message: "Export canceled." });
   };
 
   const commitCompletedTranscription = useCallback((
