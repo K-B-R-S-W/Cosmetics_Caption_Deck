@@ -6,6 +6,8 @@ import {
   type CleanupWorkItem,
 } from "./cleanup.ts";
 
+import { finishCleanupRun } from "./projectDeletionCleanup.ts";
+
 interface RpcError {
   code?: string;
 }
@@ -45,10 +47,12 @@ function mapLegacyWork(rows: unknown): CleanupWorkItem[] {
     ) {
       return [];
     }
-    return [{
-      jobId: record.cleaned_job_id,
-      objectPath: record.audio_path_to_delete,
-    }];
+    return [
+      {
+        jobId: record.cleaned_job_id,
+        objectPath: record.audio_path_to_delete,
+      },
+    ];
   });
 }
 
@@ -64,11 +68,13 @@ function mapClaimedWork(rows: unknown): CleanupWorkItem[] {
     ) {
       return [];
     }
-    return [{
-      jobId: record.cleanup_job_id,
-      objectPath: record.audio_path_to_delete,
-      claimToken: record.claim_token,
-    }];
+    return [
+      {
+        jobId: record.cleanup_job_id,
+        objectPath: record.audio_path_to_delete,
+        claimToken: record.claim_token,
+      },
+    ];
   });
 }
 
@@ -79,7 +85,10 @@ Deno.serve(async (req: Request) => {
   }
 
   const authHeader = req.headers.get("Authorization");
-  if (!authHeader || !constantTimeEqual(authHeader, `Bearer ${expectedSecret}`)) {
+  if (
+    !authHeader ||
+    !constantTimeEqual(authHeader, `Bearer ${expectedSecret}`)
+  ) {
     return jsonResponse({ error: "UNAUTHORIZED" }, 401);
   }
 
@@ -112,76 +121,120 @@ Deno.serve(async (req: Request) => {
       ? mapLegacyWork(expiredJobs)
       : mapClaimedWork(claimedJobs);
 
-    const result = await processCleanupBatch(workItems, {
-      deleteObject: async (objectPath) => {
-        try {
-          const { error } = await supabase.storage
-            .from("transcription-audio")
-            .remove([objectPath]);
-          return error
-            ? { success: false, errorCode: CLEANUP_ERROR_CODES.deleteFailed }
-            : { success: true };
-        } catch {
-          return {
-            success: false,
-            errorCode: CLEANUP_ERROR_CODES.deleteException,
-          };
-        }
-      },
-      markSucceeded: async (item) => {
-        if (!item.claimToken) return true;
-        const { data, error } = await supabase.rpc(
-          "mark_storage_cleanup_succeeded",
-          { p_job_id: item.jobId, p_claim_token: item.claimToken },
-        );
-        return !error && data === true;
-      },
-      markFailed: async (item, errorCode) => {
-        if (!item.claimToken) return true;
-        const { data, error } = await supabase.rpc(
-          "mark_storage_cleanup_failed",
-          {
-            p_job_id: item.jobId,
-            p_claim_token: item.claimToken,
-            p_error_code: errorCode,
+    const run = await finishCleanupRun(
+      () =>
+        processCleanupBatch(workItems, {
+          deleteObject: async (objectPath) => {
+            try {
+              const { error } = await supabase.storage
+                .from("transcription-audio")
+                .remove([objectPath]);
+              return error
+                ? {
+                    success: false,
+                    errorCode: CLEANUP_ERROR_CODES.deleteFailed,
+                  }
+                : { success: true };
+            } catch {
+              return {
+                success: false,
+                errorCode: CLEANUP_ERROR_CODES.deleteException,
+              };
+            }
           },
-        );
-        return !error && data === true;
+          markSucceeded: async (item) => {
+            if (!item.claimToken) return true;
+            const { data, error } = await supabase.rpc(
+              "mark_storage_cleanup_succeeded",
+              { p_job_id: item.jobId, p_claim_token: item.claimToken },
+            );
+            return !error && data === true;
+          },
+          markFailed: async (item, errorCode) => {
+            if (!item.claimToken) return true;
+            const { data, error } = await supabase.rpc(
+              "mark_storage_cleanup_failed",
+              {
+                p_job_id: item.jobId,
+                p_claim_token: item.claimToken,
+                p_error_code: errorCode,
+              },
+            );
+            return !error && data === true;
+          },
+        }),
+      {
+        now: () => Date.now(),
+        sample: async () => {
+          const { data, error } = await supabase.rpc("project_deletion_ops");
+          if (error) throw new Error("OPS_FAILED");
+          return data;
+        },
+        due: async (ids, at) => {
+          const { data, error } = await supabase
+            .from("projects")
+            .select("id")
+            .in("id", ids)
+            .not("deletion_requested_at", "is", null)
+            .lte("purge_after", at);
+          if (error || !Array.isArray(data)) throw new Error("DUE_FAILED");
+          return data.map((row) => row.id);
+        },
+        purge: async (ids, at, batch) => {
+          const { data, error } = await supabase.rpc("purge_deleted_projects", {
+            p_project_ids: ids,
+            p_storage_reconciled_at: at,
+            p_batch_size: batch,
+          });
+          if (error) throw new Error("PURGE_FAILED");
+          return data;
+        },
+        history: async (record) => {
+          const { error } = await supabase
+            .from("cleanup_run_history")
+            .insert(record);
+          return !error;
+        },
       },
-    });
+    );
 
-    const runFailed = result.pending > 0 || result.stateUpdateFailures > 0;
-    await supabase.from("cleanup_run_history").insert({
-      job_type: "edge_storage_cleanup",
-      status: runFailed ? "failed" : "completed",
-      items_processed: result.deleted,
-      error_details: runFailed
-        ? {
-            error: "STORAGE_CLEANUP_PARTIAL_FAILURE",
-            pending: result.pending,
-            state_update_failures: result.stateUpdateFailures,
-            error_codes: result.errorCodes,
-          }
-        : null,
-    });
+    const result = run.storage;
 
-    return jsonResponse({
-      success: !runFailed,
-      mode: legacyMode ? "legacy" : "retryable",
-      jobs_expired: Array.isArray(expiredJobs) ? expiredJobs.length : 0,
-      jobs_claimed: result.claimed,
-      items_processed: result.deleted,
-      items_pending: result.pending,
-      state_update_failures: result.stateUpdateFailures,
-      error_codes: result.errorCodes,
-    }, 200);
+    return jsonResponse(
+      {
+        success: run.success,
+        project_purge: run.purge,
+        history_recorded: run.historyRecorded,
+        error_code: run.errorCode,
+        mode: legacyMode ? "legacy" : "retryable",
+        jobs_expired: Array.isArray(expiredJobs) ? expiredJobs.length : 0,
+        jobs_claimed: result.claimed,
+        items_processed: result.deleted,
+        items_pending: result.pending,
+        state_update_failures: result.stateUpdateFailures,
+        error_codes: result.errorCodes,
+      },
+      run.success ? 200 : 503,
+    );
   } catch {
-    await supabase.from("cleanup_run_history").insert({
-      job_type: "edge_storage_cleanup",
-      status: "failed",
-      items_processed: 0,
-      error_details: { error: "STORAGE_CLEANUP_RUN_FAILED" },
-    });
-    return jsonResponse({ error: "STORAGE_CLEANUP_RUN_FAILED" }, 500);
+    let historyRecorded = false;
+    try {
+      const { error } = await supabase.from("cleanup_run_history").insert({
+        job_type: "edge_storage_cleanup",
+        status: "failed",
+        items_processed: 0,
+        error_details: { error: "STORAGE_CLEANUP_RUN_FAILED" },
+      });
+      historyRecorded = !error;
+    } catch {
+      /* Report the failed history write without raw diagnostics. */
+    }
+    return jsonResponse(
+      {
+        error: "STORAGE_CLEANUP_RUN_FAILED",
+        history_recorded: historyRecorded,
+      },
+      500,
+    );
   }
 });

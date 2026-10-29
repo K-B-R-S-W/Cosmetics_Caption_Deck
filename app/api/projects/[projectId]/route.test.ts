@@ -31,8 +31,8 @@ describe("owned rename route", () => {
     expect(res.status).toBe(200);
     expect(r.rename).toHaveBeenCalledWith(id, 1, "Rename");
   });
-  it("has no deletion or duplication mutation export", () =>
-    expect(Object.keys(route).sort()).toEqual(["PATCH", "createProjectPatch"]));
+  it("exports rename and deletion without a duplication mutation", () =>
+    expect(Object.keys(route).sort()).toEqual(["DELETE", "PATCH", "createProjectDelete", "createProjectPatch"]));
   it("rejects malformed ID with same generic not-found response", async () => {
     const r = repository();
     const res = await route.createProjectPatch(r, verify)(
@@ -89,5 +89,104 @@ describe("owned rename route", () => {
     })(req(), context());
     expect(res.status).toBe(401);
     expect(r.rename).not.toHaveBeenCalled();
+  });
+});
+
+describe("owned DELETE route", () => {
+  const receipt = {
+    state: "deleting" as const,
+    revision: 2,
+    purgeAfter: "2026-10-29T10:00:00Z",
+  };
+  const setup = () => ({
+    remove: vi.fn().mockResolvedValue(receipt),
+    status: vi.fn(),
+  });
+  const request = (
+    body = '{"expectedRevision":1}',
+    headers: Record<string, string> = {},
+  ) =>
+    new Request("https://app.invalid/api/projects/" + id, {
+      method: "DELETE",
+      headers: {
+        Origin: "https://app.invalid",
+        "Content-Type": "application/json",
+        ...headers,
+      },
+      body,
+    });
+  it("accepts validated revision and is idempotent", async () => {
+    const r = setup(),
+      handler = route.createProjectDelete(r, verify);
+    for (let i = 0; i < 2; i++) {
+      const res = await handler(request(), context());
+      expect(res.status).toBe(202);
+      expect(await res.json()).toEqual(receipt);
+      expect(res.headers.get("cache-control")).toContain("no-store");
+      expect(res.headers.get("cdn-cache-control")).toBe("no-store");
+    }
+    expect(r.remove).toHaveBeenCalledWith(id, 1);
+  });
+  it.each([
+    "{}",
+    '{"expectedRevision":0}',
+    '{"expectedRevision":1,"title":"secret"}',
+    '{"expectedRevision":1,"expectedRevision":2}',
+    '{"expectedRevision":1,"expected\\u0052evision":2}',
+    '{"expectedRevision":1,"x":' + '"x"'.repeat(5000) + "}",
+  ])("rejects invalid body %#", async (body) => {
+    const r = setup();
+    expect(
+      (await route.createProjectDelete(r, verify)(request(body), context()))
+        .status,
+    ).toBe(400);
+    expect(r.remove).not.toHaveBeenCalled();
+  });
+  it.each([
+    [{ Origin: "null", "Sec-Fetch-Site": "same-origin" }, 202],
+    [{ Origin: "null" }, 400],
+    [
+      { Origin: "https://foreign.invalid", "Sec-Fetch-Site": "same-origin" },
+      400,
+    ],
+    [{ "Sec-Fetch-Site": "cross-site" }, 400],
+  ] as const)("enforces origin metadata %#", async (headers, status) => {
+    const r = setup();
+    expect(
+      (
+        await route.createProjectDelete(r, verify)(
+          request(undefined, headers),
+          context(),
+        )
+      ).status,
+    ).toBe(status);
+    if (status !== 202) expect(r.remove).not.toHaveBeenCalled();
+  });
+  it("rejects anonymous before mutation with no-store", async () => {
+    const r = setup();
+    const res = await route.createProjectDelete(r, async () => {
+      throw new AuthenticationRequiredError();
+    })(request(), context());
+    expect(res.status).toBe(401);
+    expect(res.headers.get("cache-control")).toContain("no-store");
+    expect(r.remove).not.toHaveBeenCalled();
+  });
+  it("uses generic not-found for malformed IDs", async () => {
+    const r = setup();
+    expect(
+      (await route.createProjectDelete(r, verify)(request(), context("bad")))
+        .status,
+    ).toBe(404);
+    expect(r.remove).not.toHaveBeenCalled();
+  });
+  it("maps conflict without leaking content", async () => {
+    const r = setup();
+    r.remove.mockRejectedValue(new ProjectError("REVISION_CONFLICT"));
+    const res = await route.createProjectDelete(r, verify)(
+      request(),
+      context(),
+    );
+    expect(res.status).toBe(409);
+    expect(res.headers.get("cache-control")).toContain("no-store");
   });
 });

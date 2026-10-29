@@ -701,3 +701,43 @@ Copyable content is exactly the legacy empty sentinel ({} and NULL schema) or a 
 Only caption_document, document_schema_version and bounded source_metadata are copied. The new owner is auth.uid(), version is 1, status is draft, source_fingerprint is NULL and timestamps are defaults; no jobs, media, cleanup/accounting state, source handles, export bytes or unsaved editor state are copied. No editor/autosave/transcription code changes.
 
 The owner applies 20261028100000_phase5_stage_d_project_duplicate.sql; this agent has NOT applied or executed it. It adds exactly two functions with signature-scoped authenticated EXECUTE and no browser table grants, and fingerprints the six existing RPC bodies to fail closed on drift. The new SELECT-only phase5_stage_d_duplicate_readonly.sql reports eight exact callable signatures, owner/security/search_path, unexpected private executors, existing-body fingerprints, table/column ACLs, policies and schema exposure settings. project_private must stay outside Data API exposed schemas. Existing migrations, RPC files, ACLs and policies are untouched. Mock/static evidence cannot prove deployed SQL syntax/runtime, effective grants, locking, cap concurrency or tenant isolation; these remain owner/5G checks.
+
+
+## Stage 5F F2: deletion worker and checked ops report
+
+F1 is owner-reported applied and verified; this agent did not verify hosted state. F2 source is offline-validated only. Dashboard Delete stays disabled. DELETE `/api/projects/:id` accepts JSON `{expectedRevision}` and returns an owned `{state,revision,purgeAfter}` receipt (202 deleting, 200 deleted/purged); GET `/api/projects/:id/deletion` reconciles that receipt. Requests use session RPCs, generic not-found responses and no-store headers. No raw cascading DELETE is used.
+
+The existing hourly Edge cleanup first expires/claims jobs and awaits every Storage removal plus cleanup acknowledgement. It captures the pass completion time, reads `project_deletion_ops().sample_ids` (oldest 100), filters due tombstones through trusted `projects` reads, and submits at most four batches of 25 to `purge_deleted_projects`. The captured time is never moved backwards to the pass start or advanced to a future time. Database clock skew or RPC errors fail closed. Missing/locked rows are skipped; BARRIER_PENDING waits; INVARIANT_BLOCKED reports failure. A limited pass can leave work for the next hourly run; SQL still refuses purge with outstanding paths, claims, accounting, jobs or catalog objects. A successful run is not a claim that the entire backlog is empty.
+
+Safe history now records bounded purge counters alongside Storage counters; no paths, tokens, raw exceptions or titles. Partial failure returns HTTP 503 with `success:false`. History insertion error or throw also returns 503 and `CLEANUP_HISTORY_WRITE_FAILED`, retaining successful work counts in the response. Early expiry/claim failure returns 500 and explicitly reports whether failure history was recorded. A failed history write cannot be durably recorded in the same unavailable history table: inspect the invocation response/platform health, not just stored history. These are operational flags, not delivered alerts.
+
+Owner and designated backup: run the following read-only query daily, during rollout, and during incidents in the privileged SQL editor. Assign named operators before release. It calls the service-only ops wrapper and uses owner-only ledger access solely for the five-failure threshold (the ops DTO does not expose failure counts). Do not grant that ledger to service_role or browsers. Query authored only; NOT RUN by this agent.
+
+```sql
+WITH ops AS (SELECT public.project_deletion_ops() AS report),
+last_edge AS (
+  SELECT h.executed_at, h.status FROM public.cleanup_run_history h
+  WHERE h.job_type = 'edge_storage_cleanup'
+  ORDER BY h.executed_at DESC, h.id DESC LIMIT 1
+), failures AS (
+  SELECT count(*) AS five_failure_projects
+  FROM project_private.project_deletions d
+  WHERE d.state <> 'purged' AND d.failure_count >= 5
+), storage_failures AS (
+  SELECT count(*) AS five_failure_jobs FROM public.transcription_jobs j
+  WHERE j.cleanup_pending AND j.cleanup_attempt_count >= 5
+)
+SELECT ops.report,
+  (ops.report->>'over_two_hours')::bigint > 0 AS deletion_delayed_2h,
+  (ops.report->>'over_24_hours')::bigint > 0 AS deletion_critical_24h,
+  failures.five_failure_projects, storage_failures.five_failure_jobs,
+  (SELECT e.executed_at FROM last_edge e) AS last_edge_at,
+  NOT EXISTS (SELECT 1 FROM last_edge e WHERE e.executed_at >= now()-interval '2 hours') AS heartbeat_delayed_2h,
+  NOT EXISTS (SELECT 1 FROM last_edge e WHERE e.executed_at >= now()-interval '24 hours') AS heartbeat_critical_24h,
+  (SELECT e.status FROM last_edge e) AS last_edge_status
+FROM ops CROSS JOIN failures CROSS JOIN storage_failures;
+```
+
+Expected: no owner/accounting anomalies or purged-with-project rows; no 2h delayed or 24h critical flags; no jobs/projects with five failures. Investigate failed/absent history and blocked invariants; never bypass guards or erase cleanup rows to make the report green. Existing storage-budget warning policy remains 80% warning / below 70% recovery. No quota change, pruning, scheduler or notification sender is introduced. **Delivered email alerts remain an open release gate.**
+
+Owner proof order: deploy the reviewed Edge function; issue a session-authenticated console DELETE for a throwaway owned project with its expected revision; confirm hiding, stale saves rejected, identical retry receipt and status; observe post-barrier Storage acknowledgement and purged receipt; run the provider signed-upload expiry/delayed-mint race test. Do not enable Delete until the timing proof and broader 5G live checks pass. The post-mint server check narrows disclosure races but cannot atomically revoke a capability or prove the five-minute margin sufficient.

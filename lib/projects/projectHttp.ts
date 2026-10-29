@@ -94,6 +94,11 @@ export async function projectBody(
 export function projectFailure(error: unknown): Response {
   const code = error instanceof ProjectError ? error.code : "BACKEND_FAILURE";
   const status = {
+    PROJECT_REVISION_OVERFLOW: 409,
+    PROJECT_DELETE_JOB_LIMIT: 409,
+    PROJECT_DELETE_OWNER_DRIFT: 500,
+    PROJECT_DELETE_USAGE_DRIFT: 500,
+    PROJECT_DELETE_COMPLETION_DRIFT: 500,
     VALIDATION: 400,
     NOT_FOUND: 404,
     REVISION_CONFLICT: 409,
@@ -105,6 +110,12 @@ export function projectFailure(error: unknown): Response {
     {
       errorCode: code === "NOT_FOUND" ? "PROJECT_NOT_FOUND" : code,
       error: PROJECT_COPY[code],
+      ...(code.startsWith("PROJECT_DELETE_") ||
+      code === "PROJECT_REVISION_OVERFLOW"
+        ? { retryable: false }
+        : code === "BACKEND_FAILURE"
+          ? { retryable: true }
+          : {}),
     },
     { status },
   );

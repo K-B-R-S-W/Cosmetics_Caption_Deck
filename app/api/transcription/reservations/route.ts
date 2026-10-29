@@ -25,6 +25,18 @@ async function reserveWithSupabase(
 ) {
   const admin = createAdminClient();
   const dependencies: ReservationDependencies = {
+    uploadStillAllowed: async (jobId, projectId, ownerId) => {
+      const { data: project, error: projectError } = await admin.from("projects")
+        .select("id").eq("id", projectId).eq("owner_id", ownerId)
+        .is("deletion_requested_at", null).maybeSingle();
+      if (projectError) throw new Error("UPLOAD_RECHECK_FAILED");
+      if (!project) return false;
+      const { data: job, error: jobError } = await admin.from("transcription_jobs")
+        .select("id,upload_deadline_at").eq("id", jobId).eq("project_id", projectId).eq("owner_id", ownerId)
+        .in("status", ["reserved", "uploading"]).maybeSingle();
+      if (jobError) throw new Error("UPLOAD_RECHECK_FAILED");
+      return Boolean(job && Date.parse(job.upload_deadline_at) > Date.now());
+    },
     reserveJob: async (input) => {
       const { data, error } = await admin
         .rpc("reserve_transcription_media", {

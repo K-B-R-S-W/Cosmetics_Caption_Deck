@@ -40,8 +40,18 @@ export type ProjectCode =
   | "REVISION_CONFLICT"
   | "LIMIT_REACHED"
   | "PROJECT_UNSUPPORTED"
+  | "PROJECT_REVISION_OVERFLOW"
+  | "PROJECT_DELETE_JOB_LIMIT"
+  | "PROJECT_DELETE_OWNER_DRIFT"
+  | "PROJECT_DELETE_USAGE_DRIFT"
+  | "PROJECT_DELETE_COMPLETION_DRIFT"
   | "BACKEND_FAILURE";
 export const PROJECT_COPY = {
+  PROJECT_REVISION_OVERFLOW: "This project cannot be changed further.",
+  PROJECT_DELETE_JOB_LIMIT: "This project requires support to delete.",
+  PROJECT_DELETE_OWNER_DRIFT: "Project deletion requires support.",
+  PROJECT_DELETE_USAGE_DRIFT: "Project deletion requires support.",
+  PROJECT_DELETE_COMPLETION_DRIFT: "Project deletion requires support.",
   VALIDATION: "Check the project details and try again.",
   NOT_FOUND: "Project not found.",
   REVISION_CONFLICT: "This project changed. Refresh and try again.",

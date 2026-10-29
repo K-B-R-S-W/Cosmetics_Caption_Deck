@@ -956,3 +956,312 @@ All **35 migration function-body MD5s** and **21 rollback function-body MD5s** w
 Verification counts and final scope checks are appended below. SQL execution, hosted reapply, rollback execution, live smoke, server/browser and push remain NOT RUN. The owner's failure is evidence that prior static-only checks did not prove SQL runtime validity; the new static guard catches this class, not all PostgreSQL errors.
 
 Apply-attempt-1 fix verification: typecheck and lint PASS. Targeted name-scan/F1/rollback contracts plus all four unchanged guards: 7 files / 125 passed. Full env-safe Vitest: 181 files passed / 6 skipped (187), 2,638 passed / 54 skipped / zero failures (2,693 reported total), 94.03s; delta +10 passing, zero deleted tests and zero skip change. RUN_ opt-ins were stripped, envDir:false and maxWorkers:2 used throughout. git diff --check and staged whitespace/scope checks PASS. Only the seven DO-block lines, the explicitly authorized migration SHA pin, the new lexical test, and this append-only evidence are changed. All 35 migration / 21 rollback named-function body hashes remain identical; verification and rollback SQL are untouched. No SQL execution, reapply, rollback, server/browser, live suite, deployment or push occurred. Owner-run runtime revalidation remains required.
+
+
+## Stage 5F F2
+
+### Authority, scope and current verification boundary
+
+F1 application and hosted verification are owner-reported, not independently checked here. The F2 starting tree at 4b3ab7c was clean. Offline only: no env file manually read, SQL executed, CLI against a project, live suite, deployment, Edge deployment, scheduling, email or push. Dashboard Delete remains disabled (`components/projects/ProjectCard.tsx:71-72`); no UI, tracked PNG, F1 migration, verification, rollback or protected digest changed. Retention pruning remains out of scope for all 5F; 12-month usage retention is policy documentation only.
+
+Declared API scope: new `lib/projects/projectDeletion.ts`, `projectDeletionServer.ts` and their tests; existing `lib/projects/projectState.ts`, `projectHttp.ts`, `projectPersistenceClient.ts` and its test; existing `app/api/projects/[projectId]/route.ts` and test; new `app/api/projects/[projectId]/deletion/route.ts` and test. Owner subsequently approved `tests/phase5-route-protection.test.ts`. No edit was needed in the existing projectServer, projectPersistenceServer or projectAccessServer modules or their tests. Existing projectHttp/projectState tests run unchanged.
+
+Reservation scope: `lib/transcription/reservation.ts` and test, `app/api/transcription/reservations/route.ts` and test. Worker scope: `supabase/functions/cleanup-expired-media/index.ts`, new `projectDeletionCleanup.ts` and its test; existing cleanup.ts/cleanup.test.ts are preserved and tested. Documentation: supabase/README.md and this append-only report. Planned commits remain (1) API/server/tests, (2) reservation fencing/tests, (3) worker/tests, (4) README/evidence. Commits are pending resolution of the browser fixture failure below; no additional test file is changed without owner approval.
+
+### Final route and security contracts
+
+DELETE `/api/projects/[projectId]` uses bounded JSON `{expectedRevision}`, the same transport as Rename, not a header (`app/api/projects/[projectId]/route.ts:34-51`). The shared projectBody enforces Origin/Fetch-Metadata, JSON content type, <=4096 bytes, exact allowed fields, duplicate and escaped-duplicate rejection; revision is an integer 1..2147483647. Session-authenticated public.delete_owned_project receives only ID and revision. The safe receipt is `{state,revision,purgeAfter}` with state deleting/deleted/purged. Deleting returns 202; deleted/purged returns 200. Same-request retries return the F1 durable receipt; no raw DELETE/cascade is issued. GET `/api/projects/[projectId]/deletion` uses the caller's session public.project_deletion_status, returns the same safe receipt or generic 404 (`deletion/route.ts:6-16`). No-store/private, CDN and Vercel CDN no-store headers cover success, validation, authentication and backend failure through projectHandler. No logging is introduced; raw exceptions, caption content, titles, paths and tokens are not returned by deletion errors.
+
+| RPC failure | HTTP | Stable API errorCode | Retry contract |
+| --- | --- | --- | --- |
+| PROJECT_NOT_FOUND | 404 | PROJECT_NOT_FOUND | Missing/foreign indistinguishable |
+| PROJECT_REVISION_CONFLICT | 409 | REVISION_CONFLICT | Refresh/reconcile before retry |
+| PROJECT_VALIDATION | 400 | VALIDATION | Correct input |
+| PROJECT_REVISION_OVERFLOW | 409 | PROJECT_REVISION_OVERFLOW | retryable:false |
+| PROJECT_DELETE_JOB_LIMIT | 409 | PROJECT_DELETE_JOB_LIMIT | retryable:false; support required |
+| PROJECT_DELETE_OWNER_DRIFT | 500 | PROJECT_DELETE_OWNER_DRIFT | retryable:false |
+| PROJECT_DELETE_USAGE_DRIFT | 500 | PROJECT_DELETE_USAGE_DRIFT | retryable:false |
+| PROJECT_DELETE_COMPLETION_DRIFT | 500 | PROJECT_DELETE_COMPLETION_DRIFT | retryable:false |
+| Lock timeout, serialization/deadlock/cancellation, unknown/transient error | 503 | BACKEND_FAILURE | retryable:true; no provider diagnostic |
+| No verified session | 401 | AUTH_REQUIRED | Reauthenticate |
+
+Stale load/save/rename/Duplicate remain non-enumerating: F1 excludes deleting/purged rows or raises PROJECT_NOT_FOUND. Existing projectServer.ts:11-24 maps rename/Duplicate failures, projectPersistenceServer.ts:17-45,72-95 maps save failures and missing owned load, and projectAccessServer.ts:25-35 uses an owned RLS lookup. These implementations needed no changes. The persistence client explicitly names the existing `{kind:"not-found"}` transport as ProjectUnavailable (`projectPersistenceClient.ts:9-12,35`) rather than introducing a more revealing deleted-vs-foreign signal. Four new cases assert load/save map missing/foreign/deleting/purged identically. List/dashboard/Duplicate DTO projections remain unchanged and contain no deletion internals. UI-specific recovery is F3.
+
+### Route inventory and method coverage (owner-approved amendment)
+
+The existing recursive inventory discovers every app/api/**/route.ts; the project-route branch asserts `return projectHandler`, factory-backed exports and `withVerifiedUser<C>(handler, verify)` / `await verified(request, context)` in the shared guard. The new deletion route follows this exact branch, with an explicit inventory membership assertion. Count is now 15. The branch now also scans EVERY GET/POST/PATCH/PUT/DELETE export and requires a factory call, so DELETE on the existing PATCH route cannot hide behind PATCH's match. Existing assertions remain; no test was deleted.
+
+The prior file tested generic verified-user no-store behavior, guarded document headers and Duplicate anonymous rejection, but did not enumerate Origin cases for every project mutation. A new common runtime matrix strengthens coverage for existing PATCH/POST and new DELETE/GET. All four test verified and anonymous paths, no DAL call on anonymous, and every PROJECT_HEADERS value. PATCH/POST/DELETE share the same Origin/Fetch-Metadata cases: absent metadata rejected, absent Origin + same-origin accepted, null Origin + same-origin accepted, null alone rejected, mismatched Origin rejected even with same-origin, matching Origin + cross-site rejected. GET has no mutation and does not require CSRF metadata. Its separate route tests cover malformed/missing/foreign/no-receipt IDs and unexpected errors.
+
+### Upload capability fence
+
+The reservation transaction and external Storage mint stay separate. Mandatory uploadStillAllowed runs AFTER the mint and immediately before disclosure (`reservation.ts:31-33,212-220`). The trusted adapter rechecks project ID + owner with deletion_requested_at IS NULL, then job ID + project ID + owner, reserved/uploading status and an unexpired upload deadline (`reservations/route.ts:28-38`). Missing/deleting/cancelled/expired returns generic 404 without the token/path; query uncertainty or throws returns safe 503 UPLOAD_TOKEN_UNAVAILABLE. Tests cover sequencing, identity binding, each denial and query failure; existing reservation tests remain.
+
+This cannot atomically prevent deletion after the final check, revoke previously disclosed tokens, or bound an arbitrarily delayed external mint. F1's five-minute extra barrier is still an assumption, not a measured guarantee. Provider token lifetime, late completion and server/provider clock behavior need the owner-run race test; no claim that offline tests prove capability expiry or object-byte absence.
+
+### Worker sequence and truthfulness
+
+1. Existing expiry -> cleanup claim -> awaited Storage remove -> success/failure acknowledgement cycle is retained (index.ts:104-165).
+2. finishCleanupRun awaits that pass, then captures Date.now() AFTER every removal/acknowledgement settles (projectDeletionCleanup.ts:94-103).
+3. Read project_deletion_ops.sample_ids, validate/deduplicate <=100 UUIDs, and service-read due project tombstones at the captured time (index.ts:168-182).
+4. At most four purge RPCs of 25 IDs pass that unchanged completion timestamp; future/local backwards-clock values fail closed. Missing/locked outcomes are skipped, BARRIER_PENDING waits, INVARIANT_BLOCKED reports partial failure. F1 invariant checks remain the final purge gate. Batch-limited unfinished work is not described as purged.
+5. Write bounded counters/stable codes to history, report purge/Storage partial failure with success:false/503, and report history error/throw as CLEANUP_HISTORY_WRITE_FAILED/503 while preserving prior success counts in the response. Early expiry/claim failure returns 500 and history_recorded truthfully. No raw exception/title/path/token is logged or stored.
+
+Tests use injected mocked cleanup/Storage, ops, due-query, purge and history adapters: deferred Storage completion ordering, exact completion timestamp, 4x25 batching, future/backwards clock rejection, barrier/invariant/skipped outcomes, malformed acknowledgements, preserving an earlier successful batch, partial Storage results and history false/throw. Existing cleanup tests remain unchanged. TypeScript typechecks the extracted worker logic; the Edge index is excluded by the existing tsconfig and is lint-parsed, not Deno-deployed or production-runtime-proven. Database clock skew can cause safe RPC rejection; offline local clock checks cannot prove platform clock agreement. A failed history write cannot reliably persist its own failure to that unavailable table; operators must check the invocation response/platform health, not only history rows.
+
+README's new checked owner/backup query calls project_deletion_ops and reports 2h delayed/24h critical deletion and heartbeat flags, plus five-failure project/job counts using privileged read-only ledger queries. It is authored, NOT RUN; private ledger grants remain unchanged. Name owner/backup before release. No new notification sender exists. Delivered email alerts remain an OPEN release gate.
+
+### Live fixture impact (audited; NOT RUN or edited)
+
+- tests/platform-spike.test.ts:136-139,378,431,638,1006: direct job/project deletion and auth-user cascade require prior cleanup-safe reconciliation/purge; old seeded accounting cannot be discarded.
+- tests/reservation-live.test.ts:105-113,215-217: direct job/usage/project teardown and auth-user cascade need safe order and completed capability barrier.
+- tests/transcription-executor-live.test.ts:116-118,167-169: same raw teardown issue.
+- tests/transcription-executor-gate.spec.ts:766,773: direct project delete and user cascade can be refused.
+- tests/tenant-isolation.test.ts:110-115: trusted project/account teardown can be refused; browser DELETE denial assertions remain valid.
+- tests/auth-live.spec.ts:65,67 and tests/caption-presets-live.test.ts:89,93: account removal can be refused if unfinished project/job/receipt state remains. Preset-only deletes at caption-presets-live.test.ts:88,92,112,143 have no project relation and are not newly blocked solely by F1.
+
+No guard bypass, raw fixture teardown workaround, live fixture edit or live test run is included.
+
+### Offline results and open browser fixture issue
+
+Typecheck and lint PASS. Final full env-safe Vitest: 185 files passed / 6 skipped (191), 2,741 passed / 54 skipped / zero failures (2,796 runner-reported total), 74.24s. Delta from 2,638 passed / 54 skipped at 4b3ab7c: +103 passing tests, zero deleted tests and unchanged skips. Targeted project/reservation/worker/boundary + four guards: 26 files / 668 passing. Every Vitest invocation stripped RUN_ opt-ins, envDir:false, maxWorkers:2. Initial full run before the allowlist addition failed only the route-count assertion (2,714 passed / 54 skipped / one failed). During the approved test extension, an over-broad mock type caused typecheck failure and a README text rewrite triggered the encoding guard; mock typing was corrected, README's pre-F2 bytes restored exactly, and guards passed unchanged. No retries or loosened assertions were introduced.
+
+Mocked Playwright command: `npx playwright test tests/projects.spec.ts tests/project-persistence.spec.ts tests/project-persistence-2b2.spec.ts tests/transcription-flow.spec.ts --workers=1 --reporter=line` (RUN_ variables removed). Ports 3000/3100/54329 were free before starting. Result: 36 passed, 4 failed, 2.7m; projects 17/17, persistence 10/10 and persistence-2b2 9/9 passed. The four transcription-flow failures are: resumed waiting/retrying/cancel (line 10), VIDEO_TOO_LONG (line 35), VIDEO_TOO_LARGE (line 35), WAV transcription flow (line 45). All render Page not found before F2 reservation fencing executes. The spec's PROJECT_ID at line 6 ends 111111111111, while the unchanged stub's seedProjects at lines 77-80 uses IDs ending 000000000001/000000000002; the spec has no owned-project fixture setup. This is an existing source mismatch, not established as a runtime regression against a separate HEAD checkout. No test or fixture is changed to hide it; a narrow additional allowlist approval is needed to initialize the existing empty owned-project fixture and use its ID. No commits are made while that required check remains unresolved.
+
+No visual suite or snapshot update was run; no tracked image changed. Playwright emitted a Next destination-stream warning during otherwise passing persistence tests; recorded as a development-run warning, not a live readiness claim.
+
+### Owner-run proof steps and release limits
+
+After source review: (1) owner deploys the reviewed Edge function, (2) owner issues a session-authenticated console DELETE on a throwaway owned project with its current expected revision and verifies hiding/stale-write rejection/idempotent receipt/status, (3) owner observes post-barrier Storage deletion acknowledgement, exact accounting and a purged receipt with no residual objects/jobs/slots, (4) owner runs signed-upload expiry/delayed-mint/upload-completion races against the real provider and establishes a sufficient barrier before enabling Delete. Also prove hosted grants/RLS/non-enumeration, lock contention, real cookie/Origin/proxy behavior, cron/Vault/heartbeat and failure/history-write handling. Ops checks and an enabled cron entry do not prove delivered alerts or an elapsed-hour SLO.
+
+NOT RUN: SQL execution/catalog verification/migration apply/rollback; Supabase CLI against projects; real Auth/Storage/provider/transcription/email; live fixtures/suites; Deno/hosted Edge invocation/deployment; cron scheduling; retention pruning; visual suites/snapshot updates; deployment and push. Nothing was applied or deployed, including the Edge function. Delete remains disabled.
+
+### Exact route-protection test diff (owner-requested)
+
+The following is the exact zero-context diff (`git diff --unified=0 4b3ab7c -- tests/phase5-route-protection.test.ts`); unchanged assertions are retained. Zero context avoids trailing spaces on blank context lines in this Markdown evidence.
+
+```diff
+diff --git a/tests/phase5-route-protection.test.ts b/tests/phase5-route-protection.test.ts
+index 930df35..7d4eb5e 100644
+--- a/tests/phase5-route-protection.test.ts
++++ b/tests/phase5-route-protection.test.ts
+@@ -0,0 +1,5 @@
++import {
++  createProjectDelete,
++  createProjectPatch,
++} from "@/app/api/projects/[projectId]/route";
++import { createDeletionGet } from "@/app/api/projects/[projectId]/deletion/route";
+@@ -123 +128,4 @@ describe("current API boundary contracts", () => {
+-    expect(routes).toHaveLength(14);
++    expect(routes).toHaveLength(15);
++    expect(routes.map((file) => file.replaceAll("\\", "/"))).toContain(
++      "app/api/projects/[projectId]/deletion/route.ts",
++    );
+@@ -142 +150 @@ describe("current API boundary contracts", () => {
+-          /export const (?:GET|POST|PATCH) = create/,
++          /export const (?:GET|POST|PATCH|DELETE) = create/,
+@@ -143,0 +152,7 @@ describe("current API boundary contracts", () => {
++        // Check every method, including DELETE alongside PATCH on one route.
++        for (const [, method] of source.matchAll(
++          /export const (GET|POST|PATCH|PUT|DELETE)\s*=/g,
++        ))
++          expect(source, `${file}:${method}`).toMatch(
++            new RegExp(`export const ${method} = create\\w+\\(\\)`),
++          );
+@@ -236,0 +252,119 @@ it("Duplicate denies anon before touching the DAL and adds no-store headers", as
++
++// The same runtime matrix covers existing mutations and both F2 methods.
++const projectMethods = ["PATCH", "POST", "DELETE", "GET"] as const;
++const boundaryWork = () =>
++  vi.fn(async () => ({
++    state: "deleting" as const,
++    revision: 2,
++    purgeAfter: "2026-10-29T10:00:00Z",
++    id: projectId,
++    title: "Title",
++    updatedAt: "2026-10-29T10:00:00Z",
++    status: "draft" as const,
++    source: {},
++  }));
++function projectBoundary(
++  method: (typeof projectMethods)[number],
++  work: ReturnType<typeof boundaryWork>,
++) {
++  if (method === "GET")
++    return createDeletionGet({ status: work, remove: vi.fn() });
++  if (method === "DELETE")
++    return createProjectDelete({ remove: work, status: vi.fn() });
++  if (method === "POST") return createProjectDuplicate({ duplicate: work });
++  return createProjectPatch({ rename: work, create: vi.fn(), list: vi.fn() });
++}
++function boundaryRequest(
++  method: (typeof projectMethods)[number],
++  headers: Record<string, string>,
++) {
++  return new Request(
++    `https://offline.invalid/api/projects/${projectId}${method === "GET" ? "/deletion" : method === "POST" ? "/duplicate" : ""}`,
++    {
++      method,
++      headers: { "Content-Type": "application/json", ...headers },
++      ...(method === "GET"
++        ? {}
++        : {
++            body: JSON.stringify(
++              method === "POST"
++                ? {}
++                : method === "PATCH"
++                  ? { expectedRevision: 1, title: "Title" }
++                  : { expectedRevision: 1 },
++            ),
++          }),
++    },
++  );
++}
++describe.each(projectMethods)("project %s boundary", (method) => {
++  const context = () => ({ params: Promise.resolve({ projectId }) });
++  const headers = (response: Response) => {
++    for (const [name, value] of Object.entries(PROJECT_HEADERS))
++      expect(response.headers.get(name)).toBe(value);
++  };
++  it.each([true, false])(
++    "requires auth and no-store (authenticated=%s)",
++    async (authenticated) => {
++      if (!authenticated)
++        vi.mocked(requireVerifiedUser).mockRejectedValue(
++          new AuthenticationRequiredError(),
++        );
++      const work = vi.fn().mockResolvedValue({
++        state: "deleting",
++        revision: 2,
++        purgeAfter: "2026-10-29T10:00:00Z",
++      });
++      const response = await projectBoundary(method, work)(
++        boundaryRequest(method, { Origin: "https://offline.invalid" }),
++        context(),
++      );
++      expect(response.status).toBe(
++        authenticated
++          ? method === "DELETE"
++            ? 202
++            : method === "POST"
++              ? 201
++              : 200
++          : 401,
++      );
++      headers(response);
++      expect(work).toHaveBeenCalledTimes(authenticated ? 1 : 0);
++    },
++  );
++  if (method !== "GET")
++    it.each([
++      [{}, 400],
++      [{ "Sec-Fetch-Site": "same-origin" }, 200],
++      [{ Origin: "null", "Sec-Fetch-Site": "same-origin" }, 200],
++      [{ Origin: "null" }, 400],
++      [
++        { Origin: "https://foreign.invalid", "Sec-Fetch-Site": "same-origin" },
++        400,
++      ],
++      [
++        { Origin: "https://offline.invalid", "Sec-Fetch-Site": "cross-site" },
++        400,
++      ],
++    ] as const)(
++      "enforces mutation Origin/Fetch-Metadata %#",
++      async (metadata, status) => {
++        const work = boundaryWork();
++        const response = await projectBoundary(method, work)(
++          boundaryRequest(method, metadata),
++          context(),
++        );
++        expect(response.status).toBe(
++          status === 400
++            ? 400
++            : method === "DELETE"
++              ? 202
++              : method === "POST"
++                ? 201
++                : 200,
++        );
++        headers(response);
++        expect(work).toHaveBeenCalledTimes(status === 400 ? 0 : 1);
++      },
++    );
++});
+```
+
+
+### Approved transcription fixture correction and unchanged application behavior
+
+Owner added only tests/transcription-flow.spec.ts for empty owned-project fixture initialization and its ID, with every existing assertion/timeout/expectation preserved. No F2 edit made an unseeded ID start returning not found: app/editor/page.tsx:28-35 and lib/projects/projectPersistenceServer.ts:36-45 are unchanged from 4b3ab7c, as are the other project DALs, stub, EditorClient and source reconnect coordinator. The existing owned lookup returns PROJECT_NOT_FOUND when no row matches id and owner; the page invokes notFound. Nonexistent/foreign IDs followed that path before F2, while existing owned rows use exactly the same load implementation now. The previously passing projects/persistence suites exercise seeded owned rows. This source identity check does not claim a separate hosted or baseline-checkout runtime test.
+
+The exact allowed spec change is below: reuse PERSISTENCE_ID, initialize setPersistenceFixture(request,"empty") before each of its four tests. Reversing exactly those additions and the ID substitution reproduces the pre-F2 spec byte-for-byte after CRLF normalization. Thus no assertion, timeout, expectation or other test body changed; no other spec was edited preemptively.
+
+```diff
+diff --git a/tests/transcription-flow.spec.ts b/tests/transcription-flow.spec.ts
+index 4d97d21..d2ae7a8 100644
+--- a/tests/transcription-flow.spec.ts
++++ b/tests/transcription-flow.spec.ts
+@@ -4,0 +5 @@ import { signInForTest } from "./helpers/auth";
++import { PERSISTENCE_ID, setPersistenceFixture } from "./support/project-persistence-fixtures";
+@@ -6 +7 @@ import { signInForTest } from "./helpers/auth";
+-const PROJECT_ID = "11111111-1111-4111-8111-111111111111";
++const PROJECT_ID = PERSISTENCE_ID;
+@@ -9,0 +11,4 @@ const fixturePath = path.resolve(process.cwd(), "tests/fixtures/sample.mp4");
++test.beforeEach(async ({ request }) => {
++  await setPersistenceFixture(request, "empty");
++});
++
+```
+
+The first isolated four-test rerun after fixture correction returned 3 passed / 1 failed (18.2s). The remaining WAV-flow test at tests/transcription-flow.spec.ts:50 fails its existing Transcribe Video enabled expectation at line 112: the owned editor now loads, but file selection enters the pre-existing 5E source confirmation flow. EditorClient.tsx:508-509 dispatches owned file selection to reconnect.coordinator.pick; sourceReconnect.ts:104-109 publishes a comparison instead of attaching an unverified source; acceptance requires confirm at lines 114-118. These files and this behavior are unchanged from the F2 starting commit. No source confirmation click, expectation change, timeout increase or bypass was added because the permission is limited to fixture setup/ID. The owner's final instruction permits reporting 40/40 OR exactly which tests fail; this remaining flow is reported openly rather than silently expanding scope. The full four-spec run and final gates are recorded below once complete. No other spec has been changed.
+
+
+### F2 final verification, scope and disposition
+
+The owner-approved fixture correction was limited to setup plus ID. Isolated transcription rerun: 3 passed / 1 failed (18.2s). Full mocked rerun of projects.spec.ts, project-persistence.spec.ts, project-persistence-2b2.spec.ts and transcription-flow.spec.ts, one worker, no retries or snapshot update flags: **39 passed / 1 failed (2.3m)**. Projects 17/17, persistence 10/10, persistence-2b2 9/9, transcription 3/4. Exact remaining failure: `tests/transcription-flow.spec.ts:50` / `Transcribe decodes stereo audio to 16 kHz mono WAV and completes through mocked routes`, `toBeEnabled` at line 112 after file selection. It no longer fails project loading; the unchanged 5E confirmation requirement described above leaves Transcribe Video disabled. That expectation, its five-second default wait, all other assertions and the 30-second completion expectation are unchanged. No other spec failed or was edited. The mocked browser gate is **NOT fully passing**; this remaining flow needs separate approval to extend beyond fixture setup/ID. Per the owner's instruction to report 40/40 OR exactly which fail and finish commits, the implementation is committed with this failure disclosed, not marked as green.
+
+Final typecheck and lint PASS after the spec edit. Targeted project/reservation/worker/boundary plus guards rerun: **26 files / 668 passed**. Worker and four unchanged repository guards rerun after staging new worker paths: **6 files / 34 passed**. The full env-safe Vitest run recorded above remains **2,741 passed / 54 skipped / zero failed**, delta **+103 passing**, zero deleted and unchanged skips. Subsequent edits are the browser-spec fixture setup/ID, formatting of the new test helper, and append-only documentation; no production logic changed after that passing full run. No automatic retry, loosened assertion, updated timeout or adjusted count is used to hide either browser failure or the initial guard/type issues.
+
+The exact diffs embedded above were checked against `git diff --unified=0 4b3ab7c -- <file>` after their commits. The evidence pre-F2 prefix is preserved, and README pre-F2 bytes are preserved. F1 migration/verification/rollback normalized contents and protected pins remain unchanged; no function body or hash list changed. Whitespace checks PASS. No tracked PNG changed. Test servers exited and ports 3000/3100/54329 were confirmed clear after the full browser run. No env file was manually opened/read/printed.
+
+Commits: (1) **ef31ad0** API/server/contracts + tests; (2) **3672a6f** reservation fencing/tests and the explicitly approved transcription fixture correction; (3) **4b4149a** worker/tests; (4) this separate evidence/README commit. No push. Exact actual scope is **23 files**, all within the declared scope plus the two owner-approved test additions; optional existing project DALs, their tests and cleanup.ts/cleanup.test.ts required no edit. No extra source, spec, config, UI, live suite or image was touched.
+
+Actual paths by commit:
+
+Commit 1:
+
+- `lib/projects/projectDeletion.ts`
+- `lib/projects/projectDeletion.test.ts`
+- `lib/projects/projectDeletionServer.ts`
+- `lib/projects/projectDeletionServer.test.ts`
+- `lib/projects/projectState.ts`
+- `lib/projects/projectHttp.ts`
+- `lib/projects/projectPersistenceClient.ts`
+- `lib/projects/projectPersistenceClient.test.ts`
+- `app/api/projects/[projectId]/route.ts`
+- `app/api/projects/[projectId]/route.test.ts`
+- `app/api/projects/[projectId]/deletion/route.ts`
+- `app/api/projects/[projectId]/deletion/route.test.ts`
+- `tests/phase5-route-protection.test.ts`
+
+Commit 2:
+
+- `lib/transcription/reservation.ts`
+- `lib/transcription/reservation.test.ts`
+- `app/api/transcription/reservations/route.ts`
+- `app/api/transcription/reservations/route.test.ts`
+- `tests/transcription-flow.spec.ts`
+
+Commit 3:
+
+- `supabase/functions/cleanup-expired-media/index.ts`
+- `supabase/functions/cleanup-expired-media/projectDeletionCleanup.ts`
+- `supabase/functions/cleanup-expired-media/projectDeletionCleanup.test.ts`
+
+Commit 4:
+
+- `supabase/README.md`
+- `Test/evidence/phase5_stageF.md`
+
+Remaining proof: the disabled Transcribe Video mocked flow above; real provider capability expiry/delayed mint/completion and sufficient five-minute margin; hosted session/RLS/grants/non-enumeration, locks/concurrency/accounting, object-byte absence, Edge runtime, existing cron/Vault and heartbeat/history-failure behavior. Delivered email alerts remain an open release gate; no sender is added. F1 applied/verified status is owner-supplied only. Dashboard Delete stays disabled. Nothing was deployed or applied, including the Edge function; no SQL or live suite was run, no schedule was changed, and nothing was pushed. NOT RUN also includes visual suites/snapshot regeneration, retention pruning, live Auth/Storage/provider/email and production/hosted smoke proof.
