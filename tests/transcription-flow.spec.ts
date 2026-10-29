@@ -2,10 +2,15 @@ import { expect, test } from "@playwright/test";
 import path from "node:path";
 
 import { signInForTest } from "./helpers/auth";
+import { PERSISTENCE_ID, setPersistenceFixture } from "./support/project-persistence-fixtures";
 
-const PROJECT_ID = "11111111-1111-4111-8111-111111111111";
+const PROJECT_ID = PERSISTENCE_ID;
 const JOB_ID = "22222222-2222-4222-8222-222222222222";
 const fixturePath = path.resolve(process.cwd(), "tests/fixtures/sample.mp4");
+
+test.beforeEach(async ({ request }) => {
+  await setPersistenceFixture(request, "empty");
+});
 
 test("resumed transcription shows waiting and retrying progress and can be cancelled", async ({ page }) => {
   let status = "waiting";

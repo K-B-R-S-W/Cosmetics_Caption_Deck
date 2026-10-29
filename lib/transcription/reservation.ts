@@ -29,6 +29,8 @@ export type ReservationRpcRow = {
 };
 
 export type ReservationDependencies = {
+  // Mandatory: fail closed after external mint, never infer liveness from reserve.
+  uploadStillAllowed: (jobId: string, projectId: string, userId: string) => Promise<boolean>;
   reserveJob: (input: {
     userId: string;
     projectId: string;
@@ -205,6 +207,15 @@ export async function reserveTranscriptionUpload(
   }
 
   if (signedUpload.error || !signedUpload.data?.token) {
+    return internalReservationError("UPLOAD_TOKEN_UNAVAILABLE");
+  }
+
+  // External mint cannot share the reservation/deletion transaction. Recheck
+  // immediately before disclosure; a later deletion remains a capability race.
+  try {
+    if (!(await dependencies.uploadStillAllowed(row.reserved_job_id, request.projectId, userId)))
+      return reservationOutcomeResponse("PROJECT_NOT_FOUND");
+  } catch {
     return internalReservationError("UPLOAD_TOKEN_UNAVAILABLE");
   }
 

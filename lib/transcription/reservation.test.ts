@@ -32,6 +32,7 @@ function reservedRow(overrides: Partial<ReservationRpcRow> = {}): ReservationRpc
 
 function dependencies(row = reservedRow()): ReservationDependencies {
   return {
+    uploadStillAllowed: vi.fn().mockResolvedValue(true),
     reserveJob: vi.fn().mockResolvedValue({ data: row, error: null }),
     createSignedUploadToken: vi.fn().mockResolvedValue({
       data: { token: "signed-upload-token" },
@@ -194,4 +195,52 @@ describe("reserveTranscriptionUpload", () => {
     expect(JSON.stringify(storageResult)).not.toContain("signed.example");
     expect(storageResult.status).toBe(503);
   });
+});
+
+describe("post-mint capability fence", () => {
+  const request = {
+    projectId: PROJECT_ID,
+    expectedAudioBytes: 100,
+    idempotencyKey: REQUEST_KEY,
+    source: { sourceBytes: 100, sourceType: "video/mp4", durationSeconds: 2 },
+  };
+  it("rechecks after mint and with the verified identity", async () => {
+    const deps = dependencies();
+    const result = await reserveTranscriptionUpload(
+      request,
+      USER_ID,
+      DEFAULT_GEMINI_MODEL,
+      deps,
+    );
+    expect(result.status).toBe(201);
+    expect(deps.uploadStillAllowed).toHaveBeenCalledWith(
+      JOB_ID,
+      PROJECT_ID,
+      USER_ID,
+    );
+    expect(
+      vi.mocked(deps.createSignedUploadToken).mock.invocationCallOrder[0],
+    ).toBeLessThan(
+      vi.mocked(deps.uploadStillAllowed).mock.invocationCallOrder[0],
+    );
+  });
+  it.each([false, new Error("private")])(
+    "does not disclose a token when the post-mint check fails %#",
+    async (value) => {
+      const deps = dependencies();
+      if (value instanceof Error)
+        vi.mocked(deps.uploadStillAllowed).mockRejectedValue(value);
+      else vi.mocked(deps.uploadStillAllowed).mockResolvedValue(value);
+      const result = await reserveTranscriptionUpload(
+        request,
+        USER_ID,
+        DEFAULT_GEMINI_MODEL,
+        deps,
+      );
+      expect(result.status).toBe(value === false ? 404 : 503);
+      expect(JSON.stringify(result)).not.toMatch(
+        /signed-upload-token|private|objectPath/,
+      );
+    },
+  );
 });
