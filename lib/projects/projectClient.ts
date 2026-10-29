@@ -7,6 +7,7 @@ import {
   sourceSummary,
   type ProjectSummary,
 } from "./projectState";
+import { notifyProjectUnavailable } from "./projectLocalCleanup";
 export class ProjectSignedOut extends Error {}
 export type ProjectPage = {
   projects: ProjectSummary[];
@@ -61,6 +62,11 @@ async function call(
   if (response.status === 401) throw new ProjectSignedOut();
   const data = await response.json().catch(() => null);
   if (!response.ok) {
+    if (response.status === 404) {
+      const id = path.split("/")[3];
+      if (isUuid(id) && !signal?.aborted) notifyProjectUnavailable(id);
+      throw new ProjectError("NOT_FOUND");
+    }
     const code =
       data?.errorCode === "PROJECT_NOT_FOUND" ? "NOT_FOUND" : data?.errorCode;
     if (Object.hasOwn(PROJECT_COPY, code ?? ""))

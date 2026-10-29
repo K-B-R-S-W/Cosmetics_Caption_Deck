@@ -16,6 +16,19 @@ function fixture(saved: SourceIdentity | null=identity) {
   return {file,handle,store,authorize,attach,release,cues,probe,fingerprint,context,coordinator};
 }
 describe("local reconnect lifecycle",()=>{
+  it("confirmed deletion clears only its scoped handle, releases accepted media and stays fenced",async()=>{
+    const f=fixture();await f.coordinator.recover();await f.coordinator.projectDeleted();await f.coordinator.projectDeleted();
+    expect(f.release).toHaveBeenCalledOnce();expect(f.store.clear).toHaveBeenCalledWith("v2:A:P");expect(f.store.clearAccount).not.toHaveBeenCalled();
+    await f.coordinator.signOutFailed();await f.coordinator.recover();expect(f.attach).toHaveBeenCalledOnce();
+  });
+  it("deletion fences a delayed probe and clears a delayed accepted-handle write again",async()=>{
+    const f=fixture(null);let complete!:()=>void;f.store.save.mockImplementationOnce(()=>new Promise<void>(done=>{complete=done;}));
+    await f.coordinator.pick(f.file,f.handle);f.coordinator.confirm();await f.coordinator.projectDeleted();complete();await Promise.resolve();await Promise.resolve();
+    expect(f.store.clear).toHaveBeenCalledTimes(2);expect(f.store.clearAccount).not.toHaveBeenCalled();
+    let probeDone!:(v:{ok:true;metadata:SourceProbeMetadata})=>void;
+    const g=fixture();g.probe.mockImplementationOnce(()=>new Promise(done=>{probeDone=done;}));const pending=g.coordinator.pick(g.file);
+    await Promise.resolve();await Promise.resolve();await g.coordinator.projectDeleted();probeDone({ok:true,metadata});await pending;expect(g.attach).not.toHaveBeenCalled();
+  });
   it("authorizes before the account-keyed lookup and attaches passive exact without a binding",async()=>{
     const f=fixture();await f.coordinator.recover();
     expect(f.authorize.mock.invocationCallOrder[0]).toBeLessThan(f.store.load.mock.invocationCallOrder[0]);

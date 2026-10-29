@@ -55,7 +55,7 @@ export const PROJECT_COPY = {
   VALIDATION: "Check the project details and try again.",
   NOT_FOUND: "Project not found.",
   REVISION_CONFLICT: "This project changed. Refresh and try again.",
-  LIMIT_REACHED: "You have reached the project limit.",
+  LIMIT_REACHED: "You have reached the project limit. Projects still being deleted count toward the limit until cleanup finishes.",
   PROJECT_UNSUPPORTED: "This project's content can't be duplicated.",
   BACKEND_FAILURE: "Projects are unavailable. Try again later.",
 } as const;

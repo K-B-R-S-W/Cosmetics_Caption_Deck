@@ -71,6 +71,22 @@ afterEach(() => {
   vi.useRealTimers();
 });
 describe("autosave coordinator", () => {
+  it("unavailable is terminal across retry, online, more edits and failed sign-out recovery", async () => {
+    const { coordinator:c,save }=setup();save.mockResolvedValue({kind:"not-found"});
+    c.observe(draft("retained"));await tick();expect(c.getSnapshot().status).toBe("unavailable");
+    c.retry();c.setOnline(false);c.setOnline(true);c.observe(draft("still local"));
+    c.haltForSignOut();c.resumeAfterFailedSignOut();c.flush();
+    expect(await c.flushAndWait()).toBe("failed");await tick(20000);
+    expect(save).toHaveBeenCalledOnce();expect(c.getSnapshot()).toEqual({status:"unavailable",unsaved:true});
+  });
+  it("not-found during conflict reconciliation becomes unavailable rather than retrying", async () => {
+    const {coordinator:c,save,load}=setup();save.mockResolvedValue({kind:"conflict"});load.mockResolvedValue({kind:"not-found"});
+    c.observe(draft("keep"));await tick(20000);expect(c.getSnapshot().status).toBe("unavailable");expect(save).toHaveBeenCalledOnce();
+  });
+  it("a late save cannot acknowledge a project after a deletion fence",async()=>{
+    const {coordinator:c,save}=setup();const pending=deferred<Awaited<ReturnType<SaveDependencies["save"]>>>();save.mockReturnValue(pending.promise);
+    c.observe(draft("draft"));await tick();c.markUnavailable();pending.resolve({kind:"saved",revision:2,updatedAt:initial.updatedAt,changed:true});await tick();expect(c.getSnapshot().status).toBe("unavailable");
+  });
   it("does not bind browser timer globals to the coordinator instance", async () => {
     const schedule = globalThis.setTimeout,
       cancel = globalThis.clearTimeout;
@@ -298,7 +314,7 @@ describe("autosave coordinator", () => {
       await tick(20000);
       expect(save).toHaveBeenCalledTimes(1);
       expect(c.getSnapshot()).toEqual({
-        status: kind === "signed-out" ? "signed-out" : "failed",
+        status: kind === "signed-out" ? "signed-out" : kind === "not-found" ? "unavailable" : "failed",
         unsaved: true,
       });
     },

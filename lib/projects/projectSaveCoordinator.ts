@@ -28,6 +28,7 @@ export type SaveState = {
     | "failed"
     | "conflict"
     | "signed-out"
+    | "unavailable"
     | "invalid-title";
   unsaved: boolean;
 };
@@ -108,7 +109,7 @@ export class ProjectSaveCoordinator {
   private online = true;
   private disposed = false;
   private halted = false;
-  private haltStatus: "failed" | "conflict" | "signed-out" = "failed";
+  private haltStatus: "failed" | "conflict" | "signed-out" | "unavailable" = "failed";
   private invalidTitle = false;
   private edited = false;
   private requesting = false;
@@ -163,6 +164,7 @@ export class ProjectSaveCoordinator {
   }
   observe(draft: SaveDraft) {
     if (this.disposed || this.signingOut) return;
+    if (this.haltStatus === "unavailable") { this.latest = draft; return; }
     let title: string;
     try {
       title = parseTitle(draft.title);
@@ -408,6 +410,10 @@ export class ProjectSaveCoordinator {
       }
       outcome = loaded;
     }
+    if (outcome.kind === "not-found") {
+      this.markUnavailable();
+      return;
+    }
     if (outcome.kind === "signed-out") {
       this.halted = true;
       this.haltStatus = "signed-out";
@@ -415,7 +421,7 @@ export class ProjectSaveCoordinator {
       return;
     }
     if (
-      ["not-found", "too-large", "invalid", "unsupported", "overflow"].includes(
+      ["too-large", "invalid", "unsupported", "overflow"].includes(
         outcome.kind,
       )
     ) {
@@ -578,6 +584,7 @@ export class ProjectSaveCoordinator {
     });
   };
   haltForSignOut = () => {
+    if (this.haltStatus === "unavailable") return;
     this.signingOut = true;
     this.halted = true;
     this.haltStatus = "signed-out";
@@ -589,6 +596,7 @@ export class ProjectSaveCoordinator {
   };
   resumeAfterFailedSignOut = () => {
     if (this.disposed || !this.signingOut) return;
+    if (this.state.status === "unavailable") return;
     this.signingOut = false;
     this.halted = false;
     this.haltStatus = "failed";
@@ -612,6 +620,19 @@ export class ProjectSaveCoordinator {
       this.publish(this.online ? "unsaved" : "offline");
     }
     if (this.state.unsaved) this.schedule();
+  };
+  markUnavailable = () => {
+    if (this.disposed) return;
+    this.halted = true;
+    this.haltStatus = "unavailable";
+    this.cancelDebounce();
+    this.cancelRetry();
+    this.controller.abort();
+    this.flight = undefined;
+    this.pending = undefined;
+    this.requesting = false;
+    this.publish("unavailable", true);
+    this.flushWaiters.forEach(check => check("failed"));
   };
   dispose() {
     this.disposed = true;

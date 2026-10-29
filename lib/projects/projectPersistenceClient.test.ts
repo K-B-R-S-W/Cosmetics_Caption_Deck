@@ -23,6 +23,10 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 describe("browser-only document transport without automatic retry", () => {
+  it("any HTTP 404, including an HTML body, fences an unavailable project without an uncertain retry",async()=>{
+    fetcher.mockResolvedValueOnce(new Response("<h1>Not found</h1>",{status:404}));expect(await getProjectSnapshot(id)).toEqual({kind:"not-found"});
+    fetcher.mockResolvedValueOnce(new Response("<h1>Not found</h1>",{status:404}));expect(await saveProjectDocument(id,input,generation)).toEqual({kind:"not-found"});
+  });
   it.each([true, false])(
     "returns acknowledged changed=%s with exact transport options",
     async (changed) => {
