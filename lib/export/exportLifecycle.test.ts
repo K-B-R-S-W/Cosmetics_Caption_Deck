@@ -60,6 +60,7 @@ vi.mock("mediabunny", () => {
 });
 vi.mock("../fonts/fontLoader", () => ({ ensureFontsLoaded: () => step("fonts", []), ensureRenderingFontsLoaded: () => step("renderFonts", []) }));
 vi.mock("../renderer/canvasRenderer", () => ({ paintFrame: () => count("paint") }));
+vi.mock("./verifyExport", () => ({ MAX_VERIFICATION_FRAMES: 100_000, verifyExport: (blob: Blob) => step("verify", { blob, verified: true }) }));
 
 import { exportCaptionedMp4, type ExportProgress } from "./mediabunnyExporter";
 
@@ -82,14 +83,15 @@ describe("export lifecycle ownership", () => {
     const events: ExportProgress[] = [];
     const result = await run(p => events.push(p));
     expect(result.blob.size).toBe(8);
+    expect(result.verified).toBe(true);
     expect(h.operations.indexOf("encodeSupport")).toBeLessThan(h.operations.indexOf("fonts"));
-    expect(events.map(p => p.stage).filter((stage, i, all) => stage !== all[i - 1])).toEqual(["Preparing", "Encoding", "Finalizing", "Done"]);
+    expect(events.map(p => p.stage).filter((stage, i, all) => stage !== all[i - 1])).toEqual(["Preparing", "Encoding", "Finalizing", "Verifying", "Done"]);
     expect(events.map(p => p.percent)).toEqual([...events.map(p => p.percent)].sort((a, b) => a - b));
     expect(h.counts).toMatchObject({ dispose: 1, canvasClose: 1, audioClose: 1, sampleClose: 3, paint: 3 });
     expect(h.counts.cancel).toBeUndefined();
     expect(h.canvases.every(c => c.width === 0 && c.height === 0)).toBe(true);
   });
-  it.each(["video", "audio", "duration", "width", "height", "rotation", "decode", "encodeSupport", "fonts", "renderFonts", "audioConfig", "start", "audioCopy", "audioNext", "videoNext", "encode", "draw", "finalize"])("cleans up after failure at %s", async point => {
+  it.each(["video", "audio", "duration", "width", "height", "rotation", "decode", "encodeSupport", "fonts", "renderFonts", "audioConfig", "start", "audioCopy", "audioNext", "videoNext", "encode", "draw", "finalize", "verify"])("cleans up after failure at %s", async point => {
     h.fail = point;
     await expect(run()).rejects.toMatchObject({ name: "ExportError" });
     expect(h.counts.dispose).toBe(1);
@@ -99,7 +101,7 @@ describe("export lifecycle ownership", () => {
     if (point === "encode" || point === "draw") expect(h.counts.sampleClose).toBe(1);
     if (["start", "audioCopy", "encode", "draw", "finalize"].includes(point)) expect(h.counts.cancel).toBe(1);
   });
-  it.each(["video", "audio", "duration", "width", "height", "rotation", "decode", "encodeSupport", "fonts", "renderFonts", "audioConfig", "start", "audioCopy", "audioNext", "videoNext", "encode", "finalize"])("blocks success when cancelled at %s", async point => {
+  it.each(["video", "audio", "duration", "width", "height", "rotation", "decode", "encodeSupport", "fonts", "renderFonts", "audioConfig", "start", "audioCopy", "audioNext", "videoNext", "encode", "finalize", "verify"])("blocks success when cancelled at %s", async point => {
     h.abort = point;
     const events: string[] = [];
     await expect(run(p => events.push(p.stage))).rejects.toMatchObject({ code: "CANCELLED" });

@@ -23,6 +23,7 @@ import {
 } from "./exportOptions";
 
 import { checkExportAbort, exportAwait, ExportError, safeExportError } from "./exportErrors";
+import { MAX_VERIFICATION_FRAMES, verifyExport, type FrameTiming, type VerifiedExport } from "./verifyExport";
 
 export type ExportStage = "Preparing" | "Encoding" | "Finalizing" | "Verifying" | "Done";
 
@@ -35,8 +36,7 @@ export interface ExportProgress {
   fps?: number;
 }
 
-export interface ExportResult {
-  blob: Blob;
+export interface ExportResult extends VerifiedExport {
   audioPacketsCopied: number;
   audioTrackFound: boolean;
   audioWarning?: string;
@@ -178,6 +178,7 @@ export async function exportCaptionedMp4({
       }
     }
     assertSourceAudioPreserved({ audioTrackFound: Boolean(audioTrack), audioPacketsCopied });
+    const frames: FrameTiming[] = [];
     for await (const sample of new VideoSampleSink(videoTrack).samples()) {
       try {
         checkExportAbort(signal);
@@ -186,6 +187,8 @@ export async function exportCaptionedMp4({
         paintFrame(displayContext, frameCanvas, width, height, timestampSec, captions, style, width, height);
         copyDisplayCanvasForRotation(ctx, displayCanvas, rotation);
         await wait(() => canvasSource!.add(sample.timestamp, sample.duration));
+        if (frames.length >= MAX_VERIFICATION_FRAMES) throw new ExportError("VERIFICATION_FAILED");
+        frames.push({ timestamp: sample.timestamp, duration: sample.duration });
         frameCount++;
         const elapsed = Math.max(0.001, (performance.now() - t0) / 1000);
         progress("Encoding", durationSec > 0 ? Math.min(98, Math.round(timestampSec / durationSec * 98)) : 0,
@@ -201,10 +204,15 @@ export async function exportCaptionedMp4({
     if (!buffer || buffer.byteLength === 0) throw new ExportError("EMPTY_OUTPUT");
     const blob = new Blob([buffer], { type: "video/mp4" });
     checkExportAbort(signal);
+    progress("Verifying", 99);
+    const verified = await wait(() => verifyExport(blob, {
+      width, height, codedWidth: codedDimensions.width, codedHeight: codedDimensions.height,
+      rotation, durationSec, frames, audioCodec: audioTrack?.codec ?? null, audioPacketsCopied,
+    }, signal));
     progress("Done", 100);
     const elapsedSec = Number(((performance.now() - t0) / 1000).toFixed(2));
     return {
-      blob, audioPacketsCopied, audioTrackFound: Boolean(audioTrack), durationSec, frameCount, elapsedSec,
+      ...verified, audioPacketsCopied, audioTrackFound: Boolean(audioTrack), durationSec, frameCount, elapsedSec,
       speedMultiplier: elapsedSec > 0 ? Number((durationSec / elapsedSec).toFixed(1)) : 1,
       outputWidth: width, outputHeight: height, bitrate, rotation,
     };
