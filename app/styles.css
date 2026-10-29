@@ -2274,3 +2274,198 @@
   .cd-source-status-detail { flex:1; }
   .cd-source-reconnect .cd-source-actions { flex-wrap:wrap; }
 }
+
+
+/* Editor layout: keep the complete source frame and existing canvas coordinates. */
+.cd-editor-root {
+  height: 100dvh;
+  overflow: auto;
+}
+.cd-editor-root .cd-editor-body {
+  flex: 1 0 0%;
+  min-height: calc(var(--sp-8) * 20);
+  overflow: visible;
+}
+.cd-editor-root .cd-editor-stage-area {
+  min-width: 0;
+  overflow: visible;
+}
+.cd-editor-root .cd-video-stage {
+  flex: 1 0 calc(var(--sp-8) * 10);
+  min-height: calc(var(--sp-8) * 10);
+}
+.cd-editor-root .cd-canvas-container {
+  position: absolute;
+  inset: var(--sp-3);
+  max-width: none;
+  max-height: none;
+}
+.cd-editor-root .cd-video-canvas {
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 100%;
+  aspect-ratio: auto;
+  object-fit: contain;
+}
+.cd-editor-root .cd-transport {
+  flex-shrink: 0;
+  padding: var(--sp-2) var(--sp-4);
+}
+.cd-editor-root .cd-safezone-toggle {
+  flex: none;
+  white-space: nowrap;
+  font-size: var(--fs-caption);
+}
+.cd-editor-root .cd-timeline-shell {
+  flex: none;
+  overflow: visible;
+}
+.cd-editor-root .cd-timeline-toolbar {
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+.cd-editor-root .cd-timeline-toolbar-actions {
+  flex: 1;
+  gap: var(--sp-1);
+}
+.cd-editor-root .cd-timeline-selection-actions {
+  gap: var(--sp-1);
+}
+.cd-editor-root .cd-caption-timing-editor {
+  grid-template-columns: repeat(2, minmax(0, calc(var(--sp-8) * 3 + var(--sp-2)))) auto;
+  gap: var(--sp-1);
+}
+.cd-editor-root .cd-caption-timing-editor label {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+}
+.cd-editor-root .cd-timing-inline-error:empty {
+  display: none;
+}
+.cd-editor-root .cd-range-menu-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+.cd-editor-root .cd-editor-menu {
+  position: relative;
+  flex: none;
+}
+.cd-editor-root .cd-editor-menu > summary {
+  list-style: none;
+  cursor: pointer;
+}
+.cd-editor-root .cd-editor-menu > summary::-webkit-details-marker {
+  display: none;
+}
+.cd-editor-root .cd-editor-menu > summary:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.cd-editor-root .cd-editor-menu-items {
+  position: absolute;
+  inset: auto 0 auto auto;
+  z-index: 20;
+  min-width: max-content;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  padding: var(--sp-2);
+  background: var(--surface-1);
+  color: var(--text-primary);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  box-shadow: var(--shadow-stage);
+}
+.cd-editor-root .cd-editor-menu:not([open]) > .cd-editor-menu-items {
+  display: none;
+}
+.cd-editor-root .cd-editor-menu-items [role^="menuitem"] {
+  text-align: start;
+  justify-content: flex-start;
+}
+.cd-editor-root .cd-source-header-slot {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.cd-editor-root .cd-source-header-slot .cd-source-status {
+  color: var(--text-primary);
+}
+@media (max-width: 760px) {
+  .cd-editor-root .cd-editor-body {
+    flex: none;
+    min-height: 0;
+    flex-direction: column;
+  }
+  .cd-editor-root .cd-editor-stage-area {
+    flex: none;
+    width: 100%;
+    min-height: calc(var(--sp-8) * 10);
+  }
+  .cd-editor-root .cd-video-stage {
+    min-height: calc(var(--sp-8) * 10);
+  }
+  .cd-editor-root .cd-editor-sidebar {
+    width: 100%;
+    height: 60dvh;
+    max-height: 60dvh;
+    flex: none;
+    border-left: 0;
+    border-top: 1px solid var(--border);
+  }
+  .cd-editor-root .cd-topbar-right {
+    flex-wrap: wrap;
+  }
+  .cd-editor-root .cd-timeline-shell {
+    max-height: none;
+  }
+  .cd-editor-root .cd-timeline-toolbar-actions {
+    flex-basis: 100%;
+  }
+  .cd-editor-root .cd-caption-timing-editor {
+    border: 0;
+    padding: 0;
+  }
+  .cd-editor-root .cd-transport {
+    flex-wrap: wrap;
+    gap: var(--sp-2);
+  }
+  .cd-editor-root .cd-safezone-toggle {
+    margin-inline-start: auto;
+  }
+}
+
+.cd-editor-root .cd-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.cd-editor-root .cd-topbar {
+  flex: none;
+}
+
+.cd-editor-root .cd-editor-sidebar {
+  min-height: 0;
+  height: auto;
+}
+.cd-editor-root .cd-inspector-panel {
+  min-height: 0;
+}
+
+/* Stage 5F F3: cleanup-safe deletion dialog, scoped to dashboard. */
+.cd-project-delete-dialog p { margin-block: var(--sp-3); }
+.cd-project-delete-dialog .cd-project-delete-title { overflow-wrap: anywhere; }
+.cd-project-delete-dialog .cd-dialog-actions { flex-wrap: wrap; }
+@media (max-width: 760px) {
+  .cd-project-delete-dialog .cd-dialog-actions > button { flex: 1 1 auto; }
+}

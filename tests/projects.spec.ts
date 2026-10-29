@@ -38,7 +38,7 @@ for (const name of ["Go to projects"])
     await dialog.getByRole("button", { name: "Leave", exact: true }).click();
     await expect(page).toHaveURL(/\/projects$/);
   });
-test("owned list and disabled cleanup-aware Delete", async ({ page }) => {
+test("owned list and enabled cleanup-aware Delete", async ({ page }) => {
   await signInForTest(page, "/projects");
   const header = page.getByRole("banner");
   await expect(header.getByRole("link", { name: "Projects", exact: true })).toHaveCount(0);
@@ -56,10 +56,10 @@ test("owned list and disabled cleanup-aware Delete", async ({ page }) => {
   for (const button of await page
     .getByRole("button", { name: "Delete", exact: true })
     .all())
-    await expect(button).toBeDisabled();
+    await expect(button).toBeEnabled();
   await expect(
-    page.getByText("Available after cleanup-safe deletion is added").first(),
-  ).toBeVisible();
+    page.getByText("Available after cleanup-safe deletion is added"),
+  ).toHaveCount(0);
   await expect(
     page.getByText(
       "Saving captions to projects is coming soon. Opening a project starts a fresh editor.",
@@ -144,7 +144,7 @@ test("create cap retains entered title", async ({ page, request }) => {
     .getByRole("button", { name: "Create project", exact: true })
     .click();
   await expect(page.locator('.cd-project-dialog [role="alert"]')).toContainText(
-    "You have reached the project limit.",
+    "You have reached the project limit. Projects still being deleted count toward the limit until cleanup finishes.",
   );
   await expect(page.getByLabel("Project title", { exact: true })).toHaveValue(
     "Keep cap input",
@@ -259,7 +259,7 @@ test.describe("Duplicate owned project", () => {
     expect([...title].length).toBeLessThanOrEqual(120);
   });
   for (const [mode, message] of [
-    ["duplicate-cap", "You have reached the project limit."],
+    ["duplicate-cap", "You have reached the project limit. Projects still being deleted count toward the limit until cleanup finishes."],
     ["duplicate-not-found", "Project not found."],
     ["duplicate-unsupported", "This project's content can't be duplicated."],
     ["duplicate-unavailable", "Projects are unavailable. Try again later."],

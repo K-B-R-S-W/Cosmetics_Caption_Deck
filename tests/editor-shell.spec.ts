@@ -693,8 +693,8 @@ test("labels approximate timing for the visible cue", async ({ page }) => {
   await page.locator("input.cd-hidden-file-input").setInputFiles(
     "tests/fixtures/sample.mp4",
   );
-  await expect(page.getByText("Approximate word timing", { exact: true }))
-    .toBeVisible();
+  await expect(page.locator(".cd-approximate-timing-label")).toHaveCount(0);
+  await expect(page.getByText("Word timing", { exact: true })).toHaveAttribute("title", "Approximate word timing");
 });
 
 test("transition cards, scope, sliders and reduced-motion preview are keyboard operable", async ({

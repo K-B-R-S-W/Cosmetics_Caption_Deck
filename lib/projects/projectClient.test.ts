@@ -15,6 +15,11 @@ const project = {
 };
 afterEach(() => vi.unstubAllGlobals());
 describe("project browser adapter", () => {
+  it("an HTML 404 from an open project's rename or Duplicate remains non-enumerating",async()=>{
+    vi.stubGlobal("fetch",vi.fn(async()=>new Response("Not found",{status:404})));
+    await expect(projectClient.rename(project,"New title")).rejects.toMatchObject({code:"NOT_FOUND"});
+    await expect(projectClient.duplicate(project.id)).rejects.toMatchObject({code:"NOT_FOUND"});
+  });
   it("lists with 20, cursor, no-store, credentials and abort signal", async () => {
     const fetch = vi.fn().mockResolvedValue(
       Response.json({

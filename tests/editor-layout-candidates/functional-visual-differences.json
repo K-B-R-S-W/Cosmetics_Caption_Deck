@@ -1,0 +1,26 @@
+[
+  {
+    "baseline": "tests/editor-shell.spec.ts-snapshots/timeline-light-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/editor-shell.spec.ts-snapshots/timeline-light-win32.png"
+  },
+  {
+    "baseline": "tests/editor-shell.spec.ts-snapshots/waveform-light-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/editor-shell.spec.ts-snapshots/waveform-light-win32.png"
+  },
+  {
+    "baseline": "tests/editor-shell.spec.ts-snapshots/timeline-dark-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/editor-shell.spec.ts-snapshots/timeline-dark-win32.png"
+  },
+  {
+    "baseline": "tests/editor-shell.spec.ts-snapshots/waveform-dark-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/editor-shell.spec.ts-snapshots/waveform-dark-win32.png"
+  },
+  {
+    "baseline": "tests/export-options.spec.ts-snapshots/export-options-light-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/export-options.spec.ts-snapshots/export-options-light-win32.png"
+  },
+  {
+    "baseline": "tests/export-options.spec.ts-snapshots/export-options-dark-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/export-options.spec.ts-snapshots/export-options-dark-win32.png"
+  }
+]

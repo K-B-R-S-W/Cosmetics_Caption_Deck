@@ -1,0 +1,506 @@
+[
+  {
+    "baseline": "tests/project-persistence-visual.spec.ts-snapshots/persistence-saved-light-desktop-production-csp-win32.png",
+    "candidate": "tests/project-deletion-visual-candidates/visual-diffs/tests/project-persistence-visual.spec.ts-snapshots/persistence-saved-light-desktop-production-csp-win32.png",
+    "test": "persistence saved light",
+    "recorded_before_F3": true,
+    "matches_prior_capture_pixels": true
+  },
+  {
+    "baseline": "tests/project-persistence-visual.spec.ts-snapshots/persistence-saving-light-desktop-production-csp-win32.png",
+    "candidate": "tests/project-deletion-visual-candidates/visual-diffs/tests/project-persistence-visual.spec.ts-snapshots/persistence-saving-light-desktop-production-csp-win32.png",
+    "test": "persistence saving light",
+    "recorded_before_F3": true,
+    "matches_prior_capture_pixels": true
+  },
+  {
+    "baseline": "tests/project-persistence-visual.spec.ts-snapshots/persistence-offline-light-desktop-production-csp-win32.png",
+    "candidate": "tests/project-deletion-visual-candidates/visual-diffs/tests/project-persistence-visual.spec.ts-snapshots/persistence-offline-light-desktop-production-csp-win32.png",
+    "test": "persistence offline light",
+    "recorded_before_F3": true,
+    "matches_prior_capture_pixels": true
+  },
+  {
+    "baseline": "tests/project-persistence-visual.spec.ts-snapshots/persistence-failed-light-desktop-production-csp-win32.png",
+    "candidate": "tests/project-deletion-visual-candidates/visual-diffs/tests/project-persistence-visual.spec.ts-snapshots/persistence-failed-light-desktop-production-csp-win32.png",
+    "test": "persistence failed light",
+    "recorded_before_F3": true,
+    "matches_prior_capture_pixels": true
+  },
+  {
+    "baseline": "tests/project-persistence-visual.spec.ts-snapshots/persistence-conflict-light-desktop-production-csp-win32.png",
+    "candidate": "tests/project-deletion-visual-candidates/visual-diffs/tests/project-persistence-visual.spec.ts-snapshots/persistence-conflict-light-desktop-production-csp-win32.png",
+    "test": "persistence conflict light",
+    "recorded_before_F3": true,
+    "matches_prior_capture_pixels": true
+  },
+  {
+    "baseline": "tests/project-persistence-visual.spec.ts-snapshots/persistence-saved-dark-desktop-production-csp-win32.png",
+    "candidate": "tests/project-deletion-visual-candidates/visual-diffs/tests/project-persistence-visual.spec.ts-snapshots/persistence-saved-dark-desktop-production-csp-win32.png",
+    "test": "persistence saved dark",
+    "recorded_before_F3": true,
+    "matches_prior_capture_pixels": true
+  },
+  {
+    "baseline": "tests/project-persistence-visual.spec.ts-snapshots/persistence-saving-dark-desktop-production-csp-win32.png",
+    "candidate": "tests/project-deletion-visual-candidates/visual-diffs/tests/project-persistence-visual.spec.ts-snapshots/persistence-saving-dark-desktop-production-csp-win32.png",
+    "test": "persistence saving dark",
+    "recorded_before_F3": true,
+    "matches_prior_capture_pixels": true
+  },
+  {
+    "baseline": "tests/project-persistence-visual.spec.ts-snapshots/persistence-offline-dark-desktop-production-csp-win32.png",
+    "candidate": "tests/project-deletion-visual-candidates/visual-diffs/tests/project-persistence-visual.spec.ts-snapshots/persistence-offline-dark-desktop-production-csp-win32.png",
+    "test": "persistence offline dark",
+    "recorded_before_F3": true,
+    "matches_prior_capture_pixels": true
+  },
+  {
+    "baseline": "tests/project-persistence-visual.spec.ts-snapshots/persistence-failed-dark-desktop-production-csp-win32.png",
+    "candidate": "tests/project-deletion-visual-candidates/visual-diffs/tests/project-persistence-visual.spec.ts-snapshots/persistence-failed-dark-desktop-production-csp-win32.png",
+    "test": "persistence failed dark",
+    "recorded_before_F3": true,
+    "matches_prior_capture_pixels": true
+  },
+  {
+    "baseline": "tests/project-persistence-visual.spec.ts-snapshots/persistence-conflict-dark-desktop-production-csp-win32.png",
+    "candidate": "tests/project-deletion-visual-candidates/visual-diffs/tests/project-persistence-visual.spec.ts-snapshots/persistence-conflict-dark-desktop-production-csp-win32.png",
+    "test": "persistence conflict dark",
+    "recorded_before_F3": true,
+    "matches_prior_capture_pixels": true
+  },
+  {
+    "baseline": "tests/project-persistence-visual.spec.ts-snapshots/persistence-saved-light-mobile-production-csp-win32.png",
+    "candidate": "tests/project-deletion-visual-candidates/visual-diffs/tests/project-persistence-visual.spec.ts-snapshots/persistence-saved-light-mobile-production-csp-win32.png",
+    "test": "persistence saved light",
+    "recorded_before_F3": true,
+    "matches_prior_capture_pixels": true
+  },
+  {
+    "baseline": "tests/project-persistence-visual.spec.ts-snapshots/persistence-saving-light-mobile-production-csp-win32.png",
+    "candidate": "tests/project-deletion-visual-candidates/visual-diffs/tests/project-persistence-visual.spec.ts-snapshots/persistence-saving-light-mobile-production-csp-win32.png",
+    "test": "persistence saving light",
+    "recorded_before_F3": true,
+    "matches_prior_capture_pixels": true
+  },
+  {
+    "baseline": "tests/project-persistence-visual.spec.ts-snapshots/persistence-offline-light-mobile-production-csp-win32.png",
+    "candidate": "tests/project-deletion-visual-candidates/visual-diffs/tests/project-persistence-visual.spec.ts-snapshots/persistence-offline-light-mobile-production-csp-win32.png",
+    "test": "persistence offline light",
+    "recorded_before_F3": true,
+    "matches_prior_capture_pixels": true
+  },
+  {
+    "baseline": "tests/project-persistence-visual.spec.ts-snapshots/persistence-failed-light-mobile-production-csp-win32.png",
+    "candidate": "tests/project-deletion-visual-candidates/visual-diffs/tests/project-persistence-visual.spec.ts-snapshots/persistence-failed-light-mobile-production-csp-win32.png",
+    "test": "persistence failed light",
+    "recorded_before_F3": true,
+    "matches_prior_capture_pixels": true
+  },
+  {
+    "baseline": "tests/project-persistence-visual.spec.ts-snapshots/persistence-conflict-light-mobile-production-csp-win32.png",
+    "candidate": "tests/project-deletion-visual-candidates/visual-diffs/tests/project-persistence-visual.spec.ts-snapshots/persistence-conflict-light-mobile-production-csp-win32.png",
+    "test": "persistence conflict light",
+    "recorded_before_F3": true,
+    "matches_prior_capture_pixels": true
+  },
+  {
+    "baseline": "tests/project-persistence-visual.spec.ts-snapshots/persistence-saved-dark-mobile-production-csp-win32.png",
+    "candidate": "tests/project-deletion-visual-candidates/visual-diffs/tests/project-persistence-visual.spec.ts-snapshots/persistence-saved-dark-mobile-production-csp-win32.png",
+    "test": "persistence saved dark",
+    "recorded_before_F3": true,
+    "matches_prior_capture_pixels": true
+  },
+  {
+    "baseline": "tests/project-persistence-visual.spec.ts-snapshots/persistence-saving-dark-mobile-production-csp-win32.png",
+    "candidate": "tests/project-deletion-visual-candidates/visual-diffs/tests/project-persistence-visual.spec.ts-snapshots/persistence-saving-dark-mobile-production-csp-win32.png",
+    "test": "persistence saving dark",
+    "recorded_before_F3": true,
+    "matches_prior_capture_pixels": true
+  },
+  {
+    "baseline": "tests/project-persistence-visual.spec.ts-snapshots/persistence-offline-dark-mobile-production-csp-win32.png",
+    "candidate": "tests/project-deletion-visual-candidates/visual-diffs/tests/project-persistence-visual.spec.ts-snapshots/persistence-offline-dark-mobile-production-csp-win32.png",
+    "test": "persistence offline dark",
+    "recorded_before_F3": true,
+    "matches_prior_capture_pixels": true
+  },
+  {
+    "baseline": "tests/project-persistence-visual.spec.ts-snapshots/persistence-failed-dark-mobile-production-csp-win32.png",
+    "candidate": "tests/project-deletion-visual-candidates/visual-diffs/tests/project-persistence-visual.spec.ts-snapshots/persistence-failed-dark-mobile-production-csp-win32.png",
+    "test": "persistence failed dark",
+    "recorded_before_F3": true,
+    "matches_prior_capture_pixels": true
+  },
+  {
+    "baseline": "tests/project-persistence-visual.spec.ts-snapshots/persistence-conflict-dark-mobile-production-csp-win32.png",
+    "candidate": "tests/project-deletion-visual-candidates/visual-diffs/tests/project-persistence-visual.spec.ts-snapshots/persistence-conflict-dark-mobile-production-csp-win32.png",
+    "test": "persistence conflict dark",
+    "recorded_before_F3": true,
+    "matches_prior_capture_pixels": true
+  },
+  {
+    "baseline": "tests/source-reconnect-visual.spec.ts-snapshots/polish-source-unavailable-light-desktop-production-csp-win32.png",
+    "candidate": "tests/project-deletion-visual-candidates/visual-diffs/tests/source-reconnect-visual.spec.ts-snapshots/polish-source-unavailable-light-desktop-production-csp-win32.png",
+    "test": "source unavailable light",
+    "recorded_before_F3": true,
+    "matches_prior_capture_pixels": true
+  },
+  {
+    "baseline": "tests/source-reconnect-visual.spec.ts-snapshots/polish-source-permission-needed-light-desktop-production-csp-win32.png",
+    "candidate": "tests/project-deletion-visual-candidates/visual-diffs/tests/source-reconnect-visual.spec.ts-snapshots/polish-source-permission-needed-light-desktop-production-csp-win32.png",
+    "test": "source permission-needed light",
+    "recorded_before_F3": true,
+    "matches_prior_capture_pixels": true
+  },
+  {
+    "baseline": "tests/source-reconnect-visual.spec.ts-snapshots/polish-source-compare-mismatch-light-desktop-production-csp-win32.png",
+    "candidate": "tests/project-deletion-visual-candidates/visual-diffs/tests/source-reconnect-visual.spec.ts-snapshots/polish-source-compare-mismatch-light-desktop-production-csp-win32.png",
+    "test": "source compare-mismatch light",
+    "recorded_before_F3": true,
+    "matches_prior_capture_pixels": true
+  },
+  {
+    "baseline": "tests/source-reconnect-visual.spec.ts-snapshots/polish-source-compare-probable-light-desktop-production-csp-win32.png",
+    "candidate": "tests/project-deletion-visual-candidates/visual-diffs/tests/source-reconnect-visual.spec.ts-snapshots/polish-source-compare-probable-light-desktop-production-csp-win32.png",
+    "test": "source compare-probable light",
+    "recorded_before_F3": true,
+    "matches_prior_capture_pixels": true
+  },
+  {
+    "baseline": "tests/source-reconnect-visual.spec.ts-snapshots/polish-source-timing-review-light-desktop-production-csp-win32.png",
+    "candidate": "tests/project-deletion-visual-candidates/visual-diffs/tests/source-reconnect-visual.spec.ts-snapshots/polish-source-timing-review-light-desktop-production-csp-win32.png",
+    "test": "source timing-review light",
+    "recorded_before_F3": true,
+    "matches_prior_capture_pixels": true
+  },
+  {
+    "baseline": "tests/source-reconnect-visual.spec.ts-snapshots/polish-source-unresolved-timing-light-desktop-production-csp-win32.png",
+    "candidate": "tests/project-deletion-visual-candidates/visual-diffs/tests/source-reconnect-visual.spec.ts-snapshots/polish-source-unresolved-timing-light-desktop-production-csp-win32.png",
+    "test": "source unresolved-timing light",
+    "recorded_before_F3": true,
+    "matches_prior_capture_pixels": true
+  },
+  {
+    "baseline": "tests/source-reconnect-visual.spec.ts-snapshots/polish-source-attached-light-desktop-production-csp-win32.png",
+    "candidate": "tests/project-deletion-visual-candidates/visual-diffs/tests/source-reconnect-visual.spec.ts-snapshots/polish-source-attached-light-desktop-production-csp-win32.png",
+    "test": "source attached light",
+    "recorded_before_F3": true,
+    "matches_prior_capture_pixels": true
+  },
+  {
+    "baseline": "tests/source-reconnect-visual.spec.ts-snapshots/polish-source-checking-light-desktop-production-csp-win32.png",
+    "candidate": "tests/project-deletion-visual-candidates/visual-diffs/tests/source-reconnect-visual.spec.ts-snapshots/polish-source-checking-light-desktop-production-csp-win32.png",
+    "test": "source checking light",
+    "recorded_before_F3": true,
+    "matches_prior_capture_pixels": true
+  },
+  {
+    "baseline": "tests/source-reconnect-visual.spec.ts-snapshots/polish-source-session-ended-light-desktop-production-csp-win32.png",
+    "candidate": "tests/project-deletion-visual-candidates/visual-diffs/tests/source-reconnect-visual.spec.ts-snapshots/polish-source-session-ended-light-desktop-production-csp-win32.png",
+    "test": "source session-ended light",
+    "recorded_before_F3": true,
+    "matches_prior_capture_pixels": true
+  },
+  {
+    "baseline": "tests/source-reconnect-visual.spec.ts-snapshots/polish-source-legacy-access-light-desktop-production-csp-win32.png",
+    "candidate": "tests/project-deletion-visual-candidates/visual-diffs/tests/source-reconnect-visual.spec.ts-snapshots/polish-source-legacy-access-light-desktop-production-csp-win32.png",
+    "test": "source legacy-access light",
+    "recorded_before_F3": true,
+    "matches_prior_capture_pixels": true
+  },
+  {
+    "baseline": "tests/source-reconnect-visual.spec.ts-snapshots/polish-source-legacy-removed-light-desktop-production-csp-win32.png",
+    "candidate": "tests/project-deletion-visual-candidates/visual-diffs/tests/source-reconnect-visual.spec.ts-snapshots/polish-source-legacy-removed-light-desktop-production-csp-win32.png",
+    "test": "source legacy-removed light",
+    "recorded_before_F3": true,
+    "matches_prior_capture_pixels": true
+  },
+  {
+    "baseline": "tests/source-reconnect-visual.spec.ts-snapshots/polish-source-audio-notice-light-desktop-production-csp-win32.png",
+    "candidate": "tests/project-deletion-visual-candidates/visual-diffs/tests/source-reconnect-visual.spec.ts-snapshots/polish-source-audio-notice-light-desktop-production-csp-win32.png",
+    "test": "source audio-notice light",
+    "recorded_before_F3": true,
+    "matches_prior_capture_pixels": true
+  },
+  {
+    "baseline": "tests/source-reconnect-visual.spec.ts-snapshots/polish-source-unavailable-dark-desktop-production-csp-win32.png",
+    "candidate": "tests/project-deletion-visual-candidates/visual-diffs/tests/source-reconnect-visual.spec.ts-snapshots/polish-source-unavailable-dark-desktop-production-csp-win32.png",
+    "test": "source unavailable dark",
+    "recorded_before_F3": true,
+    "matches_prior_capture_pixels": true
+  },
+  {
+    "baseline": "tests/source-reconnect-visual.spec.ts-snapshots/polish-source-permission-needed-dark-desktop-production-csp-win32.png",
+    "candidate": "tests/project-deletion-visual-candidates/visual-diffs/tests/source-reconnect-visual.spec.ts-snapshots/polish-source-permission-needed-dark-desktop-production-csp-win32.png",
+    "test": "source permission-needed dark",
+    "recorded_before_F3": true,
+    "matches_prior_capture_pixels": true
+  },
+  {
+    "baseline": "tests/source-reconnect-visual.spec.ts-snapshots/polish-source-unresolved-timing-dark-desktop-production-csp-win32.png",
+    "candidate": "tests/project-deletion-visual-candidates/visual-diffs/tests/source-reconnect-visual.spec.ts-snapshots/polish-source-unresolved-timing-dark-desktop-production-csp-win32.png",
+    "test": "source unresolved-timing dark",
+    "recorded_before_F3": true,
+    "matches_prior_capture_pixels": true
+  },
+  {
+    "baseline": "tests/source-reconnect-visual.spec.ts-snapshots/polish-source-attached-dark-desktop-production-csp-win32.png",
+    "candidate": "tests/project-deletion-visual-candidates/visual-diffs/tests/source-reconnect-visual.spec.ts-snapshots/polish-source-attached-dark-desktop-production-csp-win32.png",
+    "test": "source attached dark",
+    "recorded_before_F3": true,
+    "matches_prior_capture_pixels": true
+  },
+  {
+    "baseline": "tests/source-reconnect-visual.spec.ts-snapshots/polish-source-checking-dark-desktop-production-csp-win32.png",
+    "candidate": "tests/project-deletion-visual-candidates/visual-diffs/tests/source-reconnect-visual.spec.ts-snapshots/polish-source-checking-dark-desktop-production-csp-win32.png",
+    "test": "source checking dark",
+    "recorded_before_F3": true,
+    "matches_prior_capture_pixels": true
+  },
+  {
+    "baseline": "tests/source-reconnect-visual.spec.ts-snapshots/polish-source-session-ended-dark-desktop-production-csp-win32.png",
+    "candidate": "tests/project-deletion-visual-candidates/visual-diffs/tests/source-reconnect-visual.spec.ts-snapshots/polish-source-session-ended-dark-desktop-production-csp-win32.png",
+    "test": "source session-ended dark",
+    "recorded_before_F3": true,
+    "matches_prior_capture_pixels": true
+  },
+  {
+    "baseline": "tests/source-reconnect-visual.spec.ts-snapshots/polish-source-legacy-access-dark-desktop-production-csp-win32.png",
+    "candidate": "tests/project-deletion-visual-candidates/visual-diffs/tests/source-reconnect-visual.spec.ts-snapshots/polish-source-legacy-access-dark-desktop-production-csp-win32.png",
+    "test": "source legacy-access dark",
+    "recorded_before_F3": true,
+    "matches_prior_capture_pixels": true
+  },
+  {
+    "baseline": "tests/source-reconnect-visual.spec.ts-snapshots/polish-source-legacy-removed-dark-desktop-production-csp-win32.png",
+    "candidate": "tests/project-deletion-visual-candidates/visual-diffs/tests/source-reconnect-visual.spec.ts-snapshots/polish-source-legacy-removed-dark-desktop-production-csp-win32.png",
+    "test": "source legacy-removed dark",
+    "recorded_before_F3": true,
+    "matches_prior_capture_pixels": true
+  },
+  {
+    "baseline": "tests/source-reconnect-visual.spec.ts-snapshots/polish-source-audio-notice-dark-desktop-production-csp-win32.png",
+    "candidate": "tests/project-deletion-visual-candidates/visual-diffs/tests/source-reconnect-visual.spec.ts-snapshots/polish-source-audio-notice-dark-desktop-production-csp-win32.png",
+    "test": "source audio-notice dark",
+    "recorded_before_F3": true,
+    "matches_prior_capture_pixels": false
+  },
+  {
+    "baseline": "tests/source-reconnect-visual.spec.ts-snapshots/polish-source-unavailable-light-mobile-production-csp-win32.png",
+    "candidate": "tests/project-deletion-visual-candidates/visual-diffs/tests/source-reconnect-visual.spec.ts-snapshots/polish-source-unavailable-light-mobile-production-csp-win32.png",
+    "test": "source unavailable light",
+    "recorded_before_F3": true,
+    "matches_prior_capture_pixels": true
+  },
+  {
+    "baseline": "tests/source-reconnect-visual.spec.ts-snapshots/polish-source-permission-needed-light-mobile-production-csp-win32.png",
+    "candidate": "tests/project-deletion-visual-candidates/visual-diffs/tests/source-reconnect-visual.spec.ts-snapshots/polish-source-permission-needed-light-mobile-production-csp-win32.png",
+    "test": "source permission-needed light",
+    "recorded_before_F3": true,
+    "matches_prior_capture_pixels": true
+  },
+  {
+    "baseline": "tests/source-reconnect-visual.spec.ts-snapshots/polish-source-compare-mismatch-light-mobile-production-csp-win32.png",
+    "candidate": "tests/project-deletion-visual-candidates/visual-diffs/tests/source-reconnect-visual.spec.ts-snapshots/polish-source-compare-mismatch-light-mobile-production-csp-win32.png",
+    "test": "source compare-mismatch light",
+    "recorded_before_F3": true,
+    "matches_prior_capture_pixels": true
+  },
+  {
+    "baseline": "tests/source-reconnect-visual.spec.ts-snapshots/polish-source-compare-probable-light-mobile-production-csp-win32.png",
+    "candidate": "tests/project-deletion-visual-candidates/visual-diffs/tests/source-reconnect-visual.spec.ts-snapshots/polish-source-compare-probable-light-mobile-production-csp-win32.png",
+    "test": "source compare-probable light",
+    "recorded_before_F3": true,
+    "matches_prior_capture_pixels": true
+  },
+  {
+    "baseline": "tests/source-reconnect-visual.spec.ts-snapshots/polish-source-timing-review-light-mobile-production-csp-win32.png",
+    "candidate": "tests/project-deletion-visual-candidates/visual-diffs/tests/source-reconnect-visual.spec.ts-snapshots/polish-source-timing-review-light-mobile-production-csp-win32.png",
+    "test": "source timing-review light",
+    "recorded_before_F3": true,
+    "matches_prior_capture_pixels": true
+  },
+  {
+    "baseline": "tests/source-reconnect-visual.spec.ts-snapshots/polish-source-unresolved-timing-light-mobile-production-csp-win32.png",
+    "candidate": "tests/project-deletion-visual-candidates/visual-diffs/tests/source-reconnect-visual.spec.ts-snapshots/polish-source-unresolved-timing-light-mobile-production-csp-win32.png",
+    "test": "source unresolved-timing light",
+    "recorded_before_F3": true,
+    "matches_prior_capture_pixels": true
+  },
+  {
+    "baseline": "tests/source-reconnect-visual.spec.ts-snapshots/polish-source-attached-light-mobile-production-csp-win32.png",
+    "candidate": "tests/project-deletion-visual-candidates/visual-diffs/tests/source-reconnect-visual.spec.ts-snapshots/polish-source-attached-light-mobile-production-csp-win32.png",
+    "test": "source attached light",
+    "recorded_before_F3": true,
+    "matches_prior_capture_pixels": true
+  },
+  {
+    "baseline": "tests/source-reconnect-visual.spec.ts-snapshots/polish-source-checking-light-mobile-production-csp-win32.png",
+    "candidate": "tests/project-deletion-visual-candidates/visual-diffs/tests/source-reconnect-visual.spec.ts-snapshots/polish-source-checking-light-mobile-production-csp-win32.png",
+    "test": "source checking light",
+    "recorded_before_F3": true,
+    "matches_prior_capture_pixels": true
+  },
+  {
+    "baseline": "tests/source-reconnect-visual.spec.ts-snapshots/polish-source-session-ended-light-mobile-production-csp-win32.png",
+    "candidate": "tests/project-deletion-visual-candidates/visual-diffs/tests/source-reconnect-visual.spec.ts-snapshots/polish-source-session-ended-light-mobile-production-csp-win32.png",
+    "test": "source session-ended light",
+    "recorded_before_F3": true,
+    "matches_prior_capture_pixels": true
+  },
+  {
+    "baseline": "tests/source-reconnect-visual.spec.ts-snapshots/polish-source-legacy-access-light-mobile-production-csp-win32.png",
+    "candidate": "tests/project-deletion-visual-candidates/visual-diffs/tests/source-reconnect-visual.spec.ts-snapshots/polish-source-legacy-access-light-mobile-production-csp-win32.png",
+    "test": "source legacy-access light",
+    "recorded_before_F3": true,
+    "matches_prior_capture_pixels": true
+  },
+  {
+    "baseline": "tests/source-reconnect-visual.spec.ts-snapshots/polish-source-legacy-removed-light-mobile-production-csp-win32.png",
+    "candidate": "tests/project-deletion-visual-candidates/visual-diffs/tests/source-reconnect-visual.spec.ts-snapshots/polish-source-legacy-removed-light-mobile-production-csp-win32.png",
+    "test": "source legacy-removed light",
+    "recorded_before_F3": true,
+    "matches_prior_capture_pixels": true
+  },
+  {
+    "baseline": "tests/source-reconnect-visual.spec.ts-snapshots/polish-source-audio-notice-light-mobile-production-csp-win32.png",
+    "candidate": "tests/project-deletion-visual-candidates/visual-diffs/tests/source-reconnect-visual.spec.ts-snapshots/polish-source-audio-notice-light-mobile-production-csp-win32.png",
+    "test": "source audio-notice light",
+    "recorded_before_F3": true,
+    "matches_prior_capture_pixels": true
+  },
+  {
+    "baseline": "tests/source-reconnect-visual.spec.ts-snapshots/polish-source-unavailable-dark-mobile-production-csp-win32.png",
+    "candidate": "tests/project-deletion-visual-candidates/visual-diffs/tests/source-reconnect-visual.spec.ts-snapshots/polish-source-unavailable-dark-mobile-production-csp-win32.png",
+    "test": "source unavailable dark",
+    "recorded_before_F3": true,
+    "matches_prior_capture_pixels": true
+  },
+  {
+    "baseline": "tests/source-reconnect-visual.spec.ts-snapshots/polish-source-permission-needed-dark-mobile-production-csp-win32.png",
+    "candidate": "tests/project-deletion-visual-candidates/visual-diffs/tests/source-reconnect-visual.spec.ts-snapshots/polish-source-permission-needed-dark-mobile-production-csp-win32.png",
+    "test": "source permission-needed dark",
+    "recorded_before_F3": true,
+    "matches_prior_capture_pixels": true
+  },
+  {
+    "baseline": "tests/source-reconnect-visual.spec.ts-snapshots/polish-source-unresolved-timing-dark-mobile-production-csp-win32.png",
+    "candidate": "tests/project-deletion-visual-candidates/visual-diffs/tests/source-reconnect-visual.spec.ts-snapshots/polish-source-unresolved-timing-dark-mobile-production-csp-win32.png",
+    "test": "source unresolved-timing dark",
+    "recorded_before_F3": true,
+    "matches_prior_capture_pixels": true
+  },
+  {
+    "baseline": "tests/source-reconnect-visual.spec.ts-snapshots/polish-source-attached-dark-mobile-production-csp-win32.png",
+    "candidate": "tests/project-deletion-visual-candidates/visual-diffs/tests/source-reconnect-visual.spec.ts-snapshots/polish-source-attached-dark-mobile-production-csp-win32.png",
+    "test": "source attached dark",
+    "recorded_before_F3": true,
+    "matches_prior_capture_pixels": true
+  },
+  {
+    "baseline": "tests/source-reconnect-visual.spec.ts-snapshots/polish-source-checking-dark-mobile-production-csp-win32.png",
+    "candidate": "tests/project-deletion-visual-candidates/visual-diffs/tests/source-reconnect-visual.spec.ts-snapshots/polish-source-checking-dark-mobile-production-csp-win32.png",
+    "test": "source checking dark",
+    "recorded_before_F3": true,
+    "matches_prior_capture_pixels": true
+  },
+  {
+    "baseline": "tests/source-reconnect-visual.spec.ts-snapshots/polish-source-session-ended-dark-mobile-production-csp-win32.png",
+    "candidate": "tests/project-deletion-visual-candidates/visual-diffs/tests/source-reconnect-visual.spec.ts-snapshots/polish-source-session-ended-dark-mobile-production-csp-win32.png",
+    "test": "source session-ended dark",
+    "recorded_before_F3": true,
+    "matches_prior_capture_pixels": true
+  },
+  {
+    "baseline": "tests/source-reconnect-visual.spec.ts-snapshots/polish-source-legacy-access-dark-mobile-production-csp-win32.png",
+    "candidate": "tests/project-deletion-visual-candidates/visual-diffs/tests/source-reconnect-visual.spec.ts-snapshots/polish-source-legacy-access-dark-mobile-production-csp-win32.png",
+    "test": "source legacy-access dark",
+    "recorded_before_F3": true,
+    "matches_prior_capture_pixels": true
+  },
+  {
+    "baseline": "tests/source-reconnect-visual.spec.ts-snapshots/polish-source-legacy-removed-dark-mobile-production-csp-win32.png",
+    "candidate": "tests/project-deletion-visual-candidates/visual-diffs/tests/source-reconnect-visual.spec.ts-snapshots/polish-source-legacy-removed-dark-mobile-production-csp-win32.png",
+    "test": "source legacy-removed dark",
+    "recorded_before_F3": true,
+    "matches_prior_capture_pixels": true
+  },
+  {
+    "baseline": "tests/source-reconnect-visual.spec.ts-snapshots/polish-source-audio-notice-dark-mobile-production-csp-win32.png",
+    "candidate": "tests/project-deletion-visual-candidates/visual-diffs/tests/source-reconnect-visual.spec.ts-snapshots/polish-source-audio-notice-dark-mobile-production-csp-win32.png",
+    "test": "source audio-notice dark",
+    "recorded_before_F3": true,
+    "matches_prior_capture_pixels": true
+  },
+  {
+    "baseline": "tests/visual-shell.spec.ts-snapshots/editor-empty-light-desktop-production-csp-win32.png",
+    "candidate": "tests/project-deletion-visual-candidates/visual-diffs/tests/visual-shell.spec.ts-snapshots/editor-empty-light-desktop-production-csp-win32.png",
+    "test": "editor-empty light",
+    "recorded_before_F3": true,
+    "matches_prior_capture_pixels": true
+  },
+  {
+    "baseline": "tests/visual-shell.spec.ts-snapshots/editor-loaded-light-desktop-production-csp-win32.png",
+    "candidate": "tests/project-deletion-visual-candidates/visual-diffs/tests/visual-shell.spec.ts-snapshots/editor-loaded-light-desktop-production-csp-win32.png",
+    "test": "editor-loaded light",
+    "recorded_before_F3": true,
+    "matches_prior_capture_pixels": true
+  },
+  {
+    "baseline": "tests/visual-shell.spec.ts-snapshots/editor-empty-dark-desktop-production-csp-win32.png",
+    "candidate": "tests/project-deletion-visual-candidates/visual-diffs/tests/visual-shell.spec.ts-snapshots/editor-empty-dark-desktop-production-csp-win32.png",
+    "test": "editor-empty dark",
+    "recorded_before_F3": true,
+    "matches_prior_capture_pixels": true
+  },
+  {
+    "baseline": "tests/visual-shell.spec.ts-snapshots/editor-loaded-dark-desktop-production-csp-win32.png",
+    "candidate": "tests/project-deletion-visual-candidates/visual-diffs/tests/visual-shell.spec.ts-snapshots/editor-loaded-dark-desktop-production-csp-win32.png",
+    "test": "editor-loaded dark",
+    "recorded_before_F3": true,
+    "matches_prior_capture_pixels": true
+  },
+  {
+    "baseline": "tests/visual-shell.spec.ts-snapshots/editor-empty-light-mobile-production-csp-win32.png",
+    "candidate": "tests/project-deletion-visual-candidates/visual-diffs/tests/visual-shell.spec.ts-snapshots/editor-empty-light-mobile-production-csp-win32.png",
+    "test": "editor-empty light",
+    "recorded_before_F3": true,
+    "matches_prior_capture_pixels": true
+  },
+  {
+    "baseline": "tests/visual-shell.spec.ts-snapshots/editor-loaded-light-mobile-production-csp-win32.png",
+    "candidate": "tests/project-deletion-visual-candidates/visual-diffs/tests/visual-shell.spec.ts-snapshots/editor-loaded-light-mobile-production-csp-win32.png",
+    "test": "editor-loaded light",
+    "recorded_before_F3": true,
+    "matches_prior_capture_pixels": true
+  },
+  {
+    "baseline": "tests/visual-shell.spec.ts-snapshots/editor-empty-dark-mobile-production-csp-win32.png",
+    "candidate": "tests/project-deletion-visual-candidates/visual-diffs/tests/visual-shell.spec.ts-snapshots/editor-empty-dark-mobile-production-csp-win32.png",
+    "test": "editor-empty dark",
+    "recorded_before_F3": true,
+    "matches_prior_capture_pixels": true
+  },
+  {
+    "baseline": "tests/visual-shell.spec.ts-snapshots/editor-loaded-dark-mobile-production-csp-win32.png",
+    "candidate": "tests/project-deletion-visual-candidates/visual-diffs/tests/visual-shell.spec.ts-snapshots/editor-loaded-dark-mobile-production-csp-win32.png",
+    "test": "editor-loaded dark",
+    "recorded_before_F3": true,
+    "matches_prior_capture_pixels": true
+  },
+  {
+    "baseline": "tests/visual-shell.spec.ts-snapshots/transport-empty-light-production-csp-win32.png",
+    "candidate": "tests/project-deletion-visual-candidates/visual-diffs/tests/visual-shell.spec.ts-snapshots/transport-empty-light-production-csp-win32.png",
+    "test": "thumb positions light",
+    "recorded_before_F3": true,
+    "matches_prior_capture_pixels": true
+  },
+  {
+    "baseline": "tests/visual-shell.spec.ts-snapshots/transport-empty-dark-production-csp-win32.png",
+    "candidate": "tests/project-deletion-visual-candidates/visual-diffs/tests/visual-shell.spec.ts-snapshots/transport-empty-dark-production-csp-win32.png",
+    "test": "thumb positions dark",
+    "recorded_before_F3": true,
+    "matches_prior_capture_pixels": true
+  }
+]

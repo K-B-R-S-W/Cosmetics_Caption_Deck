@@ -1,0 +1,536 @@
+[
+  {
+    "baseline": "tests/editor-shell.spec.ts-snapshots/timeline-dark-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/editor-shell.spec.ts-snapshots/timeline-dark-win32.png"
+  },
+  {
+    "baseline": "tests/editor-shell.spec.ts-snapshots/timeline-light-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/editor-shell.spec.ts-snapshots/timeline-light-win32.png"
+  },
+  {
+    "baseline": "tests/editor-shell.spec.ts-snapshots/waveform-dark-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/editor-shell.spec.ts-snapshots/waveform-dark-win32.png"
+  },
+  {
+    "baseline": "tests/editor-shell.spec.ts-snapshots/waveform-light-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/editor-shell.spec.ts-snapshots/waveform-light-win32.png"
+  },
+  {
+    "baseline": "tests/export-options.spec.ts-snapshots/export-options-dark-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/export-options.spec.ts-snapshots/export-options-dark-win32.png"
+  },
+  {
+    "baseline": "tests/export-options.spec.ts-snapshots/export-options-light-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/export-options.spec.ts-snapshots/export-options-light-win32.png"
+  },
+  {
+    "baseline": "tests/project-persistence-visual.spec.ts-snapshots/persistence-conflict-dark-desktop-production-csp-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/project-persistence-visual.spec.ts-snapshots/persistence-conflict-dark-desktop-production-csp-win32.png",
+    "title": "persistence conflict dark",
+    "error": "Error: expect(page).toHaveScreenshot(expected) failed\n\n  8772 pixels (ratio 0.01 of all image pixels) are different.\n\n  Snapshot: persistence-conflict-dark-desktop.png\n\nCall log:\n  - Expect \"toHaveScreenshot(persistence-conflict-dark-desktop.png)\" with timeout 15000ms"
+  },
+  {
+    "baseline": "tests/project-persistence-visual.spec.ts-snapshots/persistence-conflict-dark-mobile-production-csp-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/project-persistence-visual.spec.ts-snapshots/persistence-conflict-dark-mobile-production-csp-win32.png",
+    "title": "persistence conflict dark",
+    "error": "Error: expect(page).toHaveScreenshot(expected) failed\n\n  11230 pixels (ratio 0.04 of all image pixels) are different.\n\n  Snapshot: persistence-conflict-dark-mobile.png\n\nCall log:\n  - Expect \"toHaveScreenshot(persistence-conflict-dark-mobile.png)\" with timeout 15000ms"
+  },
+  {
+    "baseline": "tests/project-persistence-visual.spec.ts-snapshots/persistence-conflict-light-desktop-production-csp-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/project-persistence-visual.spec.ts-snapshots/persistence-conflict-light-desktop-production-csp-win32.png",
+    "title": "persistence conflict light",
+    "error": "Error: expect(page).toHaveScreenshot(expected) failed\n\n  36083 pixels (ratio 0.03 of all image pixels) are different.\n\n  Snapshot: persistence-conflict-light-desktop.png\n\nCall log:\n  - Expect \"toHaveScreenshot(persistence-conflict-light-desktop.png)\" with timeout 15000ms"
+  },
+  {
+    "baseline": "tests/project-persistence-visual.spec.ts-snapshots/persistence-conflict-light-mobile-production-csp-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/project-persistence-visual.spec.ts-snapshots/persistence-conflict-light-mobile-production-csp-win32.png",
+    "title": "persistence conflict light",
+    "error": "Error: expect(page).toHaveScreenshot(expected) failed\n\n  118823 pixels (ratio 0.37 of all image pixels) are different.\n\n  Snapshot: persistence-conflict-light-mobile.png\n\nCall log:\n  - Expect \"toHaveScreenshot(persistence-conflict-light-mobile.png)\" with timeout 15000ms"
+  },
+  {
+    "baseline": "tests/project-persistence-visual.spec.ts-snapshots/persistence-failed-dark-desktop-production-csp-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/project-persistence-visual.spec.ts-snapshots/persistence-failed-dark-desktop-production-csp-win32.png",
+    "title": "persistence failed dark",
+    "error": "Error: expect(page).toHaveScreenshot(expected) failed\n\n  8772 pixels (ratio 0.01 of all image pixels) are different.\n\n  Snapshot: persistence-failed-dark-desktop.png\n\nCall log:\n  - Expect \"toHaveScreenshot(persistence-failed-dark-desktop.png)\" with timeout 15000ms"
+  },
+  {
+    "baseline": "tests/project-persistence-visual.spec.ts-snapshots/persistence-failed-dark-mobile-production-csp-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/project-persistence-visual.spec.ts-snapshots/persistence-failed-dark-mobile-production-csp-win32.png",
+    "title": "persistence failed dark",
+    "error": "Error: expect(page).toHaveScreenshot(expected) failed\n\n  13461 pixels (ratio 0.05 of all image pixels) are different.\n\n  Snapshot: persistence-failed-dark-mobile.png\n\nCall log:\n  - Expect \"toHaveScreenshot(persistence-failed-dark-mobile.png)\" with timeout 15000ms"
+  },
+  {
+    "baseline": "tests/project-persistence-visual.spec.ts-snapshots/persistence-failed-light-desktop-production-csp-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/project-persistence-visual.spec.ts-snapshots/persistence-failed-light-desktop-production-csp-win32.png",
+    "title": "persistence failed light",
+    "error": "Error: expect(page).toHaveScreenshot(expected) failed\n\n  36083 pixels (ratio 0.03 of all image pixels) are different.\n\n  Snapshot: persistence-failed-light-desktop.png\n\nCall log:\n  - Expect \"toHaveScreenshot(persistence-failed-light-desktop.png)\" with timeout 15000ms"
+  },
+  {
+    "baseline": "tests/project-persistence-visual.spec.ts-snapshots/persistence-failed-light-mobile-production-csp-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/project-persistence-visual.spec.ts-snapshots/persistence-failed-light-mobile-production-csp-win32.png",
+    "title": "persistence failed light",
+    "error": "Error: expect(page).toHaveScreenshot(expected) failed\n\n  119264 pixels (ratio 0.37 of all image pixels) are different.\n\n  Snapshot: persistence-failed-light-mobile.png\n\nCall log:\n  - Expect \"toHaveScreenshot(persistence-failed-light-mobile.png)\" with timeout 15000ms"
+  },
+  {
+    "baseline": "tests/project-persistence-visual.spec.ts-snapshots/persistence-offline-dark-desktop-production-csp-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/project-persistence-visual.spec.ts-snapshots/persistence-offline-dark-desktop-production-csp-win32.png",
+    "title": "persistence offline dark",
+    "error": "Error: expect(page).toHaveScreenshot(expected) failed\n\n  8772 pixels (ratio 0.01 of all image pixels) are different.\n\n  Snapshot: persistence-offline-dark-desktop.png\n\nCall log:\n  - Expect \"toHaveScreenshot(persistence-offline-dark-desktop.png)\" with timeout 15000ms"
+  },
+  {
+    "baseline": "tests/project-persistence-visual.spec.ts-snapshots/persistence-offline-dark-mobile-production-csp-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/project-persistence-visual.spec.ts-snapshots/persistence-offline-dark-mobile-production-csp-win32.png",
+    "title": "persistence offline dark",
+    "error": "Error: expect(page).toHaveScreenshot(expected) failed\n\n  13244 pixels (ratio 0.05 of all image pixels) are different.\n\n  Snapshot: persistence-offline-dark-mobile.png\n\nCall log:\n  - Expect \"toHaveScreenshot(persistence-offline-dark-mobile.png)\" with timeout 15000ms"
+  },
+  {
+    "baseline": "tests/project-persistence-visual.spec.ts-snapshots/persistence-offline-light-desktop-production-csp-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/project-persistence-visual.spec.ts-snapshots/persistence-offline-light-desktop-production-csp-win32.png",
+    "title": "persistence offline light",
+    "error": "Error: expect(page).toHaveScreenshot(expected) failed\n\n  36083 pixels (ratio 0.03 of all image pixels) are different.\n\n  Snapshot: persistence-offline-light-desktop.png\n\nCall log:\n  - Expect \"toHaveScreenshot(persistence-offline-light-desktop.png)\" with timeout 15000ms"
+  },
+  {
+    "baseline": "tests/project-persistence-visual.spec.ts-snapshots/persistence-offline-light-mobile-production-csp-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/project-persistence-visual.spec.ts-snapshots/persistence-offline-light-mobile-production-csp-win32.png",
+    "title": "persistence offline light",
+    "error": "Error: expect(page).toHaveScreenshot(expected) failed\n\n  119168 pixels (ratio 0.37 of all image pixels) are different.\n\n  Snapshot: persistence-offline-light-mobile.png\n\nCall log:\n  - Expect \"toHaveScreenshot(persistence-offline-light-mobile.png)\" with timeout 15000ms"
+  },
+  {
+    "baseline": "tests/project-persistence-visual.spec.ts-snapshots/persistence-saved-dark-desktop-production-csp-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/project-persistence-visual.spec.ts-snapshots/persistence-saved-dark-desktop-production-csp-win32.png",
+    "title": "persistence saved dark",
+    "error": "Error: expect(page).toHaveScreenshot(expected) failed\n\n  8772 pixels (ratio 0.01 of all image pixels) are different.\n\n  Snapshot: persistence-saved-dark-desktop.png\n\nCall log:\n  - Expect \"toHaveScreenshot(persistence-saved-dark-desktop.png)\" with timeout 15000ms"
+  },
+  {
+    "baseline": "tests/project-persistence-visual.spec.ts-snapshots/persistence-saved-dark-mobile-production-csp-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/project-persistence-visual.spec.ts-snapshots/persistence-saved-dark-mobile-production-csp-win32.png",
+    "title": "persistence saved dark",
+    "error": "Error: expect(page).toHaveScreenshot(expected) failed\n\n  13461 pixels (ratio 0.05 of all image pixels) are different.\n\n  Snapshot: persistence-saved-dark-mobile.png\n\nCall log:\n  - Expect \"toHaveScreenshot(persistence-saved-dark-mobile.png)\" with timeout 15000ms"
+  },
+  {
+    "baseline": "tests/project-persistence-visual.spec.ts-snapshots/persistence-saved-light-desktop-production-csp-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/project-persistence-visual.spec.ts-snapshots/persistence-saved-light-desktop-production-csp-win32.png",
+    "title": "persistence saved light",
+    "error": "Error: expect(page).toHaveScreenshot(expected) failed\n\n  36083 pixels (ratio 0.03 of all image pixels) are different.\n\n  Snapshot: persistence-saved-light-desktop.png\n\nCall log:\n  - Expect \"toHaveScreenshot(persistence-saved-light-desktop.png)\" with timeout 15000ms"
+  },
+  {
+    "baseline": "tests/project-persistence-visual.spec.ts-snapshots/persistence-saved-light-mobile-production-csp-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/project-persistence-visual.spec.ts-snapshots/persistence-saved-light-mobile-production-csp-win32.png",
+    "title": "persistence saved light",
+    "error": "Error: expect(page).toHaveScreenshot(expected) failed\n\n  119220 pixels (ratio 0.37 of all image pixels) are different.\n\n  Snapshot: persistence-saved-light-mobile.png\n\nCall log:\n  - Expect \"toHaveScreenshot(persistence-saved-light-mobile.png)\" with timeout 15000ms"
+  },
+  {
+    "baseline": "tests/project-persistence-visual.spec.ts-snapshots/persistence-saving-dark-desktop-production-csp-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/project-persistence-visual.spec.ts-snapshots/persistence-saving-dark-desktop-production-csp-win32.png",
+    "title": "persistence saving dark",
+    "error": "Error: expect(page).toHaveScreenshot(expected) failed\n\n  8772 pixels (ratio 0.01 of all image pixels) are different.\n\n  Snapshot: persistence-saving-dark-desktop.png\n\nCall log:\n  - Expect \"toHaveScreenshot(persistence-saving-dark-desktop.png)\" with timeout 15000ms"
+  },
+  {
+    "baseline": "tests/project-persistence-visual.spec.ts-snapshots/persistence-saving-dark-mobile-production-csp-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/project-persistence-visual.spec.ts-snapshots/persistence-saving-dark-mobile-production-csp-win32.png",
+    "title": "persistence saving dark",
+    "error": "Error: expect(page).toHaveScreenshot(expected) failed\n\n  13461 pixels (ratio 0.05 of all image pixels) are different.\n\n  Snapshot: persistence-saving-dark-mobile.png\n\nCall log:\n  - Expect \"toHaveScreenshot(persistence-saving-dark-mobile.png)\" with timeout 15000ms"
+  },
+  {
+    "baseline": "tests/project-persistence-visual.spec.ts-snapshots/persistence-saving-light-desktop-production-csp-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/project-persistence-visual.spec.ts-snapshots/persistence-saving-light-desktop-production-csp-win32.png",
+    "title": "persistence saving light",
+    "error": "Error: expect(page).toHaveScreenshot(expected) failed\n\n  36083 pixels (ratio 0.03 of all image pixels) are different.\n\n  Snapshot: persistence-saving-light-desktop.png\n\nCall log:\n  - Expect \"toHaveScreenshot(persistence-saving-light-desktop.png)\" with timeout 15000ms"
+  },
+  {
+    "baseline": "tests/project-persistence-visual.spec.ts-snapshots/persistence-saving-light-mobile-production-csp-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/project-persistence-visual.spec.ts-snapshots/persistence-saving-light-mobile-production-csp-win32.png",
+    "title": "persistence saving light",
+    "error": "Error: expect(page).toHaveScreenshot(expected) failed\n\n  119220 pixels (ratio 0.37 of all image pixels) are different.\n\n  Snapshot: persistence-saving-light-mobile.png\n\nCall log:\n  - Expect \"toHaveScreenshot(persistence-saving-light-mobile.png)\" with timeout 15000ms"
+  },
+  {
+    "baseline": "tests/source-reconnect-visual.spec.ts-snapshots/polish-source-attached-dark-desktop-production-csp-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/source-reconnect-visual.spec.ts-snapshots/polish-source-attached-dark-desktop-production-csp-win32.png",
+    "title": "source attached dark",
+    "error": "Error: expect(page).toHaveScreenshot(expected) failed\n\n  22467 pixels (ratio 0.02 of all image pixels) are different.\n\n  Snapshot: polish-source-attached-dark-desktop.png\n\nCall log:\n  - Expect \"toHaveScreenshot(polish-source-attached-dark-desktop.png)\" with timeout 15000ms"
+  },
+  {
+    "baseline": "tests/source-reconnect-visual.spec.ts-snapshots/polish-source-attached-dark-mobile-production-csp-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/source-reconnect-visual.spec.ts-snapshots/polish-source-attached-dark-mobile-production-csp-win32.png",
+    "title": "source attached dark",
+    "error": "Error: expect(page).toHaveScreenshot(expected) failed\n\n  14593 pixels (ratio 0.05 of all image pixels) are different.\n\n  Snapshot: polish-source-attached-dark-mobile.png\n\nCall log:\n  - Expect \"toHaveScreenshot(polish-source-attached-dark-mobile.png)\" with timeout 15000ms"
+  },
+  {
+    "baseline": "tests/source-reconnect-visual.spec.ts-snapshots/polish-source-attached-light-desktop-production-csp-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/source-reconnect-visual.spec.ts-snapshots/polish-source-attached-light-desktop-production-csp-win32.png",
+    "title": "source attached light",
+    "error": "Error: expect(page).toHaveScreenshot(expected) failed\n\n  135176 pixels (ratio 0.11 of all image pixels) are different.\n\n  Snapshot: polish-source-attached-light-desktop.png\n\nCall log:\n  - Expect \"toHaveScreenshot(polish-source-attached-light-desktop.png)\" with timeout 15000ms"
+  },
+  {
+    "baseline": "tests/source-reconnect-visual.spec.ts-snapshots/polish-source-attached-light-mobile-production-csp-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/source-reconnect-visual.spec.ts-snapshots/polish-source-attached-light-mobile-production-csp-win32.png",
+    "title": "source attached light",
+    "error": "Error: expect(page).toHaveScreenshot(expected) failed\n\n  125160 pixels (ratio 0.39 of all image pixels) are different.\n\n  Snapshot: polish-source-attached-light-mobile.png\n\nCall log:\n  - Expect \"toHaveScreenshot(polish-source-attached-light-mobile.png)\" with timeout 15000ms"
+  },
+  {
+    "baseline": "tests/source-reconnect-visual.spec.ts-snapshots/polish-source-audio-notice-dark-desktop-production-csp-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/source-reconnect-visual.spec.ts-snapshots/polish-source-audio-notice-dark-desktop-production-csp-win32.png",
+    "title": "source audio-notice dark",
+    "error": "Error: expect(page).toHaveScreenshot(expected) failed\n\n  28605 pixels (ratio 0.03 of all image pixels) are different.\n\n  Snapshot: polish-source-audio-notice-dark-desktop.png\n\nCall log:\n  - Expect \"toHaveScreenshot(polish-source-audio-notice-dark-desktop.png)\" with timeout 15000ms"
+  },
+  {
+    "baseline": "tests/source-reconnect-visual.spec.ts-snapshots/polish-source-audio-notice-dark-mobile-production-csp-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/source-reconnect-visual.spec.ts-snapshots/polish-source-audio-notice-dark-mobile-production-csp-win32.png",
+    "title": "source audio-notice dark",
+    "error": "Error: expect(page).toHaveScreenshot(expected) failed\n\n  16895 pixels (ratio 0.06 of all image pixels) are different.\n\n  Snapshot: polish-source-audio-notice-dark-mobile.png\n\nCall log:\n  - Expect \"toHaveScreenshot(polish-source-audio-notice-dark-mobile.png)\" with timeout 15000ms"
+  },
+  {
+    "baseline": "tests/source-reconnect-visual.spec.ts-snapshots/polish-source-audio-notice-light-desktop-production-csp-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/source-reconnect-visual.spec.ts-snapshots/polish-source-audio-notice-light-desktop-production-csp-win32.png",
+    "title": "source audio-notice light",
+    "error": "Error: expect(page).toHaveScreenshot(expected) failed\n\n  139042 pixels (ratio 0.11 of all image pixels) are different.\n\n  Snapshot: polish-source-audio-notice-light-desktop.png\n\nCall log:\n  - Expect \"toHaveScreenshot(polish-source-audio-notice-light-desktop.png)\" with timeout 15000ms"
+  },
+  {
+    "baseline": "tests/source-reconnect-visual.spec.ts-snapshots/polish-source-audio-notice-light-mobile-production-csp-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/source-reconnect-visual.spec.ts-snapshots/polish-source-audio-notice-light-mobile-production-csp-win32.png",
+    "title": "source audio-notice light",
+    "error": "Error: expect(page).toHaveScreenshot(expected) failed\n\n  127861 pixels (ratio 0.39 of all image pixels) are different.\n\n  Snapshot: polish-source-audio-notice-light-mobile.png\n\nCall log:\n  - Expect \"toHaveScreenshot(polish-source-audio-notice-light-mobile.png)\" with timeout 15000ms"
+  },
+  {
+    "baseline": "tests/source-reconnect-visual.spec.ts-snapshots/polish-source-checking-dark-desktop-production-csp-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/source-reconnect-visual.spec.ts-snapshots/polish-source-checking-dark-desktop-production-csp-win32.png",
+    "title": "source checking dark",
+    "error": "Error: expect(page).toHaveScreenshot(expected) failed\n\n  8772 pixels (ratio 0.01 of all image pixels) are different.\n\n  Snapshot: polish-source-checking-dark-desktop.png\n\nCall log:\n  - Expect \"toHaveScreenshot(polish-source-checking-dark-desktop.png)\" with timeout 15000ms"
+  },
+  {
+    "baseline": "tests/source-reconnect-visual.spec.ts-snapshots/polish-source-checking-dark-mobile-production-csp-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/source-reconnect-visual.spec.ts-snapshots/polish-source-checking-dark-mobile-production-csp-win32.png",
+    "title": "source checking dark",
+    "error": "Error: expect(page).toHaveScreenshot(expected) failed\n\n  13508 pixels (ratio 0.05 of all image pixels) are different.\n\n  Snapshot: polish-source-checking-dark-mobile.png\n\nCall log:\n  - Expect \"toHaveScreenshot(polish-source-checking-dark-mobile.png)\" with timeout 15000ms"
+  },
+  {
+    "baseline": "tests/source-reconnect-visual.spec.ts-snapshots/polish-source-checking-light-desktop-production-csp-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/source-reconnect-visual.spec.ts-snapshots/polish-source-checking-light-desktop-production-csp-win32.png",
+    "title": "source checking light",
+    "error": "Error: expect(page).toHaveScreenshot(expected) failed\n\n  36083 pixels (ratio 0.03 of all image pixels) are different.\n\n  Snapshot: polish-source-checking-light-desktop.png\n\nCall log:\n  - Expect \"toHaveScreenshot(polish-source-checking-light-desktop.png)\" with timeout 15000ms"
+  },
+  {
+    "baseline": "tests/source-reconnect-visual.spec.ts-snapshots/polish-source-checking-light-mobile-production-csp-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/source-reconnect-visual.spec.ts-snapshots/polish-source-checking-light-mobile-production-csp-win32.png",
+    "title": "source checking light",
+    "error": "Error: expect(page).toHaveScreenshot(expected) failed\n\n  119249 pixels (ratio 0.37 of all image pixels) are different.\n\n  Snapshot: polish-source-checking-light-mobile.png\n\nCall log:\n  - Expect \"toHaveScreenshot(polish-source-checking-light-mobile.png)\" with timeout 15000ms"
+  },
+  {
+    "baseline": "tests/source-reconnect-visual.spec.ts-snapshots/polish-source-compare-mismatch-light-desktop-production-csp-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/source-reconnect-visual.spec.ts-snapshots/polish-source-compare-mismatch-light-desktop-production-csp-win32.png",
+    "title": "source compare-mismatch light",
+    "error": "Error: expect(page).toHaveScreenshot(expected) failed\n\n  9405 pixels (ratio 0.01 of all image pixels) are different.\n\n  Snapshot: polish-source-compare-mismatch-light-desktop.png\n\nCall log:\n  - Expect \"toHaveScreenshot(polish-source-compare-mismatch-light-desktop.png)\" with timeout 15000ms"
+  },
+  {
+    "baseline": "tests/source-reconnect-visual.spec.ts-snapshots/polish-source-compare-mismatch-light-mobile-production-csp-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/source-reconnect-visual.spec.ts-snapshots/polish-source-compare-mismatch-light-mobile-production-csp-win32.png",
+    "title": "source compare-mismatch light",
+    "error": "Error: expect(page).toHaveScreenshot(expected) failed\n\n  4817 pixels (ratio 0.02 of all image pixels) are different.\n\n  Snapshot: polish-source-compare-mismatch-light-mobile.png\n\nCall log:\n  - Expect \"toHaveScreenshot(polish-source-compare-mismatch-light-mobile.png)\" with timeout 15000ms"
+  },
+  {
+    "baseline": "tests/source-reconnect-visual.spec.ts-snapshots/polish-source-compare-probable-light-desktop-production-csp-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/source-reconnect-visual.spec.ts-snapshots/polish-source-compare-probable-light-desktop-production-csp-win32.png",
+    "title": "source compare-probable light",
+    "error": "Error: expect(page).toHaveScreenshot(expected) failed\n\n  9405 pixels (ratio 0.01 of all image pixels) are different.\n\n  Snapshot: polish-source-compare-probable-light-desktop.png\n\nCall log:\n  - Expect \"toHaveScreenshot(polish-source-compare-probable-light-desktop.png)\" with timeout 15000ms"
+  },
+  {
+    "baseline": "tests/source-reconnect-visual.spec.ts-snapshots/polish-source-compare-probable-light-mobile-production-csp-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/source-reconnect-visual.spec.ts-snapshots/polish-source-compare-probable-light-mobile-production-csp-win32.png",
+    "title": "source compare-probable light",
+    "error": "Error: expect(page).toHaveScreenshot(expected) failed\n\n  4817 pixels (ratio 0.02 of all image pixels) are different.\n\n  Snapshot: polish-source-compare-probable-light-mobile.png\n\nCall log:\n  - Expect \"toHaveScreenshot(polish-source-compare-probable-light-mobile.png)\" with timeout 15000ms"
+  },
+  {
+    "baseline": "tests/source-reconnect-visual.spec.ts-snapshots/polish-source-legacy-access-dark-desktop-production-csp-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/source-reconnect-visual.spec.ts-snapshots/polish-source-legacy-access-dark-desktop-production-csp-win32.png",
+    "title": "source legacy-access dark",
+    "error": "Error: expect(page).toHaveScreenshot(expected) failed\n\n  8772 pixels (ratio 0.01 of all image pixels) are different.\n\n  Snapshot: polish-source-legacy-access-dark-desktop.png\n\nCall log:\n  - Expect \"toHaveScreenshot(polish-source-legacy-access-dark-desktop.png)\" with timeout 15000ms"
+  },
+  {
+    "baseline": "tests/source-reconnect-visual.spec.ts-snapshots/polish-source-legacy-access-dark-mobile-production-csp-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/source-reconnect-visual.spec.ts-snapshots/polish-source-legacy-access-dark-mobile-production-csp-win32.png",
+    "title": "source legacy-access dark",
+    "error": "Error: expect(page).toHaveScreenshot(expected) failed\n\n  13508 pixels (ratio 0.05 of all image pixels) are different.\n\n  Snapshot: polish-source-legacy-access-dark-mobile.png\n\nCall log:\n  - Expect \"toHaveScreenshot(polish-source-legacy-access-dark-mobile.png)\" with timeout 15000ms"
+  },
+  {
+    "baseline": "tests/source-reconnect-visual.spec.ts-snapshots/polish-source-legacy-access-light-desktop-production-csp-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/source-reconnect-visual.spec.ts-snapshots/polish-source-legacy-access-light-desktop-production-csp-win32.png",
+    "title": "source legacy-access light",
+    "error": "Error: expect(page).toHaveScreenshot(expected) failed\n\n  36083 pixels (ratio 0.03 of all image pixels) are different.\n\n  Snapshot: polish-source-legacy-access-light-desktop.png\n\nCall log:\n  - Expect \"toHaveScreenshot(polish-source-legacy-access-light-desktop.png)\" with timeout 15000ms"
+  },
+  {
+    "baseline": "tests/source-reconnect-visual.spec.ts-snapshots/polish-source-legacy-access-light-mobile-production-csp-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/source-reconnect-visual.spec.ts-snapshots/polish-source-legacy-access-light-mobile-production-csp-win32.png",
+    "title": "source legacy-access light",
+    "error": "Error: expect(page).toHaveScreenshot(expected) failed\n\n  119249 pixels (ratio 0.37 of all image pixels) are different.\n\n  Snapshot: polish-source-legacy-access-light-mobile.png\n\nCall log:\n  - Expect \"toHaveScreenshot(polish-source-legacy-access-light-mobile.png)\" with timeout 15000ms"
+  },
+  {
+    "baseline": "tests/source-reconnect-visual.spec.ts-snapshots/polish-source-legacy-removed-dark-desktop-production-csp-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/source-reconnect-visual.spec.ts-snapshots/polish-source-legacy-removed-dark-desktop-production-csp-win32.png",
+    "title": "source legacy-removed dark",
+    "error": "Error: expect(page).toHaveScreenshot(expected) failed\n\n  8772 pixels (ratio 0.01 of all image pixels) are different.\n\n  Snapshot: polish-source-legacy-removed-dark-desktop.png\n\nCall log:\n  - Expect \"toHaveScreenshot(polish-source-legacy-removed-dark-desktop.png)\" with timeout 15000ms"
+  },
+  {
+    "baseline": "tests/source-reconnect-visual.spec.ts-snapshots/polish-source-legacy-removed-dark-mobile-production-csp-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/source-reconnect-visual.spec.ts-snapshots/polish-source-legacy-removed-dark-mobile-production-csp-win32.png",
+    "title": "source legacy-removed dark",
+    "error": "Error: expect(page).toHaveScreenshot(expected) failed\n\n  13182 pixels (ratio 0.05 of all image pixels) are different.\n\n  Snapshot: polish-source-legacy-removed-dark-mobile.png\n\nCall log:\n  - Expect \"toHaveScreenshot(polish-source-legacy-removed-dark-mobile.png)\" with timeout 15000ms"
+  },
+  {
+    "baseline": "tests/source-reconnect-visual.spec.ts-snapshots/polish-source-legacy-removed-light-desktop-production-csp-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/source-reconnect-visual.spec.ts-snapshots/polish-source-legacy-removed-light-desktop-production-csp-win32.png",
+    "title": "source legacy-removed light",
+    "error": "Error: expect(page).toHaveScreenshot(expected) failed\n\n  36083 pixels (ratio 0.03 of all image pixels) are different.\n\n  Snapshot: polish-source-legacy-removed-light-desktop.png\n\nCall log:\n  - Expect \"toHaveScreenshot(polish-source-legacy-removed-light-desktop.png)\" with timeout 15000ms"
+  },
+  {
+    "baseline": "tests/source-reconnect-visual.spec.ts-snapshots/polish-source-legacy-removed-light-mobile-production-csp-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/source-reconnect-visual.spec.ts-snapshots/polish-source-legacy-removed-light-mobile-production-csp-win32.png",
+    "title": "source legacy-removed light",
+    "error": "Error: expect(page).toHaveScreenshot(expected) failed\n\n  119109 pixels (ratio 0.37 of all image pixels) are different.\n\n  Snapshot: polish-source-legacy-removed-light-mobile.png\n\nCall log:\n  - Expect \"toHaveScreenshot(polish-source-legacy-removed-light-mobile.png)\" with timeout 15000ms"
+  },
+  {
+    "baseline": "tests/source-reconnect-visual.spec.ts-snapshots/polish-source-permission-needed-dark-desktop-production-csp-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/source-reconnect-visual.spec.ts-snapshots/polish-source-permission-needed-dark-desktop-production-csp-win32.png",
+    "title": "source permission-needed dark",
+    "error": "Error: expect(page).toHaveScreenshot(expected) failed\n\n  8772 pixels (ratio 0.01 of all image pixels) are different.\n\n  Snapshot: polish-source-permission-needed-dark-desktop.png\n\nCall log:\n  - Expect \"toHaveScreenshot(polish-source-permission-needed-dark-desktop.png)\" with timeout 15000ms"
+  },
+  {
+    "baseline": "tests/source-reconnect-visual.spec.ts-snapshots/polish-source-permission-needed-dark-mobile-production-csp-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/source-reconnect-visual.spec.ts-snapshots/polish-source-permission-needed-dark-mobile-production-csp-win32.png",
+    "title": "source permission-needed dark",
+    "error": "Error: expect(page).toHaveScreenshot(expected) failed\n\n  13508 pixels (ratio 0.05 of all image pixels) are different.\n\n  Snapshot: polish-source-permission-needed-dark-mobile.png\n\nCall log:\n  - Expect \"toHaveScreenshot(polish-source-permission-needed-dark-mobile.png)\" with timeout 15000ms"
+  },
+  {
+    "baseline": "tests/source-reconnect-visual.spec.ts-snapshots/polish-source-permission-needed-light-desktop-production-csp-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/source-reconnect-visual.spec.ts-snapshots/polish-source-permission-needed-light-desktop-production-csp-win32.png",
+    "title": "source permission-needed light",
+    "error": "Error: expect(page).toHaveScreenshot(expected) failed\n\n  36083 pixels (ratio 0.03 of all image pixels) are different.\n\n  Snapshot: polish-source-permission-needed-light-desktop.png\n\nCall log:\n  - Expect \"toHaveScreenshot(polish-source-permission-needed-light-desktop.png)\" with timeout 15000ms"
+  },
+  {
+    "baseline": "tests/source-reconnect-visual.spec.ts-snapshots/polish-source-permission-needed-light-mobile-production-csp-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/source-reconnect-visual.spec.ts-snapshots/polish-source-permission-needed-light-mobile-production-csp-win32.png",
+    "title": "source permission-needed light",
+    "error": "Error: expect(page).toHaveScreenshot(expected) failed\n\n  119249 pixels (ratio 0.37 of all image pixels) are different.\n\n  Snapshot: polish-source-permission-needed-light-mobile.png\n\nCall log:\n  - Expect \"toHaveScreenshot(polish-source-permission-needed-light-mobile.png)\" with timeout 15000ms"
+  },
+  {
+    "baseline": "tests/source-reconnect-visual.spec.ts-snapshots/polish-source-session-ended-dark-desktop-production-csp-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/source-reconnect-visual.spec.ts-snapshots/polish-source-session-ended-dark-desktop-production-csp-win32.png",
+    "title": "source session-ended dark",
+    "error": "Error: expect(page).toHaveScreenshot(expected) failed\n\n  8772 pixels (ratio 0.01 of all image pixels) are different.\n\n  Snapshot: polish-source-session-ended-dark-desktop.png\n\nCall log:\n  - Expect \"toHaveScreenshot(polish-source-session-ended-dark-desktop.png)\" with timeout 15000ms"
+  },
+  {
+    "baseline": "tests/source-reconnect-visual.spec.ts-snapshots/polish-source-session-ended-dark-mobile-production-csp-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/source-reconnect-visual.spec.ts-snapshots/polish-source-session-ended-dark-mobile-production-csp-win32.png",
+    "title": "source session-ended dark",
+    "error": "Error: expect(page).toHaveScreenshot(expected) failed\n\n  13508 pixels (ratio 0.05 of all image pixels) are different.\n\n  Snapshot: polish-source-session-ended-dark-mobile.png\n\nCall log:\n  - Expect \"toHaveScreenshot(polish-source-session-ended-dark-mobile.png)\" with timeout 15000ms"
+  },
+  {
+    "baseline": "tests/source-reconnect-visual.spec.ts-snapshots/polish-source-session-ended-light-desktop-production-csp-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/source-reconnect-visual.spec.ts-snapshots/polish-source-session-ended-light-desktop-production-csp-win32.png",
+    "title": "source session-ended light",
+    "error": "Error: expect(page).toHaveScreenshot(expected) failed\n\n  36083 pixels (ratio 0.03 of all image pixels) are different.\n\n  Snapshot: polish-source-session-ended-light-desktop.png\n\nCall log:\n  - Expect \"toHaveScreenshot(polish-source-session-ended-light-desktop.png)\" with timeout 15000ms"
+  },
+  {
+    "baseline": "tests/source-reconnect-visual.spec.ts-snapshots/polish-source-session-ended-light-mobile-production-csp-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/source-reconnect-visual.spec.ts-snapshots/polish-source-session-ended-light-mobile-production-csp-win32.png",
+    "title": "source session-ended light",
+    "error": "Error: expect(page).toHaveScreenshot(expected) failed\n\n  119249 pixels (ratio 0.37 of all image pixels) are different.\n\n  Snapshot: polish-source-session-ended-light-mobile.png\n\nCall log:\n  - Expect \"toHaveScreenshot(polish-source-session-ended-light-mobile.png)\" with timeout 15000ms"
+  },
+  {
+    "baseline": "tests/source-reconnect-visual.spec.ts-snapshots/polish-source-timing-review-light-desktop-production-csp-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/source-reconnect-visual.spec.ts-snapshots/polish-source-timing-review-light-desktop-production-csp-win32.png",
+    "title": "source timing-review light",
+    "error": "Error: expect(page).toHaveScreenshot(expected) failed\n\n  9488 pixels (ratio 0.01 of all image pixels) are different.\n\n  Snapshot: polish-source-timing-review-light-desktop.png\n\nCall log:\n  - Expect \"toHaveScreenshot(polish-source-timing-review-light-desktop.png)\" with timeout 15000ms"
+  },
+  {
+    "baseline": "tests/source-reconnect-visual.spec.ts-snapshots/polish-source-timing-review-light-mobile-production-csp-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/source-reconnect-visual.spec.ts-snapshots/polish-source-timing-review-light-mobile-production-csp-win32.png",
+    "title": "source timing-review light",
+    "error": "Error: expect(page).toHaveScreenshot(expected) failed\n\n  26999 pixels (ratio 0.09 of all image pixels) are different.\n\n  Snapshot: polish-source-timing-review-light-mobile.png\n\nCall log:\n  - Expect \"toHaveScreenshot(polish-source-timing-review-light-mobile.png)\" with timeout 15000ms"
+  },
+  {
+    "baseline": "tests/source-reconnect-visual.spec.ts-snapshots/polish-source-unavailable-dark-desktop-production-csp-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/source-reconnect-visual.spec.ts-snapshots/polish-source-unavailable-dark-desktop-production-csp-win32.png",
+    "title": "source unavailable dark",
+    "error": "Error: expect(page).toHaveScreenshot(expected) failed\n\n  8772 pixels (ratio 0.01 of all image pixels) are different.\n\n  Snapshot: polish-source-unavailable-dark-desktop.png\n\nCall log:\n  - Expect \"toHaveScreenshot(polish-source-unavailable-dark-desktop.png)\" with timeout 15000ms"
+  },
+  {
+    "baseline": "tests/source-reconnect-visual.spec.ts-snapshots/polish-source-unavailable-dark-mobile-production-csp-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/source-reconnect-visual.spec.ts-snapshots/polish-source-unavailable-dark-mobile-production-csp-win32.png",
+    "title": "source unavailable dark",
+    "error": "Error: expect(page).toHaveScreenshot(expected) failed\n\n  13508 pixels (ratio 0.05 of all image pixels) are different.\n\n  Snapshot: polish-source-unavailable-dark-mobile.png\n\nCall log:\n  - Expect \"toHaveScreenshot(polish-source-unavailable-dark-mobile.png)\" with timeout 15000ms"
+  },
+  {
+    "baseline": "tests/source-reconnect-visual.spec.ts-snapshots/polish-source-unavailable-light-desktop-production-csp-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/source-reconnect-visual.spec.ts-snapshots/polish-source-unavailable-light-desktop-production-csp-win32.png",
+    "title": "source unavailable light",
+    "error": "Error: expect(page).toHaveScreenshot(expected) failed\n\n  36083 pixels (ratio 0.03 of all image pixels) are different.\n\n  Snapshot: polish-source-unavailable-light-desktop.png\n\nCall log:\n  - Expect \"toHaveScreenshot(polish-source-unavailable-light-desktop.png)\" with timeout 15000ms"
+  },
+  {
+    "baseline": "tests/source-reconnect-visual.spec.ts-snapshots/polish-source-unavailable-light-mobile-production-csp-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/source-reconnect-visual.spec.ts-snapshots/polish-source-unavailable-light-mobile-production-csp-win32.png",
+    "title": "source unavailable light",
+    "error": "Error: expect(page).toHaveScreenshot(expected) failed\n\n  119249 pixels (ratio 0.37 of all image pixels) are different.\n\n  Snapshot: polish-source-unavailable-light-mobile.png\n\nCall log:\n  - Expect \"toHaveScreenshot(polish-source-unavailable-light-mobile.png)\" with timeout 15000ms"
+  },
+  {
+    "baseline": "tests/source-reconnect-visual.spec.ts-snapshots/polish-source-unresolved-timing-dark-desktop-production-csp-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/source-reconnect-visual.spec.ts-snapshots/polish-source-unresolved-timing-dark-desktop-production-csp-win32.png",
+    "title": "source unresolved-timing dark",
+    "error": "Error: expect(page).toHaveScreenshot(expected) failed\n\n  3280 pixels (ratio 0.01 of all image pixels) are different.\n\n  Snapshot: polish-source-unresolved-timing-dark-desktop.png\n\nCall log:\n  - Expect \"toHaveScreenshot(polish-source-unresolved-timing-dark-desktop.png)\" with timeout 15000ms"
+  },
+  {
+    "baseline": "tests/source-reconnect-visual.spec.ts-snapshots/polish-source-unresolved-timing-dark-mobile-production-csp-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/source-reconnect-visual.spec.ts-snapshots/polish-source-unresolved-timing-dark-mobile-production-csp-win32.png",
+    "title": "source unresolved-timing dark",
+    "error": "Error: expect(page).toHaveScreenshot(expected) failed\n\n  12543 pixels (ratio 0.04 of all image pixels) are different.\n\n  Snapshot: polish-source-unresolved-timing-dark-mobile.png\n\nCall log:\n  - Expect \"toHaveScreenshot(polish-source-unresolved-timing-dark-mobile.png)\" with timeout 15000ms"
+  },
+  {
+    "baseline": "tests/source-reconnect-visual.spec.ts-snapshots/polish-source-unresolved-timing-light-desktop-production-csp-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/source-reconnect-visual.spec.ts-snapshots/polish-source-unresolved-timing-light-desktop-production-csp-win32.png",
+    "title": "source unresolved-timing light",
+    "error": "Error: expect(page).toHaveScreenshot(expected) failed\n\n  67390 pixels (ratio 0.06 of all image pixels) are different.\n\n  Snapshot: polish-source-unresolved-timing-light-desktop.png\n\nCall log:\n  - Expect \"toHaveScreenshot(polish-source-unresolved-timing-light-desktop.png)\" with timeout 15000ms"
+  },
+  {
+    "baseline": "tests/source-reconnect-visual.spec.ts-snapshots/polish-source-unresolved-timing-light-mobile-production-csp-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/source-reconnect-visual.spec.ts-snapshots/polish-source-unresolved-timing-light-mobile-production-csp-win32.png",
+    "title": "source unresolved-timing light",
+    "error": "Error: expect(page).toHaveScreenshot(expected) failed\n\n  123066 pixels (ratio 0.38 of all image pixels) are different.\n\n  Snapshot: polish-source-unresolved-timing-light-mobile.png\n\nCall log:\n  - Expect \"toHaveScreenshot(polish-source-unresolved-timing-light-mobile.png)\" with timeout 15000ms"
+  },
+  {
+    "baseline": "tests/visual-shell.spec.ts-snapshots/editor-empty-dark-desktop-production-csp-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/visual-shell.spec.ts-snapshots/editor-empty-dark-desktop-production-csp-win32.png",
+    "title": "editor-empty dark",
+    "error": "Error: expect(page).toHaveScreenshot(expected) failed\n\n  9267 pixels (ratio 0.01 of all image pixels) are different.\n\n  Snapshot: editor-empty-dark-desktop.png\n\nCall log:\n  - Expect \"toHaveScreenshot(editor-empty-dark-desktop.png)\" with timeout 15000ms"
+  },
+  {
+    "baseline": "tests/visual-shell.spec.ts-snapshots/editor-empty-dark-mobile-production-csp-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/visual-shell.spec.ts-snapshots/editor-empty-dark-mobile-production-csp-win32.png",
+    "title": "editor-empty dark",
+    "error": "Error: expect(page).toHaveScreenshot(expected) failed\n\n  15335 pixels (ratio 0.05 of all image pixels) are different.\n\n  Snapshot: editor-empty-dark-mobile.png\n\nCall log:\n  - Expect \"toHaveScreenshot(editor-empty-dark-mobile.png)\" with timeout 15000ms"
+  },
+  {
+    "baseline": "tests/visual-shell.spec.ts-snapshots/editor-empty-light-desktop-production-csp-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/visual-shell.spec.ts-snapshots/editor-empty-light-desktop-production-csp-win32.png",
+    "title": "editor-empty light",
+    "error": "Error: expect(page).toHaveScreenshot(expected) failed\n\n  36664 pixels (ratio 0.03 of all image pixels) are different.\n\n  Snapshot: editor-empty-light-desktop.png\n\nCall log:\n  - Expect \"toHaveScreenshot(editor-empty-light-desktop.png)\" with timeout 15000ms"
+  },
+  {
+    "baseline": "tests/visual-shell.spec.ts-snapshots/editor-empty-light-mobile-production-csp-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/visual-shell.spec.ts-snapshots/editor-empty-light-mobile-production-csp-win32.png",
+    "title": "editor-empty light",
+    "error": "Error: expect(page).toHaveScreenshot(expected) failed\n\n  120384 pixels (ratio 0.37 of all image pixels) are different.\n\n  Snapshot: editor-empty-light-mobile.png\n\nCall log:\n  - Expect \"toHaveScreenshot(editor-empty-light-mobile.png)\" with timeout 15000ms"
+  },
+  {
+    "baseline": "tests/visual-shell.spec.ts-snapshots/editor-loaded-dark-desktop-production-csp-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/visual-shell.spec.ts-snapshots/editor-loaded-dark-desktop-production-csp-win32.png",
+    "title": "editor-loaded dark",
+    "error": "Error: expect(page).toHaveScreenshot(expected) failed\n\n  60282 pixels (ratio 0.05 of all image pixels) are different.\n\n  Snapshot: editor-loaded-dark-desktop.png\n\nCall log:\n  - Expect \"toHaveScreenshot(editor-loaded-dark-desktop.png)\" with timeout 15000ms"
+  },
+  {
+    "baseline": "tests/visual-shell.spec.ts-snapshots/editor-loaded-dark-mobile-production-csp-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/visual-shell.spec.ts-snapshots/editor-loaded-dark-mobile-production-csp-win32.png",
+    "title": "editor-loaded dark",
+    "error": "Error: expect(page).toHaveScreenshot(expected) failed\n\n  59271 pixels (ratio 0.19 of all image pixels) are different.\n\n  Snapshot: editor-loaded-dark-mobile.png\n\nCall log:\n  - Expect \"toHaveScreenshot(editor-loaded-dark-mobile.png)\" with timeout 15000ms"
+  },
+  {
+    "baseline": "tests/visual-shell.spec.ts-snapshots/editor-loaded-light-desktop-production-csp-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/visual-shell.spec.ts-snapshots/editor-loaded-light-desktop-production-csp-win32.png",
+    "title": "editor-loaded light",
+    "error": "Error: expect(page).toHaveScreenshot(expected) failed\n\n  103058 pixels (ratio 0.08 of all image pixels) are different.\n\n  Snapshot: editor-loaded-light-desktop.png\n\nCall log:\n  - Expect \"toHaveScreenshot(editor-loaded-light-desktop.png)\" with timeout 15000ms"
+  },
+  {
+    "baseline": "tests/visual-shell.spec.ts-snapshots/editor-loaded-light-mobile-production-csp-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/visual-shell.spec.ts-snapshots/editor-loaded-light-mobile-production-csp-win32.png",
+    "title": "editor-loaded light",
+    "error": "Error: expect(page).toHaveScreenshot(expected) failed\n\n  124122 pixels (ratio 0.38 of all image pixels) are different.\n\n  Snapshot: editor-loaded-light-mobile.png\n\nCall log:\n  - Expect \"toHaveScreenshot(editor-loaded-light-mobile.png)\" with timeout 15000ms"
+  },
+  {
+    "baseline": "tests/visual-shell.spec.ts-snapshots/scrubber-0-dark-production-csp-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/visual-shell.spec.ts-snapshots/scrubber-0-dark-production-csp-win32.png",
+    "beforeSize": [
+      804,
+      36
+    ],
+    "afterSize": [
+      712,
+      36
+    ],
+    "differs": true
+  },
+  {
+    "baseline": "tests/visual-shell.spec.ts-snapshots/scrubber-0-light-production-csp-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/visual-shell.spec.ts-snapshots/scrubber-0-light-production-csp-win32.png",
+    "beforeSize": [
+      804,
+      36
+    ],
+    "afterSize": [
+      712,
+      36
+    ],
+    "differs": true
+  },
+  {
+    "baseline": "tests/visual-shell.spec.ts-snapshots/scrubber-100-dark-production-csp-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/visual-shell.spec.ts-snapshots/scrubber-100-dark-production-csp-win32.png",
+    "beforeSize": [
+      804,
+      36
+    ],
+    "afterSize": [
+      712,
+      36
+    ],
+    "differs": true
+  },
+  {
+    "baseline": "tests/visual-shell.spec.ts-snapshots/scrubber-100-light-production-csp-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/visual-shell.spec.ts-snapshots/scrubber-100-light-production-csp-win32.png",
+    "beforeSize": [
+      804,
+      36
+    ],
+    "afterSize": [
+      712,
+      36
+    ],
+    "differs": true
+  },
+  {
+    "baseline": "tests/visual-shell.spec.ts-snapshots/scrubber-50-dark-production-csp-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/visual-shell.spec.ts-snapshots/scrubber-50-dark-production-csp-win32.png",
+    "beforeSize": [
+      804,
+      36
+    ],
+    "afterSize": [
+      712,
+      36
+    ],
+    "differs": true
+  },
+  {
+    "baseline": "tests/visual-shell.spec.ts-snapshots/scrubber-50-light-production-csp-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/visual-shell.spec.ts-snapshots/scrubber-50-light-production-csp-win32.png",
+    "beforeSize": [
+      804,
+      36
+    ],
+    "afterSize": [
+      712,
+      36
+    ],
+    "differs": true
+  },
+  {
+    "baseline": "tests/visual-shell.spec.ts-snapshots/transport-empty-dark-production-csp-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/visual-shell.spec.ts-snapshots/transport-empty-dark-production-csp-win32.png",
+    "title": "thumb positions dark",
+    "error": "Error: expect(locator).toHaveScreenshot(expected) failed\n\nLocator: locator('.cd-transport')\n  288 pixels (ratio 0.01 of all image pixels) are different.\n\n  Snapshot: transport-empty-dark.png\n\nCall log:"
+  },
+  {
+    "baseline": "tests/visual-shell.spec.ts-snapshots/transport-empty-light-production-csp-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/visual-shell.spec.ts-snapshots/transport-empty-light-production-csp-win32.png",
+    "title": "thumb positions light",
+    "error": "Error: expect(locator).toHaveScreenshot(expected) failed\n\nLocator: locator('.cd-transport')\n  246 pixels (ratio 0.01 of all image pixels) are different.\n\n  Snapshot: transport-empty-light.png\n\nCall log:"
+  }
+]

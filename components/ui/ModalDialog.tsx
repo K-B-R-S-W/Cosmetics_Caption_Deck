@@ -10,6 +10,8 @@ export interface ModalDialogProps {
   children: React.ReactNode;
   ariaDescribedBy?: string;
   className?: string;
+  dismissDisabled?: boolean;
+  initialFocusRef?: React.RefObject<HTMLElement | null>;
 }
 
 const FOCUSABLE_SELECTOR = [
@@ -28,6 +30,8 @@ export function ModalDialog({
   children,
   ariaDescribedBy,
   className = "",
+  dismissDisabled = false,
+  initialFocusRef,
 }: ModalDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const previouslyFocusedElement = useRef<HTMLElement | null>(null);
@@ -71,7 +75,7 @@ export function ModalDialog({
         queueMicrotask(() => {
           if (!dialog.open) return;
           const firstFocusable =
-            dialog.querySelector<HTMLElement>(FOCUSABLE_SELECTOR);
+            initialFocusRef?.current ?? dialog.querySelector<HTMLElement>(FOCUSABLE_SELECTOR);
           (firstFocusable ?? dialog).focus();
         });
       }
@@ -80,7 +84,7 @@ export function ModalDialog({
 
     if (dialog.open) dialog.close();
     restoreFocus();
-  }, [isOpen, restoreFocus]);
+  }, [isOpen, restoreFocus, initialFocusRef]);
 
   useEffect(
     () => () => {
@@ -144,6 +148,7 @@ export function ModalDialog({
             variant="ghost"
             size="sm"
             aria-label="Close dialog"
+            disabled={dismissDisabled}
             onClick={onClose}
           >
             ✕

@@ -3,6 +3,7 @@ import {
   useEffect,
   useLayoutEffect,
   useMemo,
+  useState,
   useSyncExternalStore,
 } from "react";
 import {
@@ -15,6 +16,8 @@ import {
   getProjectSnapshot,
   saveProjectDocument,
 } from "@/lib/projects/projectPersistenceClient";
+import { classifyUnavailableProject, type UnavailableReason } from "@/lib/projects/projectDeletionClient";
+import { confirmProjectDeleted, onProjectDeleted, onProjectUnavailable } from "@/lib/projects/projectLocalCleanup";
 const localState: SaveState = { status: "saved", unsaved: false };
 const localSnapshot = () => localState;
 const noSubscribe = () => () => {};
@@ -44,6 +47,29 @@ export function useProjectPersistence(
     coordinator?.getSnapshot ?? localSnapshot,
     coordinator?.getSnapshot ?? localSnapshot,
   );
+  const [unavailableReason, setUnavailableReason] = useState<UnavailableReason>("checking");
+  useEffect(() => {
+    if (!coordinator) return;
+    return onProjectUnavailable(projectId => { if (projectId === id) coordinator.markUnavailable(); });
+  }, [coordinator, id]);
+  useEffect(() => {
+    if (!coordinator || !accountId || !id) return;
+    return onProjectDeleted(notice => {
+      if (notice.accountId !== accountId || notice.projectId !== id) return;
+      setUnavailableReason("deleted");
+      coordinator.markUnavailable();
+    });
+  }, [coordinator, accountId, id]);
+  useEffect(() => {
+    if (state.status !== "unavailable" || !id || !accountId || unavailableReason !== "checking") return;
+    const controller = new AbortController();
+    void classifyUnavailableProject(id, controller.signal).then(async reason => {
+      if (controller.signal.aborted) return;
+      setUnavailableReason(reason);
+      if (reason === "deleted") await confirmProjectDeleted(accountId, id).catch(() => {});
+    });
+    return () => controller.abort();
+  }, [state.status, id, accountId, unavailableReason]);
   const unloadGuard = useMemo(
     () => (event: BeforeUnloadEvent) => {
       event.preventDefault();
@@ -99,6 +125,10 @@ export function useProjectPersistence(
     window.removeEventListener("beforeunload", unloadGuard);
     window.location.reload();
   };
+  const leaveUnavailable = (navigate: () => void) => {
+    window.removeEventListener("beforeunload", unloadGuard);
+    navigate();
+  };
   const haltForSignOut = () => {
     window.removeEventListener("beforeunload", unloadGuard);
     coordinator?.haltForSignOut();
@@ -107,6 +137,8 @@ export function useProjectPersistence(
     state,
     coordinator,
     reloadLatest,
+    unavailableReason,
+    leaveUnavailable,
     haltForSignOut,
     resumeAfterFailedSignOut: coordinator?.resumeAfterFailedSignOut,
   };

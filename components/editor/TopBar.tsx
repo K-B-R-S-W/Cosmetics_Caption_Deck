@@ -12,6 +12,7 @@ import { signOut } from "@/app/auth/actions";
 import type { FlushResult } from "@/lib/projects/projectSaveCoordinator";
 
 export interface TopBarProps {
+  sourceStatusRef?: React.Ref<HTMLDivElement>;
   projectTitle: string;
   hasCaptions: boolean;
   unsavedProjectChanges?: boolean;
@@ -35,6 +36,7 @@ export interface TopBarProps {
 }
 
 export function TopBar({
+  sourceStatusRef,
   projectTitle,
   hasCaptions,
   unsavedProjectChanges,
@@ -250,6 +252,7 @@ export function TopBar({
       </div>
 
       <div className="cd-topbar-right">
+        {sourceStatusRef && <div className="cd-source-header-slot" ref={sourceStatusRef} />}
         <AccountMenu userEmail={userEmail} signOutAction={requestSignOut} />
         <ModalDialog
           isOpen={leaving}

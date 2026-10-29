@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { requirePageUser } from "@/lib/auth/protectedPage";
 import { projectRepository } from "@/lib/projects/projectServer";
 import { ProjectsDashboard } from "@/components/projects/ProjectsDashboard";
+import { PROJECT_DELETE_ENABLED } from "@/lib/projects/projectDeleteFlag";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { robots: { index: false, follow: false } };
 export default async function ProjectsPage() {
@@ -12,6 +13,8 @@ export default async function ProjectsPage() {
       key={user.id}
       initialPage={initialPage}
       userEmail={user.email ?? "Signed-in account"}
+      accountId={user.id}
+      deleteEnabled={PROJECT_DELETE_ENABLED}
     />
   );
 }

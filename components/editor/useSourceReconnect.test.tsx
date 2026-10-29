@@ -3,6 +3,7 @@ import {renderHook,act,cleanup} from "@testing-library/react";
 import {afterEach,it,expect,vi} from "vitest";
 import {createProjectDocument} from "@/lib/captions/document";
 import {useSourceReconnect} from "./useSourceReconnect";
+import {confirmProjectDeleted} from "@/lib/projects/projectLocalCleanup";
 const mocks=vi.hoisted(()=>({getUser:vi.fn(),recover:vi.fn(),erase:vi.fn(),authEvent:undefined as undefined | ((event:string)=>void)}));
 vi.mock("@/lib/projects/projectPersistenceClient",()=>({getProjectSnapshot:vi.fn(async()=>({kind:"loaded",snapshot:{kind:"current"}}))}));
 vi.mock("@/lib/supabase/client",()=>({createClient:()=>({auth:{getUser:mocks.getUser,onAuthStateChange:(callback:(event:string)=>void)=>{mocks.authEvent=callback;return {data:{subscription:{unsubscribe(){}}}}}}})}));
@@ -10,6 +11,11 @@ vi.mock("@/lib/media/sourceHandleStore",async original=>({...await original<type
 afterEach(()=>{cleanup();vi.clearAllMocks();});
 const project={id:"P",kind:"current" as const,title:"Owned",sourceMetadata:{},revision:1,updatedAt:"2026-10-28T00:00:00Z",status:"draft" as const,document:createProjectDocument(),sourceFingerprint:null};
 const callbacks=()=>({cues:()=>project.document.cues,attach:vi.fn(),release:vi.fn()});
+it("confirmed project deletion releases this generation only and never erases account-wide sources",async()=>{
+ mocks.getUser.mockResolvedValue({data:{user:{id:"A"}},error:null});mocks.recover.mockResolvedValue({status:"fallback"});const c=callbacks();renderHook(()=>useSourceReconnect(project,"A",c));await act(async()=>{});
+ const store={load:vi.fn(),save:vi.fn(),clear:vi.fn(async()=>{})};await act(async()=>confirmProjectDeleted("B","P",store));expect(c.release).not.toHaveBeenCalled();
+ await act(async()=>confirmProjectDeleted("A","P",store));expect(c.release).toHaveBeenCalledOnce();expect(mocks.erase).not.toHaveBeenCalled();
+});
 it("local no-project editor never recovers project handles",async()=>{
  const c=callbacks();renderHook(()=>useSourceReconnect(undefined,"A",c));await act(async()=>{});expect(mocks.getUser).not.toHaveBeenCalled();expect(mocks.recover).not.toHaveBeenCalled();
 });

@@ -22,6 +22,7 @@ import {
 import type { SilenceRegion, WaveformPeaks } from "@/lib/media/waveform";
 import { silenceEdges } from "@/lib/media/waveform";
 import { WaveformCanvas } from "./WaveformCanvas";
+import { EditorMenu } from "./EditorMenu";
 import { CaptionTimingEditor } from "./CaptionTimingEditor";
 import { WordStrip, WORD_STRIP_MINIMUM_CHIP_WIDTH_PX } from "./WordStrip";
 import {
@@ -669,22 +670,24 @@ export function Timeline({
               )}
             </div>
           )}
+          <EditorMenu label="Timing tools">
           {selectedCueId && (
             <div className="cd-range-menu-actions" aria-label="Caption range selection">
-              <Button size="sm" variant="secondary" onClick={onRangeToEnd}>
+              <Button role="menuitem" size="sm" variant="secondary" onClick={onRangeToEnd}>
                 From this caption to the end
               </Button>
-              <Button size="sm" variant="secondary" aria-pressed={isPickingRangeEnd} onClick={onStartRangeBetween}>
+              <Button role="menuitemcheckbox" size="sm" variant="secondary" aria-checked={isPickingRangeEnd} onClick={onStartRangeBetween}>
                 Between two captions
               </Button>
               {rangeIds.length > 0 && (
-                <Button size="sm" variant="ghost" onClick={onClearRange}>Clear range</Button>
+                <Button role="menuitem" size="sm" variant="ghost" onClick={onClearRange}>Clear range</Button>
               )}
             </div>
           )}
-          <Button size="sm" variant="secondary" onClick={() => setHelpOpen(true)}>
+          <Button role="menuitem" size="sm" variant="secondary" onClick={() => setHelpOpen(true)}>
             Shortcuts
           </Button>
+          </EditorMenu>
         </div>
       </div>
       <div

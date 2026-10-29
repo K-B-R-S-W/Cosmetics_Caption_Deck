@@ -8,6 +8,7 @@ const labels = {
   offline: "Offline - will save when you reconnect",
   failed: "Save failed",
   conflict: "Conflict",
+  unavailable: "Project unavailable - changes are not saved",
   "signed-out": "Signed out - sign in again",
   "invalid-title": "Fix the project title to save",
 };

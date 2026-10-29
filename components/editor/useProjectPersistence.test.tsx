@@ -12,6 +12,7 @@ import {
   getProjectSnapshot,
 } from "@/lib/projects/projectPersistenceClient";
 import { useProjectPersistence } from "./useProjectPersistence";
+import { notifyProjectUnavailable, confirmProjectDeleted } from "@/lib/projects/projectLocalCleanup";
 vi.mock("@/lib/projects/projectPersistenceClient", () => ({
   saveProjectDocument: vi.fn(),
   getProjectSnapshot: vi.fn(),
@@ -50,6 +51,18 @@ const advance = async (time = 800) =>
   act(async () => {
     await vi.advanceTimersByTimeAsync(time);
   });
+it("a load/rename/Duplicate not-found notification halts the matching open project only",async()=>{
+  vi.stubGlobal("fetch",vi.fn(async()=>Response.json({}, {status:404})));
+  const {result}=renderHook(()=>useProjectPersistence(project,"owner",initial));
+  act(()=>notifyProjectUnavailable("unrelated-project"));expect(result.current.state.status).toBe("saved");
+  act(()=>notifyProjectUnavailable(project.id));await advance();expect(result.current.state.status).toBe("unavailable");expect(result.current.unavailableReason).toBe("not-found");
+  act(()=>result.current.coordinator?.retry());await advance(20000);expect(saveProjectDocument).not.toHaveBeenCalled();vi.unstubAllGlobals();
+});
+it("deletion notices are scoped to account and project, preserve the draft and classify confirmed deletion",async()=>{
+  const {result}=renderHook(()=>useProjectPersistence(project,"owner",initial));const store={load:vi.fn(),save:vi.fn(),clear:vi.fn(async()=>{})};
+  await act(async()=>confirmProjectDeleted("different-account",project.id,store));expect(result.current.state.status).toBe("saved");
+  await act(async()=>confirmProjectDeleted("owner",project.id,store));expect(result.current.state.status).toBe("unavailable");expect(result.current.unavailableReason).toBe("deleted");expect(saveProjectDocument).not.toHaveBeenCalled();
+});
 it("loads clean, observes committed updates and survives Strict Mode effect replay", async () => {
   const { result, rerender } = renderHook(
     ({ draft }) => useProjectPersistence(project, "owner", draft),

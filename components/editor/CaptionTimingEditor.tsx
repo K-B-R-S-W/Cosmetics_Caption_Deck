@@ -118,12 +118,13 @@ export function CaptionTimingEditor({ cue, onCommit, onReset }: CaptionTimingEdi
         size="sm"
         variant="secondary"
         disabled={!resetAvailable}
-        aria-describedby={!resetAvailable ? `timing-reset-${cue.id}` : undefined}
+        title={resetReason}
+        aria-describedby={`timing-reset-${cue.id}`}
         onClick={() => setMessage(onReset())}
       >
         Reset timing
       </Button>
-      <span id={`timing-reset-${cue.id}`} className="cd-timing-reset-reason">
+      <span id={`timing-reset-${cue.id}`} className="cd-timing-reset-reason cd-sr-only">
         {resetReason}
       </span>
       <span className="cd-timing-inline-error" role="alert" aria-live="polite">

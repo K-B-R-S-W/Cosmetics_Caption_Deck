@@ -9,7 +9,10 @@ import React, {
   useReducer,
 } from "react";
 import { useSourceReconnect } from "./useSourceReconnect";
+import { useRouter } from "next/navigation";
 import { SourceReconnect } from "./SourceReconnect";
+import { SourceVideoMenu } from "./SourceVideoMenu";
+import { createPortal } from "react-dom";
 import { captionExtent, sourceOutliers, type SourceCandidate } from "@/lib/media/sourceReconnect";
 import type { SourceIdentity } from "@/lib/media/sourceIdentity";
 import { TopBar } from "@/components/editor/TopBar";
@@ -39,7 +42,6 @@ import {
 } from "@/components/editor/PositionInspector";
 import {
   DisplayInspector,
-  visibleCueHasApproximateTiming,
 } from "@/components/editor/DisplayInspector";
 import { TransitionInspector } from "@/components/editor/TransitionInspector";
 import { LegacyExportConfirmation } from "@/components/editor/LegacyExportConfirmation";
@@ -293,12 +295,9 @@ export function EditorClient({
     yPosition: captionDocument.position.y,
     placement: captionDocument.position,
   }), [captionDocument.globalStyle, captionDocument.position, forceUnicodeRendering]);
+  const [sourceHeaderTarget, setSourceHeaderTarget] = useState<HTMLDivElement | null>(null);
   const showSafeZone = captionDocument.safeZone;
-  const showApproximateTiming = mediaState === "ready" &&
-    visibleCueHasApproximateTiming(
-      captionDocument,
-      Math.round(currentTime * 1_000),
-    );
+
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -500,7 +499,11 @@ export function EditorClient({
     if(bind){sourceBindingGeneration.current++;setSourceSummary(candidate.summary);setSavedSourceIdentity(candidate.identity);if(pendingTranscriptionRef.current){setAvailableTranscription(pendingTranscriptionRef.current);setPendingTranscriptionResult(null);}}
     if(video){video.src=videoUrlRef.current;video.currentTime=0;video.load();}
   },[]);
+  const router = useRouter();
   const reconnect=useSourceReconnect(loadedProject,accountId,{cues:()=>captionDocumentRef.current.cues,attach:attachOwnedSource,release:releaseOwnedSource});
+  useEffect(() => {
+    if (persistence.state.status === "unavailable") reconnect.coordinator.sessionInvalidated();
+  }, [persistence.state.status, reconnect.coordinator]);
   const logicalDurationMs=loadedProject?Math.max(captionExtent(captionDocument.cues),Math.round(duration*1000),captionDocument.cues.length?0:2000):Math.round(duration*1000);
   const timingOutliers=videoFile?sourceOutliers(captionDocument.cues,Math.round(duration*1000)):[];
   const mediaReady=Boolean(videoFile)&&mediaState==="ready"&&reconnect.state.phase!=="session-ended";
@@ -891,6 +894,7 @@ export function EditorClient({
       onPointerCancel={event => persistence.coordinator?.endPointer(event.pointerId)}
       onLostPointerCapture={event => persistence.coordinator?.endPointer(event.pointerId)}>
       <TopBar
+        sourceStatusRef={setSourceHeaderTarget}
         hasCaptions={captionState.present.cues.length > 0}
         unsavedProjectChanges={loadedProject ? persistence.state.unsaved : undefined}
         saveStatus={loadedProject ? <ProjectSaveStatus state={persistence.state} retry={() => persistence.coordinator?.retry()} /> : undefined}
@@ -917,8 +921,10 @@ export function EditorClient({
         userEmail={userEmail}
       />
 
-      {loadedProject && <SourceReconnect coordinator={reconnect.coordinator} state={reconnect.state} saved={sourceSummary} savedIdentity={savedSourceIdentity} cues={captionDocument.cues} attached={mediaReady} unsaved={persistence.state.unsaved} outliers={mediaReady?timingOutliers:[]} jump={id=>{dispatchCaption({type:"selectCue",cueId:id});setActiveTab("captions");setIsInspectorOpen(true);requestAnimationFrame(()=>{const index=captionDocument.cues.findIndex(cue=>cue.id===id);document.querySelector<HTMLTextAreaElement>(`[aria-label="Caption ${index+1} text"]`)?.focus();});}} />}
+      {!loadedProject && mediaReady && sourceHeaderTarget && createPortal(<SourceVideoMenu change={()=>{void handleChooseFile().then(handled=>{if(!handled)document.querySelector<HTMLInputElement>("input.cd-hidden-file-input")?.click();});}} remove={handleRemoveSource}/>,sourceHeaderTarget)}
+      {loadedProject && persistence.state.status !== "unavailable" && <SourceReconnect headerTarget={sourceHeaderTarget} onRemove={handleRemoveSource} coordinator={reconnect.coordinator} state={reconnect.state} saved={sourceSummary} savedIdentity={savedSourceIdentity} cues={captionDocument.cues} attached={mediaReady} unsaved={persistence.state.unsaved} outliers={mediaReady?timingOutliers:[]} jump={id=>{dispatchCaption({type:"selectCue",cueId:id});setActiveTab("captions");setIsInspectorOpen(true);requestAnimationFrame(()=>{const index=captionDocument.cues.findIndex(cue=>cue.id===id);document.querySelector<HTMLTextAreaElement>(`[aria-label="Caption ${index+1} text"]`)?.focus();});}} />}
       {loadedProject && persistence.state.status === "conflict" && <ProjectConflictPanel document={captionDocument} title={projectTitle} reload={persistence.reloadLatest} />}
+      {loadedProject && persistence.state.status === "unavailable" && <ProjectConflictPanel document={captionDocument} title={projectTitle} reload={persistence.reloadLatest} unavailable={persistence.unavailableReason} backToProjects={() => persistence.leaveUnavailable(() => router.push("/projects"))} />}
       {availableTranscription && <ReplaceTranscriptionNotice
         replace={() => {if(availableTranscription.status==="completed")setPendingOldJob(availableTranscription);}}
         dismiss={() => setAvailableTranscription(null)} />}
@@ -1008,28 +1014,8 @@ export function EditorClient({
             reducedMotionPreview={reducedMotionPreview}
           />
 
-          {showApproximateTiming && (
-            <p className="cd-approximate-timing-label" role="status">
-              Approximate word timing
-            </p>
-          )}
-
           <Transport
-            isPlaying={isPlaying}
-            onPlayPause={handlePlayPause}
-            currentTime={currentTime}
-            duration={duration}
-            onSeek={handleSeek}
-            onPrevCue={() => seekAdjacentCue(-1)}
-            onNextCue={() => seekAdjacentCue(1)}
-          />
-
-          <div className="cd-editor-source-actions">
-            {videoFile && (
-              <Button size="sm" variant="secondary" onClick={handleRemoveSource}>
-                Remove Source
-              </Button>
-            )}
+            trailingControl={
             <label className="cd-safezone-toggle">
               <input
                 type="checkbox"
@@ -1041,7 +1027,16 @@ export function EditorClient({
               />
               <span>Safe Zone</span>
             </label>
-          </div>
+            }
+            isPlaying={isPlaying}
+            onPlayPause={handlePlayPause}
+            currentTime={currentTime}
+            duration={duration}
+            onSeek={handleSeek}
+            onPrevCue={() => seekAdjacentCue(-1)}
+            onNextCue={() => seekAdjacentCue(1)}
+          />
+
           <Timeline
             cues={captionDocument.cues}
             previewCues={rangePreview?.plan.errors.length === 0 ? rangePreview.plan.cues : null}

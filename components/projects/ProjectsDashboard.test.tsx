@@ -12,6 +12,10 @@ import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
 import { ProjectsDashboard } from "./ProjectsDashboard";
 import { ProjectError, PROJECT_COPY } from "@/lib/projects/projectState";
 import { projectClient, ProjectSignedOut } from "@/lib/projects/projectClient";
+import { deleteProject } from "@/lib/projects/projectDeletionClient";
+import { confirmProjectDeleted } from "@/lib/projects/projectLocalCleanup";
+vi.mock("@/lib/projects/projectDeletionClient",async original=>({...await original<typeof import("@/lib/projects/projectDeletionClient")>(),deleteProject:vi.fn()}));
+vi.mock("@/lib/projects/projectLocalCleanup",()=>({confirmProjectDeleted:vi.fn(async()=>{})}));
 vi.mock("@/lib/projects/projectClient", async (original) => ({
   ...(await original<typeof import("@/lib/projects/projectClient")>()),
   projectClient: {
@@ -57,6 +61,26 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 describe("projects dashboard", () => {
+  it("explicit flag-off keeps Delete disabled with its existing explanation for an owned account", () => {
+    render(<ProjectsDashboard accountId="owner-id" deleteEnabled={false} userEmail="owner" initialPage={{projects:[project],hasMore:false,nextCursor:null}}/>);
+    const button = screen.getByRole("button", {name:/^Delete$/});
+    expect(button).toBeDisabled();
+    expect(screen.getByText("Available after cleanup-safe deletion is added")).toBeVisible();
+    fireEvent.click(button);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(deleteProject).not.toHaveBeenCalled();
+  });
+  it.each(["deleted","not-found","conflict","retryable","failed"] as const)("delete %s removes only on success/gone and cleans only confirmed deletion",async kind=>{
+    vi.mocked(deleteProject).mockResolvedValue(kind==="deleted"?{kind,receipt:{state:"deleting",revision:2,purgeAfter:"2026-10-29T12:00:00Z"}}:{kind});
+    render(<ProjectsDashboard accountId="owner-id" deleteEnabled userEmail="owner" initialPage={{projects:[project],hasMore:false,nextCursor:null}}/>);
+    fireEvent.click(screen.getByRole("button",{name:/^Delete$/}));fireEvent.click(screen.getByRole("button",{name:"Delete permanently"}));
+    await waitFor(()=>expect(deleteProject).toHaveBeenCalledExactlyOnceWith(project.id,project.revision,expect.any(AbortSignal)));
+    if(kind==="deleted"||kind==="not-found") {
+      await waitFor(()=>expect(screen.queryByRole("link",{name:project.title})).toBeNull());
+      expect(screen.getByText(kind==="deleted"?"Project deleted. Cleanup continues in the background.":"This project is no longer available.")).toBeVisible();
+    }else {await waitFor(()=>expect(screen.getByRole("alert")).toBeVisible());expect(screen.getByRole("link",{name:project.title})).toBeVisible();}
+    if(kind==="deleted")expect(confirmProjectDeleted).toHaveBeenCalledExactlyOnceWith("owner-id",project.id);else expect(confirmProjectDeleted).not.toHaveBeenCalled();
+  });
   it("shows empty state, honest notice and New project", () => {
     render(
       <ProjectsDashboard

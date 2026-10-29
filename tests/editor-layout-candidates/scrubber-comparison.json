@@ -1,0 +1,80 @@
+[
+  {
+    "baseline": "tests/visual-shell.spec.ts-snapshots/scrubber-0-dark-production-csp-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/visual-shell.spec.ts-snapshots/scrubber-0-dark-production-csp-win32.png",
+    "beforeSize": [
+      804,
+      36
+    ],
+    "afterSize": [
+      712,
+      36
+    ],
+    "differs": true
+  },
+  {
+    "baseline": "tests/visual-shell.spec.ts-snapshots/scrubber-0-light-production-csp-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/visual-shell.spec.ts-snapshots/scrubber-0-light-production-csp-win32.png",
+    "beforeSize": [
+      804,
+      36
+    ],
+    "afterSize": [
+      712,
+      36
+    ],
+    "differs": true
+  },
+  {
+    "baseline": "tests/visual-shell.spec.ts-snapshots/scrubber-100-dark-production-csp-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/visual-shell.spec.ts-snapshots/scrubber-100-dark-production-csp-win32.png",
+    "beforeSize": [
+      804,
+      36
+    ],
+    "afterSize": [
+      712,
+      36
+    ],
+    "differs": true
+  },
+  {
+    "baseline": "tests/visual-shell.spec.ts-snapshots/scrubber-100-light-production-csp-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/visual-shell.spec.ts-snapshots/scrubber-100-light-production-csp-win32.png",
+    "beforeSize": [
+      804,
+      36
+    ],
+    "afterSize": [
+      712,
+      36
+    ],
+    "differs": true
+  },
+  {
+    "baseline": "tests/visual-shell.spec.ts-snapshots/scrubber-50-dark-production-csp-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/visual-shell.spec.ts-snapshots/scrubber-50-dark-production-csp-win32.png",
+    "beforeSize": [
+      804,
+      36
+    ],
+    "afterSize": [
+      712,
+      36
+    ],
+    "differs": true
+  },
+  {
+    "baseline": "tests/visual-shell.spec.ts-snapshots/scrubber-50-light-production-csp-win32.png",
+    "candidate": "tests/editor-layout-candidates/visual-diffs/tests/visual-shell.spec.ts-snapshots/scrubber-50-light-production-csp-win32.png",
+    "beforeSize": [
+      804,
+      36
+    ],
+    "afterSize": [
+      712,
+      36
+    ],
+    "differs": true
+  }
+]

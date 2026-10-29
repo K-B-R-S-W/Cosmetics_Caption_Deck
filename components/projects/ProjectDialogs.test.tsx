@@ -9,7 +9,7 @@ import {
   act,
 } from "@testing-library/react";
 import { afterEach, describe, it, expect, vi } from "vitest";
-import { DuplicateProjectDialog, ProjectDialogs } from "./ProjectDialogs";
+import { DeleteProjectDialog, DuplicateProjectDialog, ProjectDialogs } from "./ProjectDialogs";
 import { ProjectError, PROJECT_COPY } from "@/lib/projects/projectState";
 Object.defineProperty(HTMLDialogElement.prototype, "showModal", {
   configurable: true,
@@ -24,6 +24,22 @@ Object.defineProperty(HTMLDialogElement.prototype, "close", {
   },
 });
 afterEach(cleanup);
+
+it("delete defaults to Cancel, explains permanent/background/local effects and disables every button during one request",async()=>{
+ let done!:(v:void)=>void;const confirm=vi.fn(()=>new Promise<void>(resolve=>{done=resolve;})),close=vi.fn();
+ render(<DeleteProjectDialog project={{id:"P",title:"Keep this title",revision:7,status:"draft",source:{},updatedAt:"2026-10-29T00:00:00Z"}} onClose={close} onConfirm={confirm}/>);
+ await waitFor(()=>expect(screen.getByRole("button",{name:"Cancel"})).toHaveFocus());
+ expect(screen.getByRole("dialog")).toHaveTextContent("cannot be restored");expect(screen.getByRole("dialog")).toHaveTextContent("video file on your device is not touched");
+ fireEvent.keyDown(screen.getByText("Keep this title"),{key:"Enter"});expect(confirm).not.toHaveBeenCalled();
+ const button=screen.getByRole("button",{name:"Delete permanently"});fireEvent.click(button);fireEvent.click(button);
+ expect(confirm).toHaveBeenCalledOnce();for(const b of screen.getAllByRole("button"))expect(b).toBeDisabled();
+ fireEvent(screen.getByRole("dialog"),new Event("cancel",{cancelable:true}));expect(close).not.toHaveBeenCalled();await act(async()=>done());
+});
+it.each(["conflict","retryable","failed"] as const)("delete displays %s without closing or discarding title",async kind=>{
+ const close=vi.fn();render(<DeleteProjectDialog project={{id:"P",title:"Title retained",revision:1,status:"draft",source:{},updatedAt:"2026-10-29T00:00:00Z"}} onClose={close} onConfirm={async()=>kind}/>);
+ fireEvent.click(screen.getByRole("button",{name:"Delete permanently"}));await waitFor(()=>expect(screen.getByRole("alert")).toBeVisible());
+ expect(close).not.toHaveBeenCalled();expect(screen.getByText("Title retained")).toBeVisible();expect(screen.getByRole("button",{name:"Delete permanently"})).toBeEnabled();
+});
 describe("project dialogs", () => {
   it("states empty local behavior and focuses linked validation", async () => {
     const submit = vi.fn();

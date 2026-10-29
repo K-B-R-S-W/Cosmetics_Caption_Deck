@@ -1,4 +1,5 @@
 import { decodeSavedSourceIdentity } from "@/lib/media/sourceIdentity";
+import { notifyProjectUnavailable } from "./projectLocalCleanup";
 import { isUuid } from "./projectState";
 import {
   type ProjectSnapshot,
@@ -70,6 +71,10 @@ export async function getProjectSnapshot(
       signal,
     });
     if (response.status === 401) return { kind: "signed-out" };
+    if (response.status === 404) {
+      if (!signal?.aborted) notifyProjectUnavailable(id);
+      return { kind: "not-found" };
+    }
     const body: unknown = await response.json();
     if (!response.ok) return failure(response, body);
     if (
@@ -116,6 +121,7 @@ export async function saveProjectDocument<G>(
       signal,
     });
     if (response.status === 401) return { kind: "signed-out" };
+    if (response.status === 404) return { kind: "not-found" };
     if (response.status === 413) return { kind: "too-large" };
     let result: unknown;
     try {

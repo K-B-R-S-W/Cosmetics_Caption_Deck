@@ -47,6 +47,7 @@ export class SourceReconnectCoordinator {
   private accepted?: SourceCandidate;
   private suspended = false;
   private confirmedSignOut = false;
+  private confirmedDeletion = false;
   private disposed = false;
   private store: SourceHandleStore;
   constructor(readonly context: Context, private dependencies: ReconnectDependencies) { this.store = dependencies.store ?? browserSourceHandleStore; }
@@ -126,7 +127,7 @@ export class SourceReconnectCoordinator {
     this.publish({phase:"attached"});
     if (bind && candidate.handle) void this.store.save(sourceHandleKey(this.context.accountId,this.context.projectId),candidate.handle).then(async()=>{
       // Only confirmed success may erase a write that finished after the account cleanup.
-      if (this.confirmedSignOut) await this.store.clear(sourceHandleKey(this.context.accountId,this.context.projectId));
+      if (this.confirmedSignOut || this.confirmedDeletion) await this.store.clear(sourceHandleKey(this.context.accountId,this.context.projectId));
     }).catch(()=>{});
   }
   cancel = () => { this.fence(); this.publish({phase:this.accepted?"attached":"unavailable"}); };
@@ -151,12 +152,21 @@ export class SourceReconnectCoordinator {
     }
   };
   signOutStart = () => { this.fence(); this.suspended=true; this.publish({phase:this.accepted?"attached":"unavailable"}); };
+  projectDeleted = async () => {
+    if (this.disposed) return;
+    if (!this.confirmedDeletion) {
+      this.fence(); this.suspended=true; this.confirmedDeletion=true;
+      this.accepted=undefined; this.dependencies.release(); this.publish({phase:"session-ended"});
+    }
+    await this.store.clear(sourceHandleKey(this.context.accountId,this.context.projectId));
+  };
   sessionInvalidated = () => { this.fence(); this.suspended=true; this.publish({phase:"session-ended"}); };
   signOutSuccess = async () => {
     this.fence(); this.suspended=true; this.confirmedSignOut=true; this.accepted=undefined; this.dependencies.release(); this.publish({phase:"session-ended"});
     await this.store.clearAccount?.(this.context.accountId);
   };
   signOutFailed = async () => {
+    if (this.confirmedDeletion) return;
     // Stay never calls signOutStart; failures keep handles and accepted media.
     const generation=this.generation;
     let valid=false; try { valid=await this.dependencies.authorize(); } catch { /* Remain fenced. */ }

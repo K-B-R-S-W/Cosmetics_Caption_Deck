@@ -4,15 +4,20 @@ import type { ProjectDocument } from "@/lib/captions/document";
 import { serializeCaptionCuesToUnicodeSrt } from "@/lib/captions/srt";
 import { ModalDialog } from "@/components/ui/ModalDialog";
 import { Button } from "@/components/ui/Button";
+import type { UnavailableReason } from "@/lib/projects/projectDeletionClient";
 
 export function ProjectConflictPanel({
   document,
   title,
   reload,
+  unavailable,
+  backToProjects,
 }: {
   document: ProjectDocument;
   title: string;
   reload: () => void;
+  unavailable?: UnavailableReason;
+  backToProjects?: () => void;
 }) {
   const [confirm, setConfirm] = useState(false);
   const [message, setMessage] = useState("");
@@ -46,19 +51,21 @@ export function ProjectConflictPanel({
     <>
       <section
         className="cd-project-conflict"
-        aria-label="Unsaved project conflict"
+        aria-label={unavailable ? "Unavailable project" : "Unsaved project conflict"}
       >
         <p>
-          This project was changed elsewhere. Your recent edits are not saved.
+          {unavailable
+            ? `${unavailable === "deleted" ? "This project was deleted" : unavailable === "checking" ? "Checking project availability" : "This project is no longer available"}. Your local draft is kept here. Changes are not saved.`
+            : "This project was changed elsewhere. Your recent edits are not saved."}
         </p>
         <div className="cd-project-recovery-actions">
           <Button variant="secondary" onClick={() => void copy()}>
-            Copy unsaved captions
+            {unavailable ? "Copy draft" : "Copy unsaved captions"}
           </Button>
           <Button variant="secondary" onClick={download}>
-            Download unsaved captions
+            {unavailable ? "Download draft" : "Download unsaved captions"}
           </Button>
-          <Button
+          {unavailable ? <Button variant="secondary" onClick={backToProjects}>Back to projects</Button> : <Button
             variant="secondary"
             onClick={(event) => {
               event.currentTarget.focus();
@@ -66,7 +73,7 @@ export function ProjectConflictPanel({
             }}
           >
             Reload latest
-          </Button>
+          </Button>}
         </div>
         {message && <p role="status">{message}</p>}
       </section>

@@ -529,3 +529,189 @@ Directory: tests/source-reconnect-visual.spec.ts-candidates/
 </details>
 
 NOT RUN: live Supabase/Auth/provider tests, SQL/catalog queries, migration application, Supabase CLI, real native-handle/permission/race acceptance, real email, deployment, push or tracked-baseline updates. No real env file was manually opened/read/printed; the pre-existing Next runners automatically load env values while overriding the public Supabase endpoint/key to the local stub, as recorded earlier. Real browser storage failure modes and hosted behavior remain unproven offline. Task servers exited and ports 3000, 3100 and 54329 were checked clear. Expected final status: only the 48 new polish candidate PNGs untracked; code/tests and this evidence are committed separately.
+
+
+## Editor layout
+
+### Scope, audit and unchanged frame mapping
+
+Started from clean 14910ee. Code/tests commit: **735460f**; this note is the separate second commit. UI only, offline, no migration or push. The concrete allowlist was stated before edits: editor presentation components and affected unit/browser tests, scoped append-only app/styles.css, new presentation menu components/tests, new tests/editor-layout.spec.ts and its untracked candidates, and this appended evidence. No renderer, export implementation, caption-position math, document/model/reducer, reconnect coordinator/hook, persistence/save/sign-out/job logic, SQL, auth, shared token or Playwright config changed. All 12 pre-existing named EditorClient handler initializers match the starting source exactly after CRLF normalization; VideoStage.tsx is unchanged. Original CSS and prior evidence prefixes are preserved.
+
+Before changing application code, the local DOM/CSS audit used the checked-in portrait tests/fixtures/sample.mp4 (1080x1920), an empty owned-project fixture, light/dark, and four viewports. The hidden video source element is display:none and has a 0x0 rendered DOM box; the visible video and captions are painted together on the canvas. At 1920x930, the stage was 1540x459, its centered container about 355.72x427, but the canvas was 355.72x632.38 with y=43.31 while the stage started at y=130. Thus the canvas actually extended above and below the stage and was clipped, rather than the full frame being visible.
+
+Cause: components/editor/styles.css:328-358 sets stage overflow:hidden, a centered container with max-height:100%, and canvas max-height:68vh plus fixed 9/16 aspect ratio. object-fit:contain was already present, but the canvas box was still taller than its available stage/container. Merely retaining contain did not fix that independent sizing. Original app/styles.css:366-406 also constrained the editor/body with hidden overflow. On mobile with the inspector open, the original main stage was only 32px wide and its canvas collapsed to 0x0.
+
+Mapping is unchanged: VideoStage.tsx:69-70 sizes the canvas to videoWidth/videoHeight, paintFrame at line 85 paints video and captions into that same intrinsic output, and lines 160-164 normalize pointer coordinates against canvas.getBoundingClientRect(). The appended CSS now contains the ENTIRE canvas box in the available frame area with width/height:auto, intrinsic aspect ratio, max-width/max-height:100% and centered neutral stage bars. No extra internal letterbox or JavaScript coordinate transform was introduced; the rectangle used by pointer mapping remains the actual scaled canvas frame rectangle. Renderer/export/document hashes are not rewritten or normalized. A separate one-second source capture visibly confirms the whole portrait with its rendered captions; the paired geometry scenes use frame zero.
+
+### Final presentation changes
+
+- Attached media uses a compact header Video attached pill with the existing green status dot and Stays on this device tooltip. Its keyboard menu exposes Change video and Remove video; Remove old saved access appears only under the existing legacy-handle condition. Existing chooser/disconnect/forget handlers are reused. Remove video has a presentation-only confirmation; Cancel/close retains media, confirmation calls the existing removal handler and preserves captions. Checking, not connected, permission, session end, comparison/timing dialogs and full timing-warning banners remain. An attached outlier still has its full warning banner, with header actions available. Source comparison cancellation can return focus to the header trigger after reparenting, without changing coordinator state logic.
+- EditorMenu uses native details/summary with explicit accessible pill naming, menu/menuitem semantics, menuitemcheckbox for Between two captions, arrows/Home/End, Enter/Space activation, Escape closing/focus return and outside-pointer/blur closing. The pill is portalled into TopBar's presentation slot; automatic recovery, saved File/object URL/handle ownership and auth paths are unchanged. No-project media uses the same header presentation and its existing file/removal handlers.
+- Safe Zone is the same controlled checkbox and setSafeZone dispatch at the transport's right end. The former source-actions row is absent. Play/pause, seek, previous/next and their accessible names are unchanged.
+- The Approximate word timing strip is absent. Its information is on the existing Word timing heading in WordStrip.tsx:398,414 as title and aria-description. Approximate selected words get that description; provider/manual words get Stored word timing rather than being mislabeled approximate. Empty selection retains the informational tooltip. No Word timing content/editing behavior was removed.
+- The toolbar keeps count/duration inline and wraps where necessary; zoom, Add, +/-30ms, Split, Merge next, Duplicate, Delete, Start/End and Reset timing remain. From this caption to the end, Between two captions, Clear range and Shortcuts share Timing tools and retain their existing callbacks. Reset timing's reason is available as a tooltip plus the existing linked screen-reader text, without occupying a permanent extra row. Existing shortcut/drag/range math is unchanged.
+- The stage flexes into remaining space with a token-derived 320px minimum; the desktop body has a bounded viewport allocation instead of expanding with a long caption list, and the inspector scrolls internally. Short windows may scroll rather than squeeze the frame. At <=760px the body stacks, main width is 100%, the stage stays >=320px, the inspector sits below with a bounded 60dvh allocation, controls wrap, and the header retains its full natural height so it does not overlap the stage/menu. All CSS additions are scoped to .cd-editor-root and use existing color/spacing/type tokens; existing CSS is untouched.
+
+### Measured before and after (CSS pixels)
+
+Matched empty owned-document scenes, attached portrait, both light/dark; dimensions agree across themes. The owner's reported roughly 240px case is not substituted for these independently measured scenes. Desktop nominal screen sizes use the requested usable viewport heights (930/650).
+
+- 1920x1080 screen / 1920x930 viewport: stage 1540x459 -> 1540x570; canvas 355.72x632.38 (clipped) -> 307.13x546 (fully inside stage).
+- 1440x900 viewport: stage 1060x429 -> 1060x540; canvas 344.25x612 (clipped) -> 290.25x516 (fully inside).
+- 1366x768 screen / 1366x650 viewport: stage 986x179 -> 986x339; canvas 248.63x442 (clipped) -> 177.19x315 (fully inside); the page can scroll for the lower controls.
+- Mobile 390x844 / <=760px breakpoint: stage 32x203 -> 390x320; canvas 0x0 -> 166.5x296 (fully inside). Header now occupies 95px in this owned scene instead of overlapping the main content.
+
+A separate 1920x930 stress case uses 19 cues from real document producers and a selected caption with all timing fields/actions: stage **570px**, within the viewport and above the 520px target; it does not grow to the caption list's intrinsic height. Browser checks assert frame bounds, positive width, original aspect ratio and height minimums, Safe Zone interaction, menu keyboard/Escape/focus return, actual Change video chooser integration, range-menu actions, Shortcuts, removal confirmation and caption retention. The initial stress test exposed body expansion (1705px); the flex/sidebar bound above fixed it. Initial mobile tests exposed header overlap; flex:none on the header fixed it. No threshold/tolerance was added to conceal these issues.
+
+The 16 paired comparison PNGs use sample frame zero, whose visible source is black in these captures. after-portrait-1920-light-frame1.png is an additional production-CSP no-project demo at one second with the full colored portrait and captions visible; its demo captions/title differ from the paired empty-owned scene, so it is supplementary visual proof, not a pixel-paired baseline comparison.
+
+### Verification and truthful visual status
+
+Final typecheck, lint, guards and git diff --check PASS. Final full env-safe Vitest: **187 files passed / 6 skipped (193), 2,751 passed / 54 skipped / zero failures (2,806 runner-reported total), 95.06s**. Delta from 2,741/54: **+10 passing, zero deleted, unchanged skips**. New coverage is three EditorMenu, four SourceVideoMenu and three word-timing-description cases. Final targeted UI/boundary/guard set: **13 files / 144 passed**. RUN_ opt-ins were stripped, envDir:false, maxWorkers:2. Existing assertions/coverage remain; moved controls use their new role/location. No retries or relaxed snapshot options are used.
+
+The initial 10-spec mocked run collected 135 cases: **128 passed / 7 failed** (10.6m). Six were screenshot comparisons (timeline/waveform light/dark, export-options light/dark); one functional legacy-action test still queried the old outside-menu button. Its updated test opens the pill menu, uses the menuitem, reopens the menu before asserting absence and keeps every account-record preservation assertion. A subsequent complete layout/source rerun passed **34/34** (9 new layout cases plus 25 source cases, 2.2m); the other 77 non-visual cases passed in the initial run. Thus all **111 distinct functional checks** passed across the broad run and affected rerun, not a falsely reported fresh 135/135 image run. The golden MP4 export functional case also passed all nine resolution/quality combinations with video/audio checks; no exporter was changed. The final title-only description refinement adds provider/manual precision coverage and cannot change pixels with the cursor away.
+
+Final embedded visual rerun (editor-shell + export-options, grep visual): **18 passed / 6 screenshot differences / 24 total**, 68.50s. The two export-options images are additional observed drift: expected 620x564, actual 620x560, with footer action placement differing. Export dialog/exporter source and its existing CSS rules were not changed; this run does not independently establish whether that drift predated the task. They are retained separately for owner review, with no attempt to change unrelated export styles or promote those images.
+
+Production-CSP report-only run: **14 passed / 72 screenshot differences / 86 total**, 303.44s; no non-screenshot failures. Breakdown: persistence 0 pass/20 differences; source 6 pass/42 differences; visual-shell 8 pass/10 differences. No update flag, new tolerance, snapshot rename, baseline deletion or promotion was used. The source visual spec retains the old full-banner height assertions for full-banner states and asserts the compact header pill for attached/audio-notice states.
+
+The two transport tests stop at their first differing empty-transport screenshot. Their six later scrubber images were therefore captured separately against the same local production-CSP runner, themes, 1440x900 viewport and 0/50/100 positions, without weakening those original assertions. Each seek value still matches its percentage within 0.01. Pixel/dimension comparison shows all six scrubber baselines differ: 804x36 -> 712x36 because the transport now includes Safe Zone. These are candidates only.
+
+### Exact tracked baselines with differing renders - PENDING owner approval
+
+84 names total: 42 source, 20 persistence, 16 visual-shell/transport/scrubber, four timeline/waveform and the two additional export-dialog snapshots. This is a list of observed baseline differences, not tracked-image changes: git diff for tracked PNGs is empty. The full machine-readable baseline-to-candidate mapping is tests/editor-layout-candidates/changed-baselines.json. Actual PNGs are under tests/editor-layout-candidates/visual-diffs/ with the exact baseline-relative path below; no image is staged or committed.
+
+- `tests/editor-shell.spec.ts-snapshots/timeline-dark-win32.png`
+- `tests/editor-shell.spec.ts-snapshots/timeline-light-win32.png`
+- `tests/editor-shell.spec.ts-snapshots/waveform-dark-win32.png`
+- `tests/editor-shell.spec.ts-snapshots/waveform-light-win32.png`
+- `tests/export-options.spec.ts-snapshots/export-options-dark-win32.png`
+- `tests/export-options.spec.ts-snapshots/export-options-light-win32.png`
+- `tests/project-persistence-visual.spec.ts-snapshots/persistence-conflict-dark-desktop-production-csp-win32.png`
+- `tests/project-persistence-visual.spec.ts-snapshots/persistence-conflict-dark-mobile-production-csp-win32.png`
+- `tests/project-persistence-visual.spec.ts-snapshots/persistence-conflict-light-desktop-production-csp-win32.png`
+- `tests/project-persistence-visual.spec.ts-snapshots/persistence-conflict-light-mobile-production-csp-win32.png`
+- `tests/project-persistence-visual.spec.ts-snapshots/persistence-failed-dark-desktop-production-csp-win32.png`
+- `tests/project-persistence-visual.spec.ts-snapshots/persistence-failed-dark-mobile-production-csp-win32.png`
+- `tests/project-persistence-visual.spec.ts-snapshots/persistence-failed-light-desktop-production-csp-win32.png`
+- `tests/project-persistence-visual.spec.ts-snapshots/persistence-failed-light-mobile-production-csp-win32.png`
+- `tests/project-persistence-visual.spec.ts-snapshots/persistence-offline-dark-desktop-production-csp-win32.png`
+- `tests/project-persistence-visual.spec.ts-snapshots/persistence-offline-dark-mobile-production-csp-win32.png`
+- `tests/project-persistence-visual.spec.ts-snapshots/persistence-offline-light-desktop-production-csp-win32.png`
+- `tests/project-persistence-visual.spec.ts-snapshots/persistence-offline-light-mobile-production-csp-win32.png`
+- `tests/project-persistence-visual.spec.ts-snapshots/persistence-saved-dark-desktop-production-csp-win32.png`
+- `tests/project-persistence-visual.spec.ts-snapshots/persistence-saved-dark-mobile-production-csp-win32.png`
+- `tests/project-persistence-visual.spec.ts-snapshots/persistence-saved-light-desktop-production-csp-win32.png`
+- `tests/project-persistence-visual.spec.ts-snapshots/persistence-saved-light-mobile-production-csp-win32.png`
+- `tests/project-persistence-visual.spec.ts-snapshots/persistence-saving-dark-desktop-production-csp-win32.png`
+- `tests/project-persistence-visual.spec.ts-snapshots/persistence-saving-dark-mobile-production-csp-win32.png`
+- `tests/project-persistence-visual.spec.ts-snapshots/persistence-saving-light-desktop-production-csp-win32.png`
+- `tests/project-persistence-visual.spec.ts-snapshots/persistence-saving-light-mobile-production-csp-win32.png`
+- `tests/source-reconnect-visual.spec.ts-snapshots/polish-source-attached-dark-desktop-production-csp-win32.png`
+- `tests/source-reconnect-visual.spec.ts-snapshots/polish-source-attached-dark-mobile-production-csp-win32.png`
+- `tests/source-reconnect-visual.spec.ts-snapshots/polish-source-attached-light-desktop-production-csp-win32.png`
+- `tests/source-reconnect-visual.spec.ts-snapshots/polish-source-attached-light-mobile-production-csp-win32.png`
+- `tests/source-reconnect-visual.spec.ts-snapshots/polish-source-audio-notice-dark-desktop-production-csp-win32.png`
+- `tests/source-reconnect-visual.spec.ts-snapshots/polish-source-audio-notice-dark-mobile-production-csp-win32.png`
+- `tests/source-reconnect-visual.spec.ts-snapshots/polish-source-audio-notice-light-desktop-production-csp-win32.png`
+- `tests/source-reconnect-visual.spec.ts-snapshots/polish-source-audio-notice-light-mobile-production-csp-win32.png`
+- `tests/source-reconnect-visual.spec.ts-snapshots/polish-source-checking-dark-desktop-production-csp-win32.png`
+- `tests/source-reconnect-visual.spec.ts-snapshots/polish-source-checking-dark-mobile-production-csp-win32.png`
+- `tests/source-reconnect-visual.spec.ts-snapshots/polish-source-checking-light-desktop-production-csp-win32.png`
+- `tests/source-reconnect-visual.spec.ts-snapshots/polish-source-checking-light-mobile-production-csp-win32.png`
+- `tests/source-reconnect-visual.spec.ts-snapshots/polish-source-compare-mismatch-light-desktop-production-csp-win32.png`
+- `tests/source-reconnect-visual.spec.ts-snapshots/polish-source-compare-mismatch-light-mobile-production-csp-win32.png`
+- `tests/source-reconnect-visual.spec.ts-snapshots/polish-source-compare-probable-light-desktop-production-csp-win32.png`
+- `tests/source-reconnect-visual.spec.ts-snapshots/polish-source-compare-probable-light-mobile-production-csp-win32.png`
+- `tests/source-reconnect-visual.spec.ts-snapshots/polish-source-legacy-access-dark-desktop-production-csp-win32.png`
+- `tests/source-reconnect-visual.spec.ts-snapshots/polish-source-legacy-access-dark-mobile-production-csp-win32.png`
+- `tests/source-reconnect-visual.spec.ts-snapshots/polish-source-legacy-access-light-desktop-production-csp-win32.png`
+- `tests/source-reconnect-visual.spec.ts-snapshots/polish-source-legacy-access-light-mobile-production-csp-win32.png`
+- `tests/source-reconnect-visual.spec.ts-snapshots/polish-source-legacy-removed-dark-desktop-production-csp-win32.png`
+- `tests/source-reconnect-visual.spec.ts-snapshots/polish-source-legacy-removed-dark-mobile-production-csp-win32.png`
+- `tests/source-reconnect-visual.spec.ts-snapshots/polish-source-legacy-removed-light-desktop-production-csp-win32.png`
+- `tests/source-reconnect-visual.spec.ts-snapshots/polish-source-legacy-removed-light-mobile-production-csp-win32.png`
+- `tests/source-reconnect-visual.spec.ts-snapshots/polish-source-permission-needed-dark-desktop-production-csp-win32.png`
+- `tests/source-reconnect-visual.spec.ts-snapshots/polish-source-permission-needed-dark-mobile-production-csp-win32.png`
+- `tests/source-reconnect-visual.spec.ts-snapshots/polish-source-permission-needed-light-desktop-production-csp-win32.png`
+- `tests/source-reconnect-visual.spec.ts-snapshots/polish-source-permission-needed-light-mobile-production-csp-win32.png`
+- `tests/source-reconnect-visual.spec.ts-snapshots/polish-source-session-ended-dark-desktop-production-csp-win32.png`
+- `tests/source-reconnect-visual.spec.ts-snapshots/polish-source-session-ended-dark-mobile-production-csp-win32.png`
+- `tests/source-reconnect-visual.spec.ts-snapshots/polish-source-session-ended-light-desktop-production-csp-win32.png`
+- `tests/source-reconnect-visual.spec.ts-snapshots/polish-source-session-ended-light-mobile-production-csp-win32.png`
+- `tests/source-reconnect-visual.spec.ts-snapshots/polish-source-timing-review-light-desktop-production-csp-win32.png`
+- `tests/source-reconnect-visual.spec.ts-snapshots/polish-source-timing-review-light-mobile-production-csp-win32.png`
+- `tests/source-reconnect-visual.spec.ts-snapshots/polish-source-unavailable-dark-desktop-production-csp-win32.png`
+- `tests/source-reconnect-visual.spec.ts-snapshots/polish-source-unavailable-dark-mobile-production-csp-win32.png`
+- `tests/source-reconnect-visual.spec.ts-snapshots/polish-source-unavailable-light-desktop-production-csp-win32.png`
+- `tests/source-reconnect-visual.spec.ts-snapshots/polish-source-unavailable-light-mobile-production-csp-win32.png`
+- `tests/source-reconnect-visual.spec.ts-snapshots/polish-source-unresolved-timing-dark-desktop-production-csp-win32.png`
+- `tests/source-reconnect-visual.spec.ts-snapshots/polish-source-unresolved-timing-dark-mobile-production-csp-win32.png`
+- `tests/source-reconnect-visual.spec.ts-snapshots/polish-source-unresolved-timing-light-desktop-production-csp-win32.png`
+- `tests/source-reconnect-visual.spec.ts-snapshots/polish-source-unresolved-timing-light-mobile-production-csp-win32.png`
+- `tests/visual-shell.spec.ts-snapshots/editor-empty-dark-desktop-production-csp-win32.png`
+- `tests/visual-shell.spec.ts-snapshots/editor-empty-dark-mobile-production-csp-win32.png`
+- `tests/visual-shell.spec.ts-snapshots/editor-empty-light-desktop-production-csp-win32.png`
+- `tests/visual-shell.spec.ts-snapshots/editor-empty-light-mobile-production-csp-win32.png`
+- `tests/visual-shell.spec.ts-snapshots/editor-loaded-dark-desktop-production-csp-win32.png`
+- `tests/visual-shell.spec.ts-snapshots/editor-loaded-dark-mobile-production-csp-win32.png`
+- `tests/visual-shell.spec.ts-snapshots/editor-loaded-light-desktop-production-csp-win32.png`
+- `tests/visual-shell.spec.ts-snapshots/editor-loaded-light-mobile-production-csp-win32.png`
+- `tests/visual-shell.spec.ts-snapshots/scrubber-0-dark-production-csp-win32.png`
+- `tests/visual-shell.spec.ts-snapshots/scrubber-0-light-production-csp-win32.png`
+- `tests/visual-shell.spec.ts-snapshots/scrubber-100-dark-production-csp-win32.png`
+- `tests/visual-shell.spec.ts-snapshots/scrubber-100-light-production-csp-win32.png`
+- `tests/visual-shell.spec.ts-snapshots/scrubber-50-dark-production-csp-win32.png`
+- `tests/visual-shell.spec.ts-snapshots/scrubber-50-light-production-csp-win32.png`
+- `tests/visual-shell.spec.ts-snapshots/transport-empty-dark-production-csp-win32.png`
+- `tests/visual-shell.spec.ts-snapshots/transport-empty-light-production-csp-win32.png`
+
+### Exact before/after comparison candidate names
+
+All under tests/editor-layout-candidates/, untracked and unstaged. There are 17 comparison/supplementary PNGs plus 84 baseline-render candidates = **101 PNGs**. JSON reports/mappings in that directory are also untracked diagnostics.
+
+- `after-portrait-1366-dark.png`
+- `after-portrait-1366-light.png`
+- `after-portrait-1440-dark.png`
+- `after-portrait-1440-light.png`
+- `after-portrait-1920-dark.png`
+- `after-portrait-1920-light-frame1.png`
+- `after-portrait-1920-light.png`
+- `after-portrait-mobile-dark.png`
+- `after-portrait-mobile-light.png`
+- `before-portrait-1366-dark.png`
+- `before-portrait-1366-light.png`
+- `before-portrait-1440-dark.png`
+- `before-portrait-1440-light.png`
+- `before-portrait-1920-dark.png`
+- `before-portrait-1920-light.png`
+- `before-portrait-mobile-dark.png`
+- `before-portrait-mobile-light.png`
+
+### Actual files and commit boundary
+
+Code/tests commit 735460f contains exactly these 19 paths; this append-only Test/evidence/phase5_stageE.md note is the only path in the second commit. Optional existing tests that did not need changes were run unchanged.
+
+- `app/styles.css`
+- `components/editor/CaptionTimingEditor.tsx`
+- `components/editor/EditorClient.tsx`
+- `components/editor/SourceReconnect.test.tsx`
+- `components/editor/SourceReconnect.tsx`
+- `components/editor/Timeline.behavior.test.tsx`
+- `components/editor/Timeline.tsx`
+- `components/editor/TopBar.tsx`
+- `components/editor/Transport.tsx`
+- `components/editor/WordStrip.tsx`
+- `components/editor/WordStrip.test.tsx`
+- `tests/editor-shell.spec.ts`
+- `tests/source-reconnect-visual.spec.ts`
+- `tests/source-reconnect.spec.ts`
+- `components/editor/EditorMenu.test.tsx`
+- `components/editor/EditorMenu.tsx`
+- `components/editor/SourceVideoMenu.test.tsx`
+- `components/editor/SourceVideoMenu.tsx`
+- `tests/editor-layout.spec.ts`
+
+Existing 12 named EditorClient handler bodies and VideoStage's intrinsic canvas/coordinate code were checked unchanged after CRLF normalization. No lib/captions, lib/renderer, lib/export, sourceReconnect coordinator/hook, persistence/save, sign-out/auth, transcription/job, SQL/migration, config, token or tracked PNG change is present. The root source-confirmation/removal presentation reuses those existing actions. Initial unit/browser failures were corrected in the layout, accessible naming or new control locators, not by deleting tests, retrying failures away or loosening assertions. The selected-keyboard test clears its active range before testing native Shortcuts-dialog Escape, preserving the existing range Escape behavior; pointer/drag coverage remains in existing unchanged tests.
+
+NOT RUN: live services/Auth/provider/Supabase tests, SQL/catalog execution, migrations, Supabase CLI, deployment, push, tracked-baseline updates/promotion, real-device/native-picker/permission acceptance and hosted proof. The existing local Next runners automatically load env files while overriding public Supabase settings to the local test stub; no .env.local or Test/.env was manually opened/read/printed and no runner was modified. Real cookie/provider/storage guarantees are not inferred from this UI work. All task servers exited and ports 3000/3100/54329 were checked clear. Expected final git status: only tests/editor-layout-candidates/ untracked; source/tests and this note committed separately. All visuals remain PENDING owner approval.

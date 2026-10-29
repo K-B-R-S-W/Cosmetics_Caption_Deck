@@ -4,6 +4,7 @@ import React from "react";
 import { IconButton } from "../ui/IconButton";
 
 export interface TransportProps {
+  trailingControl?: React.ReactNode;
   isPlaying: boolean;
   onPlayPause: () => void;
   currentTime: number;
@@ -14,6 +15,7 @@ export interface TransportProps {
 }
 
 export function Transport({
+  trailingControl,
   isPlaying,
   onPlayPause,
   currentTime,
@@ -128,6 +130,7 @@ export function Transport({
         <span className="cd-time-sep">/</span>
         <span>{formatTime(duration)}</span>
       </div>
+      {trailingControl}
     </div>
   );
 }

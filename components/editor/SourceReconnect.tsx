@@ -1,5 +1,7 @@
 "use client";
 import { useRef } from "react";
+import { createPortal } from "react-dom";
+import { SourceVideoMenu } from "./SourceVideoMenu";
 import { Button } from "../ui/Button";
 import { chooseSourceFile } from "@/lib/media/sourceHandleStore";
 import { sourceOutliers, type SourceReconnectCoordinator, type ReconnectState } from "@/lib/media/sourceReconnect";
@@ -8,10 +10,10 @@ import type { SourceIdentity } from "@/lib/media/sourceIdentity";
 import type { SourceSummary } from "@/lib/projects/projectState";
 import { SourceComparison } from "./SourceComparison";
 import { SourceTimingReview } from "./SourceTimingReview";
-export function SourceReconnect({coordinator,state,saved,savedIdentity,cues,attached,unsaved,outliers,jump}:{coordinator:SourceReconnectCoordinator;state:ReconnectState;saved:SourceSummary;savedIdentity?:SourceIdentity|null;cues:readonly CaptionCue[];attached:boolean;unsaved:boolean;outliers:readonly CaptionCue[];jump:(id:string)=>void}) {
+export function SourceReconnect({coordinator,state,saved,savedIdentity,cues,attached,unsaved,outliers,jump,headerTarget,onRemove}:{headerTarget?:HTMLElement|null;onRemove?:()=>void;coordinator:SourceReconnectCoordinator;state:ReconnectState;saved:SourceSummary;savedIdentity?:SourceIdentity|null;cues:readonly CaptionCue[];attached:boolean;unsaved:boolean;outliers:readonly CaptionCue[];jump:(id:string)=>void}) {
   const input=useRef<HTMLInputElement>(null);
   const trigger=useRef<HTMLButtonElement>(null);
-  const cancel=()=>{coordinator.cancel();setTimeout(()=>trigger.current?.focus(),0);};
+  const cancel=()=>{coordinator.cancel();setTimeout(()=>(trigger.current??headerTarget?.querySelector<HTMLElement>('[aria-label="Video attached"]'))?.focus(),0);};
   const pick=async()=>{
     const result=await chooseSourceFile();
     if(result.status==="unsupported")input.current?.click();
@@ -21,7 +23,14 @@ export function SourceReconnect({coordinator,state,saved,savedIdentity,cues,atta
   const ended=state.phase==="session-ended";
   const label=checking?"Checking video?":attached&&!ended?"Video attached":"Video not connected";
   const detail=ended?"Sign in again before reconnecting a local video.":checking?undefined:attached?"Stays on this device":unsaved?"Your captions are retained in this editor. Reconnect to preview, play or export.":"Your captions are saved. Reconnect to preview, play or export.";
+  if(attached && state.phase === "attached" && outliers.length === 0) {
+    const menu=<><SourceVideoMenu change={()=>void pick()} remove={onRemove??(()=>void coordinator.disconnect())} forgetLegacy={state.legacyHandle?()=>void coordinator.forgetLegacy():undefined}/>
+      <input ref={input} type="file" accept="video/mp4,video/quicktime,.mp4,.m4v,.mov" className="cd-source-picker" hidden aria-label="Reconnect local video" onChange={event=>{const file=event.target.files?.[0];event.target.value="";if(file)void coordinator.pick(file);}} />
+      {state.legacyFeedback&&<span role={state.legacyFeedback.kind==="error"?"alert":"status"}>{state.legacyFeedback.message}</span>}</>;
+    return headerTarget?createPortal(menu,headerTarget):menu;
+  }
   return <section className="cd-source-reconnect" aria-label="Local video source">
+    {attached && state.phase==="attached" && headerTarget && createPortal(<SourceVideoMenu change={()=>void pick()} remove={onRemove??(()=>void coordinator.disconnect())} forgetLegacy={state.legacyHandle?()=>void coordinator.forgetLegacy():undefined}/>,headerTarget)}
     <div className="cd-source-status-bar">
       <div className="cd-source-status" role="status">
         <span className={`cd-source-status-dot ${checking?"is-checking":attached&&!ended?"is-attached":"is-disconnected"}`} aria-hidden="true" />
@@ -32,7 +41,7 @@ export function SourceReconnect({coordinator,state,saved,savedIdentity,cues,atta
         {state.phase==="permission-needed"&&<Button size="sm" onClick={()=>void coordinator.retryAccess()}>Retry access</Button>}
         <Button ref={trigger} size="sm" variant="secondary" disabled={checking||ended} onClick={()=>void pick()}>{attached?"Change video":"Reconnect video"}</Button>
         {checking&&<Button size="sm" variant="ghost" onClick={cancel}>Cancel inspection</Button>}
-        {state.legacyHandle&&<Button size="sm" variant="ghost" className="cd-source-legacy-action" onClick={()=>void coordinator.forgetLegacy()}>Remove old saved access</Button>}
+        {state.legacyHandle&&!(attached&&state.phase==="attached")&&<Button size="sm" variant="ghost" className="cd-source-legacy-action" onClick={()=>void coordinator.forgetLegacy()}>Remove old saved access</Button>}
       </div>
     </div>
     {state.legacyFeedback&&<p className={`cd-source-feedback ${state.legacyFeedback.kind==="error"?"is-error":"is-success"}`} role={state.legacyFeedback.kind==="error"?"alert":"status"}>{state.legacyFeedback.message}</p>}

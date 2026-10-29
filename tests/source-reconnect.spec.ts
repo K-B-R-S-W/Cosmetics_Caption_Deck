@@ -10,7 +10,7 @@ async function setup(page:Page,request:APIRequestContext,mode:SourceFixtureMode=
   await signInForTest(page,editor);await expect(page.locator('.cd-editor-root[data-font-status="loaded"]')).toBeVisible();return media;
 }
 async function pick(page:Page){await page.locator(".cd-source-picker").setInputFiles(sample);await expect(page.getByRole("dialog",{name:"Reconnect this video?"})).toBeVisible();}
-async function attached(page:Page){await expect(page.getByText("Video attached")).toBeVisible();await expect(page.getByRole("button",{name:"Change video",exact:true})).toBeVisible();await expect(page.getByRole("button",{name:"Replace video",exact:true})).toHaveCount(0);}
+async function attached(page:Page){await expect(page.locator("header").getByRole("button",{name:"Video attached",exact:true})).toBeVisible();await page.getByRole("button",{name:"Video attached",exact:true}).click();await expect(page.getByRole("menuitem",{name:"Change video",exact:true})).toBeVisible();await page.getByRole("menuitem",{name:"Change video",exact:true}).press("Escape");await expect(page.getByRole("button",{name:"Replace video",exact:true})).toHaveCount(0);}
 for(const name of ["source.mp4","renamed-identical.mp4"])test(`passive exact ${name} attaches without save or title rewrite`,async({page,request})=>{
   await setup(page,request,"exact",{stored:true,name});await attached(page);await expect(page.getByLabel("Project title",{exact:true})).toHaveValue("Reconnect project");
   expect((await(await request.get("http://127.0.0.1:54329/__test/persistence")).json()).writes).toBe(0);
@@ -118,8 +118,8 @@ test("old saved access is hidden when this eligible project has none",async({pag
  await setup(page,request,"unavailable",{legacy:false});await expect(page.getByText("Video not connected",{exact:true})).toBeVisible();await expect(page.getByRole("button",{name:"Remove old saved access"})).toHaveCount(0);
 });
 test("removing old access confirms once, hides the action, and preserves account-scoped media",async({page,request})=>{
- await setup(page,request,"exact",{stored:true,legacy:true});await attached(page);await page.getByRole("button",{name:"Remove old saved access"}).click();
- await expect(page.getByText("Old saved access removed")).toHaveAttribute("role","status");await expect(page.getByRole("button",{name:"Remove old saved access"})).toHaveCount(0);await attached(page);
+ await setup(page,request,"exact",{stored:true,legacy:true});await attached(page);await page.getByRole("button",{name:"Video attached",exact:true}).click();await page.getByRole("menuitem",{name:"Remove old saved access"}).click();
+ await expect(page.getByText("Old saved access removed")).toHaveAttribute("role","status");await page.getByRole("button",{name:"Video attached",exact:true}).click();await expect(page.getByRole("menuitem",{name:"Remove old saved access"})).toHaveCount(0);await page.getByRole("menuitem",{name:"Change video"}).press("Escape");await attached(page);
  const records=await page.evaluate(()=>JSON.parse(sessionStorage.getItem("captiondeck-test-source-records")??"{}"));expect(records[PROJECT_FIXTURE_ID]).toBeUndefined();expect(records[`v2:00000000-0000-4000-8000-000000000001:${PROJECT_FIXTURE_ID}`]).toBeTruthy();expect(records["v2:other-account:other-project"]).toBeTruthy();
 });
 test("old-access removal failure shows an error, keeps the action and preserves the record",async({page,request})=>{

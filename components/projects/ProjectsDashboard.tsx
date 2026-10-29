@@ -12,13 +12,20 @@ import {
 } from "@/lib/projects/projectClient";
 import type { ProjectSummary } from "@/lib/projects/projectState";
 import { ProjectCard } from "./ProjectCard";
-import { ProjectDialogs, DuplicateProjectDialog } from "./ProjectDialogs";
+import { ProjectDialogs, DuplicateProjectDialog, DeleteProjectDialog } from "./ProjectDialogs";
+import { PROJECT_DELETE_ENABLED } from "@/lib/projects/projectDeleteFlag";
+import { deleteProject } from "@/lib/projects/projectDeletionClient";
+import { confirmProjectDeleted } from "@/lib/projects/projectLocalCleanup";
 export function ProjectsDashboard({
   initialPage,
   userEmail,
+  accountId,
+  deleteEnabled = PROJECT_DELETE_ENABLED,
 }: {
   initialPage: ProjectPage;
   userEmail: string;
+  accountId?: string;
+  deleteEnabled?: boolean;
 }) {
   const [account, setAccount] = useState(userEmail);
   const router = useRouter(),
@@ -34,6 +41,8 @@ export function ProjectsDashboard({
   const [duplicate, setDuplicate] = useState<ProjectSummary | null>(null);
   const [duplicatePending, setDuplicatePending] = useState<string | null>(null);
   const [createdMessage, setCreatedMessage] = useState("");
+  const [deleting, setDeleting] = useState<ProjectSummary | null>(null);
+  const deleteOpener = useRef<HTMLElement | null>(null);
   const createdStatus = useRef<HTMLParagraphElement>(null);
   const duplicateOpener = useRef<HTMLElement | null>(null);
   useEffect(() => {
@@ -55,6 +64,7 @@ export function ProjectsDashboard({
       setPage({ projects: [], hasMore: false, nextCursor: null });
       setDialog(null);
       setDuplicate(null);
+      setDeleting(null);
       setDuplicatePending(null);
       setCreatedMessage("");
       router.refresh();
@@ -67,6 +77,7 @@ export function ProjectsDashboard({
       setPage({ projects: [], hasMore: false, nextCursor: null });
       setDialog(null);
       setDuplicate(null);
+      setDeleting(null);
       setDuplicatePending(null);
       setCreatedMessage("");
       router.replace("/login?next=%2Fprojects");
@@ -166,6 +177,27 @@ export function ProjectsDashboard({
       if (opener?.isConnected) opener.focus();
     }, 0);
   }
+  function closeDelete() {
+    setDeleting(null);
+    const opener = deleteOpener.current;
+    setTimeout(() => { if (opener?.isConnected) opener.focus(); }, 0);
+  }
+  async function removeProject() {
+    if (!deleting || !accountId || mutation.current) return "retryable" as const;
+    const controller = new AbortController();
+    mutation.current = controller;
+    try {
+      const result = await deleteProject(deleting.id, deleting.revision, controller.signal);
+      if (controller.signal.aborted) return;
+      if (result.kind === "signed-out") { signedOut(new ProjectSignedOut()); return; }
+      if (result.kind !== "deleted" && result.kind !== "not-found") return result.kind;
+      inflight.current?.abort(); inflight.current = null; setBusy(false);
+      setPage(old => ({ ...old, projects: old.projects.filter(p => p.id !== deleting.id) }));
+      setDeleting(null);
+      setCreatedMessage(result.kind === "deleted" ? "Project deleted. Cleanup continues in the background." : "This project is no longer available.");
+      if (result.kind === "deleted") await confirmProjectDeleted(accountId, deleting.id).catch(() => {});
+    } finally { if (mutation.current === controller) mutation.current = null; }
+  }
   const visiblePage =
     account === userEmail
       ? page
@@ -231,6 +263,11 @@ export function ProjectsDashboard({
                   setDuplicate(p);
                 }}
                 duplicatePending={duplicatePending === project.id}
+                deleteEnabled={deleteEnabled && Boolean(accountId)}
+                onDelete={p => {
+                  deleteOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+                  setCreatedMessage(""); setDeleting(p);
+                }}
               />
             ))}
           </ul>
@@ -261,6 +298,7 @@ export function ProjectsDashboard({
             onConfirm={duplicateProject}
           />
         )}
+        {deleting && account === userEmail && <DeleteProjectDialog key={deleting.id} project={deleting} onClose={closeDelete} onConfirm={removeProject} />}
       </main>
     </div>
   );
