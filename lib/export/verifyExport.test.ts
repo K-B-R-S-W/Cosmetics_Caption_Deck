@@ -63,7 +63,9 @@ afterEach(() => vi.useRealTimers());
 describe("runtime MP4 readback", () => {
   it("returns only the same verified Blob and disposes its bounded-cache Input", async () => {
     const result = await run();
-    expect(result).toEqual({ blob: h.blob, verified: true });
+    expect(result.blob).toBe(h.blob);
+    expect(result.verified).toBe(true);
+    expect(Object.keys(result).sort()).toEqual(["blob", "verified"]);
     expect(h.sourceOptions).toMatchObject({ maxCacheSize: 2 * 1024 * 1024, useStreamReader: false });
     expect(h.disposed).toBe(1);
   });
@@ -161,7 +163,10 @@ it("reads the authorized local MP4 fixture with the real parser and rejects trun
       durationSec: await input.computeDuration(), frames, audioCodec: await audio.getCodec(), audioPacketsCopied,
     };
     const blob = new Blob([new Uint8Array(bytes)]);
-    expect(await realVerify(blob, expectation)).toEqual({ blob, verified: true });
+    const checked = await realVerify(blob, expectation);
+    expect(checked.blob).toBe(blob);
+    expect(checked.verified).toBe(true);
+    expect(Object.keys(checked).sort()).toEqual(["blob", "verified"]);
     await expect(realVerify(new Blob([new Uint8Array(bytes.subarray(0, Math.floor(bytes.length / 2)))]), expectation)).rejects.toMatchObject({ code: "VERIFICATION_FAILED" });
     await expect(realVerify(new Blob([new Uint8Array(bytes.subarray(0, 16))]), expectation)).rejects.toMatchObject({ code: "VERIFICATION_FAILED" });
   } finally { input.dispose(); }
