@@ -104,8 +104,47 @@ export function startSupabaseAuthStub() {
   };
 
   let sourceSignOutFails = false;
+  const deletionReceipts = new Map();
+  let deletionMode = "success", deletionCalls = 0;
+  const markDeleted = id => {
+    const row = projects.find(row => row.id === id && row.owner_id === projectOwner);
+    if (!row) return deletionReceipts.get(id);
+    const receipt = { state: "deleting", revision: row.version + 1, purge_after: "2026-10-29T15:05:00.000Z" };
+    deletionReceipts.set(id, receipt);
+    projects = projects.filter(row => row.id !== id); persistenceDocuments.delete(id);
+    return receipt;
+  };
   const server = http.createServer(async (request, response) => {
     const url = new URL(request.url ?? "/", AUTH_STUB_URL);
+    // Stage 5F mocked owner-only RPCs. No production imports or live services.
+    if (request.method === "POST" && /^\/__test\/(projects|persistence|source-reconnect|duplicate)$/.test(url.pathname)) {
+      deletionReceipts.clear(); deletionMode = "success"; deletionCalls = 0;
+    }
+    if (url.pathname === "/__test/deletion") {
+      if (request.method === "POST") {
+        const body = await readJson(request); deletionMode = body.mode ?? "success";
+        if (body.deleteElsewhere) markDeleted(body.projectId);
+      }
+      return sendJson(response, 200, { calls: deletionCalls, receipts: [...deletionReceipts.keys()] });
+    }
+    if (request.method === "POST" && ["/rest/v1/rpc/delete_owned_project", "/rest/v1/rpc/project_deletion_status"].includes(url.pathname)) {
+      const body = await readJson(request);
+      const fail = message => sendJson(response,400,{message,code:"P0001"});
+      if (!(request.headers.authorization ?? "").startsWith("Bearer ey")) return fail("PROJECT_NOT_FOUND");
+      if (url.pathname.endsWith("project_deletion_status")) {
+        const receipt = deletionReceipts.get(body.p_project_id);
+        return receipt ? sendJson(response,200,[receipt]) : fail("PROJECT_NOT_FOUND");
+      }
+      deletionCalls++;
+      const row = projects.find(row => row.id === body.p_project_id && row.owner_id === projectOwner);
+      const existing = deletionReceipts.get(body.p_project_id);
+      if (existing) return sendJson(response,200,[{...existing,state:"deleted"}]);
+      if (!row || deletionMode === "not-found") return fail("PROJECT_NOT_FOUND");
+      if (deletionMode === "conflict" || row.version !== body.p_expected_revision) return fail("PROJECT_REVISION_CONFLICT");
+      if (deletionMode === "unavailable") return sendJson(response,503,{message:"stub unavailable"});
+      if (deletionMode === "drift") return fail("PROJECT_DELETE_OWNER_DRIFT");
+      return sendJson(response,200,[markDeleted(body.p_project_id)]);
+    }
 
     // Browser-only CORS for the new local reconnect reauthorization lookup.
     if(url.pathname === "/auth/v1/user" && ["http://localhost:3000","http://127.0.0.1:3100"].includes(request.headers.origin)) {
