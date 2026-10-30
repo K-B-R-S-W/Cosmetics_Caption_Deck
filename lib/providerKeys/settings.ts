@@ -1,8 +1,10 @@
 import "server-only";
+import { after } from "next/server";
 import type { User } from "@supabase/supabase-js";
 import { withVerifiedUser } from "../auth/routeHandler";
 import { sameProjectOrigin } from "../projects/projectHttp";
 import { readControlJson, readControlText } from "../security/controlBody";
+import { reportServer } from "../monitoring/server";
 import { ownKeyEnabled, ProviderKeyError } from "./config";
 import { encryptProviderKey, requireEncryptionConfiguration } from "./crypto";
 import { providerKeyRepository, type KeyRepository } from "./repository";
@@ -21,6 +23,14 @@ export function createKeyChangeLimiter(now = Date.now) {
 const changesAllowed = createKeyChangeLimiter();
 const HEADERS = { "Cache-Control": "no-store" };
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: HEADERS });
+function scheduleKeyFault(method: "PUT" | "DELETE", code: "KEY_UNAVAILABLE" | "KEY_VALIDATION_UNAVAILABLE") {
+  const report = async () => {
+    try { await reportServer("provider_key_settings", { code, method, stage: "request", status: 503 }); }
+    catch { /* Reporting must never alter the response or reject background work. */ }
+  };
+  try { after(report); }
+  catch { void report(); /* No request scope: best-effort, without awaiting flush. */ }
+}
 export type ProviderKeySettingsOptions = {
   verify?: () => Promise<User>; enabled?: () => boolean; repository?: () => KeyRepository;
   validate?: (key: string) => Promise<void>; master?: () => string | undefined; allowChange?: (ownerId: string) => boolean;
@@ -58,7 +68,11 @@ export function createProviderKeyAction(method: "GET" | "PUT" | "DELETE", option
     } catch (error) {
       const code = error instanceof ProviderKeyError ? error.code : "KEY_UNAVAILABLE";
       const message = code === "KEY_INVALID" ? "Enter a valid API key." : code === "KEY_REJECTED" ? "Your key was rejected, please update it." : "API key settings are unavailable. Try again later.";
-      return json({ error: message, errorCode: code }, code === "KEY_INVALID" || code === "KEY_REJECTED" ? 400 : 503);
+      const status = code === "KEY_INVALID" || code === "KEY_REJECTED" ? 400 : 503;
+      if (method !== "GET" && (code === "KEY_UNAVAILABLE" || code === "KEY_VALIDATION_UNAVAILABLE")) {
+        scheduleKeyFault(method, code);
+      }
+      return json({ error: message, errorCode: code }, status);
     } finally { key = ""; if (input) input.key = ""; }
   };
 }

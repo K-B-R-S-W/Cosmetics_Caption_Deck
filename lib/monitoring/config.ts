@@ -5,7 +5,7 @@ export const SOURCE_CATEGORY = {
   reservation_shared: "transcription_shared", reservation_own: "transcription_own",
   provider_shared: "transcription_shared", provider_own: "transcription_own",
   client_exception: "runtime_client", client_rejection: "runtime_client", error_boundary: "runtime_client",
-  server_exception: "runtime_server", executor_setup: "runtime_server", request_limit: "runtime_server",
+  server_exception: "runtime_server", executor_setup: "runtime_server", request_limit: "runtime_server", provider_key_settings: "runtime_server",
   cleanup_failure: "ops", overdue_purge: "ops", capacity: "ops", recovery: "ops",
   unknown: "other",
 } as const;

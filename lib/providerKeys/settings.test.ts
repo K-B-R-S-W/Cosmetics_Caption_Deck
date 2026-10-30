@@ -1,10 +1,19 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { User } from "@supabase/supabase-js";
 import { AuthenticationRequiredError } from "../auth/session";
 import { createKeyChangeLimiter, createProviderKeyHandlers } from "./settings";
 import { ownKeyEnabled, ProviderKeyError } from "./config";
 import { parseProviderKey, validateProviderKey } from "./validation";
 import type { KeyRepository, KeyStatus } from "./repository";
+import { reportServer } from "../monitoring/server";
+import { ErrorReporter } from "../monitoring/reporter";
+import { beforeSend, transportEvent } from "../monitoring/sentryOptions";
+const { afterMock } = vi.hoisted(() => ({ afterMock: vi.fn<typeof import("next/server").after>() }));
+vi.mock("next/server", async importOriginal => ({
+  ...await importOriginal<typeof import("next/server")>(),
+  after: afterMock,
+}));
+vi.mock("../monitoring/server", () => ({ reportServer: vi.fn(async () => undefined) }));
 const master = Buffer.alloc(32, 9).toString("base64");
 const sentinel = "offline-provider-key-sentinel-123456";
 const user = { id: "account-a" } as User;
@@ -15,7 +24,11 @@ function fixture() {
   const validate = vi.fn(async () => undefined);
   return { repository, validate, options: { verify: async () => user, enabled: () => true, repository: () => repository, validate, master: () => master, allowChange: () => true } };
 }
-afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); vi.useRealTimers(); });
+beforeEach(() => {
+  afterMock.mockReset();
+  afterMock.mockImplementation(() => { throw new Error("after called outside a request scope"); });
+});
+afterEach(() => { afterMock.mockReset(); vi.restoreAllMocks(); vi.mocked(reportServer).mockReset(); vi.unstubAllEnvs(); vi.useRealTimers(); });
 describe("gated provider-key settings", () => {
   it("defaults the feature off and only enables the explicit server flag", () => {
     vi.stubEnv("OWN_KEY_ENABLED", ""); expect(ownKeyEnabled()).toBe(false);
@@ -188,5 +201,154 @@ describe("metadata-only key validation", () => {
   it("checks trim, no whitespace/control, and exact length limits", () => {
     expect(parseProviderKey(` ${"x".repeat(20)} `)).toBe("x".repeat(20)); expect(parseProviderKey("x".repeat(200))).toHaveLength(200);
     expect(() => parseProviderKey("x".repeat(19))).toThrow("KEY_INVALID");
+  });
+});
+
+
+describe("provider-key server fault reporting", () => {
+  const unavailable = (code: string) => ({ error: "API key settings are unavailable. Try again later.", errorCode: code });
+  const changeRequest = (method: "PUT" | "DELETE") => new Request("https://local.invalid/api/settings/provider-key", {
+    method, body: method === "PUT" ? JSON.stringify({ key: sentinel }) : undefined,
+    headers: { Origin: "https://local.invalid", "Content-Type": "application/json" },
+  });
+  it.each([
+    ["PUT", "KEY_UNAVAILABLE"], ["PUT", "KEY_VALIDATION_UNAVAILABLE"],
+    ["DELETE", "KEY_UNAVAILABLE"], ["DELETE", "KEY_VALIDATION_UNAVAILABLE"],
+  ] as const)("reports %s %s exactly once with only fixed metadata", async (method, code) => {
+    const f = fixture();
+    if (method === "PUT") f.validate.mockRejectedValue(new ProviderKeyError(code));
+    else vi.mocked(f.repository.remove).mockRejectedValue(new ProviderKeyError(code));
+    const response = await createProviderKeyHandlers(f.options)[method](changeRequest(method));
+    expect(response.status).toBe(503); expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(await response.json()).toEqual(unavailable(code));
+    expect(reportServer).toHaveBeenCalledExactlyOnceWith("provider_key_settings", { code, method, stage: "request", status: 503 });
+  });
+  it.each(["PUT", "DELETE"] as const)("%s schedules after work once and returns while reporting never resolves", async method => {
+    vi.useFakeTimers();
+    const pending: Array<() => Promise<void>> = [];
+    const scheduled = afterMock.mockImplementation(task => {
+      if (typeof task !== "function") throw new Error("Expected callback scheduling");
+      pending.push(async () => { await task(); });
+    });
+    vi.mocked(reportServer).mockImplementation(() => new Promise<void>(() => undefined));
+    const f = fixture();
+    if (method === "PUT") f.validate.mockRejectedValue(new ProviderKeyError("KEY_VALIDATION_UNAVAILABLE"));
+    else vi.mocked(f.repository.remove).mockRejectedValue(new ProviderKeyError("KEY_UNAVAILABLE"));
+    let response: Response | undefined;
+    const task = createProviderKeyHandlers(f.options)[method](changeRequest(method)).then(value => { response = value; });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(response).toBeInstanceOf(Response);
+    await task;
+    expect(response!.status).toBe(503); expect(response!.headers.get("cache-control")).toBe("no-store");
+    expect(await response!.json()).toEqual(unavailable(method === "PUT" ? "KEY_VALIDATION_UNAVAILABLE" : "KEY_UNAVAILABLE"));
+    expect(scheduled).toHaveBeenCalledOnce(); expect(pending).toHaveLength(1);
+    expect(reportServer).not.toHaveBeenCalled();
+    void pending[0]();
+    expect(reportServer).toHaveBeenCalledExactlyOnceWith("provider_key_settings", { code: method === "PUT" ? "KEY_VALIDATION_UNAVAILABLE" : "KEY_UNAVAILABLE", method, stage: "request", status: 503 });
+    expect(vi.getTimerCount()).toBe(0);
+  });
+  it.each(["PUT", "DELETE"] as const)("%s uses the mocked out-of-scope after fallback without waiting for reporting", async method => {
+    vi.useFakeTimers();
+    const scheduled = afterMock;
+    vi.mocked(reportServer).mockImplementation(() => new Promise<void>(() => undefined));
+    const f = fixture();
+    if (method === "PUT") f.validate.mockRejectedValue(new ProviderKeyError("KEY_VALIDATION_UNAVAILABLE"));
+    else vi.mocked(f.repository.remove).mockRejectedValue(new ProviderKeyError("KEY_UNAVAILABLE"));
+    let response: Response | undefined;
+    const task = createProviderKeyHandlers(f.options)[method](changeRequest(method)).then(value => { response = value; });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(response).toBeInstanceOf(Response);
+    await task;
+    expect(response!.status).toBe(503); expect(response!.headers.get("cache-control")).toBe("no-store");
+    expect(await response!.json()).toEqual(unavailable(method === "PUT" ? "KEY_VALIDATION_UNAVAILABLE" : "KEY_UNAVAILABLE"));
+    expect(scheduled).toHaveBeenCalledOnce();
+    expect(scheduled.mock.results[0].type).toBe("throw");
+    expect(reportServer).toHaveBeenCalledExactlyOnceWith("provider_key_settings", { code: method === "PUT" ? "KEY_VALIDATION_UNAVAILABLE" : "KEY_UNAVAILABLE", method, stage: "request", status: 503 });
+    expect(vi.getTimerCount()).toBe(0);
+  });
+  it.each(["PUT", "DELETE"] as const)("%s scheduled work swallows reporter rejection", async method => {
+    const pending: Array<() => Promise<void>> = [];
+    const scheduled = afterMock.mockImplementation(task => {
+      if (typeof task !== "function") throw new Error("Expected callback scheduling");
+      pending.push(async () => { await task(); });
+    });
+    vi.mocked(reportServer).mockRejectedValue(new Error("offline scheduled reporter failure"));
+    const f = fixture();
+    if (method === "PUT") f.validate.mockRejectedValue(new ProviderKeyError("KEY_VALIDATION_UNAVAILABLE"));
+    else vi.mocked(f.repository.remove).mockRejectedValue(new ProviderKeyError("KEY_UNAVAILABLE"));
+    const response = await createProviderKeyHandlers(f.options)[method](changeRequest(method));
+    expect(response.status).toBe(503); expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(await response.json()).toEqual(unavailable(method === "PUT" ? "KEY_VALIDATION_UNAVAILABLE" : "KEY_UNAVAILABLE"));
+    expect(scheduled).toHaveBeenCalledOnce(); expect(pending).toHaveLength(1);
+    expect(reportServer).not.toHaveBeenCalled();
+    await expect(pending[0]()).resolves.toBeUndefined();
+    expect(reportServer).toHaveBeenCalledOnce();
+  });
+  it.each(["KEY_INVALID", "KEY_REJECTED"] as const)("never reports user error %s", async code => {
+    const f = fixture(); f.validate.mockRejectedValue(new ProviderKeyError(code));
+    const response = await createProviderKeyHandlers(f.options).PUT(changeRequest("PUT"));
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: code === "KEY_INVALID" ? "Enter a valid API key." : "Your key was rejected, please update it.", errorCode: code });
+    expect(reportServer).not.toHaveBeenCalled();
+  });
+  it.each(["feature off", "invalid origin", "rate limited", "DELETE body", "unauthenticated", "malformed JSON", "wrong content type"] as const)("never reports fixed pre-check response: %s", async kind => {
+    const f = fixture(); let request: Request = changeRequest("PUT");
+    let options = f.options; let method: "PUT" | "DELETE" = "PUT";
+    let status = 400; let body: unknown = { error: "Enter a valid API key.", errorCode: "KEY_INVALID" };
+    if (kind === "feature off") { options = { ...options, enabled: () => false }; status = 404; body = { error: "Not available" }; }
+    if (kind === "invalid origin") { request = post(JSON.stringify({ key: sentinel }), "https://other.invalid"); body = { error: "Invalid request" }; }
+    if (kind === "rate limited") { options = { ...options, allowChange: () => false }; status = 429; body = { error: "Too many key changes. Wait a minute and try again.", errorCode: "KEY_CHANGE_RATE_LIMITED" }; }
+    if (kind === "DELETE body") { method = "DELETE"; request = new Request("https://local.invalid/api/settings/provider-key", { method, body: "unexpected", headers: { Origin: "https://local.invalid" } }); body = { error: "Invalid request" }; }
+    if (kind === "unauthenticated") { options = { ...options, verify: async () => { throw new AuthenticationRequiredError(); } }; status = 401; body = { error: "Authentication required", errorCode: "AUTH_REQUIRED" }; }
+    if (kind === "malformed JSON") request = post('{"key":');
+    if (kind === "wrong content type") request.headers.set("Content-Type", "text/plain");
+    const response = await createProviderKeyHandlers(options)[method](request);
+    expect(response.status).toBe(status); expect(await response.json()).toEqual(body);
+    expect(reportServer).not.toHaveBeenCalled();
+  });
+  it.each(["PUT", "DELETE"] as const)("%s transports no private request or thrown-error data", async method => {
+    const markers = ["SENTINEL-BODY-3e-123456", "SENTINEL-GOOG-3e", "SENTINEL-AUTH-3e", "SENTINEL-COOKIE-3e", "SENTINEL-THROWN-3e"];
+    const f = fixture();
+    const failure = new Error(markers[4]);
+    if (method === "PUT") f.validate.mockRejectedValue(failure);
+    else vi.mocked(f.repository.remove).mockRejectedValue(failure);
+    const request = changeRequest(method);
+    request.headers.set("x-goog-api-key", markers[1]); request.headers.set("Authorization", markers[2]); request.headers.set("Cookie", markers[3]);
+    const withBody = method === "PUT" ? new Request(request, { body: JSON.stringify({ key: markers[0] }) }) : request;
+    const sink = vi.fn(); const reporter = new ErrorReporter("server", sink);
+    vi.mocked(reportServer).mockImplementation((source, input) => reporter.report(source, input));
+    try {
+      const response = await createProviderKeyHandlers(f.options)[method](withBody);
+      expect(response.status).toBe(503); expect(await response.json()).toEqual(unavailable("KEY_UNAVAILABLE"));
+      expect(reportServer).toHaveBeenCalledExactlyOnceWith("provider_key_settings", { code: "KEY_UNAVAILABLE", method, stage: "request", status: 503 });
+      expect(sink).toHaveBeenCalledOnce();
+      const event = beforeSend(transportEvent(sink.mock.calls[0][0]));
+      expect(event).not.toBeNull();
+      expect(event!.extra!.monitoring).toEqual({ code: "KEY_UNAVAILABLE", method, stage: "request", status: 503, category: "runtime_server", cause_class: "other" });
+      const serialized = JSON.stringify({ calls: vi.mocked(reportServer).mock.calls, event });
+      for (const marker of [...markers, user.id]) expect(serialized).not.toContain(marker);
+    } finally { reporter.dispose(); }
+  });
+  it.each(["PUT", "DELETE"] as const)("%s response survives both throwing and rejecting reporters", async method => {
+    for (const mode of ["throw", "reject"] as const) {
+      vi.mocked(reportServer).mockReset();
+      vi.mocked(reportServer).mockImplementation(() => { if (mode === "throw") throw new Error("offline reporter failure"); return Promise.reject(new Error("offline reporter failure")); });
+      const f = fixture();
+      if (method === "PUT") f.validate.mockRejectedValue(new ProviderKeyError("KEY_VALIDATION_UNAVAILABLE"));
+      else vi.mocked(f.repository.remove).mockRejectedValue(new ProviderKeyError("KEY_UNAVAILABLE"));
+      const response = await createProviderKeyHandlers(f.options)[method](changeRequest(method));
+      expect(response.status).toBe(503); expect(response.headers.get("cache-control")).toBe("no-store");
+      expect(await response.json()).toEqual(unavailable(method === "PUT" ? "KEY_VALIDATION_UNAVAILABLE" : "KEY_UNAVAILABLE"));
+      expect(reportServer).toHaveBeenCalledOnce();
+    }
+  });
+  it("does not report a GET fault or successful changes", async () => {
+    const f = fixture(); const handlers = createProviderKeyHandlers(f.options);
+    expect((await handlers.PUT(changeRequest("PUT"))).status).toBe(200);
+    expect((await handlers.DELETE(changeRequest("DELETE"))).status).toBe(200);
+    vi.mocked(f.repository.status).mockRejectedValue(new ProviderKeyError("KEY_UNAVAILABLE"));
+    const response = await handlers.GET(new Request("https://local.invalid/api/settings/provider-key"));
+    expect(response.status).toBe(503); expect(await response.json()).toEqual(unavailable("KEY_UNAVAILABLE"));
+    expect(reportServer).not.toHaveBeenCalled();
   });
 });
