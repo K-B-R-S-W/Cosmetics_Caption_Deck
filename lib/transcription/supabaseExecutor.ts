@@ -7,6 +7,9 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import type { ExecutorDependencies } from "./executor";
 import { TRANSCRIPTION_AUDIO_BUCKET } from "./reservation";
 import { extractSafeUpstreamStatus } from "./safeTranscriptionError";
+import { createJobKeySelection, type KeyMode } from "../providerKeys/execution";
+import { ownKeyEnabled, ProviderKeyError } from "../providerKeys/config";
+import type { StoredKey } from "../providerKeys/repository";
 
 export const TRANSCRIPTION_MAX_OUTPUT_TOKENS = 32_768;
 
@@ -33,11 +36,30 @@ function requireGeminiKey(): string {
   return apiKey;
 }
 
-export function createSupabaseExecutorDependencies(): ExecutorDependencies {
+export function createSupabaseExecutorDependencies(context?: { userId: string; jobId: string }): ExecutorDependencies {
   const admin = createAdminClient();
-  const ai = new GoogleGenAI({ apiKey: requireGeminiKey() });
+  const selection = context ? createJobKeySelection({ ownerId: context.userId, jobId: context.jobId, sharedKey: requireGeminiKey, repository: {
+    async jobMode(ownerId, jobId) {
+      const { data, error } = await admin.from("transcription_jobs").select("key_mode").eq("id", jobId).eq("owner_id", ownerId).maybeSingle();
+      // Before the additive migration exists there cannot be an own job. Only
+      // an explicit missing-column error permits this flag-off compatibility.
+      if (error?.code === "42703" && !ownKeyEnabled()) return "shared";
+      if (error || !data || !["shared", "own"].includes(data.key_mode)) throw new ProviderKeyError("KEY_UNAVAILABLE");
+      return data.key_mode as KeyMode;
+    },
+    async encrypted(ownerId) {
+      const { data, error } = await admin.from("provider_keys").select("ciphertext,iv,auth_tag,key_version,last4,status,updated_at").eq("user_id", ownerId).eq("provider", "gemini").maybeSingle();
+      if (error) throw new ProviderKeyError("KEY_UNAVAILABLE"); return data as StoredKey | null;
+    },
+    async reject(ownerId, ciphertext) {
+      const { error } = await admin.from("provider_keys").update({ status: "rejected", updated_at: new Date().toISOString() }).eq("user_id", ownerId).eq("provider", "gemini").eq("ciphertext", ciphertext);
+      if (error) throw new ProviderKeyError("KEY_UNAVAILABLE");
+    },
+  } }) : undefined;
+  let ai = context ? undefined : new GoogleGenAI({ apiKey: requireGeminiKey() });
 
   return {
+    keyMode: selection?.mode,
     rejectUpload: async (userId, jobId, errorCode) => {
       const { error } = await admin.rpc("reject_transcription_upload", { p_user_id: userId, p_job_id: jobId, p_error_code: errorCode });
       if (error) throw new Error("UPLOAD_REJECTION_FAILED");
@@ -100,6 +122,13 @@ export function createSupabaseExecutorDependencies(): ExecutorDependencies {
       const providerTimeout = AbortSignal.timeout(timeoutMs);
       const abortSignal = AbortSignal.any([signal, providerTimeout]);
       try {
+        if (!ai) {
+          if (!selection) throw new ProviderKeyError("KEY_UNAVAILABLE");
+          const material = await selection.get();
+          ai = new GoogleGenAI({ apiKey: material.apiKey });
+          // The SDK retains its own key; remove our extra mutable copy.
+          material.apiKey = "";
+        }
         const response = await ai.models.generateContent({
           model,
           contents: [{
@@ -123,6 +152,13 @@ export function createSupabaseExecutorDependencies(): ExecutorDependencies {
           finishReason: response.promptFeedback?.blockReason ?? response.candidates?.[0]?.finishReason,
         };
       } catch (error) {
+        await selection?.rejectIfUnauthorized(extractSafeUpstreamStatus(error));
+        if (selection?.mode() === "own") {
+          if (error instanceof ProviderKeyError) throw error;
+          const safe = error instanceof TypeError ? new TypeError("OWN_PROVIDER_REQUEST_FAILED") : new Error("OWN_PROVIDER_REQUEST_FAILED");
+          const status = extractSafeUpstreamStatus(error);
+          throw Object.assign(safe, status === undefined ? {} : { status }, retryAfter && /^\d{1,8}(?:\.\d{1,3})?$/.test(retryAfter) ? { headers: { "retry-after": retryAfter } } : {});
+        }
         if (retryAfter) {
           const safe = new Error("PROVIDER_REQUEST_FAILED") as Error & { status?: number; headers: Record<string, string> };
           safe.status = extractSafeUpstreamStatus(error);
@@ -133,7 +169,7 @@ export function createSupabaseExecutorDependencies(): ExecutorDependencies {
       }
     },
     complete: async ({ jobId, leaseOwner, result, metadata }) => {
-      const { data, error } = await admin.rpc("complete_transcription_job", {
+      const { data, error } = await admin.rpc(selection?.mode() === "own" ? "complete_own_transcription_job" : "complete_transcription_job", {
         p_job_id: jobId,
         p_lease_owner: leaseOwner,
         p_result_document: result,

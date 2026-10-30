@@ -455,3 +455,180 @@ Owner must verify the Vercel Pro account/terms, actual bom1 placement, effective
 Offline results cannot establish real four-minute phone export/verification time, mobile codec/thermal/RAM/background behavior, native unload/download delivery, provider availability, durable/distributed budgets, process-exit summaries, delivered email, deployed CSP or Cron/purge timing. Existing renderer parity, Unicode, media/audio admission and final-gate ordering remain unchanged.
 
 NOT RUN: SQL/catalog execution, migrations/apply/rollback, Supabase/Vercel CLI, provider/Auth/Storage calls, real Gemini or own-key requests, live Sentry SDK event/alert receipt, source-map upload with token, account quota/alert/rate/email configuration, production-CSP full browser suite, hosting dashboard/headers inspection, worker/observer deployment, real-device/four-minute-phone export, actual Cron timing, live concurrency/5G races, deployment or push. The only env loader intentionally allowed to read an env file in this continuation read the isolated controlled mutation fixture; no real env file was opened/read/printed. No secret/DSN/auth token/onboarding code was written to repository, environment files, commits or evidence. The existing `.env.local` filename was checked only for gitignore/staging status: ignored, unstaged. Final ports/status/guard/scope checks follow this append and are reported in chat.
+
+## 17. Phase 6 Run 3: disabled per-account Gemini key add-on (2026-10-30)
+
+Local implementation only; the feature ships disabled. No migration, rollback, environment change, deployment or push was performed. Run 3 began clean at 3764623. This continuation resumed with only the four checkpoint-4 UI files dirty; its interrupted browser process had exited without a final report or settings images. Typecheck passed before completing that interrupted browser gate once. There was no retry of a failed test.
+
+### 17.1 Scope, commits and strict fixes
+
+- Checkpoint 1, **8461163**, exactly three allowed files: `supabase/migrations/20261030054228_phase6_run3_provider_keys.sql`, `supabase/rollback/phase6_run3_provider_keys_rollback.sql`, `lib/security/providerKeysMigration.test.ts`.
+- Checkpoint 2, **fd0f6d5**, exactly nine allowed files: `lib/providerKeys/config.ts`, `crypto.ts`, `validation.ts`, `repository.ts`, `settings.ts`, `crypto.test.ts`, `settings.test.ts`; `app/api/settings/provider-key/route.ts`; and the expressly authorized `tests/phase5-route-protection.test.ts`. The boundary test changed only the route count 15 to 16 and added the explicit new-route expectation. Its protection loop is unchanged. GET/PUT/DELETE each use an exported create function returning withVerifiedUser in the route file itself.
+- Checkpoint 3, **125c049**, twelve actual files within thirteen allowed: `lib/providerKeys/execution.ts`, `execution.test.ts`, `reservationMode.ts`, `reservationMode.test.ts`, `executorIntegration.test.ts`; `lib/transcription/supabaseExecutor.ts`, `executor.ts`, `client.ts`; reservation, job-status, finalize and retry route files. The thirteenth allowed file, `lib/transcription/jobStatus.ts`, needed no change.
+- Checkpoint 4, **4b92db8**, exactly four allowed files: `components/auth/AccountMenu.tsx`, `ProviderKeySettings.tsx`, `ProviderKeySettings.test.tsx`, `tests/own-key-settings.spec.ts`.
+- Checkpoint 5 allows only append-only evidence in this file and the names-only additions in `Test/evidence/phase6_hosting.md`. Its commit and final clean status are reported in chat.
+
+Earlier gates stopped when red and resumed only on the owner's fix instructions. No assertion was weakened, no skip/timeout/retry was added and no test was deleted. The malformed-input test originally used a whole bare body whose opening brace inevitably matched JSON output. Six named cases now use unique markers for malformed JSON, too short, too long, interior whitespace, control character and oversized body. Each checks exact contract status and safe JSON keys/content, no body or marker echo, no validation/save and no marker in logger calls. Provider and storage error cases are checked separately. Synthetic sentinels are not real credentials.
+
+Computed Supabase selection/RPC inference is handled by small runtime guards: status must be a string and optional key_mode must be own/shared; outcome_code must be a string when read. Malformed rows keep the non-own mapping. No any or blanket type bypass was introduced for these fixes. TS2493 in `reservationMode.test.ts` was fixed by declaring the RPC implementation arguments `(name: string, args: Record<string, unknown>)` (unused implementation parameter names are prefixed with underscores). The three RPC-call assertions retain exact names, argument objects and call counts. Other new Run 3 tests were scanned: no other empty-tuple implementation mock with indexed call-argument reads required a fix.
+
+### 17.2 Database and quota audit: draft, not runtime proof
+
+The additive draft enables RLS with no client policies and revokes client access to provider_keys; service-role CRUD only. One row per account/provider, auth.users cascade, AES ciphertext/IV/tag/version, last4 and fixed status/timestamps. Jobs gain a default-shared key_mode. Three new own-only reservation/media/completion RPCs preserve shared function definitions and the existing deletion/admission/one-active/rate/global barriers. Rollback refuses remaining own jobs/keys before dropping only the new objects; it was not executed.
+
+Existing user_usage_daily is a generic per-account daily jobs/audio allowance, not a separate provider-cost ledger. Nullable limits are currently unlimited but counters are still recorded. The own draft excludes own jobs from that existing daily allowance/counter accounting; they still count toward five new reservation keys per minute, one active job and the global concurrency gate. It retains the empty daily row needed by deletion logic and marks the own usage release/completion state so legacy release paths cannot decrement shared usage for an own job. These are static/source findings: real SQL locks, counters, RLS, rollback and cascade behavior remain **UNVERIFIED** until isolated database execution.
+
+### 17.3 Key handling, flag-off compatibility and provider classification
+
+AES-256-GCM uses a fresh random 12-byte IV, 16-byte authentication tag, 32-byte base64 server master and account/provider/version authenticated data. Missing/malformed/wrong master or tampering fails closed. Only the executor decrypts stored keys. Mutable buffers and temporary input fields are cleared; immutable JavaScript strings and SDK-owned credential copies cannot be guaranteed erased from memory. Version 1 is stored; operational rotation is future work, not claimed implemented.
+
+Settings validates trimmed length 20..200 without whitespace/control characters, uses a fixed model-catalog metadata endpoint with the key only in its request header, cancels the response body and never forwards provider text. Metadata validation spends no generation tokens but cannot establish billing/model access. The mutation rate limiter is process-local, not distributed. The server flag is enabled only by exact true, default off. Disabled settings returns unavailable without master/key-table access. Flag-off status selects exactly SAFE_JOB_STATUS_COLUMNS and returns the legacy response; flag-off reservation calls only reserve_transcription_media, never reads provider_keys and returns no own fields. Flag-on mirror tests check conditional projection, own/shared RPC selection and replay fencing. The executor handles a missing key_mode column for legacy shared jobs when disabled.
+
+Own jobs select their recorded payer, decrypt only that account's active key and use it for primary/retry/fallback-model attempts. Missing, removed, rejected or undecryptable own credentials fail without consulting shared credentials. Rejection updates are fenced by the selected ciphertext so a replacement is not rejected by a stale job. Numeric HTTP 401/403 are treated as rejection; 402/429/5xx do not reject the key. Exact Gemini production error shapes/reason codes remain **UNVERIFIED**: live 403 can reflect permissions and a bad key may arrive as 400; this implementation does not inspect provider message text or claim exhaustive invalid-key detection. Catalog validation failure outside 401/403 is safe unavailable. No live Google request was made. General provider guidance: https://ai.google.dev/gemini-api/docs/troubleshooting .
+
+Own terminal monitoring uses key_mode own and category transcription_own through the existing sanitizer, with no key/fragment. Before provider selection completes, errors retain the existing safe non-provider classification; this is not a claim that every early infrastructure error can identify the eventual payer. No caption renderer, Unicode document representation, auth policy, Delete behavior or retention barrier was changed.
+
+### 17.4 Mutation evidence and tests
+
+Checkpoint-2 mutations proved the response marker catches key-only echo, the log marker catches key logging, and the unchanged route-protection loop catches removal of withVerifiedUser from the new route. Sources were restored after each negative control. Reports remain under `scratch/phase6-run3-cp2-*`.
+
+The checkpoint-3 no-fallback negative control temporarily caught own-key decrypt failure and supplied the shared credential. `recorded executor payer selection > an own decrypt failure never falls back` failed because a promise resolved instead of rejecting. Source bytes were restored in finally. The diagnostic wrapper then failed to recognize Vitest's inserted result preview in its failure-text regex; inspection of the saved report established the expected test failure without rerunning. This wrapper readout issue is disclosed separately from the passing normal gates. Report: `scratch/phase6-run3-cp3-mutation-no-fallback.json`.
+
+Important strict test names include:
+
+- `uses exactly the legacy status projection and response without own fields or provider-key reads`;
+- `uses only the legacy reservation RPC and preserves the exact existing response shape`;
+- `flag on selects job mode and maps an own failure without returning key metadata`;
+- `narrows OWN_KEY_UNAVAILABLE to a fixed safe own error without retrying a shared reservation`;
+- `HTTP %s including fallback-model attempts never constructs a shared client` (402/429/500/503);
+- `HTTP %s rejects only the selected key version and never uses shared` (401/403);
+- `decrypt failure never constructs any provider client, including shared`;
+- `own monitoring events drop complete and fragment sentinels`;
+- `hides every API-key control when the feature is off`;
+- `opens a password input, saves and replaces without retaining the key in the DOM`;
+- `requires explicit removal confirmation and keeps the key on cancel`;
+- `shows the rejected state and never displays raw server errors`;
+- `traps keyboard focus, closes on native Escape cancellation and restores the opener`.
+
+### 17.5 Ordered gates, counts and visuals
+
+Each implementation checkpoint passed full-project tsc, lint, the unchanged four guards **14/14**, git diff --check, targeted Vitest, full Vitest, then the complete export browser suite. Reports are ignored local artifacts, not tracked evidence payloads.
+
+- Checkpoint 1: targeted 7; full **3,055 passed / 54 skipped**, +7 vs Run 3 baseline 3,048; export **6/6**.
+- Checkpoint 2: targeted 88 (including the 43 migration/crypto/settings tests and 45 route-boundary tests); full **3,091 passed / 54 skipped**, +36; export **6/6**.
+- Checkpoint 3: targeted 218; full **3,130 passed / 54 skipped**, +39 vs the checkpoint baseline 3,091; export **6/6**.
+- Checkpoint 4: targeted 9; full **3,135 passed / 54 skipped**, +5; export **6/6**, plus settings **4/4**, combined **10/10**. Total Run 3 increase **87 passed**, zero deleted tests and unchanged 54 skips. Browser report `scratch/phase6-run3-cp4-playwright.json`; unit report `scratch/phase6-run3-cp4-full.json`.
+
+Every export browser case passed: keyboard/options persistence, light visual, dark visual, all nine resolution/quality combinations with MP4 video/audio, cancel/no-download/second export, and font/container/comparative-frame verification. Existing export snapshots were untouched. The four new browser cases save settings candidates only; no baseline is created/promoted. All were visually inspected: readable copy/actions, blank password field after save and a dialog that fits desktop/mobile. Exact candidate names, all **PENDING owner approval**, under `scratch/phase6-run3-settings-candidates/`:
+
+- `own-key-settings-light-desktop-win32.png`
+- `own-key-settings-light-mobile-win32.png`
+- `own-key-settings-dark-desktop-win32.png`
+- `own-key-settings-dark-mobile-win32.png`
+
+The browser gate used the existing local Auth stub and disabled Next env-file loading. No real key was entered: only a non-secret test sentinel. Generated export artifacts were preserved as `scratch/phase6-run3-cp{1,2,3,4}-exported.mp4` and the tracked scratch output restored. Guard byte identity, final scope/status and clear ports are checked before the evidence commit and reported in chat.
+
+### 17.6 Owner handoff, unverified work and NOT RUN
+
+The names-only manifest adds server-only PROVIDER_KEY_ENCRYPTION_KEY and OWN_KEY_ENABLED for independently configured Preview and Production; Edge needs neither. Owner must review/apply the draft only with separate authorization, securely generate a different random 32-byte base64 master per environment, deploy disabled, verify disabled behavior, then explicitly enable and test. Verify real RLS with two accounts and service/client roles, cascade after account deletion, encrypted storage, own/shared quota accounting, reservation/concurrency barriers, remove/replacement races, real Google validation and error classification, own-key primary/fallback billing and sanitized own-category Sentry delivery. Protect/back up the encryption secret and plan rotation before changing it. Later final concurrency/5G/Cron/device gates remain deferred until after Phase 6 and the font add-on.
+
+Offline tests cannot prove real Vercel secret handling, actual provider rejection codes/model permissions/billing, distributed rate limits, SQL concurrency/RLS/cascade/rollback, live Sentry delivery or actual mobile memory/background behavior. They also cannot prove real verification time on a four-minute phone export. Existing hosting/Sentry owner steps and free-plan limitations from section 16 remain pending and unchanged.
+
+NOT RUN: migration apply/rollback or any database SQL; real-project Supabase CLI; real Google/Gemini/Auth/Storage/Sentry calls; Vercel environment/account changes; key generation or encryption-master rotation; live two-account/RLS/quota/concurrency/removal/cascade tests; production-CSP/full non-export browser suites; actual phone export; later final gate; deployment or push. Local migration scaffolding/static tests and mocked servers are the only database/provider-adjacent work. No env file values were opened or printed. No real key, secret, token, DSN or onboarding code was written to files, commits, logs, screenshots or evidence. Synthetic test fixtures are explicitly non-secret. No visual baseline was promoted.
+
+## 18. Phase 6 Run 3B: account menu and API key popup redesign (2026-10-30)
+
+UI only. The redesign began with a clean tree at 870198b. An initial targeted Vitest run stopped at 11 failures with no commit; this continuation was explicitly authorized to diagnose and fix them. The implementation commit is **d837f7e**. The evidence commit hash and final clean status are reported in chat. No SQL, API route, provider validation, encryption, storage, executor, auth rule or feature flag was changed. The feature still defaults off.
+
+### 18.1 Diagnosis and exact fixes
+
+Conclusion **(ii): the arrow handler's item list changes the order**, not the JSX position hypothesis. Before modifying code, a temporary in-memory Vite transform printed only fixed control names/types/disabled/dialog membership while running the existing failing account test. It did not write diagnostic code into a source file or print any input values or email. The JSX already placed ProviderKeySettings before Theme. Actual DOM control order was:
+
+1. Gemini API key / Shared key row.
+2. Closed-dialog controls: Close dialog, password input (reported only as key input), Show API key, Close, Save key.
+3. Theme radios: System, Light, Dark.
+4. Sign out.
+
+The handler queried `input:not(:disabled), button:not(:disabled)` and excluded controls inside dialog. In this test environment that compound query produced **System, Light, Dark, key row, Sign out**, despite the DOM order above. ArrowDown from the key row therefore focused Sign out. This establishes the observed selector-list ordering problem locally; it does not claim that every browser selector engine has the same behavior. Report: `scratch/phase6-run3b-menu-diagnosis.json`. The diagnostic selected one existing test; its other four cases were filtered out, not newly skipped in source. The expected diagnostic failure was not a normal gate retry.
+
+The initial-focus and arrow lists now query `input, button` in DOM order, then filter disabled controls and controls inside dialog. Header, API key row, Theme and Sign out have the same DOM and visual order; no CSS order or flex-direction reordering is used. Strict assertions retain ArrowDown to the first Theme radio, add ArrowUp back to the key row and both-end wrapping, and verify disabled header/Theme/Sign out order with no key row.
+
+The ten shared-helper failures came from the dialog title and input having the same accessible label. Changed selector sites only: ProviderKeySettings.test.tsx shared open() uses getByLabelText with selector input; its flag-off queryByLabelText uses the same restriction; the Playwright input locator intersects the exact labelled locator with input. The Gemini API key dialog title was not renamed to evade ambiguity. All ten previously blocked tests executed and passed after the fix.
+
+Visual inspection then found a separate mobile layout defect that the first green browser run had not asserted: the avatar-anchored menu extended left of the viewport and clipped the header and Theme label. Only the enabled mobile menu now uses fixed viewport positioning with 16 px side margins, bounded height and overflow scrolling. Added strict browser bounds and Sign out visibility checks. The original clipped mobile images are preserved under `scratch/phase6-run3b-before-mobile-fix/`; all gates were rerun after the actual CSS/test change, not retried unchanged until green.
+
+### 18.2 Behavior, security and expectation changes
+
+Enabled status renders an avatar/email header with ellipsis truncation, key-icon row and text-bearing shared/active/rejected chip, then existing Theme and Sign out. Disabled, failed HTTP, network, invalid JSON or disabled payload hides the key controls and retains the previous header/Theme/Sign out menu. The popup has a subtitle and one labelled API key section, status card, three-step guide, Show/Hide button with aria-pressed, Save key or Replace key, Remove key confirmation and Close. No Fonts content or placeholder was added. Existing ModalDialog and Button implementations are untouched.
+
+The input stays uncontrolled: only its element is read on submit, it is cleared immediately before transport, and Show/Hide stores only a boolean and toggles type. Submit/close reset visibility to password. No key value is placed in React state, props, persistence or a URL. The existing safe rejected/rate-limit/unavailable error vocabulary and transport contract are unchanged. Candidate screenshots are taken only with blank input; fixtures are non-secret sentinels. CSS uses existing tokens, large tap targets, scrollable bounded dialogs and reduced-motion rules. The 390x480 browser check is a constrained viewport simulation, not proof with a real software keyboard.
+
+Every changed existing test expectation is intentional UI structure/label adaptation:
+
+- Menu/dialog Settings becomes Gemini API key; menu lookup uses a prefix because its accessible name also includes the status chip.
+- Input label remains Gemini API key; input-specific selection disambiguates the identically titled dialog.
+- Save becomes Save key before saving and Replace key after saving. The original enabled-after-completion assertion is retained on Replace key.
+- Remove becomes Remove key; the second removal button is selected within the confirmation group so the destructive confirmation remains explicit.
+- Focus-trap last action Save becomes Save key; wrap-to-Close dialog, Escape, closed state and focus return assertions remain.
+- Existing Playwright menu/dialog/save selectors follow those same labels; input-empty, exact own status and Escape/focus-return assertions remain. Candidate output moves to the Run 3B folder and expands to all requested states; it is never a snapshot promotion.
+
+No existing AccountMenu behavior assertion was removed. Its fetch setup now uses a deterministic disabled-status mock and restores globals after each test. Added tests cover three chip texts, four status-error/disabled cases, Show/Hide attributes and immediate clearing while transport is pending, Save/Replace labels, guide link attributes, one labelled section/no Fonts, rate-limit safe copy, long email classes/header ordering and both keyboard wrap directions. The existing SignOutButton act warning remains non-failing and was not suppressed.
+
+### 18.3 Ordered gates and allowlist
+
+Final implementation gates, in order: full-project tsc PASS; lint PASS; four unchanged guards **14/14**; git diff --check PASS; targeted Vitest **24/24** (15 provider-key UI, five AccountMenu, one ModalDialog, three SignOutButton); full Vitest **3,147 passed / 54 skipped**, **+12** from 3,135 with zero tests deleted; settings Playwright **4/4**; export Playwright **6/6**. Both export-options snapshots passed unchanged. All nine export resolution/quality combinations, cancel/no-download/second-export and font/container/comparative-frame proof passed. Final reports: `scratch/phase6-run3b-{guards,targeted,full}-final.json`, `scratch/phase6-run3b-settings-playwright-final.json`, `scratch/phase6-run3b-export-playwright-final.json`. Earlier diagnostic/initial reports are preserved separately. Tests disabled real env loading and live opt-ins; browser tests used the existing local Auth stub and mocked settings transport.
+
+Implementation allowlist and actual commit match exactly six files: `components/auth/AccountMenu.tsx`, `components/auth/AccountMenu.test.tsx`, `components/auth/ProviderKeySettings.tsx`, `components/auth/ProviderKeySettings.test.tsx`, `components/auth/ProviderKeySettings.module.css`, `tests/own-key-settings.spec.ts`. Evidence allowlist is only this file, append-only. No tracked PNG, backend or SQL change exists relative to 870198b. Guard files are byte-identical to HEAD. Generated export output is preserved in `scratch/phase6-run3b-exported-final.mp4`; the tracked scratch output was restored. Evidence-only typecheck/lint/guards/diff/scope checks and final ports/status are reported in chat; full/browser suites are not repeated for prose-only edits.
+
+### 18.4 Visual candidates: PENDING owner approval
+
+All 28 states were inspected through contact sheets, with full-size inspection of the corrected mobile menus and removal confirmation. The final mobile bounds checks pass. No tracked snapshot was touched or promoted. The four earlier `scratch/phase6-run3-settings-candidates/own-key-settings-{light,dark}-{desktop,mobile}-win32.png` images remain preserved and are **superseded** by this redesign. Exact new candidate paths:
+
+- `scratch/phase6-run3b-settings-candidates/own-key-menu-closed-dark-desktop-win32.png`
+- `scratch/phase6-run3b-settings-candidates/own-key-menu-closed-dark-mobile-win32.png`
+- `scratch/phase6-run3b-settings-candidates/own-key-menu-closed-light-desktop-win32.png`
+- `scratch/phase6-run3b-settings-candidates/own-key-menu-closed-light-mobile-win32.png`
+- `scratch/phase6-run3b-settings-candidates/own-key-menu-open-dark-desktop-win32.png`
+- `scratch/phase6-run3b-settings-candidates/own-key-menu-open-dark-mobile-win32.png`
+- `scratch/phase6-run3b-settings-candidates/own-key-menu-open-light-desktop-win32.png`
+- `scratch/phase6-run3b-settings-candidates/own-key-menu-open-light-mobile-win32.png`
+- `scratch/phase6-run3b-settings-candidates/own-key-popup-active-dark-desktop-win32.png`
+- `scratch/phase6-run3b-settings-candidates/own-key-popup-active-dark-mobile-win32.png`
+- `scratch/phase6-run3b-settings-candidates/own-key-popup-active-light-desktop-win32.png`
+- `scratch/phase6-run3b-settings-candidates/own-key-popup-active-light-mobile-win32.png`
+- `scratch/phase6-run3b-settings-candidates/own-key-popup-error-dark-desktop-win32.png`
+- `scratch/phase6-run3b-settings-candidates/own-key-popup-error-dark-mobile-win32.png`
+- `scratch/phase6-run3b-settings-candidates/own-key-popup-error-light-desktop-win32.png`
+- `scratch/phase6-run3b-settings-candidates/own-key-popup-error-light-mobile-win32.png`
+- `scratch/phase6-run3b-settings-candidates/own-key-popup-no-key-dark-desktop-win32.png`
+- `scratch/phase6-run3b-settings-candidates/own-key-popup-no-key-dark-mobile-win32.png`
+- `scratch/phase6-run3b-settings-candidates/own-key-popup-no-key-light-desktop-win32.png`
+- `scratch/phase6-run3b-settings-candidates/own-key-popup-no-key-light-mobile-win32.png`
+- `scratch/phase6-run3b-settings-candidates/own-key-popup-rejected-dark-desktop-win32.png`
+- `scratch/phase6-run3b-settings-candidates/own-key-popup-rejected-dark-mobile-win32.png`
+- `scratch/phase6-run3b-settings-candidates/own-key-popup-rejected-light-desktop-win32.png`
+- `scratch/phase6-run3b-settings-candidates/own-key-popup-rejected-light-mobile-win32.png`
+- `scratch/phase6-run3b-settings-candidates/own-key-popup-remove-confirmation-dark-desktop-win32.png`
+- `scratch/phase6-run3b-settings-candidates/own-key-popup-remove-confirmation-dark-mobile-win32.png`
+- `scratch/phase6-run3b-settings-candidates/own-key-popup-remove-confirmation-light-desktop-win32.png`
+- `scratch/phase6-run3b-settings-candidates/own-key-popup-remove-confirmation-light-mobile-win32.png`
+
+Inspection contact sheets are QA aids, not baselines. The approval candidates are the 28 PNGs above, not the initial clipped copies.
+
+### 18.5 Link verification and limits / NOT RUN
+
+Google's official Gemini API-key documentation links its Create or view a Gemini API Key action to `https://aistudio.google.com/apikey`: https://ai.google.dev/gemini-api/docs/api-key . That exact destination was confirmed read-only; it redirects to Google sign-in. The signed-in AI Studio page, permissions and key-creation workflow are **UNVERIFIED**. The product link uses target _blank and rel noopener noreferrer, with strict tests for all attributes. No account login or credential was used to verify it.
+
+NOT RUN: real Google key creation/validation/billing; signed-in AI Studio; real device or native software keyboard; full non-settings/non-export Playwright suites; hosted/live Auth, Storage or Sentry checks; SQL, migration apply/rollback or Supabase CLI; server/route or encryption changes; deployment or push. No env file values were opened or printed. No real key, secret, DSN, token or onboarding code was written to any file, commit, screenshot, log or evidence. Only synthetic fixtures were used. No assertion weakening, new skips, deleted tests, timeout increase or baseline promotion. Owner visual approval remains pending; actual phone keyboard and hosted behavior remain outside these offline tests.
+
+## 19. Phase 6 Run 3C: corrections to the unapplied own-key draft (2026-10-30)
+
+Started clean at 40c9bda. Implementation commit **8437829** contains exactly the four declared files: `supabase/migrations/20261030054228_phase6_run3_provider_keys.sql`, `supabase/rollback/phase6_run3_provider_keys_rollback.sql`, new `supabase/verification/phase6_run3_readonly.sql`, and `lib/security/providerKeysMigration.test.ts`. This separate evidence commit allows only this append. No SQL was executed, including the read-only report; the migration and rollback remain drafts, and the feature remains disabled.
+
+The migration now copies the exact latest Phase 5F cleanup_expired_jobs definition, retaining its signature, return columns, deletion gate, batching, row locks/SKIP LOCKED, expiry/cleanup fields, empty search_path, five-second lock timeout, security-definer behavior and service-only grants. Its sole accounting correction projects usage_reservation_released_at and guards both the daily-counter decrement and release-marker assignment on that marker being null. Already-released jobs, including own jobs with the marker set at reservation, keep their counters and marker unchanged. A static exact-text comparison permits only that projection/accounting delta; real shared-job equivalence is not claimed runtime-proven. The own reservation active-key check now follows the completed idempotency replay/conflict branch: existing own replays/conflicts are decided first, while only new reservations can return OWN_KEY_UNAVAILABLE for a missing active key.
+
+Rollback retains both refusal checks and restores the exact Phase 5F cleanup function before any new object is dropped, with its original security/settings/grants. The new SELECT-only report returns check_name/status/detail rows for table existence/RLS, zero policies, PUBLIC/anon/authenticated table and column ACL denial, effective client denial, service CRUD, text/not-null/shared-default key_mode and its exact validated constraint, the three own functions' settings and service-only execution (apart from their inherent owner privileges), corrected cleanup guard/body hash, and zero own jobs before enablement. It reports catalog metadata and counts only, never provider-key values. The expected corrected cleanup body MD5 is `50756e2f1aa347bb97d038156088b807`; an old Phase 5F body-hash report will intentionally flag this later correction. The zero-own-jobs check is a pre-enable check, not a perpetual invariant after enablement.
+
+Ordered implementation gates all passed: full-project tsc; lint; unchanged four guards **14/14**; git diff --check; targeted static Vitest **82/82** (12 own-key, 63 Phase 5F deletion, six storage-cleanup, one verification syntax); full Vitest **3,152 passed / 54 skipped**, **+5** against 3,147, zero deleted tests; export Playwright **6/6**, with both tracked visual baselines unchanged. All seven original provider-key tests remain; the former blanket no-replacement assertion now requires exactly the authorized cleanup replacement, and the exact security-definition count rises from three to four. Five added tests cover exact forward delta, replay/key-check order, exact rollback restoration, single-statement read-only verification, and catalog/hash coverage. Reports: `scratch/phase6-run3c-{guards,targeted,full}.json` and `scratch/phase6-run3c-export-playwright.json`. Generated MP4 is preserved as `scratch/phase6-run3c-exported.mp4`; tracked scratch output was restored. Evidence-only typecheck/lint/guards/diff/scope checks and final clear ports/status are reported in chat; no repeated full/browser run is needed for prose alone.
+
+Static tests cannot prove PostgreSQL parsing/execution of these definitions, actual counter/replay behavior, locking/deadlocks/concurrency, inherited-role behavior or RLS isolation with two accounts. The catalog report itself remains unexecuted and must be reviewed and run by the owner only after separate application authorization. NOT RUN: any SQL, migration apply/rollback, read-only catalog report, Supabase CLI or real-project connection, live RLS/two-account/locking checks, provider requests, deployment or push. No env values were opened or printed; no secret, key, DSN or token was written. Guard files remain byte-identical to HEAD; no assertion weakening, new skips, deleted tests, timeout bumps, retries-until-green or snapshot promotion.

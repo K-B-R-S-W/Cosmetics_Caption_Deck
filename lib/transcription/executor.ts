@@ -120,6 +120,7 @@ export type FailureRow = Readonly<{
 type RpcResult<T> = Promise<{ data: T | null; error: unknown | null }>;
 
 export interface ExecutorDependencies {
+  keyMode?: () => "shared" | "own";
   rejectUpload?: (userId: string, jobId: string, errorCode: string) => Promise<void>;
   acquireSlot?: (jobId: string, leaseOwner: string) => Promise<"acquired" | "waiting" | "cancelled" | "lost">;
   releaseSlot?: (jobId: string, leaseOwner: string) => Promise<void>;
