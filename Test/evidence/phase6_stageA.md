@@ -303,3 +303,77 @@ NOT RUN: SQL/catalog execution, migrations/apply/rollback, Supabase/Vercel/provi
 Application/test servers exited after each Playwright run; ports 3000, 3100 and 54329 were verified clear. The clean-HEAD worktree is retained as an ignored local reproduction artifact, not deployed. Final evidence-only gate results and final Git status/commit hash are reported in chat after this append.
 
 Final checkpoint-4 validation: full-project tsc --noEmit PASS; lint PASS; unchanged four guards 14/14 PASS; git diff --check PASS; targeted export/UI Vitest 145/145 PASS; final full Vitest 2,930 passed / zero failed / 54 skipped PASS. Final protected-path comparison confirms original tests, PNGs, renderer, captions, media admission, styles, server/auth/SQL and test configurations unchanged. Ports 3000/3100/54329 clear. Exactly the 14 declared Run 1 paths are in the aggregate diff; no real env file or ignored candidate artifact is staged. Nothing applied, deployed or pushed.
+
+
+## 14. Run 1 close-out: approved baselines and B+C+D (2026-10-30)
+
+Status: owner-approved footer baselines are now tracked and the complete export Playwright suite is green. The B+C+D close-out is implemented and verified offline. This supersedes the pending status of the two export-options baselines in section 13.5, and the fixed 15-second verification budget in section 13.2. Other historical audit/evidence is preserved. This is not hosted/real-device release acceptance or closure of the owner-deferred final gate.
+
+### 14.1 A - approved footer baseline commit
+
+Commit: `8508704768415e834999b36d4e6de1dfdad20a76`, exact requested message `test: approve export dialog footer spacing baselines`.
+
+Owner explicitly approved margin-top 12 px / gap 12 px. Allowlist and actual were exactly:
+
+- `tests/export-options.spec.ts-snapshots/export-options-light-win32.png`
+- `tests/export-options.spec.ts-snapshots/export-options-dark-win32.png`
+
+Each PNG was copied from the corresponding preserved `scratch/phase6-run1-visual-diagnosis/checkpoint3-suite/export-options-export-options-visual-{light,dark}/export-options-{light,dark}-actual.png`. Pixel comparison confirmed identical RGBA pixels and dimensions 620x560. No other snapshot changed. This was promotion of the two specifically approved preserved images, not regeneration or broad snapshot updating. The footer origin remains commit `a5cb6806bd905b576e7e6819dbec2bcff7dc1114`, described in section 13.5; that earlier commit itself did not update/approve the PNGs.
+
+A validation: full-project tsc --noEmit PASS; lint PASS; four unchanged guards 14/14 PASS; git diff --check PASS; targeted export/UI Vitest 145/145 PASS; full Vitest 2,930 passed / 54 skipped PASS. The full export Playwright suite ran twice: **6/6 passed each**, no failed, skipped or flaky cases. Reports: `scratch/phase6-closeout-A-targeted.json`, `phase6-closeout-A-full.json`, `phase6-closeout-A-playwright-{1,2}.json`; images/artifacts under `scratch/phase6-closeout-A-suite-{1,2}/`.
+
+### 14.2 B+C+D - timeout, retry and export-only unload protection
+
+Commit: `0fb718723b5d70474324de671cdbb5753f62c198`, `fix: scale export verification timeouts and extend safe recovery`.
+
+Exact eight-file allowlist and actual:
+
+- `lib/export/verifyExport.ts`
+- `lib/export/verifyExport.test.ts`
+- `lib/export/exportErrors.ts`
+- `lib/export/exportErrors.test.ts`
+- `lib/export/mediabunnyExporter.ts`
+- `lib/export/exportLifecycle.test.ts`
+- `components/editor/EditorClient.tsx`
+- `components/editor/ExportRecovery.test.tsx`
+
+B: pure exported `verificationTimeoutMs(durationSec)` computes `Math.max(15000, 5000 + durationSec * 500)` milliseconds: 18 s gets 15,000 ms, 21 s gets 15,500 ms, 240 s gets 125,000 ms. Expected duration validation still precedes scheduling. Only the actual verification-budget callback marks timeout. Budget expiry rejects with the new stable `VERIFICATION_TIMEOUT` code and fixed message: "Export verification took too long. Try again or use 720p/Medium." Real container/track/timing mismatches remain `VERIFICATION_FAILED`; cancellation observed before rejection settles wins even when the deadline expires in the same turn. Timeout still disposes Input exactly once and returns no verified result or download. The sole new export-result datum is numeric `verifyMs`, measured around verification with performance.now; no caption/private URL/key/source metadata is added.
+
+C: existing confirmed Retry at 720p/Medium is now also offered for `UNSUPPORTED_ENCODER`, alongside the existing resource-failure cases. It is not offered for `CANCELLED`, `VERIFICATION_FAILED` or `VERIFICATION_TIMEOUT`. The user must confirm; no automatic downgrade/re-encode or default-setting change occurs. Existing audio admission, copied audio, silent-source behavior, renderer/scaling/rotation, Unicode, caption export blocks and legacy confirmation are unchanged.
+
+D was trivial and test-covered, so included: a distinct export-only beforeunload listener is attached only while isExporting. It requests the platform warning with preventDefault/returnValue and is removed on finish, cancel, failure or unmount. It is inactive for idle export state. Existing unsaved-project beforeunload protection in useProjectPersistence is untouched and can still warn for its own pre-existing unsaved-draft condition. No new persistence/navigation decision or background-continuation promise was introduced.
+
+The initial B+C+D gate stopped on TS2367 in the unload spy assertions. The authorized follow-up changed only how the spy's call records are read: at `ExportRecovery.test.tsx:233-241`, add.mock.calls and remove.mock.calls are cast through unknown to plain `[string, unknown, ...unknown[]]` arrays. Exact beforeunload event-name and callback-identity assertions, presence assertion and idle/active/terminal event behavior remain intact. No other B-D test had this overloaded event-name comparison pattern. Existing afterEach at line 54 already calls cleanup, vi.restoreAllMocks and vi.clearAllMocks; the lifecycle performance spy restores itself in finally. No runtime product workaround or relaxed assertion was used for the type fix.
+
+### 14.3 Ordered gates and repetitions
+
+After that type-only fix, all gates ran in order and passed: full-project **tsc --noEmit** (tests included), **lint**, the unchanged four guards (**14/14**), **git diff --check**, targeted Vitest (**164/164**), full Vitest (**2,949 passed / zero failed / 54 skipped**), then **three complete full-suite repetitions** at exactly the same **2,949 passed / zero failed / 54 skipped each**, then the complete export Playwright suite twice (**6/6 each**, zero failed/skipped/flaky cases). Repetition loops stop on a failed iteration; none failed or was retried.
+
+Delta from the close-out baseline 2,930/54: **+19 passing tests, unchanged 54 skipped, zero deleted tests**. New coverage by file: verification +8 (49 -> 57), safe errors +2 (14 -> 16, including the vocabulary-driven new code case), lifecycle +2 (43 -> 45), editor/recovery +7 (11 -> 18). The existing stalled-parser test changed its expected code only because actual budget expiry now correctly yields VERIFICATION_TIMEOUT; its timer/disposal assertions remain. No added skip, deleted case, loosened assertion, retry-count change, comparison-threshold change or test-timeout bump was used. The new runtime budget is the explicitly requested product change, not a test runner timeout adjustment.
+
+Important test names:
+
+- `computes the pure budget for %s seconds` (18, 21, 240)
+- `applies the scaled timeout to a stalled %s-second verification` (18, 240): not settled one ms early; correct timeout, disposal once, zero remaining timers at expiry
+- `times out a stalled parser, disposes once and clears the timer`
+- `keeps a real mismatch distinct from timeout and clears its unused budget`
+- `cancellation wins if the verification timer expires in the same turn`
+- `cancelling before a scaled deadline prevents a later timeout`
+- `preserves the actionable verification timeout code while cancellation takes precedence`
+- `measures only verification elapsed milliseconds in verifyMs` (controlled clock proves 42 ms)
+- `verification timeout never returns a result or emits Done and still disposes Input`
+- `unsupported encoder offers a confirmed 720p/Medium retry without automatically re-encoding`
+- `%s never downloads, retains an artifact or offers the resource retry action` (VERIFICATION_TIMEOUT, CANCELLED)
+- `export beforeunload guard is idle-safe and removed on %s` (finish, cancel, failure, unmount): the identical installed callback is removed; idle/terminal events are not prevented, active-export event is prevented
+
+Reports: `scratch/phase6-closeout-BCD-targeted.json`, `phase6-closeout-BCD-full.json`, `phase6-closeout-BCD-repeat-{1,2,3}.json`, `phase6-closeout-BCD-playwright-{1,2}.json`. Normal Vitest and repetition invocations stripped RUN_ opt-ins, disabled Vite env-file loading, and used maxWorkers:2; browser invocations stripped RUN_ opt-ins and used one worker with the existing local Auth stub. No code changed during the repetition sequence.
+
+Every existing Playwright case passed in both A runs and both final B+C+D runs: keyboard/options/persistence; light visual; dark visual; all nine MP4 resolution/quality combinations; cancel/second-export proof; font/codec/audio/container/comparative-frame proof. There are no remaining export-options visual failures and no new dialog/footer differences. Browser evidence still uses the short local desktop fixture, not a four-minute phone export. Servers exited; ports 3000, 3100 and 54329 were verified clear. The existing proof spec's generated tracked scratch/test_exported.mp4 was restored after preserving its output under scratch/phase6-closeout-{A,BCD}-exported.mp4; it was not staged.
+
+### 14.4 Evidence scope and offline limits
+
+This evidence append is a separate commit with allowlist **only Test/evidence/phase6_stageA.md**, preserving all previous content as a prefix. The complete close-out scope is eleven distinct paths: two approved PNGs, eight B+C+D source/test files and this evidence file. No other snapshot, guard, source-admission/renderer/caption module, server/auth/SQL/worker/environment or configuration file was changed. No real env file was manually opened/read/printed. The pre-existing Next test-runner automatic env loading/local public Auth-stub overrides remain as documented in section 13.6.
+
+Offline tests do **not** prove real verification time on a four-minute phone export. The 125,000 ms budget is a configured synthetic-clock result, not a measured phone latency or reliability guarantee. Actual peak memory, OS/browser kills, thermal throttling, background suspension, real Safari/iOS/Android codec support, native beforeunload prompt/activation behavior, download completion and social-app playback/upload remain unverified. JavaScript timers are cooperative and do not preempt blocked execution; this is not an OS-enforced hard deadline. The short desktop fixture and numeric verifyMs do not close the later real-device gate.
+
+NOT RUN: SQL/catalog queries, migrations/apply/rollback, Supabase/Vercel/provider CLI, live Auth/Gemini/Storage/email/monitoring, deployment, push, four-minute real-phone export/verification measurement, real-device/browser unload acceptance, background-tab/OS-kill tests, hosted/production smoke, actual Cron timing, live concurrency/5G races and the later own-key/font-import work. Existing owner-deferred final-gate ordering remains unchanged. Nothing applied, deployed or pushed. Final documentation gate, commit hash and clean Git status are reported in chat.
