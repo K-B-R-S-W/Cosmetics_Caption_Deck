@@ -342,13 +342,48 @@ describe("provider-key server fault reporting", () => {
       expect(reportServer).toHaveBeenCalledOnce();
     }
   });
-  it("does not report a GET fault or successful changes", async () => {
+  it("reports a GET fault once but not successful changes", async () => {
     const f = fixture(); const handlers = createProviderKeyHandlers(f.options);
     expect((await handlers.PUT(changeRequest("PUT"))).status).toBe(200);
     expect((await handlers.DELETE(changeRequest("DELETE"))).status).toBe(200);
+    expect(reportServer).not.toHaveBeenCalled();
     vi.mocked(f.repository.status).mockRejectedValue(new ProviderKeyError("KEY_UNAVAILABLE"));
     const response = await handlers.GET(new Request("https://local.invalid/api/settings/provider-key"));
     expect(response.status).toBe(503); expect(await response.json()).toEqual(unavailable("KEY_UNAVAILABLE"));
-    expect(reportServer).not.toHaveBeenCalled();
+    expect(reportServer).toHaveBeenCalledExactlyOnceWith("provider_key_settings", { code: "KEY_UNAVAILABLE", method: "GET", stage: "request", status: 503 });
+  });
+});
+
+describe("provider-key GET fault coverage", () => {
+  it.each(["KEY_UNAVAILABLE", "KEY_VALIDATION_UNAVAILABLE"] as const)("GET reports %s once and preserves the safe response", async code => {
+    const f = fixture(); vi.mocked(f.repository.status).mockRejectedValue(new ProviderKeyError(code));
+    const response = await createProviderKeyHandlers(f.options).GET(new Request("https://local.invalid/api/settings/provider-key"));
+    expect(response.status).toBe(503); expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(await response.json()).toEqual({ error: "API key settings are unavailable. Try again later.", errorCode: code });
+    expect(afterMock).toHaveBeenCalledOnce();
+    expect(reportServer).toHaveBeenCalledExactlyOnceWith("provider_key_settings", { code, method: "GET", stage: "request", status: 503 });
+  });
+  it("GET success does not schedule or report", async () => {
+    const f = fixture(); const response = await createProviderKeyHandlers(f.options).GET(new Request("https://local.invalid/api/settings/provider-key"));
+    expect(response.status).toBe(200); expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(await response.json()).toEqual({ enabled: true, hasKey: false, last4: null, status: null, updatedAt: null });
+    expect(afterMock).not.toHaveBeenCalled(); expect(reportServer).not.toHaveBeenCalled();
+  });
+  it("GET schedules once and returns before a stalled reporter", async () => {
+    vi.useFakeTimers();
+    const pending: Array<() => unknown> = [];
+    afterMock.mockImplementation(task => { if (typeof task !== "function") throw new Error("Expected callback"); pending.push(task); });
+    let finishReport!: () => void;
+    vi.mocked(reportServer).mockImplementation(() => new Promise<void>(resolve => { finishReport = resolve; }));
+    const f = fixture(); vi.mocked(f.repository.status).mockRejectedValue(new ProviderKeyError("KEY_UNAVAILABLE"));
+    let response: Response | undefined;
+    const task = createProviderKeyHandlers(f.options).GET(new Request("https://local.invalid/api/settings/provider-key")).then(value => { response = value; });
+    await vi.advanceTimersByTimeAsync(0); expect(response).toBeInstanceOf(Response); await task;
+    expect(response!.status).toBe(503); expect(response!.headers.get("cache-control")).toBe("no-store");
+    expect(await response!.json()).toEqual({ error: "API key settings are unavailable. Try again later.", errorCode: "KEY_UNAVAILABLE" });
+    expect(afterMock).toHaveBeenCalledOnce(); expect(pending).toHaveLength(1); expect(reportServer).not.toHaveBeenCalled();
+    const completion = Promise.resolve(pending[0]());
+    expect(reportServer).toHaveBeenCalledOnce(); expect(vi.getTimerCount()).toBe(0);
+    finishReport(); await completion;
   });
 });

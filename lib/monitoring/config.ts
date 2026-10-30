@@ -23,3 +23,14 @@ export const BUCKET_LIMITS = {
   outputSize: { limits: [1_048_576, 16_777_216, 134_217_728, 536_870_912], suffix: "bytes" },
 } as const;
 export const CAUSE_CLASSES = ["NotSupportedError", "EncodingError", "OperationError", "QuotaExceededError", "InvalidStateError", "AbortError", "DataError", "TypeError", "RangeError", "SecurityError"] as const;
+
+// Telemetry classifications only; executor/public job error codes are unchanged.
+export const SHARED_PROVIDER_STATUS_CODES: Readonly<Record<number, string>> = {
+  401: "SHARED_KEY_REJECTED", 403: "SHARED_KEY_REJECTED",
+  402: "SHARED_KEY_CREDITS_OR_QUOTA", 429: "SHARED_KEY_CREDITS_OR_QUOTA",
+  404: "SHARED_MODEL_UNAVAILABLE",
+};
+export const SHARED_PROVIDER_ERROR_CODES = [
+  "SHARED_KEY_REJECTED", "SHARED_KEY_CREDITS_OR_QUOTA",
+  "SHARED_MODEL_UNAVAILABLE", "SHARED_PROVIDER_UNAVAILABLE",
+] as const;

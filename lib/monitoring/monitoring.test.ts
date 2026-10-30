@@ -158,7 +158,7 @@ describe("bounded error volume", () => {
 
 describe("provider-key monitoring schema", () => {
   it.each(["KEY_UNAVAILABLE", "KEY_VALIDATION_UNAVAILABLE"])("preserves fault %s through both sanitizers", code => {
-    for (const method of ["PUT", "DELETE"] as const) {
+    for (const method of ["GET", "PUT", "DELETE"] as const) {
       const event = sanitizeEvent("provider_key_settings", { code, method, stage: "request", status: 503 });
       expect(event).toEqual({ code, method, stage: "request", status: 503, category: "runtime_server", cause_class: "other" });
       expect(scrubTransport(event)).toEqual(event);
@@ -167,12 +167,20 @@ describe("provider-key monitoring schema", () => {
   it.each(["KEY_INVALID", "KEY_REJECTED", "KEY_CHANGE_RATE_LIMITED", "FEATURE_OFF", "INVALID_ORIGIN"])("does not allowlist user or pre-check code %s", code => {
     expect(sanitizeEvent("provider_key_settings", { code }).code).toBe("OTHER_ERROR");
   });
-  it.each(["GET", "POST", "SENTINEL-METHOD-3e"])("drops non-allowlisted method %s", method => {
+  it.each(["PATCH", "POST", "SENTINEL-METHOD-3e"])("drops non-allowlisted method %s", method => {
     const event = sanitizeEvent("provider_key_settings", { method });
     expect(event).not.toHaveProperty("method"); expect(scrubTransport({ ...event, method })).not.toHaveProperty("method");
   });
   it.each([99, 600, 503.5, "503", NaN, Infinity])("drops invalid numeric HTTP status %s", status => {
     const event = sanitizeEvent("provider_key_settings", { status });
     expect(event).not.toHaveProperty("status"); expect(scrubTransport({ ...event, status })).not.toHaveProperty("status");
+  });
+});
+
+describe("shared-provider telemetry codes", () => {
+  it.each(["SHARED_KEY_REJECTED", "SHARED_KEY_CREDITS_OR_QUOTA", "SHARED_MODEL_UNAVAILABLE", "SHARED_PROVIDER_UNAVAILABLE"])("preserves %s through the transport scrubber", code => {
+    const event = sanitizeEvent("provider_shared", { code, key_mode: "shared", providerStatus: 503 });
+    expect(event).toEqual({ code, key_mode: "shared", providerStatus: 503, category: "transcription_shared", stage: "other", cause_class: "other" });
+    expect(scrubTransport(event)).toEqual(event);
   });
 });

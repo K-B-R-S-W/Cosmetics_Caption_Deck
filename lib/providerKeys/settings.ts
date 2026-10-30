@@ -23,7 +23,7 @@ export function createKeyChangeLimiter(now = Date.now) {
 const changesAllowed = createKeyChangeLimiter();
 const HEADERS = { "Cache-Control": "no-store" };
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: HEADERS });
-function scheduleKeyFault(method: "PUT" | "DELETE", code: "KEY_UNAVAILABLE" | "KEY_VALIDATION_UNAVAILABLE") {
+function scheduleKeyFault(method: "GET" | "PUT" | "DELETE", code: "KEY_UNAVAILABLE" | "KEY_VALIDATION_UNAVAILABLE") {
   const report = async () => {
     try { await reportServer("provider_key_settings", { code, method, stage: "request", status: 503 }); }
     catch { /* Reporting must never alter the response or reject background work. */ }
@@ -69,7 +69,7 @@ export function createProviderKeyAction(method: "GET" | "PUT" | "DELETE", option
       const code = error instanceof ProviderKeyError ? error.code : "KEY_UNAVAILABLE";
       const message = code === "KEY_INVALID" ? "Enter a valid API key." : code === "KEY_REJECTED" ? "Your key was rejected, please update it." : "API key settings are unavailable. Try again later.";
       const status = code === "KEY_INVALID" || code === "KEY_REJECTED" ? 400 : 503;
-      if (method !== "GET" && (code === "KEY_UNAVAILABLE" || code === "KEY_VALIDATION_UNAVAILABLE")) {
+      if (code === "KEY_UNAVAILABLE" || code === "KEY_VALIDATION_UNAVAILABLE") {
         scheduleKeyFault(method, code);
       }
       return json({ error: message, errorCode: code }, status);
