@@ -1,37 +1,27 @@
 import { spawn, spawnSync } from "node:child_process";
-import {
-  AUTH_STUB_PUBLISHABLE_KEY,
-  AUTH_STUB_URL,
-  startSupabaseAuthStub,
-} from "../tests/support/supabase-auth-stub.mjs";
+import { startSupabaseAuthStub } from "../tests/support/supabase-auth-stub.mjs";
+import { productionTestEnvironment } from "./test-server-environment.mjs";
 
 const authServer = await startSupabaseAuthStub();
-const environment = {
-  ...process.env,
-  NODE_ENV: "production",
-  NEXT_PUBLIC_SUPABASE_URL: AUTH_STUB_URL,
-  NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: AUTH_STUB_PUBLISHABLE_KEY,
-};
+const environment = productionTestEnvironment();
 
-delete environment.VERCEL_ENV;
-
-const build = spawnSync("npm run build", {
+const build = spawnSync(process.execPath, ["node_modules/next/dist/bin/next", "build"], {
   env: environment,
-  shell: true,
   stdio: "inherit",
 });
 
 if (build.error) {
+  authServer.close();
   throw build.error;
 }
 
 if (build.status !== 0) {
+  authServer.close();
   process.exit(build.status ?? 1);
 }
 
-const server = spawn("npm run start -- --port 3100", {
+const server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "--port", "3100"], {
   env: environment,
-  shell: true,
   stdio: "inherit",
 });
 
@@ -44,6 +34,7 @@ process.on("SIGINT", () => stopServer("SIGINT"));
 process.on("SIGTERM", () => stopServer("SIGTERM"));
 
 server.on("error", (error) => {
+  authServer.close();
   throw error;
 });
 
