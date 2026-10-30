@@ -23,6 +23,7 @@ export const GENERIC_TRANSCRIPTION_ERROR_MESSAGE =
   "Transcription could not be completed. Your video and existing captions are unchanged.";
 
 const RESERVATION_ERROR_MESSAGES = {
+  OWN_KEY_UNAVAILABLE: "Your own API key is unavailable. Update it in Settings. No shared-key fallback was used.",
   ACTIVE_JOB_EXISTS:
     "A transcription is already running for your account. Wait for it to finish, then try again.",
   RESERVATION_RATE_LIMITED:
@@ -139,6 +140,8 @@ export function getTranscriptionErrorMessage(error: unknown): string {
 }
 
 export function getTranscriptionFailureMessage(code?: string): string {
+  if (code === "OWN_KEY_REJECTED") return "Your key was rejected, please update it in Settings. No shared-key fallback was used.";
+  if (code === "OWN_KEY_FAILED") return "Transcription using your own key failed. Check your Google project and key settings. No shared-key fallback was used.";
   if (code && Object.hasOwn(MEDIA_LIMIT_MESSAGES, code)) return MEDIA_LIMIT_MESSAGES[code as MediaLimitCode];
   if (code === "AUDIO_TOO_LARGE") return RESERVATION_ERROR_MESSAGES.AUDIO_TOO_LARGE;
   if (code === "SLOT_WAIT_TIMEOUT") return "Transcription is busy. Try again when a slot is available.";

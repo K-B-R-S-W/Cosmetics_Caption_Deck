@@ -1,4 +1,5 @@
 import type { User } from "@supabase/supabase-js";
+import { ownKeyEnabled } from "@/lib/providerKeys/config";
 import { reportTerminalJob, reportServer } from "@/lib/monitoring/server";
 
 import { withVerifiedUser } from "@/lib/auth/routeHandler";
@@ -15,10 +16,12 @@ type VerifyUser = () => Promise<User>;
 type RunExecutor = (userId: string, jobId: string) => ReturnType<typeof executeTranscriptionJob>;
 
 async function runWithProductionDependencies(userId: string, jobId: string) {
-  return executeTranscriptionJob(
+  const dependencies = createSupabaseExecutorDependencies({ userId, jobId });
+  const result = await executeTranscriptionJob(
     { mode: "retry", userId, jobId },
-    createSupabaseExecutorDependencies(),
+    dependencies,
   );
+  return ownKeyEnabled() ? { ...result, body: { ...result.body, key_mode: dependencies.keyMode?.() ?? "shared" } } : result;
 }
 
 export function createRetryPost(options?: {
@@ -36,7 +39,7 @@ export function createRetryPost(options?: {
     }
     try {
       const result = await execute(user.id, jobId);
-      if (result.status >= 400) await reportTerminalJob(jobId, result.body);
+      if (result.status >= 400) await reportTerminalJob(jobId, result.body, result.body.key_mode === "own" ? "own" : "shared");
       return Response.json(result.body, {
         status: result.status,
         headers: NO_STORE_HEADERS,

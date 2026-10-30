@@ -2,6 +2,7 @@ import type { User } from "@supabase/supabase-js";
 
 import { withVerifiedUser } from "@/lib/auth/routeHandler";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { ownKeyEnabled } from "@/lib/providerKeys/config";
 import {
   NO_STORE_HEADERS,
   readJobId,
@@ -19,15 +20,28 @@ type LoadStatus = (
   jobId: string,
 ) => Promise<{ data: SafeJobStatusRow | null; error: unknown | null }>;
 
+function isStatusRecord(row: unknown): row is SafeJobStatusRow {
+  return typeof row === "object" && row !== null && !Array.isArray(row);
+}
+function isJobStatusWithKeyMode(row: unknown): row is SafeJobStatusRow & { status: string; key_mode?: "own" | "shared" } {
+  return isStatusRecord(row) && typeof row.status === "string"
+    && (!Object.hasOwn(row, "key_mode") || row.key_mode === "own" || row.key_mode === "shared");
+}
+
 async function loadStatusFromSupabase(userId: string, jobId: string) {
   const admin = createAdminClient();
   const { data, error } = await admin
     .from("transcription_jobs")
-    .select(SAFE_JOB_STATUS_COLUMNS)
+    .select(ownKeyEnabled() ? `${SAFE_JOB_STATUS_COLUMNS},key_mode` : SAFE_JOB_STATUS_COLUMNS)
     .eq("id", jobId)
     .eq("owner_id", userId)
     .maybeSingle();
-  return { data: data as SafeJobStatusRow | null, error };
+  const row: unknown = data;
+  if (!error && isJobStatusWithKeyMode(row) && row.key_mode === "own" && ["failed", "timed_out"].includes(row.status)) {
+    const { data: key } = await admin.from("provider_keys").select("status").eq("user_id", userId).eq("provider", "gemini").maybeSingle();
+    return { data: { ...row, error_code: key?.status === "rejected" ? "OWN_KEY_REJECTED" : "OWN_KEY_FAILED" }, error };
+  }
+  return { data: isStatusRecord(row) ? row : null, error };
 }
 
 export function createJobStatusGet(options?: {
