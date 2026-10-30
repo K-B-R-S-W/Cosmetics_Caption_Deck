@@ -36,7 +36,7 @@ const flights: Array<{ options: ExportOptions; resolve: (result: ExportResult) =
 const result = (content = "verified export output"): ExportResult => ({
   verified: true,
   blob: new Blob([content], { type: "video/mp4" }), audioPacketsCopied: 1, audioTrackFound: true,
-  durationSec: 20, frameCount: 480, elapsedSec: 2, speedMultiplier: 10, outputWidth: 1080,
+  durationSec: 20, frameCount: 480, elapsedSec: 2, verifyMs: 12, speedMultiplier: 10, outputWidth: 1080,
   outputHeight: 1920, bitrate: 12_000_000, rotation: 0,
 });
 
@@ -197,4 +197,48 @@ it("verification failure cannot retain output or request a download", async () =
   expect(HTMLAnchorElement.prototype.click).not.toHaveBeenCalled();
   expect(screen.queryByRole("button", { name: "Download again" })).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Retry at 720p/Medium" })).not.toBeInTheDocument();
+});
+
+it("unsupported encoder offers a confirmed 720p/Medium retry without automatically re-encoding", async () => {
+  await mountReady(); startExport();
+  await act(async () => { flights[0].reject(new ExportError("UNSUPPORTED_ENCODER")); });
+  expect(exportCaptionedMp4).toHaveBeenCalledTimes(1);
+  expect(HTMLAnchorElement.prototype.click).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Retry at 720p/Medium" }));
+  expect(screen.getByRole("dialog", { name: "Retry export at 720p/Medium" })).toBeVisible();
+  expect(exportCaptionedMp4).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole("button", { name: "Retry export" }));
+  expect(flights[1].options).toMatchObject({ resolution: "720p", quality: "medium" });
+  await act(async () => { flights[1].resolve(result()); });
+  expect(HTMLAnchorElement.prototype.click).toHaveBeenCalledTimes(1);
+});
+
+it.each(["VERIFICATION_TIMEOUT", "CANCELLED"] as const)("%s never downloads, retains an artifact or offers the resource retry action", async code => {
+  await mountReady(); startExport();
+  await act(async () => { flights[0].reject(new ExportError(code)); });
+  expect(HTMLAnchorElement.prototype.click).not.toHaveBeenCalled();
+  expect(screen.queryByRole("button", { name: "Download again" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Retry at 720p/Medium" })).not.toBeInTheDocument();
+});
+
+it.each(["finish", "cancel", "failure", "unmount"] as const)("export beforeunload guard is idle-safe and removed on %s", async terminal => {
+  const view = await mountReady();
+  const before = new Event("beforeunload", { cancelable: true });
+  window.dispatchEvent(before); expect(before.defaultPrevented).toBe(false);
+  const add = vi.spyOn(window, "addEventListener");
+  const remove = vi.spyOn(window, "removeEventListener");
+  startExport();
+  const active = new Event("beforeunload", { cancelable: true });
+  window.dispatchEvent(active); expect(active.defaultPrevented).toBe(true);
+  const addCalls = add.mock.calls as unknown as Array<[string, unknown, ...unknown[]]>;
+  const listener = addCalls.find(([type]) => type === "beforeunload")?.[1];
+  expect(listener).toBeDefined();
+  if (terminal === "finish") await act(async () => { flights[0].resolve(result()); });
+  if (terminal === "cancel") fireEvent.click(screen.getByRole("button", { name: "Cancel export" }));
+  if (terminal === "failure") await act(async () => { flights[0].reject(new ExportError("EXPORT_FAILED")); });
+  if (terminal === "unmount") view.unmount();
+  const removeCalls = remove.mock.calls as unknown as Array<[string, unknown, ...unknown[]]>;
+  expect(removeCalls.some(([type, callback]) => type === "beforeunload" && callback === listener)).toBe(true);
+  const after = new Event("beforeunload", { cancelable: true });
+  window.dispatchEvent(after); expect(after.defaultPrevented).toBe(false);
 });

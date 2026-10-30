@@ -26,4 +26,12 @@ describe("safe export errors", () => {
     const next = new AbortController();
     await expect(exportAwait(async () => { next.abort(); return "late"; }, next.signal)).rejects.toMatchObject({ code: "CANCELLED" });
   });
+  it("preserves the actionable verification timeout code while cancellation takes precedence", () => {
+    const error = new ExportError("VERIFICATION_TIMEOUT");
+    expect(safeExportError(error)).toBe(error);
+    expect(error.message).toContain("Try again");
+    expect(error.message).toContain("720p/Medium");
+    const controller = new AbortController(); controller.abort();
+    expect(safeExportError(error, controller.signal).code).toBe("CANCELLED");
+  });
 });

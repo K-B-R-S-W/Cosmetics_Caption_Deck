@@ -45,7 +45,7 @@ vi.mock("mediabunny", () => {
     },
   };
 });
-import { MAX_VERIFICATION_FRAMES, verifyExport } from "./verifyExport";
+import { MAX_VERIFICATION_FRAMES, verificationTimeoutMs, verifyExport } from "./verifyExport";
 
 const frame = { timestamp: 0, duration: 0.04 };
 const expected = (frames: readonly FrameTiming[] = [frame]): ExpectedExport => ({
@@ -124,11 +124,42 @@ describe("runtime MP4 readback", () => {
   });
   it("times out a stalled parser, disposes once and clears the timer", async () => {
     vi.useFakeTimers(); h.hang = "readable";
-    const pending = expect(run()).rejects.toMatchObject({ code: "VERIFICATION_FAILED" });
+    const pending = expect(run()).rejects.toMatchObject({ code: "VERIFICATION_TIMEOUT" });
     await vi.advanceTimersByTimeAsync(15_000);
     await pending;
     expect(h.disposed).toBe(1);
     expect(vi.getTimerCount()).toBe(0);
+  });
+  it.each([[18, 15_000], [21, 15_500], [240, 125_000]])("computes the pure budget for %s seconds", (duration, milliseconds) => {
+    expect(verificationTimeoutMs(duration)).toBe(milliseconds);
+  });
+  it.each([[18, 15_000], [240, 125_000]])("applies the scaled timeout to a stalled %s-second verification", async (duration, milliseconds) => {
+    vi.useFakeTimers(); h.hang = "readable";
+    let settled = false;
+    const pending = run({ ...expected(), durationSec: duration }).finally(() => { settled = true; });
+    const rejected = expect(pending).rejects.toMatchObject({ code: "VERIFICATION_TIMEOUT" });
+    await vi.advanceTimersByTimeAsync(milliseconds - 1);
+    expect(settled).toBe(false); expect(h.disposed).toBe(0);
+    await vi.advanceTimersByTimeAsync(1); await rejected;
+    expect(h.disposed).toBe(1); expect(vi.getTimerCount()).toBe(0);
+  });
+  it("keeps a real mismatch distinct from timeout and clears its unused budget", async () => {
+    vi.useFakeTimers(); h.videoCodec = "hevc";
+    await expect(run()).rejects.toMatchObject({ code: "VERIFICATION_FAILED" });
+    expect(h.disposed).toBe(1); expect(vi.getTimerCount()).toBe(0);
+  });
+  it("cancellation wins if the verification timer expires in the same turn", async () => {
+    vi.useFakeTimers(); h.hang = "readable";
+    const pending = expect(run()).rejects.toMatchObject({ code: "CANCELLED" });
+    vi.advanceTimersByTime(15_000); h.controller.abort(); await pending;
+    expect(h.disposed).toBe(1); expect(vi.getTimerCount()).toBe(0);
+  });
+  it("cancelling before a scaled deadline prevents a later timeout", async () => {
+    vi.useFakeTimers(); h.hang = "readable";
+    const pending = expect(run({ ...expected(), durationSec: 240 })).rejects.toMatchObject({ code: "CANCELLED" });
+    await vi.advanceTimersByTimeAsync(15_000); h.controller.abort(); await pending;
+    await vi.advanceTimersByTimeAsync(125_000);
+    expect(h.disposed).toBe(1); expect(vi.getTimerCount()).toBe(0);
   });
   it("cancels a stalled parser immediately without waiting for its promise", async () => {
     h.hang = "readable";

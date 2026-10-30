@@ -43,6 +43,7 @@ export interface ExportResult extends VerifiedExport {
   durationSec: number;
   frameCount: number;
   elapsedSec: number;
+  verifyMs: number;
   speedMultiplier: number;
   outputWidth: number;
   outputHeight: number;
@@ -205,14 +206,16 @@ export async function exportCaptionedMp4({
     const blob = new Blob([buffer], { type: "video/mp4" });
     checkExportAbort(signal);
     progress("Verifying", 99);
+    const verifyStarted = performance.now();
     const verified = await wait(() => verifyExport(blob, {
       width, height, codedWidth: codedDimensions.width, codedHeight: codedDimensions.height,
       rotation, durationSec, frames, audioCodec: audioTrack?.codec ?? null, audioPacketsCopied,
     }, signal));
+    const verifyMs = Math.max(0, performance.now() - verifyStarted);
     progress("Done", 100);
     const elapsedSec = Number(((performance.now() - t0) / 1000).toFixed(2));
     return {
-      ...verified, audioPacketsCopied, audioTrackFound: Boolean(audioTrack), durationSec, frameCount, elapsedSec,
+      ...verified, audioPacketsCopied, audioTrackFound: Boolean(audioTrack), durationSec, frameCount, elapsedSec, verifyMs,
       speedMultiplier: elapsedSec > 0 ? Number((durationSec / elapsedSec).toFixed(1)) : 1,
       outputWidth: width, outputHeight: height, bitrate, rotation,
     };

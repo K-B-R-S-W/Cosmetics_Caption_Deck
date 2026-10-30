@@ -5,6 +5,7 @@ export const EXPORT_ERROR_MESSAGES = {
   AUDIO_PRESERVATION_FAILED: "Source audio could not be preserved in the MP4 export.",
   EMPTY_OUTPUT: "Export produced no output. Try again with 720p/Medium.",
   VERIFICATION_FAILED: "Export verification failed. Try exporting again or use another browser or device.",
+  VERIFICATION_TIMEOUT: "Export verification took too long. Try again or use 720p/Medium.",
   OUT_OF_MEMORY: "Export ran out of resources. Try 720p/Medium or another browser or device.",
   CANCELLED: "Export canceled.",
   EXPORT_FAILED: "Export could not be completed. Your project is unchanged. Check the source video and try again.",

@@ -4,8 +4,11 @@ import { checkExportAbort, exportAwait, ExportError, safeExportError } from "./e
 // Numeric timing records only; never keep decoded frames or a second full file buffer.
 export const MAX_VERIFICATION_FRAMES = 100_000;
 const MAX_PACKET_BYTES = 16 * 1024 * 1024;
-const VERIFICATION_TIMEOUT_MS = 15_000;
 const TIMESTAMP_TOLERANCE_SECONDS = 0.002;
+
+export function verificationTimeoutMs(durationSec: number): number {
+  return Math.max(15_000, 5_000 + durationSec * 500);
+}
 
 export type FrameTiming = Readonly<{ timestamp: number; duration: number }>;
 export type VerifiedExport = Readonly<{ blob: Blob; verified: true }>;
@@ -31,6 +34,7 @@ export async function verifyExport(blob: Blob, expected: ExpectedExport, signal?
   let input: Input | undefined;
   let disposed = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let timedOut = false;
   const budget = new AbortController();
   const dispose = () => {
     if (input && !disposed) {
@@ -42,7 +46,7 @@ export async function verifyExport(blob: Blob, expected: ExpectedExport, signal?
   const wait = <T,>(operation: () => Promise<T>) => exportAwait(operation, budget.signal);
   let stop!: () => void;
   const stopped = new Promise<never>((_resolve, reject) => {
-    stop = () => { dispose(); reject(new ExportError(signal?.aborted ? "CANCELLED" : "VERIFICATION_FAILED")); };
+    stop = () => { dispose(); reject(new ExportError(signal?.aborted ? "CANCELLED" : timedOut ? "VERIFICATION_TIMEOUT" : "VERIFICATION_FAILED")); };
   });
   budget.signal.addEventListener("abort", stop, { once: true });
   signal?.addEventListener("abort", cancel, { once: true });
@@ -50,7 +54,7 @@ export async function verifyExport(blob: Blob, expected: ExpectedExport, signal?
     requireVerified(blob.size > 0 && expected.frames.length > 0 && expected.frames.length <= MAX_VERIFICATION_FRAMES);
     requireVerified(Number.isFinite(expected.durationSec) && expected.durationSec > 0);
     input = new Input({ source: new BlobSource(blob, { maxCacheSize: 2 * 1024 * 1024, useStreamReader: false }), formats: [MP4] });
-    timer = setTimeout(cancel, VERIFICATION_TIMEOUT_MS);
+    timer = setTimeout(() => { timedOut = true; cancel(); }, verificationTimeoutMs(expected.durationSec));
     const inspect = async (): Promise<VerifiedExport> => {
       requireVerified(await wait(() => input!.canRead()));
       requireVerified(await wait(() => input!.getFormat()) === MP4);
@@ -114,6 +118,7 @@ export async function verifyExport(blob: Blob, expected: ExpectedExport, signal?
   } catch (error) {
     const safe = safeExportError(error, signal);
     if (signal?.aborted || safe.code === "OUT_OF_MEMORY") throw safe;
+    if (timedOut) throw new ExportError("VERIFICATION_TIMEOUT");
     throw new ExportError("VERIFICATION_FAILED");
   } finally {
     if (timer !== undefined) clearTimeout(timer);

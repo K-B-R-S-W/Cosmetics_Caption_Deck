@@ -692,6 +692,15 @@ export function EditorClient({
     return () => { session.cancel(); artifact.clear(); };
   }, []);
   const [exportProgressText, setExportProgressText] = useState("");
+  useEffect(() => {
+    if (!isExporting) return;
+    const warnExportUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warnExportUnload);
+    return () => window.removeEventListener("beforeunload", warnExportUnload);
+  }, [isExporting]);
 
   const performExport = async (settings: ExportSettings) => {
     if (!videoFile || !mediaReady || timingOutliers.length) return;
@@ -741,7 +750,7 @@ export function EditorClient({
     } catch (error) {
       if (!attempt.isCurrent()) return;
       const safe = safeExportError(error, attempt.signal);
-      setExportResourceFailure(safe.code === "OUT_OF_MEMORY" || safe.code === "EMPTY_OUTPUT");
+      setExportResourceFailure(safe.code === "OUT_OF_MEMORY" || safe.code === "EMPTY_OUTPUT" || safe.code === "UNSUPPORTED_ENCODER");
       setExportNotice({ type: safe.code === "CANCELLED" ? "warning" : "error", message: safe.message });
     } finally {
       if (attempt.isCurrent()) {

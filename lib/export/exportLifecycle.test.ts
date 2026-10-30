@@ -1,5 +1,6 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 import type { RenderStyle } from "../renderer/canvasRenderer";
+import { ExportError } from "./exportErrors";
 
 const h = vi.hoisted(() => ({
   fail: "", abort: "", controller: new AbortController(), operations: [] as string[],
@@ -60,7 +61,8 @@ vi.mock("mediabunny", () => {
 });
 vi.mock("../fonts/fontLoader", () => ({ ensureFontsLoaded: () => step("fonts", []), ensureRenderingFontsLoaded: () => step("renderFonts", []) }));
 vi.mock("../renderer/canvasRenderer", () => ({ paintFrame: () => count("paint") }));
-vi.mock("./verifyExport", () => ({ MAX_VERIFICATION_FRAMES: 100_000, verifyExport: (blob: Blob) => step("verify", { blob, verified: true }) }));
+vi.mock("./verifyExport", () => ({ MAX_VERIFICATION_FRAMES: 100_000, verifyExport: (blob: Blob) => h.fail === "verifyTimeout"
+  ? Promise.reject(new ExportError("VERIFICATION_TIMEOUT")) : step("verify", { blob, verified: true }) }));
 
 import { exportCaptionedMp4, type ExportProgress } from "./mediabunnyExporter";
 
@@ -84,6 +86,8 @@ describe("export lifecycle ownership", () => {
     const result = await run(p => events.push(p));
     expect(result.blob.size).toBe(8);
     expect(result.verified).toBe(true);
+    expect(Number.isFinite(result.verifyMs)).toBe(true);
+    expect(result.verifyMs).toBeGreaterThanOrEqual(0);
     expect(h.operations.indexOf("encodeSupport")).toBeLessThan(h.operations.indexOf("fonts"));
     expect(events.map(p => p.stage).filter((stage, i, all) => stage !== all[i - 1])).toEqual(["Preparing", "Encoding", "Finalizing", "Verifying", "Done"]);
     expect(events.map(p => p.percent)).toEqual([...events.map(p => p.percent)].sort((a, b) => a - b));
@@ -125,5 +129,15 @@ describe("export lifecycle ownership", () => {
     await expect(run()).rejects.toMatchObject({ code: "EMPTY_OUTPUT" });
     h.empty = false;
     expect((await run()).blob.size).toBeGreaterThan(0);
+  });
+  it("measures only verification elapsed milliseconds in verifyMs", async () => {
+    const clock = vi.spyOn(performance, "now").mockImplementation(() => h.operations.includes("verify") ? 42 : 0);
+    try { expect((await run()).verifyMs).toBe(42); } finally { clock.mockRestore(); }
+  });
+  it("verification timeout never returns a result or emits Done and still disposes Input", async () => {
+    h.fail = "verifyTimeout"; const stages: string[] = [];
+    await expect(run(progress => stages.push(progress.stage))).rejects.toMatchObject({ code: "VERIFICATION_TIMEOUT" });
+    expect(stages).toContain("Verifying"); expect(stages).not.toContain("Done");
+    expect(h.counts.dispose).toBe(1); expect(h.counts.canvasClose).toBe(1);
   });
 });
