@@ -670,3 +670,69 @@ Deliberate expectation changes: the shared/own three-attempt terminal test now e
 Ordered gates passed: full-project tsc --noEmit; lint; unchanged four guards 14/14; git diff --check; targeted Vitest 205 passed (settings 71, monitoring 99, integration 25, existing finalize route file 10, including retry coverage); full Vitest ONCE 3237 passed / 54 skipped, +29 added against 3208 / 54, zero deleted. ProjectsDashboard.test.tsx passed 19/19 and was untouched. All four guards are byte-identical to HEAD. Tests cover each mapped status, dedupe/summary, explicitly marked own suppression, sentinel scrubbing, exact callback snapshot and scheduling, and unchanged finalize/retry outcomes with stalled/rejected/throwing reporters. Existing retry-route coverage is in the finalize route test file; no separate retry route test file was created.
 
 Unit tests cannot prove real Google responses, actual billing/quota/model eligibility, real Sentry delivery, cross-instance quota/dedupe guarantees, actual Next request scope execution, post-response flush survival or serverless lifetime on Vercel. NOT RUN: real Google/Sentry/provider/database calls, build, Playwright/browser/device/live checks, repeated full suites, SQL or Supabase commands, migration application/rollback, deployment or push. No env values were opened or printed; no real key, secret, DSN or token was written. Synthetic fixtures only. No skips, retries-until-green, timeout bumps or baseline promotions were introduced.
+
+
+## 22. Phase 6 Run 5: private font import and flag-off effect stability (2026-10-30)
+
+Implementation commit **8726b52** contains exactly the 35-file allowlist below (the approved 34 plus the declared EditorClient.fontStability.test.tsx). This append is a separate evidence-only commit. FONT_IMPORT_ENABLED is server-only and enables the feature only for the exact string "true"; default off. app/editor/page.tsx adds only its import and boolean prop. No public environment variable was added, and no env file was opened.
+
+The initial audit found separate English and Sinhala font choices already supported by the shared renderer. Registry and pure document/preset validation now accept user-font:<64 lowercase hex SHA-256> references without network/database lookup. Missing or disabled imports use existing render-time fallback and show notices; the stored fontFamily and sinhalaFontFamily survive load, missing registration and autosave unchanged. Built-in catalog data, binaries, renderer, style engine, FM converter/mappings/golden sentences and their existing tests remain untouched. Existing SQL document saving does not validate font IDs; no existing SQL function was changed.
+
+Built: owner-scoped list/upload/bytes/delete routes; bounded streaming upload, same-origin mutation checks and rate limiting; 20-font account cap, duplicate hash rejection and license attestation; Unicode script/partial coverage detection; explicit legacy choice, converted golden preview and approval; browser FontFace check before upload; lazy list fetch only on Fonts opening or a project reference; imported picker entries; exact-byte editor/export loading with hash verification and cache. TTF/OTF only, 4 MiB, 256 tables, 16,384 glyphs. Stored/served bytes are exactly the upload, not rewritten, subsetted or re-encoded.
+
+opentype.js **2.0.0**, exact-pinned, MIT, 3,642,174 installed bytes, parses in a bounded Node worker with a two-second budget. Directory checks precede parsing; worker startup/package failures fail closed as FONT_VALIDATION_UNAVAILABLE, invalid input as FONT_INVALID, budget expiry as FONT_PARSE_TIMEOUT. Synthetic OTF/TTF positive controls and single-corruption variants pass, including truncated directory/file, bad offsets, huge table count, zero cmap and missing required tables. The 16,384-glyph synthetic fixture is 481,980 bytes and parsed in about 79 ms in the targeted run. The earlier PRE empty-string/key-set bug was corrected without changing mappings. Parser diagnostics are not returned to clients.
+
+Draft SQL only: migration 20261030110000_phase6_run5_user_fonts.sql adds the account table, owner-path and kind/script constraints, RLS, zero metadata client policies/direct grants, private bucket with restrictive client denial, and four owner-scoped service-only SECURITY DEFINER RPCs with empty search_path and lock timeout. Rollback refuses populated rows/objects. The verification file is SELECT-only. Static tests include mutations of grants, RLS, search_path, policies, bucket privacy, kind/script constraints, comment stripping and rollback refusal. Static inspection found no local-variable/record/OUT-parameter versus alias clash in the four functions or rollback DO block. No SQL was executed or applied.
+
+All four route methods are exercised through their real factories: signed-out fixed AUTH_REQUIRED before repository/Storage access; mutation origin/rate rejection; all methods disabled for unset, empty, false, TRUE, leading-space true and 1; owner-only bytes with private immutable caching, correct font MIME and nosniff. The route inventory loop remains unchanged; only its count and explicit new-path assertions extend its scope. Its source-text checks alone do not prove authentication semantics.
+
+CSP fix: StyleInspector already applies loaded families by ref/CSSOM. FontImportDialog uses that same pattern, renames the loaded face to Imported_<hash>, and has no JSX style attribute. Tests assert the actual applied family, exact existing converter runs, pending/rejected loading and explicit approval; a no-op CSSOM setter causes the same family assertion to fail. Static token/CSP settings were not changed.
+
+Continuation 11 proved excess effect work before fixing: the real EditorClient Profiler test recorded 4 committed renders / 3 font-effect runs in each of two settle samples and failed the <=2 effect bound. It did NOT demonstrate unbounded JSDOM growth. The hook's fresh disabled [] was an editor effect dependency. Each effect schedules legacyFontStatus loading, then loaded/error; these fixed strings can still cause redundant renders when dependencies change. A single frozen EMPTY_FONTS and memoized hook result now keep unavailable/disabled values stable; refresh already uses useCallback. No additional EditorClient production change was needed. After: 3 renders / 1 effect run, stable. A test-only wrapper restores the old fresh array and reproduces 4/3, failing the identical bound. Hook identity, lazy fetch and project-reference tests pass. The scan found no other new dependency cycle: dialog ref handlers and inspector callbacks are not effect dependencies; fontLoader has no React effects. No production diagnostic override was added.
+
+Earlier browser trace reproduced setInputFiles itself timing out with no page/console error and zero font-list requests. Its baseline worktree could not start because Turbopack rejected the external dependency junction; no baseline pass was established and the temporary worktree was removed. After the identity fix, the same single case passed in 9.0 seconds; then the full export suite passed once, 6/6: keyboard/options, light visual, dark visual, nine resolution/quality outputs, cancel/no-download/second export, and app-font/container/comparative-frame proof. Both tracked snapshots are unchanged. This provides regression evidence, not a CPU profile proving an infinite browser loop.
+
+Final ordered gates after Playwright: full-project tsc, lint, unchanged four guards 14/14, git diff --check, static token check 3/3, targeted Vitest 288/288, route inventory 45/45, full Vitest ONCE **3376 passed / 54 skipped**, **+139** against 3237/54, zero existing tests deleted. New test files contain 139 cases in total; the existing inventory test is the only existing test file modified. No assertion weakening, new skips, timeout bumps or snapshot changes. Reports remain ignored under scratch/run5-c11-{proof,targeted,full,export}.json, with the intentionally red pre-fix proof retained as run5-c11-before.json. Existing JSDOM act/media warnings remain; no test failure was hidden.
+
+Cannot prove: real RLS with two accounts; real Storage and crash/partial-failure behavior; real export rendering with an imported font; real browser production-CSP behavior for the import preview; Vercel output tracing, worker startup and the two-second budget on Preview. OTS-level sanitization is NOT performed server-side. Fonts are private to the owner and browsers apply their own sanitizer. Font glyph coverage does not prove Sinhala glyph shapes or licensing; explicit legacy approval/attestation remains required. Additive next.config external-package/tracing configuration is unverified in a production build; Sentry options are unchanged.
+
+NOT RUN: next build (an env/network-free production build was not established), real database/Storage/two-account checks, SQL/Supabase commands, migration apply/rollback, actual imported-font browser export/production-CSP/device/Preview tests, provider/Sentry calls, baseline worktree in continuation 11, deployment or push. Only existing local Auth stubs and synthetic font fixtures were used. No env values or real keys were opened/printed, no secret was written, no SQL was applied, and nothing was deployed or pushed.
+
+Implementation allowlist equals actual:
+```text
+package.json
+package-lock.json
+next.config.ts
+app/editor/page.tsx
+lib/userFonts/config.ts
+lib/userFonts/types.ts
+lib/userFonts/validation.ts
+lib/userFonts/validation.test.ts
+lib/userFonts/opentype.d.ts
+lib/userFonts/repository.ts
+lib/userFonts/actions.ts
+lib/userFonts/actions.test.ts
+lib/userFonts/client.ts
+lib/userFonts/client.test.ts
+lib/userFonts/useImportedFonts.ts
+lib/userFonts/routeBoundary.test.ts
+lib/fonts/fontInventory.ts
+lib/fonts/fontLoader.ts
+lib/captions/document.ts
+lib/captions/presets.ts
+app/api/user-fonts/route.ts
+app/api/user-fonts/[hash]/route.ts
+components/editor/FontImportDialog.tsx
+components/editor/FontImportDialog.module.css
+components/editor/FontImportDialog.test.tsx
+components/editor/StyleInspector.tsx
+components/editor/EditorClient.tsx
+components/editor/EditorClient.fontStability.test.tsx
+tests/imported-font-persistence.test.ts
+tests/imported-font-export.test.ts
+tests/phase5-route-protection.test.ts
+supabase/migrations/20261030110000_phase6_run5_user_fonts.sql
+supabase/rollback/phase6_run5_user_fonts_rollback.sql
+supabase/verification/phase6_run5_readonly.sql
+lib/security/userFontsMigration.test.ts
+```
