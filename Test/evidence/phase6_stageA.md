@@ -189,3 +189,117 @@ Must not change: shared preview/export renderer and scaling/rotation parity; Uni
 Performed: initial git status, read-only repository/document/dependency-source inspection, this evidence file, documentation diff/allowlist review and an evidence-only Git commit. No test pass or hosted readiness claim is made. Final commit hash and post-commit git status are reported in the chat to avoid a self-referential commit hash inside this file.
 
 NOT RUN: SQL/catalog queries or scripts; migrations/apply/rollback; Supabase/Vercel/provider CLI; app/build/lint/typecheck/test commands; servers; browsers/Playwright; ffprobe or media execution; live APIs/Auth/Gemini/Storage/email/monitoring; deployments; plan/account/environment/header inspection; concurrency/race/Cron/device/smoke checks; git push. No env file was opened, read or printed. No candidate PNG or comparison JSON was changed or staged.
+
+
+## 13. Run 1 implementation and offline results (2026-10-30, Asia/Colombo)
+
+Status: checkpoints 1, 2, 3 and 3b implemented and committed locally; export functionality has the offline evidence below. The two export-options visual comparisons remain failing with proven pre-existing drift and PENDING owner approval. This is not full Phase 6 completion, hosted acceptance, four-minute device stress acceptance or a waiver of the owner's deferred final gate. Sections 1-12 above remain the historical audit/proposal; this append records what Run 1 changed.
+
+### 13.1 Scope, commits and actual allowlists
+
+Owner decisions preserved: client-side Mediabunny, MP4/H.264, copied source audio, Original/High default, current source admission (no AAC-only tightening), silent-source exporter behavior, shared renderer/scaling/rotation and Unicode contracts. No worker, additional container, cloud export storage, streaming sink, SQL, server route or auth change.
+
+- Checkpoint 1: `55ce2880f9264c2f6dca558aaff59dd02acd8e74` - lifecycle, preflight, safe errors, cleanup, fencing and tests. Exact eight-file allowlist and actual: `components/editor/EditorClient.tsx`, `components/editor/ExportRecovery.test.tsx`, `lib/export/mediabunnyExporter.ts`, `lib/export/exportErrors.ts`, `lib/export/exportErrors.test.ts`, `lib/export/exportSession.ts`, `lib/export/exportSession.test.ts`, `lib/export/exportLifecycle.test.ts`.
+- Checkpoint 2: `01fbdbc6fac684c12b477277b389c8e7f94e3cc8` - runtime output verification. Exact five-file allowlist and actual: `lib/export/mediabunnyExporter.ts`, `lib/export/verifyExport.ts`, `lib/export/verifyExport.test.ts`, `lib/export/exportLifecycle.test.ts`, `components/editor/ExportRecovery.test.tsx`. Run-authored lifecycle/UI tests were extended; no pre-Run-1 test was edited or deleted.
+- Checkpoint 3: `a26c2242f6568db50655d2427a0d9f6be9474c72` - retained download and confirmed resource retry. Exact five-file allowlist and actual: `components/editor/ExportRecovery.tsx`, `lib/export/exportArtifact.ts`, `lib/export/exportArtifact.test.ts`, `components/editor/EditorClient.tsx`, `components/editor/ExportRecovery.test.tsx`.
+- Checkpoint 3b: `4ae02c619e4f17e4a78a6579d409d876e662ea2e` - separately owner-authorized test-only identity fixes. Allowlist and actual: **only `lib/export/verifyExport.test.ts`**. No product code changed in 3b.
+- Checkpoint 4: allowlist and actual **only `Test/evidence/phase6_stageA.md`**, append-only. Its commit hash is reported in chat, avoiding a self-referential hash in the file.
+
+Across Run 1 the implementation adds six test files and changes no pre-Run-1 test, guard, test configuration, timeout, retry count, threshold, baseline PNG, renderer, caption model, source admission, export-option calculation/default, auth/server/SQL/worker or real env file. The full final allowlist comprises 14 distinct source/test/evidence paths; only the paths named above are committed. Diagnostic JSON/images and the detached clean worktree are under ignored `scratch/`. Existing `export-proof.spec.ts` writes the tracked generated `scratch/test_exported.mp4`: each run's output was preserved under the diagnostic directory and that tracked output was restored to its original HEAD state; it was never staged.
+
+### 13.2 Implemented behavior
+
+- `lib/export/mediabunnyExporter.ts` emits Preparing, Encoding, Finalizing, Verifying, Done. Percent is monotonic (encoding capped at 98, finalizing 98, verifying 99, done 100); non-encoding stages are presented by name rather than a misleading completion percent. Copy says to keep the tab open. Metadata/decode/selected AVC encoder preflight precedes font loading and canvas allocation; unsupported configurations receive fixed actionable advice, with no silent downgrade.
+- `lib/export/exportErrors.ts` provides stable fixed-vocabulary errors for unsupported encoding/decoding, missing video, audio preservation failure, empty output, verification failure, detectable resource exhaustion, cancellation and generic failure. Raw causes, filenames and captions are not attached to these safe errors or shown/logged by this path. No monitoring sink is introduced.
+- Setup and `output.start` are inside try/finally. Await boundaries check cancellation; abort disposes the source Input, each decoded sample closes in its own finally, sources close and unfinished outputs cancel on failure, and canvas backing dimensions are cleared. `ExportSession` fences old progress/completions/finalizers and downloads across cancel, supersession and unmount.
+- `lib/export/verifyExport.ts` reads the same finalized Blob through a new disposed Input: readable MP4, exactly one AVC video track, expected coded/display dimensions and rotation, duration within max(0.1 seconds, the first source-frame duration), expected audio presence/codec and exact nonzero copied packet count. It compares every numeric video timestamp/duration within 2 ms after presentation-time sorting, without assuming constant fps or decode order. Silent output is required for a silent source; copied non-AAC audio is accepted when that is the admitted source codec.
+- Verification reads packet payloads one at a time rather than retaining another whole file buffer, checks packet lengths to detect truncated media, uses a 2 MiB source cache, a 100,000-record/packet count cap per track, a 16 MiB per-packet acceptance cap and a 15-second cooperative timeout. Input disposal and cancellation settle a stalled verification; only successful readback returns `verified: true`. These are configured bounds, not measured peak browser/GPU RAM or an OS termination guarantee.
+- `lib/export/exportArtifact.ts` retains one verified Blob and object URL only in page memory. Download again reuses it without rendering; new export, discard and unmount clear/revoke it exactly once. Filenames are sanitized and bounded while retaining Unicode. Copy says Download requested and explains reload loss; it does not acknowledge a completed save.
+- `components/editor/ExportRecovery.tsx` offers a user-confirmed 720p/Medium resource retry, clamped by existing no-upscale calculations for a smaller source. The normal default stays Original/High. Existing caption export blocks and legacy warning confirmation remain in the editor's path. No cloud/storage write is added. Recovery UI owner visual acceptance is not established by unit tests.
+
+### 13.3 mountReady diagnosis, setup fix and Blob assertions
+
+Earlier checkpoint stops were disclosed, not silently counted as green: stale `controller.signal` in the editor (fixed to the session attempt's signal); unsupported Testing Library `exact` option (removed); and the subsequent source-readiness race. The remaining controller references were valid waveform/transcription, session implementation or test-fixture controllers, not stale export references.
+
+Requested unmodified diagnostic sequence on 2026-10-30: the named failing test passed all **five isolated runs**; the complete UI file passed **10/10**; the full suite once produced **2,928 passed / 1 failed / 54 skipped**. That full diagnostic failed a different test using the same helper, `Download again reuses a verified artifact without rerendering, and discard revokes its URL once`, before export began. The nine siblings shown filtered in each isolated run were name-filtered, not newly authored skips. Reports: `scratch/phase6-run1-visual-diagnosis/isolated-{1..5}.json`, `diagnostic-file.json`, `diagnostic-full.json`.
+
+Conclusion **(i): test setup missing the committed-source/metadata-ready condition**, observed intermittently under full-suite workload. Every case used the same mountReady setup; their differences begin after mount. No leaking fake timers or changed shared mock implementation was found in this file. `handleLocalFileSelect` queues `sourceProbe`/`videoFile` React state and then imperatively assigns `video.src`. The old helper treated that src assignment as committed readiness and immediately fired synthetic loadedmetadata. Before the state commit, its handler can fall back to jsdom's NaN video duration, set `video-unsupported` and zero duration, preventing `mediaReady` (and valid cue extents). Caption-text limits and retained-artifact state are not the source-ready enable gate; font loading was already complete. The button exposes no title/disabled-reason attribute.
+
+The deterministic regression `reproduces premature synthetic metadata as video-unsupported, then enables only after committed source metadata` forces that ordering at the src setter. Observed safe diagnostic output: stage `video-unsupported`, source file committed, browser duration `NaN`, fonts `loaded`, export not started, reason attribute `null`. A metadata event after commit yields stage `ready` and an enabled button. The fix awaits the attachment inside act and a React-rendered mock VideoStage source-file marker before sending metadata, then still asserts ready and enabled. It does not force the product enabled, suppress an outlier, change a timeout or weaken an assertion.
+
+The first strengthened cancellation assertion then revealed an independent test-oracle error: `toHaveBeenCalledWith` deep-matched opaque Blobs. Checkpoint 3 replaces the positive/negative UI Blob argument assertions and the artifact createURL assertion with identity (`===`/`toBe`) plus exact call counts. Cancelled/replacement fixtures have distinguishable contents. Session/lifecycle assertions contain no Blob/File/URL-object deep matching; other object-URL tests compare URL strings or ordinary metadata, which remain unchanged.
+
+Checkpoint 3b separately replaces both verifier result-wrapper comparisons with `expect(result.blob).toBe(expectedBlob)`, `verified === true` and the exact two-key object shape. This preserves the old marker/shape coverage and adds reference identity. Mutation control substituted a different Blob in each test subject (same contents/size) without changing product code: both selected tests failed specifically at Object.is identity checks. The fixed test file was restored byte-for-byte in finally. The wrapper's final text check mistakenly looked for the word toBe instead of the saved JSON's Object.is wording; read-only inspection confirmed the exact two expected identity failures, with no mutation rerun. These intentionally negative controls are not failing normal gates. Report: `scratch/phase6-run1-visual-diagnosis/checkpoint3b-mutation.json`.
+
+### 13.4 Verification gates, counts and flake checks
+
+All ordinary gate invocations removed case-insensitive RUN_ live opt-ins. Vitest used the Node startVitest API with run:true, watch:false, maxWorkers:2 and Vite envDir:false. Full project `tsc --noEmit` includes tests. The four unchanged guards are authStubBoundary, clientServerBoundary, committedSecrets and textEncoding: **4 files / 14 tests**. Normal gates ran in the required order: typecheck, lint, guards, git diff --check, targeted Vitest, full Vitest, then the existing Playwright export suite. No first-failure bypass/retry was used; earlier red gates stopped the checkpoint until the owner authorized the next fix. The only accepted browser failures are the two independently reproduced visuals below.
+
+| Checkpoint | Typecheck/lint/guards/diff | Targeted Vitest | Full Vitest | Passing delta |
+|---|---|---|---|---|
+| Original baseline | Existing baseline run, env-safe | n/a | 2,796 passed / 54 skipped | baseline |
+| 1, final | PASS; guards 14/14 | 72 passed (guards separately 14) | 2,857 passed / 54 skipped | +61 original |
+| 2 | PASS; guards 14/14 | 124 passed | 2,909 passed / 54 skipped | +52 checkpoint 1; +113 original |
+| 3, final identity/readiness fix | PASS; guards 14/14 | 145 passed | 2,930 passed / 54 skipped | +21 checkpoint 2; +134 original |
+| 3b | PASS; guards 14/14 | 49 passed in verifyExport.test.ts | 2,930 passed / 54 skipped | unchanged from checkpoint 3 |
+
+Final normal full suites have **195 passing files / six skipped files**. Zero pre-existing tests were edited/deleted, zero added skips, unchanged 54 skipped tests; the 134 new passing cases are errors 14, session 2, lifecycle 43, verification 49, UI 11 and artifact 15. Runner-reported grand totals include its pre-existing accounting discrepancy; passing/skipped counts above are the actual emitted status counts rather than an inferred sum.
+
+Requested post-fix stability runs, all serial, no browser server competing for CPU:
+
+- Checkpoint-3 files `ExportRecovery.test.tsx` and `exportArtifact.test.ts`: **10/10 complete runs**, **26 passed / zero failed / zero skipped each**. No failed iteration was retried. Reports: `scratch/phase6-run1-visual-diagnosis/flake-checkpoint3-{1..10}.json`.
+- Full Vitest: **3/3 complete repetitions**, **2,930 passed / zero failed / 54 skipped each**, in addition to the normal full gate. Reports: `scratch/phase6-run1-visual-diagnosis/flake-full-{1..3}.json`.
+- Checkpoint 3b adds assertions only, not cases; its separately required full run also passed. Normal reports include `checkpoint3-identity-targeted.json`, `checkpoint3-identity-full.json`, `checkpoint3b-targeted.json` and `checkpoint3b-full.json` in that diagnostic directory. No further flake loop was needed for the identity-only follow-up.
+
+Representative strict proofs (exact names):
+
+- `Cancel button aborts the active Preparing export; late completion never downloads and a second export can start`
+- `Cancel button aborts the active Encoding export; late completion never downloads and a second export can start`
+- `Cancel button aborts the active Finalizing export; late completion never downloads and a second export can start`
+- `Cancel button aborts the active Verifying export; late completion never downloads and a second export can start`
+- `starting a new export releases the old artifact and cancellation cannot restore it`: old export URL revoked once before and after cancellation; signal aborted; cancelled Blob never supplied to createObjectURL by identity; no additional download or retained artifact.
+- `Download again reuses a verified artifact without rerendering, and discard revokes its URL once`: same Blob identity and one object URL; three download requests from one export call; discard/unmount revokes once.
+- `resource retry requires confirmation, then uses 720p/Medium without changing the default`
+- `returns only the same verified Blob and disposes its bounded-cache Input`
+- `reads the authorized local MP4 fixture with the real parser and rejects truncated media`
+
+### 13.5 Complete Playwright export results and visual diagnosis
+
+The existing suites were run with one worker, no max-failures/-x, no retries, no snapshot update flag and unchanged comparison thresholds. Results were the same after checkpoints 1, 2 and 3: **four functional cases passed / two known visual cases failed / zero skipped**. The real nine-combination export case ran in every complete run, not just the keyboard case.
+
+| File and exact case | Checkpoints 1 / 2 / 3 | Reason if failing |
+|---|---|---|
+| export-options.spec.ts - export choices are keyboard operable, prevent upscaling, and are remembered | PASS / PASS / PASS | n/a |
+| export-options.spec.ts - export options visual light | FAIL / FAIL / FAIL | Pre-existing 620x564 baseline versus 620x560 actual; 1,094 differing pixels |
+| export-options.spec.ts - export options visual dark | FAIL / FAIL / FAIL | Pre-existing 620x564 baseline versus 620x560 actual; 3,431 differing pixels |
+| export-options.spec.ts - golden MP4 fixture exports every resolution and quality with video and audio intact | PASS / PASS / PASS | All nine combinations, actual metadata/audio/playability checks |
+| export-proof.spec.ts - canceling mid-export triggers cleanup, leaves no download, and allows a second export | PASS / PASS / PASS | n/a |
+| export-proof.spec.ts - exports MP4 with app font verification, container inspection, and comparative frame check | PASS / PASS / PASS | Fonts, AVC/AAC, 399 copied audio packets, dimensions/duration, container and representative caption frames |
+
+Reports: `scratch/phase6-run1-visual-diagnosis/checkpoint{1,2,3}-playwright.json` and corresponding `checkpoint{1,2,3}-suite/` image directories. The final UI notice includes Export finished, Download requested and the existing Audio: 399 packets copied untouched information. Real fixture: `tests/fixtures/sample.mp4`, 18.368 seconds, 23.976 fps, 1080x1920, rotation 0; it is not a four-minute stress or rotated-device proof.
+
+Visual conclusion **(i), pre-existing**: a detached clean worktree at `scratch/phase6-clean-head/` ran the unmodified visual cases at `e58f3b402bc2a6670f85dd809940f1663fd88741`. Both failed with the same dimensions/pixel counts. All checkpoint-1/2/3 actual images were compared with the clean-HEAD actuals and are pixel-identical for each theme. Initial worktree launch attempts hit missing local dependencies and a launcher module-identity mismatch before any tests ran; these were resolved with local dependency hardlinks and the worktree's own Playwright CLI, without install/network access or modifications to the main working copy.
+
+The expected, actual and diff images were viewed. In light mode, the top 484 rows are identical. Expected Cancel bounds (429,499)-(509,539) become (425,495)-(505,535); expected Export bounds (517,499)-(595,539) become (517,495)-(595,535). Shift-aligned button crops are identical. Thus both buttons move 4 px up, Cancel also moves 4 px left, and the dialog is 4 px shorter; text/size/quality/format content above the footer does not change.
+
+Read-only git log -S / blame proof: `a5cb6806bd905b576e7e6819dbec2bcff7dc1114`, `style: space buttons in editor confirm dialogs` (2026-10-28), introduced `.cd-editor-root .cd-dialog-actions` at `app/styles.css:2231-2233`. It overrides the shared actions gap `--sp-2` (8 px) / margin-top `--sp-4` (16 px) with `--sp-3` (12 px) for both; token values are at `lib/design/tokens.css:38`. That commit changed seven source/test paths, **no PNG and no evidence document**, and records no approval of these two baselines. Their file history last changed in `732aaab` (`feat: add MP4 export resolution and quality options`). This is a statement about repository records, not a claim about unrecorded owner conversations.
+
+No new prop, hint or error text was added to ExportOptionsDialog. Its invocation, component, ModalDialog, Button and styles were unchanged at the initial reproduction; stage text is outside the options dialog and begins after it closes. The final run also matches clean HEAD pixel-for-pixel. This run therefore introduces **no new export-options baseline difference**.
+
+PENDING owner approval; **none promoted, deleted or regenerated**:
+
+- `tests/export-options.spec.ts-snapshots/export-options-light-win32.png`. Candidate actual: `scratch/phase6-run1-visual-diagnosis/checkpoint3-suite/export-options-export-options-visual-light/export-options-light-actual.png`; diff: same directory, `export-options-light-diff.png`.
+- `tests/export-options.spec.ts-snapshots/export-options-dark-win32.png`. Candidate actual: `scratch/phase6-run1-visual-diagnosis/checkpoint3-suite/export-options-export-options-visual-dark/export-options-dark-actual.png`; diff: same directory, `export-options-dark-diff.png`.
+- Original failing light expected/actual/diff copies remain under `scratch/phase6-run1-visual-diagnosis/original-failure/`; clean-HEAD light/dark expected/actual/diff copies remain under `scratch/phase6-run1-visual-diagnosis/clean-head/export-options-export-options-visual-{light,dark}/`. `diagnosis.json` records coordinates and parity. These ignored review artifacts are not baselines and were not staged. No new approved visual baseline exists for recovery controls.
+
+### 13.6 Limits, protected boundaries and NOT RUN
+
+Offline evidence cannot establish OS/browser memory-kill survival, real four-minute peak memory/thermal reliability, background-tab continuation, Safari/iOS/Android encoder behavior, persisted-handle permission behavior, real download completion or playback/upload acceptance in social apps. Verification checks container/tracks/encoded payload readability/timing, not decoded glyph correctness or audible fidelity across every player. The local comparative-frame proof and original shared renderer remain separate evidence. Export still buffers the complete output; an OS termination can bypass JavaScript cleanup and a reload discards the artifact.
+
+No real env file was manually opened/read/printed and no secret value was added to code/evidence. Vitest disables env-file loading. Existing authorized Next Playwright runners still automatically load Next env files, inherit process env and override public Supabase URL/key to the local Auth stub; this pre-existing runner limitation was not changed. No real Auth/provider/Storage call is inferred from local mocks. No deployment plan, headers/CSP, monitoring sink or quota policy was changed here.
+
+NOT RUN: SQL/catalog execution, migrations/apply/rollback, Supabase/Vercel/provider CLI, live Auth/Gemini/Storage/email, hosted/production verification, deployment, push, real-device/mobile acceptance, actual Cron timing, live concurrency/5G races, four-minute stress/peak-RAM measurement, social-app playback/upload and the later own-key/font-import work. The owner-deferred final gate remains after Phase 6 and both add-ons. No snapshot promotion/update, threshold weakening, timeout bump, added skip or retry-until-green was used. The only intentionally failing test execution was the authorized 3b mutation control, reverted immediately; historical diagnostic failures are separately recorded above.
+
+Application/test servers exited after each Playwright run; ports 3000, 3100 and 54329 were verified clear. The clean-HEAD worktree is retained as an ignored local reproduction artifact, not deployed. Final evidence-only gate results and final Git status/commit hash are reported in chat after this append.
+
+Final checkpoint-4 validation: full-project tsc --noEmit PASS; lint PASS; unchanged four guards 14/14 PASS; git diff --check PASS; targeted export/UI Vitest 145/145 PASS; final full Vitest 2,930 passed / zero failed / 54 skipped PASS. Final protected-path comparison confirms original tests, PNGs, renderer, captions, media admission, styles, server/auth/SQL and test configurations unchanged. Ports 3000/3100/54329 clear. Exactly the 14 declared Run 1 paths are in the aggregate diff; no real env file or ignored candidate artifact is staged. Nothing applied, deployed or pushed.
