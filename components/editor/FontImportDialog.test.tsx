@@ -125,7 +125,7 @@ it("pending FontFace cannot show or approve a legacy preview or upload",async()=
 it("lists script labels and deletes the selected imported font",async()=>{
  const transport=vi.fn(async()=>Response.json({deleted:true})),refresh=vi.fn();
  render(<FontImportDialog fonts={[metadata]} refresh={refresh} transport={transport}/>);
- expect(screen.getByText("Synthetic ? english")).toBeVisible();
+ expect(screen.getByText("Synthetic - english")).toBeVisible();
  fireEvent.click(screen.getByRole("button",{name:"Delete Synthetic"}));await waitFor(()=>expect(refresh).toHaveBeenCalledOnce());
  expect(transport).toHaveBeenCalledWith("/api/user-fonts/"+hash,expect.objectContaining({method:"DELETE"}));
 });

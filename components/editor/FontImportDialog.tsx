@@ -35,7 +35,7 @@ export function FontImportDialog({fonts,refresh,transport=fetch}: {fonts:readonl
  async function remove(font:UserFont){setBusy(true);setError("");try{await fontRequest("/api/user-fonts/"+font.sha256,{method:"DELETE"},transport);refresh();}catch(error){fail(error);}finally{setBusy(false);}}
  return <div>
   <Button size="sm" variant="secondary" onClick={()=>setOpen(true)}>Import font</Button>
-  {fonts.length>0&&<ul className={styles.list} aria-label="Imported fonts">{fonts.map(font=><li key={font.sha256}><span>{font.displayName} ? {font.script}{font.kind==="legacy_fm"?" ? Legacy":""}</span><Button size="sm" variant="ghost" disabled={busy} onClick={()=>void remove(font)}>Delete {font.displayName}</Button></li>)}</ul>}
+  {fonts.length>0&&<ul className={styles.list} aria-label="Imported fonts">{fonts.map(font=><li key={font.sha256}><span>{font.displayName} - {font.script}{font.kind==="legacy_fm"?" - Legacy":""}</span><Button size="sm" variant="ghost" disabled={busy} onClick={()=>void remove(font)}>Delete {font.displayName}</Button></li>)}</ul>}
   {!open&&error&&<p role="alert">{error}</p>}
   <ModalDialog isOpen={open} onClose={close} title="Import font" className={styles.dialog} dismissDisabled={busy}>
    <div className={styles.content}>

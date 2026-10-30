@@ -205,7 +205,7 @@ export function registerImportedFonts(fonts:readonly UserFont[]) {
   for(const font of fonts){
     const id=importedFontId(font.sha256), assetPath=`/api/user-fonts/${font.sha256}`;
     importedEntries.set(id,{
-      id,name:font.displayName+" ? Imported ("+font.script+")",family:font.familyName,
+      id,name:font.displayName+" - Imported ("+font.script+")",family:font.familyName,
       assetPath:assetPath as `/fonts/${string}`,
       faces:[{assetPath:assetPath as `/fonts/${string}`,sha256:font.sha256,sizeBytes:font.byteSize,weights:[400]}],
       sha256:font.sha256,encoding:font.kind==="legacy_fm"?"fm":font.script==="english"?"latin":"unicode",
