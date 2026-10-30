@@ -91,6 +91,7 @@ export async function exportCaptionedMp4({
   let canvasClosed = false;
   let isFinalized = false;
   let disposed = false;
+  let verificationStarted: number | undefined;
   const canvases: HTMLCanvasElement[] = [];
   const disposeInput = () => {
     if (input && !disposed) { disposed = true; input.dispose(); }
@@ -207,6 +208,7 @@ export async function exportCaptionedMp4({
     checkExportAbort(signal);
     progress("Verifying", 99);
     const verifyStarted = performance.now();
+    verificationStarted = verifyStarted;
     const verified = await wait(() => verifyExport(blob, {
       width, height, codedWidth: codedDimensions.width, codedHeight: codedDimensions.height,
       rotation, durationSec, frames, audioCodec: audioTrack?.codec ?? null, audioPacketsCopied,
@@ -220,7 +222,9 @@ export async function exportCaptionedMp4({
       outputWidth: width, outputHeight: height, bitrate, rotation,
     };
   } catch (error) {
-    throw safeExportError(error, signal);
+    const safe = safeExportError(error, signal);
+    if (verificationStarted !== undefined) safe.verifyMs = Math.max(0, performance.now() - verificationStarted);
+    throw safe;
   } finally {
     signal?.removeEventListener("abort", disposeInput);
     if (canvasSource && !canvasClosed) { canvasClosed = true; try { canvasSource.close(); } catch { /* best effort */ } }

@@ -1,3 +1,5 @@
+import { CAUSE_CLASSES } from "../monitoring/config";
+
 export const EXPORT_ERROR_MESSAGES = {
   UNSUPPORTED_ENCODER: "This browser cannot export these settings. Try 720p/Medium or another browser or device.",
   UNSUPPORTED_DECODER: "This browser cannot decode the source video. Try another browser or device.",
@@ -14,7 +16,8 @@ export const EXPORT_ERROR_MESSAGES = {
 export type ExportErrorCode = keyof typeof EXPORT_ERROR_MESSAGES;
 
 export class ExportError extends Error {
-  constructor(readonly code: ExportErrorCode) {
+  verifyMs?: number;
+  constructor(readonly code: ExportErrorCode, readonly cause_class: string = "other") {
     super(EXPORT_ERROR_MESSAGES[code]);
     this.name = "ExportError";
   }
@@ -25,9 +28,11 @@ export function safeExportError(error: unknown, signal?: AbortSignal): ExportErr
   if (signal?.aborted) return new ExportError("CANCELLED");
   if (error instanceof ExportError) return error;
   if (error instanceof Error) {
+    const name = (CAUSE_CLASSES as readonly string[]).includes(error.name) ? error.name : "other";
     if (error.name === "AbortError") return new ExportError("CANCELLED");
     if (/out of memory|allocation failed|array buffer allocation|insufficient resources/i.test(error.message)
-      || error.name === "QuotaExceededError") return new ExportError("OUT_OF_MEMORY");
+      || error.name === "QuotaExceededError") return new ExportError("OUT_OF_MEMORY", name);
+    return new ExportError("EXPORT_FAILED", name);
   }
   return new ExportError("EXPORT_FAILED");
 }

@@ -57,6 +57,7 @@ import { ExportSession } from "@/lib/export/exportSession";
 import { ExportArtifact } from "@/lib/export/exportArtifact";
 import { ExportRecovery } from "./ExportRecovery";
 import { safeExportError } from "@/lib/export/exportErrors";
+import { reportClient } from "@/lib/monitoring/client";
 import type { ExportSettings } from "@/lib/export/exportOptions";
 import { ensureFontsLoaded, ensureRenderingFontsLoaded } from "@/lib/fonts/fontLoader";
 import {
@@ -716,6 +717,7 @@ export function EditorClient({
     setIsExporting(true);
     setExportNotice(null);
     setExportProgressText("Preparing · Keep this tab open");
+    let failureStage = "Preparing";
 
     try {
       const result = await exportCaptionedMp4({
@@ -727,6 +729,7 @@ export function EditorClient({
         signal: attempt.signal,
         onProgress: (p) => {
           if (!attempt.isCurrent()) return;
+          failureStage = p.stage;
           setExportProgressText(`${p.stage}${p.stage === "Encoding" ? ` ${p.percent}%` : ""} · Keep this tab open`);
         },
       });
@@ -750,6 +753,7 @@ export function EditorClient({
     } catch (error) {
       if (!attempt.isCurrent()) return;
       const safe = safeExportError(error, attempt.signal);
+      if (safe.code !== "CANCELLED") reportClient("export", { code: safe.code, stage: failureStage, cause_class: safe.cause_class, resolution: settings.resolution, quality: settings.quality, verifyMs: safe.verifyMs });
       setExportResourceFailure(safe.code === "OUT_OF_MEMORY" || safe.code === "EMPTY_OUTPUT" || safe.code === "UNSUPPORTED_ENCODER");
       setExportNotice({ type: safe.code === "CANCELLED" ? "warning" : "error", message: safe.message });
     } finally {
