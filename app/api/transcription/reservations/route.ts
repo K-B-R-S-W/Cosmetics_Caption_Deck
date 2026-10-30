@@ -1,4 +1,5 @@
 import type { User } from "@supabase/supabase-js";
+import { readControlJson } from "@/lib/security/controlBody";
 import { reportServer } from "@/lib/monitoring/server";
 
 import { withVerifiedUser } from "@/lib/auth/routeHandler";
@@ -80,7 +81,7 @@ export function createReservationPost(options?: {
   return withVerifiedUser(async (request, user) => {
     let body: unknown;
     try {
-      body = await request.json();
+      body = await readControlJson(request);
     } catch {
       return Response.json(
         { error: "Invalid JSON body", errorCode: "INVALID_JSON" },
