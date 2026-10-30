@@ -535,3 +535,88 @@ The names-only manifest adds server-only PROVIDER_KEY_ENCRYPTION_KEY and OWN_KEY
 Offline tests cannot prove real Vercel secret handling, actual provider rejection codes/model permissions/billing, distributed rate limits, SQL concurrency/RLS/cascade/rollback, live Sentry delivery or actual mobile memory/background behavior. They also cannot prove real verification time on a four-minute phone export. Existing hosting/Sentry owner steps and free-plan limitations from section 16 remain pending and unchanged.
 
 NOT RUN: migration apply/rollback or any database SQL; real-project Supabase CLI; real Google/Gemini/Auth/Storage/Sentry calls; Vercel environment/account changes; key generation or encryption-master rotation; live two-account/RLS/quota/concurrency/removal/cascade tests; production-CSP/full non-export browser suites; actual phone export; later final gate; deployment or push. Local migration scaffolding/static tests and mocked servers are the only database/provider-adjacent work. No env file values were opened or printed. No real key, secret, token, DSN or onboarding code was written to files, commits, logs, screenshots or evidence. Synthetic test fixtures are explicitly non-secret. No visual baseline was promoted.
+
+## 18. Phase 6 Run 3B: account menu and API key popup redesign (2026-10-30)
+
+UI only. The redesign began with a clean tree at 870198b. An initial targeted Vitest run stopped at 11 failures with no commit; this continuation was explicitly authorized to diagnose and fix them. The implementation commit is **d837f7e**. The evidence commit hash and final clean status are reported in chat. No SQL, API route, provider validation, encryption, storage, executor, auth rule or feature flag was changed. The feature still defaults off.
+
+### 18.1 Diagnosis and exact fixes
+
+Conclusion **(ii): the arrow handler's item list changes the order**, not the JSX position hypothesis. Before modifying code, a temporary in-memory Vite transform printed only fixed control names/types/disabled/dialog membership while running the existing failing account test. It did not write diagnostic code into a source file or print any input values or email. The JSX already placed ProviderKeySettings before Theme. Actual DOM control order was:
+
+1. Gemini API key / Shared key row.
+2. Closed-dialog controls: Close dialog, password input (reported only as key input), Show API key, Close, Save key.
+3. Theme radios: System, Light, Dark.
+4. Sign out.
+
+The handler queried `input:not(:disabled), button:not(:disabled)` and excluded controls inside dialog. In this test environment that compound query produced **System, Light, Dark, key row, Sign out**, despite the DOM order above. ArrowDown from the key row therefore focused Sign out. This establishes the observed selector-list ordering problem locally; it does not claim that every browser selector engine has the same behavior. Report: `scratch/phase6-run3b-menu-diagnosis.json`. The diagnostic selected one existing test; its other four cases were filtered out, not newly skipped in source. The expected diagnostic failure was not a normal gate retry.
+
+The initial-focus and arrow lists now query `input, button` in DOM order, then filter disabled controls and controls inside dialog. Header, API key row, Theme and Sign out have the same DOM and visual order; no CSS order or flex-direction reordering is used. Strict assertions retain ArrowDown to the first Theme radio, add ArrowUp back to the key row and both-end wrapping, and verify disabled header/Theme/Sign out order with no key row.
+
+The ten shared-helper failures came from the dialog title and input having the same accessible label. Changed selector sites only: ProviderKeySettings.test.tsx shared open() uses getByLabelText with selector input; its flag-off queryByLabelText uses the same restriction; the Playwright input locator intersects the exact labelled locator with input. The Gemini API key dialog title was not renamed to evade ambiguity. All ten previously blocked tests executed and passed after the fix.
+
+Visual inspection then found a separate mobile layout defect that the first green browser run had not asserted: the avatar-anchored menu extended left of the viewport and clipped the header and Theme label. Only the enabled mobile menu now uses fixed viewport positioning with 16 px side margins, bounded height and overflow scrolling. Added strict browser bounds and Sign out visibility checks. The original clipped mobile images are preserved under `scratch/phase6-run3b-before-mobile-fix/`; all gates were rerun after the actual CSS/test change, not retried unchanged until green.
+
+### 18.2 Behavior, security and expectation changes
+
+Enabled status renders an avatar/email header with ellipsis truncation, key-icon row and text-bearing shared/active/rejected chip, then existing Theme and Sign out. Disabled, failed HTTP, network, invalid JSON or disabled payload hides the key controls and retains the previous header/Theme/Sign out menu. The popup has a subtitle and one labelled API key section, status card, three-step guide, Show/Hide button with aria-pressed, Save key or Replace key, Remove key confirmation and Close. No Fonts content or placeholder was added. Existing ModalDialog and Button implementations are untouched.
+
+The input stays uncontrolled: only its element is read on submit, it is cleared immediately before transport, and Show/Hide stores only a boolean and toggles type. Submit/close reset visibility to password. No key value is placed in React state, props, persistence or a URL. The existing safe rejected/rate-limit/unavailable error vocabulary and transport contract are unchanged. Candidate screenshots are taken only with blank input; fixtures are non-secret sentinels. CSS uses existing tokens, large tap targets, scrollable bounded dialogs and reduced-motion rules. The 390x480 browser check is a constrained viewport simulation, not proof with a real software keyboard.
+
+Every changed existing test expectation is intentional UI structure/label adaptation:
+
+- Menu/dialog Settings becomes Gemini API key; menu lookup uses a prefix because its accessible name also includes the status chip.
+- Input label remains Gemini API key; input-specific selection disambiguates the identically titled dialog.
+- Save becomes Save key before saving and Replace key after saving. The original enabled-after-completion assertion is retained on Replace key.
+- Remove becomes Remove key; the second removal button is selected within the confirmation group so the destructive confirmation remains explicit.
+- Focus-trap last action Save becomes Save key; wrap-to-Close dialog, Escape, closed state and focus return assertions remain.
+- Existing Playwright menu/dialog/save selectors follow those same labels; input-empty, exact own status and Escape/focus-return assertions remain. Candidate output moves to the Run 3B folder and expands to all requested states; it is never a snapshot promotion.
+
+No existing AccountMenu behavior assertion was removed. Its fetch setup now uses a deterministic disabled-status mock and restores globals after each test. Added tests cover three chip texts, four status-error/disabled cases, Show/Hide attributes and immediate clearing while transport is pending, Save/Replace labels, guide link attributes, one labelled section/no Fonts, rate-limit safe copy, long email classes/header ordering and both keyboard wrap directions. The existing SignOutButton act warning remains non-failing and was not suppressed.
+
+### 18.3 Ordered gates and allowlist
+
+Final implementation gates, in order: full-project tsc PASS; lint PASS; four unchanged guards **14/14**; git diff --check PASS; targeted Vitest **24/24** (15 provider-key UI, five AccountMenu, one ModalDialog, three SignOutButton); full Vitest **3,147 passed / 54 skipped**, **+12** from 3,135 with zero tests deleted; settings Playwright **4/4**; export Playwright **6/6**. Both export-options snapshots passed unchanged. All nine export resolution/quality combinations, cancel/no-download/second-export and font/container/comparative-frame proof passed. Final reports: `scratch/phase6-run3b-{guards,targeted,full}-final.json`, `scratch/phase6-run3b-settings-playwright-final.json`, `scratch/phase6-run3b-export-playwright-final.json`. Earlier diagnostic/initial reports are preserved separately. Tests disabled real env loading and live opt-ins; browser tests used the existing local Auth stub and mocked settings transport.
+
+Implementation allowlist and actual commit match exactly six files: `components/auth/AccountMenu.tsx`, `components/auth/AccountMenu.test.tsx`, `components/auth/ProviderKeySettings.tsx`, `components/auth/ProviderKeySettings.test.tsx`, `components/auth/ProviderKeySettings.module.css`, `tests/own-key-settings.spec.ts`. Evidence allowlist is only this file, append-only. No tracked PNG, backend or SQL change exists relative to 870198b. Guard files are byte-identical to HEAD. Generated export output is preserved in `scratch/phase6-run3b-exported-final.mp4`; the tracked scratch output was restored. Evidence-only typecheck/lint/guards/diff/scope checks and final ports/status are reported in chat; full/browser suites are not repeated for prose-only edits.
+
+### 18.4 Visual candidates: PENDING owner approval
+
+All 28 states were inspected through contact sheets, with full-size inspection of the corrected mobile menus and removal confirmation. The final mobile bounds checks pass. No tracked snapshot was touched or promoted. The four earlier `scratch/phase6-run3-settings-candidates/own-key-settings-{light,dark}-{desktop,mobile}-win32.png` images remain preserved and are **superseded** by this redesign. Exact new candidate paths:
+
+- `scratch/phase6-run3b-settings-candidates/own-key-menu-closed-dark-desktop-win32.png`
+- `scratch/phase6-run3b-settings-candidates/own-key-menu-closed-dark-mobile-win32.png`
+- `scratch/phase6-run3b-settings-candidates/own-key-menu-closed-light-desktop-win32.png`
+- `scratch/phase6-run3b-settings-candidates/own-key-menu-closed-light-mobile-win32.png`
+- `scratch/phase6-run3b-settings-candidates/own-key-menu-open-dark-desktop-win32.png`
+- `scratch/phase6-run3b-settings-candidates/own-key-menu-open-dark-mobile-win32.png`
+- `scratch/phase6-run3b-settings-candidates/own-key-menu-open-light-desktop-win32.png`
+- `scratch/phase6-run3b-settings-candidates/own-key-menu-open-light-mobile-win32.png`
+- `scratch/phase6-run3b-settings-candidates/own-key-popup-active-dark-desktop-win32.png`
+- `scratch/phase6-run3b-settings-candidates/own-key-popup-active-dark-mobile-win32.png`
+- `scratch/phase6-run3b-settings-candidates/own-key-popup-active-light-desktop-win32.png`
+- `scratch/phase6-run3b-settings-candidates/own-key-popup-active-light-mobile-win32.png`
+- `scratch/phase6-run3b-settings-candidates/own-key-popup-error-dark-desktop-win32.png`
+- `scratch/phase6-run3b-settings-candidates/own-key-popup-error-dark-mobile-win32.png`
+- `scratch/phase6-run3b-settings-candidates/own-key-popup-error-light-desktop-win32.png`
+- `scratch/phase6-run3b-settings-candidates/own-key-popup-error-light-mobile-win32.png`
+- `scratch/phase6-run3b-settings-candidates/own-key-popup-no-key-dark-desktop-win32.png`
+- `scratch/phase6-run3b-settings-candidates/own-key-popup-no-key-dark-mobile-win32.png`
+- `scratch/phase6-run3b-settings-candidates/own-key-popup-no-key-light-desktop-win32.png`
+- `scratch/phase6-run3b-settings-candidates/own-key-popup-no-key-light-mobile-win32.png`
+- `scratch/phase6-run3b-settings-candidates/own-key-popup-rejected-dark-desktop-win32.png`
+- `scratch/phase6-run3b-settings-candidates/own-key-popup-rejected-dark-mobile-win32.png`
+- `scratch/phase6-run3b-settings-candidates/own-key-popup-rejected-light-desktop-win32.png`
+- `scratch/phase6-run3b-settings-candidates/own-key-popup-rejected-light-mobile-win32.png`
+- `scratch/phase6-run3b-settings-candidates/own-key-popup-remove-confirmation-dark-desktop-win32.png`
+- `scratch/phase6-run3b-settings-candidates/own-key-popup-remove-confirmation-dark-mobile-win32.png`
+- `scratch/phase6-run3b-settings-candidates/own-key-popup-remove-confirmation-light-desktop-win32.png`
+- `scratch/phase6-run3b-settings-candidates/own-key-popup-remove-confirmation-light-mobile-win32.png`
+
+Inspection contact sheets are QA aids, not baselines. The approval candidates are the 28 PNGs above, not the initial clipped copies.
+
+### 18.5 Link verification and limits / NOT RUN
+
+Google's official Gemini API-key documentation links its Create or view a Gemini API Key action to `https://aistudio.google.com/apikey`: https://ai.google.dev/gemini-api/docs/api-key . That exact destination was confirmed read-only; it redirects to Google sign-in. The signed-in AI Studio page, permissions and key-creation workflow are **UNVERIFIED**. The product link uses target _blank and rel noopener noreferrer, with strict tests for all attributes. No account login or credential was used to verify it.
+
+NOT RUN: real Google key creation/validation/billing; signed-in AI Studio; real device or native software keyboard; full non-settings/non-export Playwright suites; hosted/live Auth, Storage or Sentry checks; SQL, migration apply/rollback or Supabase CLI; server/route or encryption changes; deployment or push. No env file values were opened or printed. No real key, secret, DSN, token or onboarding code was written to any file, commit, screenshot, log or evidence. Only synthetic fixtures were used. No assertion weakening, new skips, deleted tests, timeout increase or baseline promotion. Owner visual approval remains pending; actual phone keyboard and hosted behavior remain outside these offline tests.
