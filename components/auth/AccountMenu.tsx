@@ -2,6 +2,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { ThemeToggle } from "../theme/ThemeToggle";
 import { SignOutButton } from "./SignOutButton";
+import { ProviderKeySettings } from "./ProviderKeySettings";
 export function AccountMenu({
   userEmail = "Signed-in account",
   signOutAction,
@@ -37,6 +38,7 @@ export function AccountMenu({
   }
 
   function handleMenuKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
+    if (event.target instanceof HTMLElement && event.target.closest("dialog")) return;
     if (event.key === "Escape") {
       event.preventDefault();
       closeMenu();
@@ -80,6 +82,7 @@ export function AccountMenu({
             <span>Theme</span>
             <ThemeToggle size="sm" showIcons />
           </div>
+          <ProviderKeySettings />
           <SignOutButton menuItem action={signOutAction} />
         </div>
       )}
