@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { User } from "@supabase/supabase-js";
 import { AuthenticationRequiredError } from "../auth/session";
 import { createKeyChangeLimiter, createProviderKeyHandlers } from "./settings";
-import { ownKeyEnabled } from "./config";
+import { ownKeyEnabled, ProviderKeyError } from "./config";
 import { parseProviderKey, validateProviderKey } from "./validation";
 import type { KeyRepository, KeyStatus } from "./repository";
 const master = Buffer.alloc(32, 9).toString("base64");
@@ -15,7 +15,7 @@ function fixture() {
   const validate = vi.fn(async () => undefined);
   return { repository, validate, options: { verify: async () => user, enabled: () => true, repository: () => repository, validate, master: () => master, allowChange: () => true } };
 }
-afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); });
+afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); vi.useRealTimers(); });
 describe("gated provider-key settings", () => {
   it("defaults the feature off and only enables the explicit server flag", () => {
     vi.stubEnv("OWN_KEY_ENABLED", ""); expect(ownKeyEnabled()).toBe(false);
@@ -103,6 +103,20 @@ describe("gated provider-key settings", () => {
   });
 });
 describe("metadata-only key validation", () => {
+  function assertSafeFailure(error: unknown, code: "KEY_REJECTED" | "KEY_VALIDATION_UNAVAILABLE") {
+    expect(error).toBeInstanceOf(ProviderKeyError);
+    if (!(error instanceof ProviderKeyError)) throw new Error("Expected a safe provider-key error");
+    expect(error.code).toBe(code); expect(error.message).toBe(code);
+    expect(error.message).not.toContain(sentinel); expect(JSON.stringify(error)).not.toContain(sentinel);
+    expect(error).not.toHaveProperty("cause");
+  }
+  async function checkResponse(response: Response, code: "KEY_REJECTED" | "KEY_VALIDATION_UNAVAILABLE") {
+    const logs = (["error", "warn", "log", "info", "debug"] as const).map(name => vi.spyOn(console, name).mockImplementation(() => undefined));
+    const error: unknown = await validateProviderKey(sentinel, vi.fn().mockResolvedValue(response)).catch(value => value);
+    assertSafeFailure(error, code);
+    for (const log of logs) expect(log).not.toHaveBeenCalled();
+  }
+  const invalid = JSON.stringify({ error: { message: sentinel, details: [{ reason: "API_KEY_INVALID" }] } });
   it("validates through a header, never a URL or content-generation request", async () => {
     const fetcher = vi.fn().mockResolvedValue(new Response("{}"));
     await validateProviderKey(sentinel, fetcher);
@@ -112,9 +126,64 @@ describe("metadata-only key validation", () => {
   });
   it.each([401, 403])("classifies HTTP %s as rejection without provider text", async status => {
     await expect(validateProviderKey(sentinel, vi.fn().mockResolvedValue(new Response(sentinel, { status })))).rejects.toThrow("KEY_REJECTED");
+    await checkResponse(new Response(sentinel, { status }), "KEY_REJECTED");
   });
   it.each([400, 402, 429, 500, 503])("treats HTTP %s as unvalidated availability without storing a rejected key", async status => {
     await expect(validateProviderKey(sentinel, vi.fn().mockResolvedValue(new Response(sentinel, { status })))).rejects.toThrow("KEY_VALIDATION_UNAVAILABLE");
+    await checkResponse(new Response(sentinel, { status }), "KEY_VALIDATION_UNAVAILABLE");
+  });
+  it.each([
+    { name: "exact invalid-key reason", body: invalid, code: "KEY_REJECTED" as const },
+    { name: "other reason", body: JSON.stringify({ error: { message: sentinel, details: [{ reason: "API_KEY_SERVICE_BLOCKED" }] } }), code: "KEY_VALIDATION_UNAVAILABLE" as const },
+    { name: "non-JSON", body: sentinel, code: "KEY_VALIDATION_UNAVAILABLE" as const },
+    { name: "oversized body even with the invalid-key reason", body: invalid.padEnd(8193, " "), code: "KEY_VALIDATION_UNAVAILABLE" as const },
+    { name: "reason outside error.details", body: JSON.stringify({ error: { message: sentinel, reason: "API_KEY_INVALID" } }), code: "KEY_VALIDATION_UNAVAILABLE" as const },
+    { name: "malformed details", body: JSON.stringify({ error: { message: sentinel, details: { reason: "API_KEY_INVALID" } } }), code: "KEY_VALIDATION_UNAVAILABLE" as const },
+  ])("maps HTTP 400 $name without exposing provider content", async ({ body, code }) => {
+    await checkResponse(new Response(body, { status: 400 }), code);
+  });
+  it("accepts an invalid-key JSON response exactly at the 8192-byte cap", async () => {
+    await checkResponse(new Response(invalid.padEnd(8192, " "), { status: 400 }), "KEY_REJECTED");
+  });
+  it("caps actual streamed bytes regardless of Content-Length and cancels the reader", async () => {
+    const cancel = vi.fn(); let read = 0;
+    const stream = new ReadableStream<Uint8Array>({ pull(controller) {
+      read++;
+      controller.enqueue(new TextEncoder().encode(read === 1 ? invalid.padEnd(8192, " ") : " "));
+    }, cancel });
+    await checkResponse(new Response(stream, { status: 400, headers: { "Content-Length": "1" } }), "KEY_VALIDATION_UNAVAILABLE");
+    expect(cancel).toHaveBeenCalledOnce(); expect(stream.locked).toBe(false);
+  });
+  it.each([new Error(sentinel), new ProviderKeyError("KEY_REJECTED")])("maps a throwing body read to a safe unavailable error (%#)", async failure => {
+    const stream = new ReadableStream<Uint8Array>({ pull() { throw failure; } });
+    await checkResponse(new Response(stream, { status: 400 }), "KEY_VALIDATION_UNAVAILABLE"); expect(stream.locked).toBe(false);
+  });
+  it("includes the HTTP 400 body read in the original five-second budget even if cancellation stalls", async () => {
+    vi.useFakeTimers();
+    const timeout = vi.spyOn(AbortSignal, "timeout").mockImplementation(ms => {
+      const controller = new AbortController(); setTimeout(() => controller.abort(), ms); return controller.signal;
+    });
+    const cancel = vi.fn(() => new Promise<void>(() => undefined));
+    const stream = new ReadableStream<Uint8Array>({ cancel });
+    const fetcher = vi.fn(() => new Promise<Response>(resolve => { setTimeout(() => resolve(new Response(stream, { status: 400 })), 4000); }));
+    let settled = false;
+    const outcome = validateProviderKey(sentinel, fetcher).then(() => { settled = true; }, (error: unknown) => { settled = true; return error; });
+    await vi.advanceTimersByTimeAsync(4999); expect(settled).toBe(false);
+    await vi.advanceTimersByTimeAsync(1); assertSafeFailure(await outcome, "KEY_VALIDATION_UNAVAILABLE");
+    expect(timeout).toHaveBeenCalledExactlyOnceWith(5000); expect(cancel).toHaveBeenCalledOnce(); expect(stream.locked).toBe(false);
+  });
+  it("keeps network failures unavailable without retaining the original error or key", async () => {
+    const error: unknown = await validateProviderKey(sentinel, vi.fn().mockRejectedValue(new Error(sentinel))).catch(value => value);
+    assertSafeFailure(error, "KEY_VALIDATION_UNAVAILABLE");
+  });
+  it.each(["API_KEY_INVALID", "API_KEY_SERVICE_BLOCKED"])("returns only safe route fields for Google reason %s and never saves", async reason => {
+    const f = fixture();
+    const validate = (key: string) => validateProviderKey(key, vi.fn().mockResolvedValue(Response.json({ error: { message: sentinel, details: [{ reason }] } }, { status: 400 })));
+    const response = await createProviderKeyHandlers({ ...f.options, validate }).PUT(post(JSON.stringify({ key: sentinel })));
+    expect(response.status).toBe(reason === "API_KEY_INVALID" ? 400 : 503);
+    const body = await response.json(); expect(Object.keys(body).sort()).toEqual(["error", "errorCode"]);
+    expect(body).toEqual(reason === "API_KEY_INVALID" ? { error: "Your key was rejected, please update it.", errorCode: "KEY_REJECTED" } : { error: "API key settings are unavailable. Try again later.", errorCode: "KEY_VALIDATION_UNAVAILABLE" });
+    expect(JSON.stringify(body)).not.toContain(sentinel); expect(f.repository.save).not.toHaveBeenCalled();
   });
   it("checks trim, no whitespace/control, and exact length limits", () => {
     expect(parseProviderKey(` ${"x".repeat(20)} `)).toBe("x".repeat(20)); expect(parseProviderKey("x".repeat(200))).toHaveLength(200);
