@@ -1,4 +1,5 @@
 import type { User } from "@supabase/supabase-js";
+import { readControlJson } from "@/lib/security/controlBody";
 
 import { withVerifiedUser } from "@/lib/auth/routeHandler";
 import {
@@ -34,7 +35,7 @@ export function createCaptionPresetPost(options?: {
 }) {
   const repository = options?.repository ?? captionPresetRepository;
   return withVerifiedUser(async (request, user) => {
-    const body = await request.json().catch(() => null);
+    const body = await readControlJson(request).catch(() => null);
     const parsed = parseProjectStylePreset(
       body && typeof body === "object" && "preset" in body ? body.preset : null,
     );

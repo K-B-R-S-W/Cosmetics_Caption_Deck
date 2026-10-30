@@ -5,6 +5,7 @@ export type CspBuildOptions = {
   nodeEnv?: string;
   vercelEnv?: string;
   supabaseUrl?: string;
+  sentryDsn?: string;
 };
 
 export type CspHeaderOptions = {
@@ -48,6 +49,7 @@ export function buildContentSecurityPolicy({
   nonce,
   nodeEnv,
   supabaseUrl,
+  sentryDsn,
 }: CspBuildOptions): string {
   const isDevelopment = nodeEnv === "development";
 
@@ -65,6 +67,7 @@ export function buildContentSecurityPolicy({
   const connectSources = [
     "'self'",
     ...getSupabaseConnectSources(supabaseUrl),
+    ...sentryConnectSources(sentryDsn),
     // Next.js development HMR uses a same-host WebSocket.
     ...(isDevelopment ? ["ws:"] : []),
   ];
@@ -99,4 +102,12 @@ export function buildContentSecurityPolicy({
   ];
 
   return `${directives.join("; ")};`;
+}
+
+export function sentryConnectSources(dsn?: string): string[] {
+  if (!dsn) return [];
+  try {
+    const url = new URL(dsn);
+    return url.protocol === "https:" && !url.port && /^o\d+\.ingest(?:\.(?:de|us))?\.sentry\.io$/.test(url.hostname) ? [url.origin] : [];
+  } catch { return []; }
 }

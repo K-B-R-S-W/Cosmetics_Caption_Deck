@@ -53,6 +53,11 @@ import { Button } from "@/components/ui/Button";
 import { ModalDialog } from "@/components/ui/ModalDialog";
 import type { RenderStyle } from "@/lib/renderer/canvasRenderer";
 import { exportCaptionedMp4 } from "@/lib/export/mediabunnyExporter";
+import { ExportSession } from "@/lib/export/exportSession";
+import { ExportArtifact } from "@/lib/export/exportArtifact";
+import { ExportRecovery } from "./ExportRecovery";
+import { safeExportError } from "@/lib/export/exportErrors";
+import { reportClient } from "@/lib/monitoring/client";
 import type { ExportSettings } from "@/lib/export/exportOptions";
 import { ensureFontsLoaded, ensureRenderingFontsLoaded } from "@/lib/fonts/fontLoader";
 import {
@@ -677,8 +682,26 @@ export function EditorClient({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [handlePlayPause, rangeIds.length, updateRangePreview]);
 
-  const exportAbortRef = useRef<AbortController | null>(null);
+  const exportSession = useRef(new ExportSession());
+  const exportArtifact = useRef(new ExportArtifact());
+  const retryAfterLegacyConfirmation = useRef(false);
+  const [hasExportArtifact, setHasExportArtifact] = useState(false);
+  const [exportResourceFailure, setExportResourceFailure] = useState(false);
+  useEffect(() => {
+    const session = exportSession.current;
+    const artifact = exportArtifact.current;
+    return () => { session.cancel(); artifact.clear(); };
+  }, []);
   const [exportProgressText, setExportProgressText] = useState("");
+  useEffect(() => {
+    if (!isExporting) return;
+    const warnExportUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warnExportUnload);
+    return () => window.removeEventListener("beforeunload", warnExportUnload);
+  }, [isExporting]);
 
   const performExport = async (settings: ExportSettings) => {
     if (!videoFile || !mediaReady || timingOutliers.length) return;
@@ -687,11 +710,14 @@ export function EditorClient({
       setExportNotice({ type: "error", message: textLimitBlock.message });
       return;
     }
-    const controller = new AbortController();
-    exportAbortRef.current = controller;
+    const attempt = exportSession.current.begin();
+    exportArtifact.current.clear();
+    setHasExportArtifact(false);
+    setExportResourceFailure(false);
     setIsExporting(true);
     setExportNotice(null);
-    setExportProgressText("Preparing…");
+    setExportProgressText("Preparing · Keep this tab open");
+    let failureStage = "Preparing";
 
     try {
       const result = await exportCaptionedMp4({
@@ -700,50 +726,47 @@ export function EditorClient({
         style,
         resolution: settings.resolution,
         quality: settings.quality,
-        signal: controller.signal,
+        signal: attempt.signal,
         onProgress: (p) => {
-          setExportProgressText(`${p.percent}% · ${p.speedMultiplier || 1}x`);
+          if (!attempt.isCurrent()) return;
+          failureStage = p.stage;
+          setExportProgressText(`${p.stage}${p.stage === "Encoding" ? ` ${p.percent}%` : ""} · Keep this tab open`);
         },
       });
-      const url = URL.createObjectURL(result.blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `${projectTitle || "captioned"}.mp4`;
-      a.click();
-      URL.revokeObjectURL(url);
+      if (!attempt.isCurrent()) return;
+      exportArtifact.current.retain(result, projectTitle || "captioned", attempt.signal);
+      setHasExportArtifact(true);
+      exportArtifact.current.requestDownload(attempt.signal);
 
       const speedInfo = `${result.elapsedSec}s (${result.speedMultiplier}x real-time)`;
-      if (result.audioWarning) {
-        setExportNotice({
-          type: "warning",
-          message: `Export finished in ${speedInfo} with audio warning: ${result.audioWarning}. (${result.audioPacketsCopied} audio packets copied).`,
-        });
-      } else if (result.audioTrackFound) {
+      if (result.audioTrackFound) {
         setExportNotice({
           type: "success",
-          message: `Export finished in ${speedInfo}! Audio: ${result.audioPacketsCopied} packets copied untouched.`,
+          message: `Export finished in ${speedInfo}! Download requested. Audio: ${result.audioPacketsCopied} packets copied untouched.`,
         });
       } else {
         setExportNotice({
           type: "success",
-          message: `Export finished in ${speedInfo}! (Source file has no audio track)`,
+          message: `Export finished in ${speedInfo}! Download requested. (Source file has no audio track)`,
         });
       }
-    } catch {
-      setExportNotice({
-        type: controller.signal.aborted ? "warning" : "error",
-        message: controller.signal.aborted
-          ? "Export canceled."
-          : "Export could not be completed. Your project is unchanged. Check the source video and try again.",
-      });
+    } catch (error) {
+      if (!attempt.isCurrent()) return;
+      const safe = safeExportError(error, attempt.signal);
+      if (safe.code !== "CANCELLED") reportClient("export", { code: safe.code, stage: failureStage, cause_class: safe.cause_class, resolution: settings.resolution, quality: settings.quality, verifyMs: safe.verifyMs });
+      setExportResourceFailure(safe.code === "OUT_OF_MEMORY" || safe.code === "EMPTY_OUTPUT" || safe.code === "UNSUPPORTED_ENCODER");
+      setExportNotice({ type: safe.code === "CANCELLED" ? "warning" : "error", message: safe.message });
     } finally {
-      setIsExporting(false);
-      setExportProgressText("");
-      exportAbortRef.current = null;
+      if (attempt.isCurrent()) {
+        setIsExporting(false);
+        setExportProgressText("");
+        attempt.finish();
+      }
     }
   };
 
   const handleExport = () => {
+    retryAfterLegacyConfirmation.current = false;
     const textLimitBlock = getCaptionExportBlock(captionDocument.cues);
     if (textLimitBlock.blocked) {
       setExportNotice({
@@ -760,7 +783,10 @@ export function EditorClient({
   };
 
   const handleCancelExport = () => {
-    exportAbortRef.current?.abort();
+    exportSession.current.cancel();
+    setIsExporting(false);
+    setExportProgressText("");
+    setExportNotice({ type: "warning", message: "Export canceled." });
   };
 
   const commitCompletedTranscription = useCallback((
@@ -946,6 +972,30 @@ export function EditorClient({
           </button>
         </div>
       )}
+
+      <ExportRecovery
+        hasArtifact={hasExportArtifact}
+        resourceFailure={exportResourceFailure}
+        busy={isExporting}
+        canRetry={mediaReady}
+        onDownload={() => {
+          try {
+            if (exportArtifact.current.requestDownload()) setExportNotice({ type: "success", message: "Download requested again." });
+          } catch (error) {
+            setExportNotice({ type: "error", message: safeExportError(error).message });
+          }
+        }}
+        onDiscard={() => {
+          exportArtifact.current.clear(); setHasExportArtifact(false);
+          setExportNotice({ type: "warning", message: "Export download discarded. Export again to create another download." });
+        }}
+        onRetry={() => {
+          if (legacyWarningCharacters.length > 0) {
+            retryAfterLegacyConfirmation.current = true;
+            setLegacyExportConfirmOpen(true);
+          } else void performExport({ resolution: "720p", quality: "medium" });
+        }}
+      />
 
       {legacyWarningCharacters.length > 0 && (
         <div className="cd-export-notice cd-export-warning" role="status" aria-live="polite">
@@ -1497,10 +1547,13 @@ export function EditorClient({
         isOpen={legacyExportConfirmOpen}
         characters={legacyWarningCharacters}
         fontName="the selected legacy font"
-        onCancel={() => setLegacyExportConfirmOpen(false)}
+        onCancel={() => { retryAfterLegacyConfirmation.current = false; setLegacyExportConfirmOpen(false); }}
         onConfirm={() => {
           setLegacyExportConfirmOpen(false);
-          setExportOptionsOpen(true);
+          if (retryAfterLegacyConfirmation.current) {
+            retryAfterLegacyConfirmation.current = false;
+            void performExport({ resolution: "720p", quality: "medium" });
+          } else setExportOptionsOpen(true);
         }}
       />
       {exportOptionsOpen && (

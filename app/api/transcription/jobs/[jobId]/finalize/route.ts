@@ -1,4 +1,5 @@
 import type { User } from "@supabase/supabase-js";
+import { reportTerminalJob, reportServer } from "@/lib/monitoring/server";
 
 import { withVerifiedUser } from "@/lib/auth/routeHandler";
 import { executeTranscriptionJob } from "@/lib/transcription/executor";
@@ -35,11 +36,13 @@ export function createFinalizePost(options?: {
     }
     try {
       const result = await execute(user.id, jobId);
+      if (result.status >= 400) await reportTerminalJob(jobId, result.body);
       return Response.json(result.body, {
         status: result.status,
         headers: NO_STORE_HEADERS,
       });
     } catch {
+      await reportServer("executor_setup", { code: "EXECUTOR_UNAVAILABLE", stage: "finalize" });
       console.error("[transcription-executor] dependency setup failed", {
         errorCode: "EXECUTOR_UNAVAILABLE",
       });

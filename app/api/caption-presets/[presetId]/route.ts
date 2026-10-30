@@ -1,4 +1,5 @@
 import type { User } from "@supabase/supabase-js";
+import { readControlJson } from "@/lib/security/controlBody";
 
 import { withVerifiedUser } from "@/lib/auth/routeHandler";
 import { captionPresetError } from "@/lib/captions/presetApi";
@@ -28,7 +29,7 @@ export function createCaptionPresetPatch(options?: {
   return withVerifiedUser<PresetRouteContext>(async (request, user, context) => {
     const id = await presetId(context);
     if (!id) return captionPresetError("PRESET_NOT_FOUND", 404);
-    const body = await request.json().catch(() => null);
+    const body = await readControlJson(request).catch(() => null);
     const name = validateProjectStylePresetName(
       body && typeof body === "object" && "name" in body ? body.name : null,
     );

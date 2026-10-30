@@ -1,4 +1,6 @@
 import type { User } from "@supabase/supabase-js";
+import { readControlJson } from "@/lib/security/controlBody";
+import { reportServer } from "@/lib/monitoring/server";
 
 import { withVerifiedUser } from "@/lib/auth/routeHandler";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -79,7 +81,7 @@ export function createReservationPost(options?: {
   return withVerifiedUser(async (request, user) => {
     let body: unknown;
     try {
-      body = await request.json();
+      body = await readControlJson(request);
     } catch {
       return Response.json(
         { error: "Invalid JSON body", errorCode: "INVALID_JSON" },
@@ -99,6 +101,7 @@ export function createReservationPost(options?: {
     }
 
     const result = await reserve(parsed, user.id);
+    if (result.status >= 400) await reportServer("reservation_shared", { code: "RESERVATION_FAILED", stage: "reservation", key_mode: "shared", providerStatus: result.status });
     return Response.json(result.body, {
       status: result.status,
       headers: NO_STORE_HEADERS,

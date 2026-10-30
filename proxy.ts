@@ -35,6 +35,7 @@ export async function withContentSecurityPolicy(
     nodeEnv: process.env.NODE_ENV,
     vercelEnv: process.env.VERCEL_ENV,
     supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL,
+    sentryDsn: process.env.NEXT_PUBLIC_SENTRY_DSN,
   });
   const headerName = selectCspHeaderName({
     nodeEnv: process.env.NODE_ENV,
