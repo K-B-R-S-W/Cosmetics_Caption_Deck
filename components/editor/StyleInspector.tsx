@@ -47,6 +47,10 @@ import {
   resolveLegacyFontId,
   type FontInventoryEntry,
 } from "@/lib/fonts/fontInventory";
+import { FontImportDialog } from "./FontImportDialog";
+import { isImportedFontId } from "@/lib/userFonts/types";
+import type { useImportedFonts } from "@/lib/userFonts/useImportedFonts";
+import { hasImportedFont, importedFontEntries } from "@/lib/fonts/fontInventory";
 import { loadCaptionFont } from "@/lib/fonts/fontLoader";
 import { paintFrame } from "@/lib/renderer/canvasRenderer";
 
@@ -204,8 +208,11 @@ export function StyleInspector({
   styleConfigurationOutcome,
   legacyFontStatus = "idle",
   legacyWarningCharacters = [],
+  importedFonts, onFontsOpen,
 }: Readonly<{
   document: ProjectDocument;
+  importedFonts?:ReturnType<typeof useImportedFonts>;
+  onFontsOpen?:()=>void;
   dispatch: (command: CaptionCommand) => void;
   styleConfigurationOutcome?: StyleConfigurationOutcome | null;
   legacyFontStatus?: "idle" | "loading" | "loaded" | "error";
@@ -417,6 +424,7 @@ export function StyleInspector({
         value={section}
         onChange={(nextSection) => {
           setSection(nextSection);
+          if(nextSection==="fonts")onFontsOpen?.();
           if (nextSection === "presets" && presetState === "idle") void loadPresets();
         }}
         name="caption-style-section"
@@ -478,6 +486,11 @@ export function StyleInspector({
             )}
 
           {section === "fonts" ? (
+            <>
+            {importedFonts?.enabled&&<FontImportDialog fonts={importedFonts.fonts} refresh={importedFonts.refresh}/>}
+            {importedFonts?.notice&&<p role="status">{importedFonts.notice}</p>}
+            {[style.fontFamily,style.sinhalaFontFamily].some(id=>isImportedFontId(id)&&!hasImportedFont(id))&&<p role="status">An imported font is missing or unavailable. Bundled fallback fonts are shown; the saved font choices are preserved.</p>}
+            {importedFonts?.fonts.some(font=>font.partial&&[style.fontFamily,style.sinhalaFontFamily].includes("user-font:"+font.sha256))&&<p role="status">This imported font has partial script coverage. Unsupported characters use browser fallback fonts.</p>}
             <FontsPane
               captionStyle={style}
               setProperty={setProperty}
@@ -485,6 +498,7 @@ export function StyleInspector({
               legacyFontStatus={legacyFontStatus}
               legacyWarningCharacters={legacyWarningCharacters}
             />
+            </>
           ) : (
             <StylesPane
               captionStyle={style}
@@ -810,7 +824,7 @@ function FontsPane({
     <div className="cd-font-picker-grid">
       <FontPicker
         label="English font"
-        fonts={ENGLISH_FONT_INVENTORY}
+        fonts={[...ENGLISH_FONT_INVENTORY,...importedFontEntries("english")]}
         value={englishFontId}
         onChange={(font) => setStylePatch({
           fontFamily: font.id,
@@ -821,7 +835,7 @@ function FontsPane({
       />
       <FontPicker
         label="Sinhala font"
-        fonts={[...SINHALA_FONT_INVENTORY, ...LEGACY_FONT_INVENTORY]}
+        fonts={[...SINHALA_FONT_INVENTORY, ...LEGACY_FONT_INVENTORY,...importedFontEntries("sinhala")]}
         value={selectedSinhalaFontId}
         onChange={(font) => isLegacyFontId(font.id)
           ? setStylePatch({ sinhalaRendering: "fm-abhaya", sinhalaFontFamily: font.id })

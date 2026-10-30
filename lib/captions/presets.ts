@@ -1,3 +1,4 @@
+import { isImportedFontId } from "../userFonts/types";
 import {
   CAPTION_FONT_FAMILIES,
   CAPTION_SINHALA_FONT_FAMILIES,
@@ -229,7 +230,7 @@ function normalizeStyle(
   const glow = style.glow as Record<string, unknown>;
   if (
     typeof style.fontFamily !== "string" ||
-    !CAPTION_FONT_FAMILIES.includes(style.fontFamily as never)
+    (!isImportedFontId(style.fontFamily) && !CAPTION_FONT_FAMILIES.includes(style.fontFamily as never))
   ) {
     style.fontFamily = "inter";
     notices.push({
@@ -239,7 +240,7 @@ function normalizeStyle(
   }
   if (
     typeof style.sinhalaFontFamily !== "string" ||
-    !CAPTION_SINHALA_FONT_FAMILIES.includes(style.sinhalaFontFamily)
+    (!isImportedFontId(style.sinhalaFontFamily) && !CAPTION_SINHALA_FONT_FAMILIES.includes(style.sinhalaFontFamily))
   ) {
     style.sinhalaFontFamily = "noto-sans-sinhala";
     notices.push({

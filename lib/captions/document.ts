@@ -1,3 +1,4 @@
+import { isImportedFontId } from "../userFonts/types";
 import type { RenderCaption, RenderStyle } from "@/lib/renderer/canvasRenderer";
 import { resolveTranscribedWords, type TranscribedTiming } from "@/lib/transcription/wordTiming";
 import {
@@ -758,8 +759,8 @@ function isValidStyleEngine(style: CaptionGlobalStyle): boolean {
     style.firstWordAccentColor,
     style.glow.color,
   ].filter((color): color is string => color !== null);
-  return (isEnglishFontId(style.fontFamily) || style.fontFamily === "noto-sans-sinhala") &&
-    isSinhalaFontId(style.sinhalaFontFamily) &&
+  return (isImportedFontId(style.fontFamily) || isEnglishFontId(style.fontFamily) || style.fontFamily === "noto-sans-sinhala") &&
+    (isImportedFontId(style.sinhalaFontFamily) || isSinhalaFontId(style.sinhalaFontFamily)) &&
     (style.textFill.mode === "solid" || style.textFill.mode === "linear-gradient") &&
     (style.textFill.stops.length === 2 || style.textFill.stops.length === 3) &&
     colors.every((color) => STYLE_COLOR_PATTERN.test(color)) &&

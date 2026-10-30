@@ -59,6 +59,8 @@ import { ExportRecovery } from "./ExportRecovery";
 import { safeExportError } from "@/lib/export/exportErrors";
 import { reportClient } from "@/lib/monitoring/client";
 import type { ExportSettings } from "@/lib/export/exportOptions";
+import { useImportedFonts } from "@/lib/userFonts/useImportedFonts";
+import { isImportedFontId } from "@/lib/userFonts/types";
 import { ensureFontsLoaded, ensureRenderingFontsLoaded } from "@/lib/fonts/fontLoader";
 import {
   prepareLegacyRenderRuns,
@@ -135,11 +137,13 @@ const INITIAL_CAPTION_DOCUMENT = (() => {
 })();
 
 export function EditorClient({
+  fontImportEnabled = false,
   projectId,
   loadedProject,
   accountId,
   userEmail = "editor@cosmetics.lk",
 }: {
+  fontImportEnabled?: boolean;
   projectId?: string;
   loadedProject?: EditableProject;
   accountId?: string;
@@ -229,6 +233,10 @@ export function EditorClient({
     createCaptionEditorState,
   );
   const captionDocument = captionState.present;
+  const [fontSectionOpened,setFontSectionOpened]=useState(false);
+  const referencesImportedFonts=[captionDocument.globalStyle,...captionDocument.cues.map(cue=>resolveCaptionStyle(captionDocument,cue))].some(style=>isImportedFontId(style.fontFamily)||isImportedFontId(style.sinhalaFontFamily));
+  const importedFonts=useImportedFonts(referencesImportedFonts||fontSectionOpened,fontImportEnabled);
+
   const persistence = useProjectPersistence(loadedProject, accountId, { document: captionDocument, title: projectTitle, sourceMetadata: sourceSummary, sourceFingerprint:savedSourceIdentity });
   const captionDocumentRef = useRef(captionDocument);
   useEffect(() => {
@@ -370,7 +378,7 @@ export function EditorClient({
     return () => {
       active = false;
     };
-  }, [captionDocument]);
+  }, [captionDocument, importedFonts.fonts]);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const videoUrlRef = useRef<string | null>(null);
@@ -1087,6 +1095,7 @@ export function EditorClient({
             onNextCue={() => seekAdjacentCue(1)}
           />
 
+          {referencesImportedFonts&&importedFonts.notice&&<p role="status">{importedFonts.notice}</p>}
           <Timeline
             cues={captionDocument.cues}
             previewCues={rangePreview?.plan.errors.length === 0 ? rangePreview.plan.cues : null}
@@ -1421,6 +1430,8 @@ export function EditorClient({
                     document={captionDocument}
                     dispatch={dispatchCaption}
                     styleConfigurationOutcome={captionState.styleConfigurationOutcome}
+                    importedFonts={importedFonts}
+                    onFontsOpen={()=>setFontSectionOpened(true)}
                     legacyFontStatus={legacyFontStatus}
                     legacyWarningCharacters={legacyWarningCharacters}
                   />

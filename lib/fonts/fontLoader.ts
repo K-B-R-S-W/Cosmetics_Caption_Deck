@@ -1,3 +1,4 @@
+import { isImportedFontId } from "../userFonts/types";
 import {
   FONT_INVENTORY,
   getFontInventoryEntry,
@@ -31,7 +32,16 @@ export function loadCaptionFont(id: CaptionFontId): Promise<VerifiedFontFace> {
       throw new Error("Bundled fonts are unavailable in this environment.");
     }
     const loadedFaces = await Promise.all(entry.faces.map(async (source) => {
-      const face = new FontFace(entry.family, `url("${source.assetPath}")`, {
+      let fontSource: string | ArrayBuffer = `url("${source.assetPath}")`;
+      if (isImportedFontId(entry.id)) {
+        const response=await fetch(source.assetPath,{credentials:"same-origin"});
+        if(!response.ok)throw new Error("Imported font is unavailable.");
+        const bytes=await response.arrayBuffer();
+        const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes))).map(value=>value.toString(16).padStart(2,"0")).join("");
+        if(hash!==entry.sha256)throw new Error("Imported font hash mismatch.");
+        fontSource=bytes;
+      }
+      const face = new FontFace(entry.family, fontSource, {
         style: "normal",
         weight: source.weights.length > 1
           ? `${Math.min(...source.weights)} ${Math.max(...source.weights)}`

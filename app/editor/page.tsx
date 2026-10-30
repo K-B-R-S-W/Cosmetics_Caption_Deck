@@ -1,3 +1,4 @@
+import { fontImportEnabled } from "@/lib/userFonts/config";
 import { notFound } from "next/navigation";
 import { EditorClient } from "@/components/editor/EditorClient";
 import { requirePageUser } from "@/lib/auth/protectedPage";
@@ -41,6 +42,7 @@ export default async function EditorPage({
   return (
     <EditorClient
       key={`${user.id}:${project ?? "local"}`}
+      fontImportEnabled={fontImportEnabled()}
       projectId={project}
       accountId={user.id}
       loadedProject={loadedProject}

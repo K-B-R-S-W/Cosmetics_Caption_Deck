@@ -1,3 +1,4 @@
+import { isImportedFontId, importedFontId, type UserFont } from "../userFonts/types";
 import stage2dCatalog from "@/data/fonts/stage2d-font-inventory.json";
 import legacyCatalog from "@/data/fonts/legacy-font-bundled-inventory.json";
 
@@ -198,29 +199,51 @@ export const FONT_INVENTORY: readonly FontInventoryEntry[] = Object.freeze([
   ...bundledLegacyFonts,
 ]);
 
+const importedEntries = new Map<string, FontInventoryEntry>();
+export function registerImportedFonts(fonts:readonly UserFont[]) {
+  importedEntries.clear();
+  for(const font of fonts){
+    const id=importedFontId(font.sha256), assetPath=`/api/user-fonts/${font.sha256}`;
+    importedEntries.set(id,{
+      id,name:font.displayName+" ? Imported ("+font.script+")",family:font.familyName,
+      assetPath:assetPath as `/fonts/${string}`,
+      faces:[{assetPath:assetPath as `/fonts/${string}`,sha256:font.sha256,sizeBytes:font.byteSize,weights:[400]}],
+      sha256:font.sha256,encoding:font.kind==="legacy_fm"?"fm":font.script==="english"?"latin":"unicode",
+      category:font.kind==="legacy_fm"?"legacy-imported":"imported-"+font.script,loadPolicy:"on-selection",
+      weights:[400],italic:false,source:"Account import",sourceUrl:"",version:font.sha256,license:"Owner attested",licensePath:"",
+      copyright:"Owner attested",verificationStatus:"imported",reviewStatus:"approved",
+      availableLegacyKeys:font.coverage.map(point=>String.fromCodePoint(point)),
+    });
+  }
+}
+export function importedFontEntries(script:"english"|"sinhala"):readonly FontInventoryEntry[] {
+ return [...importedEntries.values()].filter(font=>script==="english"?font.encoding!=="fm"&&font.category!=="imported-sinhala":font.category!=="imported-english");
+}
+export function hasImportedFont(id:string){return importedEntries.has(id);}
 export function getFontInventoryEntry(id: CaptionFontId): FontInventoryEntry {
-  const entry = FONT_INVENTORY.find((font) => font.id === id);
+  const entry = importedEntries.get(id) ?? FONT_INVENTORY.find((font) => font.id === id);
+  if (!entry && isImportedFontId(id)) return core[0];
   if (!entry) throw new Error("Unknown bundled caption font.");
   return entry;
 }
 
 export function isEnglishFontId(id: unknown): id is CaptionFontId {
-  return typeof id === "string" && ENGLISH_FONT_INVENTORY.some((font) => font.id === id);
+  return typeof id === "string" && (ENGLISH_FONT_INVENTORY.some((font) => font.id === id) || importedFontEntries("english").some(font=>font.id===id));
 }
 
 export function isSinhalaFontId(id: unknown): id is CaptionFontId {
   return typeof id === "string" && (
     SINHALA_FONT_INVENTORY.some((font) => font.id === id) ||
-    LEGACY_FONT_INVENTORY.some((font) => font.id === id)
+    LEGACY_FONT_INVENTORY.some((font) => font.id === id) || importedFontEntries("sinhala").some(font=>font.id===id)
   );
 }
 
 export function isUnicodeSinhalaFontId(id: unknown): id is CaptionFontId {
-  return typeof id === "string" && SINHALA_FONT_INVENTORY.some((font) => font.id === id);
+  return typeof id === "string" && (SINHALA_FONT_INVENTORY.some((font) => font.id === id) || importedFontEntries("sinhala").some(font=>font.id===id && font.encoding!=="fm"));
 }
 
 export function isLegacyFontId(id: unknown): id is CaptionFontId {
-  return typeof id === "string" && LEGACY_FONT_INVENTORY.some((font) => font.id === id);
+  return typeof id === "string" && (LEGACY_FONT_INVENTORY.some((font) => font.id === id) || importedFontEntries("sinhala").some(font=>font.id===id && font.encoding==="fm"));
 }
 
 export function resolveLegacyFontId(id: unknown): CaptionFontId {

@@ -1,0 +1,15 @@
+-- SELECT-only catalog report; does not read font bytes or names.
+WITH checks(check_name,ok,detail) AS (
+ SELECT 'table_rls',coalesce((SELECT relrowsecurity FROM pg_class WHERE oid=to_regclass('public.user_fonts')),false),'user_fonts RLS'
+ UNION ALL SELECT 'zero_policies',NOT EXISTS(SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='user_fonts'),'service RPC access only'
+ UNION ALL SELECT 'zero_client_grants',NOT EXISTS(SELECT 1 FROM pg_class c CROSS JOIN LATERAL aclexplode(coalesce(c.relacl,acldefault('r',c.relowner))) a WHERE c.oid=to_regclass('public.user_fonts') AND (a.grantee=0 OR a.grantee IN(SELECT oid FROM pg_roles WHERE rolname IN('anon','authenticated','service_role')))),'no direct metadata grants'
+ UNION ALL SELECT 'private_bucket',EXISTS(SELECT 1 FROM storage.buckets WHERE id='user-fonts' AND NOT public AND file_size_limit=4194304),'private 4 MiB'
+ UNION ALL SELECT 'client_bucket_denial',EXISTS(SELECT 1 FROM pg_policies WHERE schemaname='storage' AND tablename='objects' AND policyname='user_fonts_no_client_objects' AND permissive='RESTRICTIVE' AND qual LIKE '%user-fonts%'),'owner-only server routes'
+ UNION ALL SELECT 'owner_path_constraint',EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid=to_regclass('public.user_fonts') AND pg_get_constraintdef(oid) LIKE '%storage_path%' AND pg_get_constraintdef(oid) LIKE '%owner_id%'),'owner/hash path'
+ UNION ALL SELECT 'script_constraint',EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid=to_regclass('public.user_fonts') AND pg_get_constraintdef(oid) LIKE '%sinhala%' AND pg_get_constraintdef(oid) LIKE '%english%' AND pg_get_constraintdef(oid) LIKE '%both%'),'script vocabulary'
+ UNION ALL SELECT 'kind_constraint',EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid=to_regclass('public.user_fonts') AND pg_get_constraintdef(oid) LIKE '%unicode%' AND pg_get_constraintdef(oid) LIKE '%legacy_fm%'),'kind vocabulary'
+ UNION ALL SELECT 'function_settings',count(*)=4 AND bool_and(p.prosecdef AND 'search_path=""'=ANY(p.proconfig) AND 'lock_timeout=5s'=ANY(p.proconfig)),'definer, empty search_path, five-second lock'
+ FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='public' AND p.proname IN('list_user_fonts','get_user_font','add_user_font','remove_user_font')
+ UNION ALL SELECT 'function_client_denial',NOT EXISTS(SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace CROSS JOIN LATERAL aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a WHERE n.nspname='public' AND p.proname IN('list_user_fonts','get_user_font','add_user_font','remove_user_font') AND (a.grantee=0 OR a.grantee IN(SELECT oid FROM pg_roles WHERE rolname IN('anon','authenticated')))),'service-only execute'
+ UNION ALL SELECT 'function_service_grants',count(*)=4 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='public' AND p.proname IN('list_user_fonts','get_user_font','add_user_font','remove_user_font') AND has_function_privilege('service_role',p.oid,'EXECUTE')
+) SELECT check_name,CASE WHEN ok THEN 'PASS' ELSE 'FAIL' END status,detail FROM checks ORDER BY check_name;
