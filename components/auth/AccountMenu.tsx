@@ -3,6 +3,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { ThemeToggle } from "../theme/ThemeToggle";
 import { SignOutButton } from "./SignOutButton";
 import { ProviderKeySettings } from "./ProviderKeySettings";
+import styles from "./ProviderKeySettings.module.css";
 export function AccountMenu({
   userEmail = "Signed-in account",
   signOutAction,
@@ -26,9 +27,9 @@ export function AccountMenu({
 
   useEffect(() => {
     if (!menuOpen) return;
-    const first = menuRef.current?.querySelector<HTMLElement>(
-      "input:not(:disabled), button:not(:disabled)",
-    );
+    const first = Array.from(menuRef.current?.querySelectorAll<HTMLElement>(
+      "input, button",
+    ) ?? []).find(item => !item.matches(":disabled") && !item.closest("dialog"));
     first?.focus();
   }, [menuOpen]);
 
@@ -48,9 +49,9 @@ export function AccountMenu({
     event.preventDefault();
     const items = [
       ...(menuRef.current?.querySelectorAll<HTMLElement>(
-        "input:not(:disabled), button:not(:disabled)",
+        "input, button",
       ) ?? []),
-    ];
+    ].filter(item => !item.matches(":disabled") && !item.closest("dialog"));
     const current = items.indexOf(document.activeElement as HTMLElement);
     const delta = event.key === "ArrowDown" ? 1 : -1;
     items[(current + delta + items.length) % items.length]?.focus();
@@ -77,12 +78,17 @@ export function AccountMenu({
           aria-label="Account options"
           onKeyDown={handleMenuKeyDown}
         >
-          <p className="cd-account-email">{userEmail}</p>
+          <ProviderKeySettings
+            fallbackHeader={<p className="cd-account-email">{userEmail}</p>}
+            menuHeader={<div className={styles.accountHeader}>
+              <span className={styles.avatar} aria-hidden="true">{initials}</span>
+              <div className={styles.identity}><span className={styles.eyebrow}>Your account</span><span className={styles.email}>{userEmail}</span></div>
+            </div>}
+          />
           <div className="cd-account-theme" role="none">
             <span>Theme</span>
             <ThemeToggle size="sm" showIcons />
           </div>
-          <ProviderKeySettings />
           <SignOutButton menuItem action={signOutAction} />
         </div>
       )}
