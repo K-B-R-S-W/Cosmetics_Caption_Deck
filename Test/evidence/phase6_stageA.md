@@ -736,3 +736,4 @@ supabase/rollback/phase6_run5_user_fonts_rollback.sql
 supabase/verification/phase6_run5_readonly.sql
 lib/security/userFontsMigration.test.ts
 ```
+Run 5 Follow-up A (2026-10-30), implementation 71795e4: imported picker/list separator placeholders changed to ASCII hyphens; three exact Sinhala/English/both label cases verify no question mark or non-ASCII character for ASCII-named fixtures; no other encoding artifact found, built-in names untouched; tsc/lint/guards 14/14/diff/targeted 25/25/route inventory 45/45/full Vitest once 3379 passed + 54 skipped (+3, zero deleted)/flag-off export Playwright 6/6 passed; snapshots unchanged, no SQL applied, no secret written, nothing deployed or pushed.
