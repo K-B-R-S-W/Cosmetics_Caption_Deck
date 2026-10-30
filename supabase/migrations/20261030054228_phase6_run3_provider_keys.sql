@@ -1,5 +1,6 @@
 -- PHASE 6 RUN 3: DRAFT ONLY, NOT APPLIED. Ships disabled in application code.
--- Additive: existing shared RPC definitions and lifecycle barriers are untouched.
+-- Existing shared reservation/completion RPCs and lifecycle barriers are untouched.
+-- Cleanup release accounting is corrected for already-released reservations.
 BEGIN;
 SET LOCAL lock_timeout = '5s';
 
@@ -74,9 +75,6 @@ BEGIN
 
   perform 1 from public.projects p where p.id=p_project_id and p.owner_id=p_user_id and p.deletion_requested_at is null;
   if not found then outcome_code := 'PROJECT_NOT_FOUND'; replayed := false; return next; return; end if;
-  -- Lock the account key after its profile; settings changes use the same owner.
-  perform 1 from public.provider_keys k where k.user_id=p_user_id and k.provider='gemini' and k.status='active' for share;
-  if not found then outcome_code := 'OWN_KEY_UNAVAILABLE'; replayed := false; return next; return; end if;
 
   select tj.* into v_existing
   from public.transcription_jobs as tj
@@ -105,6 +103,11 @@ BEGIN
     end if;
     return next; return;
   end if;
+
+  -- Replays retain their recorded payer even if its key was removed or rejected.
+  -- Lock the account key after its profile; settings changes use the same owner.
+  perform 1 from public.provider_keys k where k.user_id=p_user_id and k.provider='gemini' and k.status='active' for share;
+  if not found then outcome_code := 'OWN_KEY_UNAVAILABLE'; replayed := false; return next; return; end if;
 
   select c.* into strict v_config
   from public.transcription_reservation_config as c
@@ -293,6 +296,80 @@ BEGIN
   stored_metadata := p_result_metadata; return next;
 end;
 $$;
+
+CREATE OR REPLACE FUNCTION public.cleanup_expired_jobs(p_batch_size integer default 50)
+returns table (
+  cleaned_job_id uuid,
+  audio_path_to_delete text,
+  previous_status text
+)
+language plpgsql
+security definer
+set search_path = '' SET lock_timeout = '5s' AS $$
+-- Deleting jobs are terminal; statement guards prevent reactivation; cleanup remains durable.
+
+declare
+  r record;
+BEGIN
+  PERFORM project_private.deletion_gate();
+  for r in
+    select
+      tj.id,
+      tj.audio_path,
+      tj.owner_id,
+      tj.expected_audio_bytes,
+      tj.created_at,
+      tj.status,
+      tj.usage_reservation_released_at
+    from public.transcription_jobs as tj
+    cross join public.transcription_reservation_config as c
+    where c.singleton
+      and tj.status in ('reserved', 'uploading', 'queued')
+      and coalesce(
+        tj.expires_at,
+        tj.created_at + make_interval(secs => c.orphan_retention_seconds)
+      ) < clock_timestamp()
+    order by tj.created_at asc
+    limit greatest(1, least(coalesce(p_batch_size, 50), 100))
+    for update of tj skip locked
+  loop
+    cleaned_job_id := r.id;
+    audio_path_to_delete := r.audio_path;
+    previous_status := r.status;
+
+    update public.transcription_jobs
+    set status = 'expired',
+        cleanup_pending = true,
+        cleanup_attempt_count = 0,
+        cleanup_last_error_code = null,
+        cleanup_next_attempt_at = clock_timestamp(),
+        cleanup_operator_alert = false,
+        cleanup_claim_token = null,
+        cleanup_claimed_until = null,
+        updated_at = clock_timestamp()
+    where id = r.id
+      and status in ('reserved', 'uploading', 'queued');
+
+    if r.usage_reservation_released_at is null then
+      update public.user_usage_daily
+      set reserved_count = greatest(0, reserved_count - 1),
+          reserved_audio_bytes = greatest(0, reserved_audio_bytes - r.expected_audio_bytes),
+          updated_at = clock_timestamp()
+      where user_id = r.owner_id
+        and usage_date = (r.created_at at time zone 'utc')::date;
+
+      update public.transcription_jobs
+      set usage_reservation_released_at = clock_timestamp()
+      where id = r.id and usage_reservation_released_at is null;
+    end if;
+
+    return next;
+  end loop;
+end;
+$$;
+
+REVOKE ALL ON FUNCTION public.cleanup_expired_jobs(integer) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.cleanup_expired_jobs(integer) TO service_role;
 
 REVOKE ALL ON FUNCTION public.reserve_own_transcription_job(uuid,uuid,bigint,uuid,text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.reserve_own_transcription_job(uuid,uuid,bigint,uuid,text) TO service_role;
