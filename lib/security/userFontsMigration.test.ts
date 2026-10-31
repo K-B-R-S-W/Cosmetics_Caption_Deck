@@ -64,3 +64,61 @@ describe("in-memory SQL security mutations",()=>{
   expect(rollbackChecks(rollback)).toBe(true);expect(rollbackChecks(changed)).toBe(false);
  });
 });
+
+
+// Static shape check for this SELECT-only report, not a PostgreSQL parser.
+function splitTopLevelSql(text:string,separator:RegExp):string[] {
+ const parts:string[]=[];let start=0,depth=0,quote:string|null=null;
+ for(let index=0;index<text.length;index++){
+  const character=text[index];
+  if(quote!==null){
+   if(character===quote){if(text[index+1]===quote)index++;else quote=null;}
+   continue;
+  }
+  if(character==="'"||character==='"'){quote=character;continue;}
+  if(character==="("){depth++;continue;}
+  if(character===")"){depth--;if(depth<0)throw new Error("Unbalanced SQL parentheses");continue;}
+  if(depth!==0)continue;
+  const match=separator.exec(text.slice(index));
+  if(match&&match.index===0){
+   parts.push(text.slice(start,index));index+=match[0].length-1;start=index+1;
+  }
+ }
+ if(depth!==0||quote!==null)throw new Error("Unbalanced SQL expression");
+ parts.push(text.slice(start));return parts;
+}
+function verificationColumns(text:string){
+ const match=stripComments(text).match(/\bWITH\s+checks\s*\([^)]*\)\s+AS\s*\(([\s\S]*)\)\s*SELECT\b/i);
+ if(!match)throw new Error("Missing checks CTE");
+ return splitTopLevelSql(match[1],/^UNION\s+ALL\b/i).map(branch=>{
+  if(!/^\s*SELECT\b/i.test(branch))throw new Error("Missing branch SELECT");
+  const expression=branch.replace(/^\s*SELECT\b/i,"");
+  const list=splitTopLevelSql(expression,/^FROM\b/i)[0];
+  const name=list.match(/^\s*'([^']+)'/)?.[1];
+  if(!name)throw new Error("Missing check name");
+  return {name,columns:splitTopLevelSql(list,/^,/).length};
+ });
+}
+function assertThreeColumns(text:string){
+ const branches=verificationColumns(text);
+ expect(branches).toHaveLength(11);
+ for(const branch of branches)expect(branch.columns,branch.name).toBe(3);
+}
+
+describe("static verification report column shape",()=>{
+ it("has exactly three top-level SELECT columns in every UNION ALL branch",()=>{
+  assertThreeColumns(verification);
+  console.info("VERIFICATION_COLUMNS",JSON.stringify(verificationColumns(verification)));
+ });
+ it("rejects an in-memory branch with its third column removed",()=>{
+  const changed=verification.replace(",count(*)=4,'service role can execute' FROM",",count(*)=4 FROM");
+  expect(changed).not.toBe(verification);
+  expect(verificationColumns(changed).find(branch=>branch.name==="function_service_grants")).toEqual({name:"function_service_grants",columns:2});
+  expect(()=>assertThreeColumns(changed)).toThrow();
+ });
+ it("ignores commas and UNION ALL inside quoted text, doubled quotes and nested parentheses",()=>{
+  const expression=`'label,with''quote',coalesce(concat('a,b','c'),'x'),"identifier,with""quote"`;
+  expect(splitTopLevelSql(expression,/^,/)).toHaveLength(3);
+  expect(splitTopLevelSql("'text UNION ALL text',concat('a,b','c'),3",/^UNION\s+ALL\b/i)).toHaveLength(1);
+ });
+});
