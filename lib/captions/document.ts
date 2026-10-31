@@ -584,9 +584,13 @@ function approximateBoundaries(
   index: number,
 ): Pick<TimedWord, "startMs" | "endMs"> {
   const durationMs = endMs - startMs;
+  const boundary = (position: number) => Math.min(
+    endMs,
+    startMs + Math.round(durationMs * position / wordCount),
+  );
   return {
-    startMs: startMs + Math.round(durationMs * index / wordCount),
-    endMs: startMs + Math.round(durationMs * (index + 1) / wordCount),
+    startMs: index === 0 ? startMs : boundary(index),
+    endMs: index === wordCount - 1 ? endMs : boundary(index + 1),
   };
 }
 
