@@ -79,6 +79,10 @@ import {
 import type { EditorMediaState } from "@/components/editor/EditorStateMessage";
 import { isSupportedEditorDuration } from "@/lib/editor/editorShellState";
 import {
+  hasOpenEditorOverlay,
+  shouldHandleSelectedCueDelete,
+} from "@/lib/editor/deleteShortcut";
+import {
   probeSource,
   type SourceProbeMetadata,
 } from "@/lib/media/sourceProbe";
@@ -653,6 +657,17 @@ export function EditorClient({
     selectCueAndSeek(captionDocument.cues[targetIndex].id);
   }, [captionDocument.cues, captionDocument.selectedCueId, currentTime, selectCueAndSeek]);
 
+  const deletionBlocked = isExporting || transcriptionBusy || Boolean(
+    loadedProject && ["conflict", "signed-out", "unavailable"].includes(
+      persistence.state.status,
+    )
+  );
+  const deleteCaption = useCallback((cueId?: string) => {
+    const targetCueId = typeof cueId === "string" ? cueId : captionDocument.selectedCueId;
+    if (!targetCueId) return;
+    dispatchCaption({ type: "deleteCue", cueId: targetCueId });
+  }, [captionDocument.selectedCueId]);
+
   // Keyboard shortcuts: playback plus document history outside native fields.
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -668,6 +683,16 @@ export function EditorClient({
       if (historyShortcut) {
         e.preventDefault();
         dispatchCaption({ type: historyShortcut });
+        return;
+      }
+      if (shouldHandleSelectedCueDelete(e, {
+        selectedCueId: captionDocument.selectedCueId,
+        rangeActive: rangeIds.length > 0,
+        deletionBlocked,
+        overlayOpen: hasOpenEditorOverlay(document),
+      })) {
+        e.preventDefault();
+        deleteCaption();
         return;
       }
       if (e.key === "Escape" && rangeIds.length > 0) {
@@ -689,7 +714,7 @@ export function EditorClient({
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [handlePlayPause, rangeIds.length, updateRangePreview]);
+  }, [captionDocument.selectedCueId, deleteCaption, deletionBlocked, handlePlayPause, rangeIds.length, updateRangePreview]);
 
   const exportSession = useRef(new ExportSession());
   const exportArtifact = useRef(new ExportArtifact());
@@ -1140,14 +1165,7 @@ export function EditorClient({
             onAdd={() => dispatchCaption(createAddCueCommand(
               Math.round(currentTime * 1_000),
             ))}
-            onDelete={() => {
-              if (captionDocument.selectedCueId) {
-                dispatchCaption({
-                  type: "deleteCue",
-                  cueId: captionDocument.selectedCueId,
-                });
-              }
-            }}
+            onDelete={() => deleteCaption()}
             onMoveCue={(cueId, deltaMs) => applyTimingCommand({
               type: "moveCue",
               cueId,
@@ -1386,10 +1404,7 @@ export function EditorClient({
                             <button
                               className="cd-del-btn"
                               aria-label={`Delete caption ${i + 1}`}
-                              onClick={() => dispatchCaption({
-                                type: "deleteCue",
-                                cueId: cue.id,
-                              })}
+                              onClick={() => deleteCaption(cue.id)}
                             >
                               ✕
                             </button>

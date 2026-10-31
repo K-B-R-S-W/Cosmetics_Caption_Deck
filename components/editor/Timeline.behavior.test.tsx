@@ -199,6 +199,14 @@ describe("Timeline interactions", () => {
     expect(props.onSelectCue).toHaveBeenCalledTimes(2);
   });
 
+  it("deletes a focused cue exactly once", () => {
+    const { props } = renderTimeline({ selectedCueId: "a" });
+    const first = screen.getByRole("button", { name: "Caption 1: Alpha full text" });
+    const deleted = fireEvent.keyDown(first, { key: "Delete" });
+    expect(deleted).toBe(false);
+    expect(props.onDelete).toHaveBeenCalledOnce();
+  });
+
   it("extends a range with Shift-click and Shift+Arrow while a range is active", () => {
     const { props } = renderTimeline({ selectedCueId: "a", rangeIds: ["a"] });
     const first = screen.getByRole("button", { name: "Caption 1: Alpha full text" });
