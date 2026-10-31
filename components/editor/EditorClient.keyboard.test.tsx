@@ -3,6 +3,18 @@
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/components/auth/AccountMenu", () => ({ AccountMenu: () => null }));
 vi.mock("@/components/editor/VideoStage", () => ({ VideoStage: () => null }));
+const persistenceFixture = vi.hoisted(() => ({ status: "saved" }));
+vi.mock("@/components/editor/useProjectPersistence", () => ({
+  useProjectPersistence: () => ({
+    state: { status: persistenceFixture.status, unsaved: false },
+    coordinator: undefined,
+    reloadLatest: vi.fn(),
+    unavailableReason: "checking",
+    leaveUnavailable: vi.fn(),
+    haltForSignOut: vi.fn(),
+    resumeAfterFailedSignOut: undefined,
+  }),
+}));
 vi.mock("@/lib/fonts/fontLoader", () => ({
   ensureFontsLoaded: vi.fn(async () => []),
   ensureRenderingFontsLoaded: vi.fn(async () => []),
@@ -11,12 +23,14 @@ vi.mock("@/components/editor/Timeline", () => ({
   Timeline: ({
     cues,
     selectedCueId,
+    rangeIds,
     onSelectCue,
     onStartRangeBetween,
     onDelete,
   }: {
     cues: Array<{ id: string; text: string }>;
     selectedCueId: string | null;
+    rangeIds?: readonly string[];
     onSelectCue: (id: string) => void;
     onStartRangeBetween: () => void;
     onDelete: () => void;
@@ -24,6 +38,7 @@ vi.mock("@/components/editor/Timeline", () => ({
     const [menuOpen, setMenuOpen] = React.useState(false);
     return <div>
       <output data-testid="selected-cue">{selectedCueId ?? "none"}</output>
+      <output data-testid="range-cues">{rangeIds?.join(",") || "none"}</output>
       <button onClick={() => cues[0] && onSelectCue(cues[0].id)}>Select first fixture caption</button>
       <button onClick={onStartRangeBetween}>Start fixture range</button>
       <button onClick={() => onDelete()}>Delete through timeline callback</button>
@@ -41,6 +56,8 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { EditorClient } from "./EditorClient";
+import { createProjectDocument, fromTranscriptionResult } from "@/lib/captions";
+import type { EditableProject } from "@/lib/projects/projectSaveCoordinator";
 
 beforeAll(() => {
   Object.defineProperty(HTMLDialogElement.prototype, "showModal", {
@@ -53,7 +70,25 @@ beforeAll(() => {
   });
 });
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  persistenceFixture.status = "saved";
+});
+
+function loadedProject(): EditableProject {
+  return {
+    id: "keyboard-test-project",
+    title: "Keyboard test",
+    revision: 1,
+    updatedAt: "2026-10-31T00:00:00Z",
+    status: "draft",
+    sourceMetadata: {},
+    kind: "current",
+    document: createProjectDocument({
+      cues: fromTranscriptionResult([{ s: 0, e: 2.5, t: "Busy fixture caption" }]),
+    }),
+  };
+}
 
 async function mount() {
   render(<EditorClient />);
@@ -75,13 +110,16 @@ function pressDelete(target: Element, options: KeyboardEventInit = {}) {
 }
 
 describe("EditorClient Delete shortcut", () => {
-  it("deletes the selected caption, clears selection, and Ctrl+Z restores it", async () => {
+  it("deletes exactly one selected caption and Ctrl+Z restores it", async () => {
     await selectFirstCaption();
+    expect(screen.getAllByLabelText(/Caption \d+ text/)).toHaveLength(2);
     pressDelete(document.body);
     expect(screen.queryByDisplayValue("Welcome to Cosmetics.lk")).not.toBeInTheDocument();
+    expect(screen.getAllByLabelText(/Caption \d+ text/)).toHaveLength(1);
     expect(screen.getByTestId("selected-cue")).toHaveTextContent("none");
     act(() => { fireEvent.keyDown(document.body, { key: "z", ctrlKey: true }); });
     expect(screen.getByDisplayValue("Welcome to Cosmetics.lk")).toBeInTheDocument();
+    expect(screen.getAllByLabelText(/Caption \d+ text/)).toHaveLength(2);
   });
 
   it("does nothing without a selected caption", async () => {
@@ -91,11 +129,27 @@ describe("EditorClient Delete shortcut", () => {
     expect(screen.getByDisplayValue("Welcome to Cosmetics.lk")).toBeInTheDocument();
   });
 
-  it("does nothing while a caption range is active", async () => {
+  it("ignores the page-level Delete key while a caption range is active", async () => {
     await selectFirstCaption();
     fireEvent.click(screen.getByRole("button", { name: "Start fixture range" }));
+    expect(screen.getByTestId("range-cues")).not.toHaveTextContent("none");
     pressDelete(document.body);
     expect(screen.getByDisplayValue("Welcome to Cosmetics.lk")).toBeInTheDocument();
+    expect(screen.getByTestId("range-cues")).not.toHaveTextContent("none");
+  });
+
+  it("ignores the page-level Delete key while deletion is blocked", async () => {
+    persistenceFixture.status = "conflict";
+    render(<EditorClient
+      loadedProject={loadedProject()}
+      projectId="keyboard-test-project"
+      accountId="keyboard-test-owner"
+    />);
+    const caption = await screen.findByLabelText("Caption 1 text");
+    fireEvent.focus(caption);
+    expect(screen.getByTestId("selected-cue")).not.toHaveTextContent("none");
+    pressDelete(document.body);
+    expect(screen.getByDisplayValue("Busy fixture caption")).toBeInTheDocument();
   });
 
   it.each([
@@ -133,13 +187,21 @@ describe("EditorClient Delete shortcut", () => {
     expect(screen.getByDisplayValue("Welcome to Cosmetics.lk")).toBeInTheDocument();
   });
 
-  it("routes the per-caption and timeline controls through deletion", async () => {
+  it("lets the per-caption control delete with a range active", async () => {
     await selectFirstCaption();
+    fireEvent.click(screen.getByRole("button", { name: "Start fixture range" }));
+    expect(screen.getByTestId("range-cues")).not.toHaveTextContent("none");
     fireEvent.click(screen.getByRole("button", { name: "Delete caption 1" }));
     expect(screen.queryByDisplayValue("Welcome to Cosmetics.lk")).not.toBeInTheDocument();
-    act(() => { fireEvent.keyDown(document.body, { key: "z", ctrlKey: true }); });
-    fireEvent.click(screen.getByRole("button", { name: "Select first fixture caption" }));
+    expect(screen.getByTestId("range-cues")).toHaveTextContent("none");
+  });
+
+  it("lets the Timeline Delete button delete with a range active", async () => {
+    await selectFirstCaption();
+    fireEvent.click(screen.getByRole("button", { name: "Start fixture range" }));
+    expect(screen.getByTestId("range-cues")).not.toHaveTextContent("none");
     fireEvent.click(screen.getByRole("button", { name: "Delete through timeline callback" }));
     expect(screen.queryByDisplayValue("Welcome to Cosmetics.lk")).not.toBeInTheDocument();
+    expect(screen.getByTestId("range-cues")).toHaveTextContent("none");
   });
 });

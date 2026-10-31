@@ -243,11 +243,7 @@ function CueBlock({
     } else if (event.key.toLowerCase() === "d") {
       event.preventDefault();
       onDuplicate();
-    } else if (
-      event.key === "Delete" &&
-      !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey &&
-      !event.repeat
-    ) {
+    } else if (event.key === "Delete") {
       event.preventDefault();
       onDelete();
     }

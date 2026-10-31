@@ -663,11 +663,10 @@ export function EditorClient({
     )
   );
   const deleteCaption = useCallback((cueId?: string) => {
-    if (deletionBlocked || rangeIds.length > 0) return;
     const targetCueId = cueId ?? captionDocument.selectedCueId;
     if (!targetCueId) return;
     dispatchCaption({ type: "deleteCue", cueId: targetCueId });
-  }, [captionDocument.selectedCueId, deletionBlocked, rangeIds.length]);
+  }, [captionDocument.selectedCueId]);
 
   // Keyboard shortcuts: playback plus document history outside native fields.
   useEffect(() => {
