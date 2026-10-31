@@ -2159,7 +2159,7 @@
   font-size: var(--fs-caption);
   pointer-events: none;
 }
-.cd-signed-offset:has(> span) > input {
+.cd-word-timing-control .cd-signed-offset:has(> span) > input {
   padding-left: var(--sp-3);
 }
 .cd-word-timing-heading {

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
 import "@testing-library/jest-dom/vitest";
+import { readFileSync } from "node:fs";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -27,6 +28,32 @@ describe("WordTimingControls", () => {
     expect(screen.getByLabelText("Word speed")).toHaveAttribute("type", "range");
     expect(screen.getByText("Offset", { exact: true })).toBeVisible();
     expect(screen.getByText("Speed", { exact: true })).toBeVisible();
+  });
+
+  it("reserves token spacing for positive prefixes and omits the prefix for negatives", () => {
+    const zero = documentWithCue();
+    const { rerender } = render(<WordTimingControls document={zero} selectedCue={zero.cues[0]}
+      scope="global" highlightMode="active-word" dispatch={vi.fn()} />);
+    expect(screen.getByText("+", { exact: true })).toBeVisible();
+
+    const positive = documentWithCue();
+    positive.wordTiming = { offsetMs: 120, speed: 1 };
+    rerender(<WordTimingControls document={positive} selectedCue={positive.cues[0]}
+      scope="global" highlightMode="active-word" dispatch={vi.fn()} />);
+    expect(screen.getByText("+", { exact: true })).toBeVisible();
+    expect(screen.getByLabelText("Offset (ms)")).toHaveValue(120);
+
+    const negative = documentWithCue();
+    negative.wordTiming = { offsetMs: -120, speed: 1 };
+    rerender(<WordTimingControls document={negative} selectedCue={negative.cues[0]}
+      scope="global" highlightMode="active-word" dispatch={vi.fn()} />);
+    expect(screen.queryByText("+", { exact: true })).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Offset (ms)")).toHaveValue(-120);
+
+    const css = readFileSync("app/styles.css", "utf8");
+    expect(css).toMatch(
+      /\.cd-word-timing-control\s+\.cd-signed-offset:has\(> span\)\s*>\s*input\s*\{[^}]*padding-left:\s*var\(--sp-3\)/s,
+    );
   });
   it("dispatches global slider changes with one interaction id and supports numeric input", () => {
     const dispatch = vi.fn();
