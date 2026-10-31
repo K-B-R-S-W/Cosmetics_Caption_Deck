@@ -2,6 +2,10 @@
 
 import React, { useEffect, useRef, useState, useCallback } from "react";
 import type { CaptionPosition } from "@/lib/captions/document";
+import {
+  centeredGuideAxes,
+  type CenteredGuideAxes,
+} from "@/lib/editor/centerGuides";
 import type { PositionScope } from "./PositionInspector";
 import {
   paintFrame,
@@ -49,13 +53,61 @@ export function VideoStage({
   stageDetail,
   reducedMotionPreview = false,
 }: VideoStageProps) {
+  const canvasContainerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const centerGuidesRef = useRef<HTMLDivElement>(null);
   const [dragPosition, setDragPosition] = useState<CaptionPosition | null>(null);
   const dragPositionRef = useRef<CaptionPosition | null>(null);
+  const [centeredAxes, setCenteredAxes] = useState<CenteredGuideAxes>({
+    horizontal: false,
+    vertical: false,
+  });
+  const centeredAxesRef = useRef(centeredAxes);
   const [safeZoneWarning, setSafeZoneWarning] = useState<string | null>(null);
   const safeZoneWarningRef = useRef<string | null>(null);
   const [isDragOver, setIsDragOver] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const updateCenteredAxes = useCallback((next: CenteredGuideAxes) => {
+    const previous = centeredAxesRef.current;
+    if (
+      previous.horizontal === next.horizontal &&
+      previous.vertical === next.vertical
+    ) return;
+    centeredAxesRef.current = next;
+    setCenteredAxes(next);
+  }, []);
+
+  const syncCenterGuideGeometry = useCallback(() => {
+    const canvas = canvasRef.current;
+    const container = canvasContainerRef.current;
+    const guides = centerGuidesRef.current;
+    if (!canvas || !container || !guides) return;
+    const canvasBounds = canvas.getBoundingClientRect();
+    const containerBounds = container.getBoundingClientRect();
+    guides.style.left = `${canvasBounds.left - containerBounds.left}px`;
+    guides.style.top = `${canvasBounds.top - containerBounds.top}px`;
+    guides.style.width = `${canvasBounds.width}px`;
+    guides.style.height = `${canvasBounds.height}px`;
+  }, []);
+
+  useEffect(() => {
+    syncCenterGuideGeometry();
+    const canvas = canvasRef.current;
+    const container = canvasContainerRef.current;
+    if (typeof ResizeObserver === "undefined" || !canvas || !container) {
+      window.addEventListener("resize", syncCenterGuideGeometry);
+      return () => window.removeEventListener("resize", syncCenterGuideGeometry);
+    }
+    const observer = new ResizeObserver(syncCenterGuideGeometry);
+    observer.observe(canvas);
+    observer.observe(container);
+    window.addEventListener("resize", syncCenterGuideGeometry);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", syncCenterGuideGeometry);
+    };
+  }, [syncCenterGuideGeometry]);
 
   // Render loop
   const draw = useCallback(() => {
@@ -104,6 +156,14 @@ export function VideoStage({
         safeZoneWarningRef.current = warning;
         setSafeZoneWarning(warning);
       }
+      updateCenteredAxes(
+        dragPositionRef.current && result.captionPlacement
+          ? centeredGuideAxes(result.captionPlacement, {
+            width: canvas.width,
+            height: canvas.height,
+          })
+          : { horizontal: false, vertical: false },
+      );
 
       if (showSafeZone) {
         paintSafeZone(ctx, canvas.width, canvas.height);
@@ -112,7 +172,7 @@ export function VideoStage({
       ctx.fillStyle = "black";
       ctx.fillRect(0, 0, canvas.width, canvas.height);
     }
-  }, [videoRef, captions, captionStyle, captionPosition, dragPosition, positionScope, selectedCueId, showSafeZone, reducedMotionPreview]);
+  }, [videoRef, captions, captionStyle, captionPosition, dragPosition, positionScope, selectedCueId, showSafeZone, reducedMotionPreview, updateCenteredAxes]);
 
   useEffect(() => {
     let animId: number;
@@ -131,6 +191,8 @@ export function VideoStage({
     if (!canvas) return;
     canvas.focus();
     canvas.setPointerCapture(e.pointerId);
+    syncCenterGuideGeometry();
+    updateCenteredAxes({ horizontal: false, vertical: false });
     updatePosition(e.clientX, e.clientY);
   };
 
@@ -146,12 +208,14 @@ export function VideoStage({
     event.currentTarget.releasePointerCapture?.(event.pointerId);
     dragPositionRef.current = null;
     setDragPosition(null);
+    updateCenteredAxes({ horizontal: false, vertical: false });
     onPositionCommit?.(finalPosition);
   };
 
   const cancelPositionDrag = () => {
     dragPositionRef.current = null;
     setDragPosition(null);
+    updateCenteredAxes({ horizontal: false, vertical: false });
   };
 
   const updatePosition = (clientX: number, clientY: number) => {
@@ -188,7 +252,7 @@ export function VideoStage({
       onDragLeave={() => setIsDragOver(false)}
       onDrop={handleDrop}
     >
-      <div className="cd-canvas-container">
+      <div ref={canvasContainerRef} className="cd-canvas-container">
         <canvas
           ref={canvasRef}
           width={540}
@@ -215,9 +279,27 @@ export function VideoStage({
               : undefined
           }
         />
+        <div
+          ref={centerGuidesRef}
+          className="cd-center-guides"
+          aria-hidden="true"
+          data-visible={dragPosition !== null}
+          data-horizontal-centered={centeredAxes.horizontal}
+          data-vertical-centered={centeredAxes.vertical}
+        >
+          <span className="cd-center-guide cd-center-guide-vertical" />
+          <span className="cd-center-guide cd-center-guide-horizontal" />
+        </div>
         {dragPosition && (
           <output className="cd-position-live" aria-live="polite">
             X {Math.round(dragPosition.x * 100)}% · Y {Math.round(dragPosition.y * 100)}%
+            {centeredAxes.horizontal && centeredAxes.vertical
+              ? " · Centred both axes"
+              : centeredAxes.horizontal
+                ? " · Centred horizontally"
+                : centeredAxes.vertical
+                  ? " · Centred vertically"
+                  : ""}
           </output>
         )}
         {safeZoneWarning && (

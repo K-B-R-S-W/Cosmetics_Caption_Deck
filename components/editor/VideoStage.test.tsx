@@ -1,11 +1,42 @@
 // @vitest-environment jsdom
 
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { createRef } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import { DEFAULT_CAPTION_POSITION } from "@/lib/captions/document";
+import { paintFrame } from "@/lib/renderer/canvasRenderer";
 import { VideoStage } from "./VideoStage";
+
+vi.mock("@/lib/renderer/canvasRenderer", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/renderer/canvasRenderer")>()),
+  paintFrame: vi.fn(() => ({ captionPlacement: null })),
+  paintSafeZone: vi.fn(),
+}));
+
+const captionStyle = {
+  lay: "over" as const,
+  fs: 0.055,
+  fc: "white",
+  sc: "black",
+  sw: 0.18,
+  bold: true,
+  bar: 0.22,
+  pill: false,
+};
+
+function frameRect(left = 0, top = 0, width = 100, height = 100) {
+  return {
+    top, bottom: top + height, left, right: left + width, width, height,
+    x: left, y: top, toJSON: () => ({}),
+  };
+}
+
+function installPointerGeometry(canvas: HTMLCanvasElement) {
+  Object.defineProperty(canvas, "setPointerCapture", { configurable: true, value: vi.fn() });
+  Object.defineProperty(canvas, "releasePointerCapture", { configurable: true, value: vi.fn() });
+  vi.spyOn(canvas, "getBoundingClientRect").mockReturnValue(frameRect());
+}
 
 describe("VideoStage caption positioning", () => {
   it("previews two-axis dragging and commits exactly once on pointer-up", () => {
@@ -17,23 +48,13 @@ describe("VideoStage caption positioning", () => {
         videoFile={null}
         videoRef={createRef<HTMLVideoElement>()}
         captions={[]}
-        captionStyle={{
-          lay: "over",
-          fs: 0.055,
-          fc: "white",
-          sc: "black",
-          sw: 0.18,
-          bold: true,
-          bar: 0.22,
-          pill: false,
-        }}
+        captionStyle={captionStyle}
         captionPosition={DEFAULT_CAPTION_POSITION}
         onPositionCommit={onPositionCommit}
       />,
     );
     const canvas = container.querySelector("canvas") as HTMLCanvasElement;
-    Object.defineProperty(canvas, "setPointerCapture", { value: vi.fn() });
-    Object.defineProperty(canvas, "releasePointerCapture", { value: vi.fn() });
+    installPointerGeometry(canvas);
     vi.spyOn(canvas, "getBoundingClientRect").mockReturnValue({
       top: 100,
       bottom: 1_100,
@@ -68,10 +89,7 @@ describe("VideoStage caption positioning", () => {
         videoFile={null}
         videoRef={createRef<HTMLVideoElement>()}
         captions={[]}
-        captionStyle={{
-          lay: "over", fs: 0.055, fc: "white", sc: "black", sw: 0.18,
-          bold: true, bar: 0.22, pill: false,
-        }}
+        captionStyle={captionStyle}
         captionPosition={DEFAULT_CAPTION_POSITION}
         onPositionCommit={onPositionCommit}
       />,
@@ -87,6 +105,88 @@ describe("VideoStage caption positioning", () => {
     expect(onPositionCommit).not.toHaveBeenCalled();
     expect(screen.queryByText(/X 25%/)).toBeNull();
   });
+});
+
+it("shows canvas-aligned DOM guides only during mouse and touch position drags", () => {
+  vi.stubGlobal("requestAnimationFrame", vi.fn(() => 1));
+  vi.stubGlobal("cancelAnimationFrame", vi.fn());
+  const { container } = render(
+    <VideoStage videoFile={null} videoRef={createRef<HTMLVideoElement>()}
+      captions={[]} captionStyle={captionStyle} captionPosition={DEFAULT_CAPTION_POSITION} />,
+  );
+  const canvas = container.querySelector("canvas")!;
+  const canvasContainer = container.querySelector(".cd-canvas-container")!;
+  const guides = container.querySelector(".cd-center-guides") as HTMLElement;
+  installPointerGeometry(canvas);
+  vi.spyOn(canvas, "getBoundingClientRect").mockReturnValue(frameRect(30, 40, 100, 200));
+  vi.spyOn(canvasContainer, "getBoundingClientRect").mockReturnValue(frameRect(10, 15, 180, 260));
+
+  expect(guides.getAttribute("data-visible")).toBe("false");
+  fireEvent.pointerDown(canvas, { clientX: 80, clientY: 140, pointerId: 2, pointerType: "mouse" });
+  expect(guides.getAttribute("data-visible")).toBe("true");
+  expect(guides.style.cssText).toContain("left: 20px");
+  expect(guides.style.cssText).toContain("top: 25px");
+  expect(guides.style.cssText).toContain("width: 100px");
+  expect(guides.style.cssText).toContain("height: 200px");
+  fireEvent.pointerCancel(canvas, { pointerId: 2, pointerType: "mouse" });
+  expect(guides.getAttribute("data-visible")).toBe("false");
+
+  fireEvent.pointerDown(canvas, { clientX: 80, clientY: 140, pointerId: 3, pointerType: "touch" });
+  expect(guides.getAttribute("data-visible")).toBe("true");
+  fireEvent.pointerUp(canvas, { pointerId: 3, pointerType: "touch" });
+  expect(guides.getAttribute("data-visible")).toBe("false");
+});
+
+it("activates each axis from the placed caption centre and appends a short readout label", () => {
+  let animationFrame: FrameRequestCallback | undefined;
+  vi.stubGlobal("requestAnimationFrame", vi.fn((callback: FrameRequestCallback) => {
+    animationFrame = callback;
+    return 1;
+  }));
+  vi.stubGlobal("cancelAnimationFrame", vi.fn());
+  const context = { fillStyle: "", fillRect: vi.fn(), beginPath: vi.fn(), stroke: vi.fn() };
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(context as never);
+  const video = document.createElement("video");
+  Object.defineProperties(video, {
+    videoWidth: { configurable: true, value: 1_000 },
+    videoHeight: { configurable: true, value: 2_000 },
+    currentTime: { configurable: true, value: 0 },
+  });
+  const videoRef = { current: video };
+  vi.mocked(paintFrame).mockReturnValue({
+    captionPlacement: {
+      centerX: 500, centerY: 1_200, bounds: frameRect(450, 1_150, 100, 100),
+      safeZone: { ratio: "9:16", approval: "existing", label: "platform safe zone", rect: { left: 0, top: 0, right: 1, bottom: 1 } },
+      outsideSafeZone: false, snapped: false,
+    },
+  });
+  const { container } = render(
+    <VideoStage videoFile={new File([], "video.mp4")} videoRef={videoRef}
+      captions={[]} captionStyle={captionStyle} captionPosition={DEFAULT_CAPTION_POSITION} />,
+  );
+  const canvas = container.querySelector("canvas")!;
+  const guides = container.querySelector(".cd-center-guides")!;
+  installPointerGeometry(canvas);
+  fireEvent.pointerDown(canvas, { clientX: 50, clientY: 60, pointerId: 1 });
+  act(() => animationFrame?.(0));
+  expect(guides.getAttribute("data-horizontal-centered")).toBe("true");
+  expect(guides.getAttribute("data-vertical-centered")).toBe("false");
+  expect(screen.getByText(/Centred horizontally/)).toBeTruthy();
+
+  vi.mocked(paintFrame).mockReturnValue({
+    captionPlacement: {
+      centerX: 500, centerY: 1_000, bounds: frameRect(450, 950, 100, 100),
+      safeZone: { ratio: "9:16", approval: "existing", label: "platform safe zone", rect: { left: 0, top: 0, right: 1, bottom: 1 } },
+      outsideSafeZone: false, snapped: false,
+    },
+  });
+  fireEvent.pointerMove(canvas, { clientX: 51, clientY: 50, pointerId: 1 });
+  act(() => animationFrame?.(1));
+  expect(guides.getAttribute("data-horizontal-centered")).toBe("true");
+  expect(guides.getAttribute("data-vertical-centered")).toBe("true");
+  expect(screen.getByText(/Centred both axes/)).toBeTruthy();
+  expect(context.beginPath).not.toHaveBeenCalled();
+  expect(context.stroke).not.toHaveBeenCalled();
 });
 
 it("source-unavailable frame preview cannot start position dragging",()=>{
