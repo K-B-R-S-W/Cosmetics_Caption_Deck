@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
 import {afterEach,beforeEach,it,expect,vi} from "vitest";
-import {render,screen,fireEvent,waitFor,cleanup,act} from "@testing-library/react";
+import {render,screen,fireEvent,waitFor,cleanup,act,within} from "@testing-library/react";
 import {FontImportDialog} from "./FontImportDialog";
 import {EditorClient} from "./EditorClient";
 import type {EditableProject} from "@/lib/projects/projectSaveCoordinator";
@@ -125,7 +125,10 @@ it("pending FontFace cannot show or approve a legacy preview or upload",async()=
 it("lists script labels and deletes the selected imported font",async()=>{
  const transport=vi.fn(async()=>Response.json({deleted:true})),refresh=vi.fn();
  render(<FontImportDialog fonts={[metadata]} refresh={refresh} transport={transport}/>);
- expect(screen.getByText("Synthetic - english")).toBeVisible();
+ const card=screen.getByRole("listitem");
+ expect(within(card).getByText("Synthetic")).toBeVisible();
+ expect(within(card).getByText("English")).toBeVisible();
+ expect(within(card).getByText("Unicode")).toBeVisible();
  fireEvent.click(screen.getByRole("button",{name:"Delete Synthetic"}));await waitFor(()=>expect(refresh).toHaveBeenCalledOnce());
  expect(transport).toHaveBeenCalledWith("/api/user-fonts/"+hash,expect.objectContaining({method:"DELETE"}));
 });

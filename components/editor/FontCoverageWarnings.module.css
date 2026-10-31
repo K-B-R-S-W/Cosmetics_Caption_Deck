@@ -1,0 +1,6 @@
+.callout { display: flex; align-items: flex-start; gap: var(--sp-2); background: var(--warning-wash); border-left: 3px solid var(--warning); border-radius: var(--r-md); padding: var(--sp-3); font-size: var(--fs-caption); color: var(--text-secondary); min-width: 0; }
+.icon { flex: none; color: var(--warning); margin-top: var(--sp-1); }
+.body { display: grid; gap: var(--sp-2); min-width: 0; overflow-wrap: anywhere; }
+.body p { margin: 0; }
+.heading { color: var(--text-primary); font-weight: 600; }
+.name { color: var(--text-primary); overflow-wrap: anywhere; }
