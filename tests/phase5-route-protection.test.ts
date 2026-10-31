@@ -125,7 +125,8 @@ describe("current API boundary contracts", () => {
       }
     };
     walk("app/api");
-    expect(routes).toHaveLength(16);
+    expect(routes).toHaveLength(18);
+    expect(routes.map(file=>file.replaceAll("\\","/"))).toEqual(expect.arrayContaining(["app/api/user-fonts/route.ts","app/api/user-fonts/[hash]/route.ts"]));
     expect(routes.map((file) => file.replaceAll("\\", "/"))).toContain("app/api/settings/provider-key/route.ts");
     expect(routes.map((file) => file.replaceAll("\\", "/"))).toContain(
       "app/api/projects/[projectId]/deletion/route.ts",

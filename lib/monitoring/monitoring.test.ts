@@ -25,7 +25,7 @@ describe("monitoring privacy and categories", () => {
   });
   const expected = {
     export: "export", reservation_shared: "transcription_shared", reservation_own: "transcription_own", provider_shared: "transcription_shared", provider_own: "transcription_own",
-    client_exception: "runtime_client", client_rejection: "runtime_client", error_boundary: "runtime_client", server_exception: "runtime_server", executor_setup: "runtime_server", request_limit: "runtime_server",
+    client_exception: "runtime_client", client_rejection: "runtime_client", error_boundary: "runtime_client", server_exception: "runtime_server", executor_setup: "runtime_server", request_limit: "runtime_server", provider_key_settings: "runtime_server",
     cleanup_failure: "ops", overdue_purge: "ops", capacity: "ops", recovery: "ops", unknown: "other",
   };
   it("has exactly the owner-approved categories and a 5000-event budget", () => {
@@ -39,7 +39,7 @@ describe("monitoring privacy and categories", () => {
   });
   const sentinels = ["AIza" + "Z".repeat(35), "SECRET_CAPTION_SENTINEL", "PRIVATE_TITLE_SENTINEL", "https://private.invalid/object?token=SECRET_SIGNED_SENTINEL", "private@example.invalid", "192.0.2.101"];
   it.each(Object.keys(expected) as ErrorSource[])("never leaks sentinels through %s including SDK-injected fields", source => {
-    const input = Object.fromEntries(["code", "stage", "category", "release", "environment", "correlationId", "browser", "resolution", "quality", "elapsed", "verifyMs", "outputSize", "providerStatus", "providerAttempts", "model", "key_mode", "repeatCount", "cause_class", "message", "stack", "url", "email", "ip", "caption", "title", "account", "unknown"].map(key => [key, sentinels.join(" ")]));
+    const input = Object.fromEntries(["code", "stage", "category", "release", "environment", "correlationId", "browser", "resolution", "quality", "elapsed", "verifyMs", "outputSize", "status", "method", "providerStatus", "providerAttempts", "model", "key_mode", "repeatCount", "cause_class", "message", "stack", "url", "email", "ip", "caption", "title", "account", "unknown"].map(key => [key, sentinels.join(" ")]));
     const safe = sanitizeEvent(source, input);
     const event = beforeSend({ ...transportEvent(safe), request: { url: sentinels[3] }, user: { email: sentinels[4], ip_address: sentinels[5] }, breadcrumbs: [{ message: sentinels[1] }], exception: { values: [{ value: sentinels[0] }] }, contexts: { private: { title: sentinels[2] } } });
     expect(event).not.toBeNull();
@@ -152,5 +152,35 @@ describe("bounded error volume", () => {
     vi.useFakeTimers(); const events: SafeEvent[] = []; const reporter = new ErrorReporter("server", event => { events.push(event); });
     await reporter.report("provider_shared", { code: "PROVIDER_FAILED" }); await reporter.report("provider_shared", { code: "PROVIDER_FAILED" });
     await vi.advanceTimersByTimeAsync(SERVER_WINDOW_MS); expect(events).toHaveLength(2); expect(events[1].repeatCount).toBe(1); expect(vi.getTimerCount()).toBe(0); reporter.dispose();
+  });
+});
+
+
+describe("provider-key monitoring schema", () => {
+  it.each(["KEY_UNAVAILABLE", "KEY_VALIDATION_UNAVAILABLE"])("preserves fault %s through both sanitizers", code => {
+    for (const method of ["GET", "PUT", "DELETE"] as const) {
+      const event = sanitizeEvent("provider_key_settings", { code, method, stage: "request", status: 503 });
+      expect(event).toEqual({ code, method, stage: "request", status: 503, category: "runtime_server", cause_class: "other" });
+      expect(scrubTransport(event)).toEqual(event);
+    }
+  });
+  it.each(["KEY_INVALID", "KEY_REJECTED", "KEY_CHANGE_RATE_LIMITED", "FEATURE_OFF", "INVALID_ORIGIN"])("does not allowlist user or pre-check code %s", code => {
+    expect(sanitizeEvent("provider_key_settings", { code }).code).toBe("OTHER_ERROR");
+  });
+  it.each(["PATCH", "POST", "SENTINEL-METHOD-3e"])("drops non-allowlisted method %s", method => {
+    const event = sanitizeEvent("provider_key_settings", { method });
+    expect(event).not.toHaveProperty("method"); expect(scrubTransport({ ...event, method })).not.toHaveProperty("method");
+  });
+  it.each([99, 600, 503.5, "503", NaN, Infinity])("drops invalid numeric HTTP status %s", status => {
+    const event = sanitizeEvent("provider_key_settings", { status });
+    expect(event).not.toHaveProperty("status"); expect(scrubTransport({ ...event, status })).not.toHaveProperty("status");
+  });
+});
+
+describe("shared-provider telemetry codes", () => {
+  it.each(["SHARED_KEY_REJECTED", "SHARED_KEY_CREDITS_OR_QUOTA", "SHARED_MODEL_UNAVAILABLE", "SHARED_PROVIDER_UNAVAILABLE"])("preserves %s through the transport scrubber", code => {
+    const event = sanitizeEvent("provider_shared", { code, key_mode: "shared", providerStatus: 503 });
+    expect(event).toEqual({ code, key_mode: "shared", providerStatus: 503, category: "transcription_shared", stage: "other", cause_class: "other" });
+    expect(scrubTransport(event)).toEqual(event);
   });
 });

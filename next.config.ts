@@ -6,7 +6,11 @@ const nextConfig: NextConfig = {
   // Playwright screenshots must not capture Next's development-only badge.
   devIndicators: process.env.PLAYWRIGHT_TEST === "1" ? false : undefined,
   // Ensure server components do not try to evaluate browser-only WebCodecs/Mediabunny
-  serverExternalPackages: ["mediabunny"],
+  serverExternalPackages: ["mediabunny", "opentype.js"],
+  outputFileTracingIncludes: {
+    "/api/user-fonts": ["./node_modules/opentype.js/dist/opentype.js", "./node_modules/opentype.js/package.json"],
+    "/api/user-fonts/**": ["./node_modules/opentype.js/dist/opentype.js", "./node_modules/opentype.js/package.json"],
+  },
   async headers() {
     return [
       {

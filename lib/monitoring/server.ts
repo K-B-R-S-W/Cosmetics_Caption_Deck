@@ -1,7 +1,8 @@
 import "server-only";
+import { after } from "next/server";
 import { ErrorReporter } from "./reporter";
 import { causeClass } from "./schema";
-import type { ErrorSource } from "./config";
+import { SHARED_PROVIDER_STATUS_CODES, type ErrorSource } from "./config";
 import { transportEvent } from "./sentryOptions";
 
 const reporter = new ErrorReporter("server", async event => {
@@ -17,10 +18,25 @@ export async function reportServer(source: ErrorSource, input: Record<string, un
 export function createTerminalReporter(report: typeof reportServer = reportServer) {
   const jobs = new Set<string>();
   return async (jobId: string, body: Record<string, unknown>, keyMode: "shared" | "own" = "shared") => {
-    if (typeof body.errorCode !== "string" || jobs.has(jobId)) return;
-    jobs.add(jobId);
-    if (jobs.size > 500) jobs.delete(jobs.values().next().value!);
-    await report(keyMode === "own" ? "provider_own" : "provider_shared", { code: body.errorCode, stage: body.stage, key_mode: keyMode, providerStatus: body.providerStatus ?? body.upstreamStatus, providerAttempts: body.providerAttempts, model: body.model, correlationId: body.correlationId, cause_class: body.cause_class });
+    try {
+      if (keyMode === "own" || typeof body.errorCode !== "string" || jobs.has(jobId)) return;
+      jobs.add(jobId);
+      if (jobs.size > 500) jobs.delete(jobs.values().next().value!);
+      const status = body.providerStatus ?? body.upstreamStatus;
+      const providerStatus = typeof status === "number" && Number.isSafeInteger(status) && status >= 100 && status <= 599 ? status : undefined;
+      const providerFailure = ["PROVIDER_FAILED", "PROVIDER_TIMEOUT", "PROVIDER_BUDGET_EXHAUSTED"].includes(body.errorCode);
+      const code = providerFailure && providerStatus !== undefined
+        ? SHARED_PROVIDER_STATUS_CODES[providerStatus] ?? (providerStatus >= 500 ? "SHARED_PROVIDER_UNAVAILABLE" : body.errorCode)
+        : body.errorCode;
+      // Capture only fixed/numeric metadata; never retain the job body in background work.
+      const input = { code, key_mode: "shared", ...(providerStatus === undefined ? {} : { providerStatus }) };
+      const send = async () => {
+        try { await report("provider_shared", input); }
+        catch { /* A reporter failure cannot change a completed executor result. */ }
+      };
+      try { after(send); }
+      catch { void send(); /* Outside request scope: non-blocking best effort. */ }
+    } catch { /* Reporting must never throw into a route's outcome path. */ }
   };
 }
 export const reportTerminalJob = createTerminalReporter();
