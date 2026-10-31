@@ -491,7 +491,7 @@ export function StyleInspector({
             {importedFonts?.enabled&&<FontImportDialog fonts={importedFonts.fonts} refresh={importedFonts.refresh}/>}
             {importedFonts?.notice&&<p role="status">{importedFonts.notice}</p>}
             {[style.fontFamily,style.sinhalaFontFamily].some(id=>isImportedFontId(id)&&!hasImportedFont(id))&&<p role="status">An imported font is missing or unavailable. Bundled fallback fonts are shown; the saved font choices are preserved.</p>}
-            {importedFonts?.fonts.filter(font=>[style.fontFamily,style.sinhalaFontFamily].includes("user-font:"+font.sha256)).map(font=><FontCoverageWarnings key={font.sha256} font={font}/>)}
+            {importedFonts?.fonts.filter(font=>[style.fontFamily,style.sinhalaFontFamily].includes("user-font:"+font.sha256)).map(font=><FontCoverageWarnings key={font.sha256} font={font} fontName={font.displayName}/>)}
             <FontsPane
               captionStyle={style}
               setProperty={setProperty}

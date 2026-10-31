@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ModalDialog } from "../ui/ModalDialog";
 import { Button } from "../ui/Button";
+import { ImportedFontsList } from "./ImportedFontsList";
 import { FontCoverageWarnings } from "./FontCoverageWarnings";
 import { browserFont, fontRequest, fontMetadata } from "@/lib/userFonts/client";
 import { FONT_MESSAGES, UserFontError, type UserFont, type FontKind } from "@/lib/userFonts/types";
@@ -35,18 +36,17 @@ export function FontImportDialog({fonts,refresh,transport=fetch}: {fonts:readonl
  }
  async function remove(font:UserFont){setBusy(true);setError("");try{await fontRequest("/api/user-fonts/"+font.sha256,{method:"DELETE"},transport);refresh();}catch(error){fail(error);}finally{setBusy(false);}}
  return <div>
-  <Button size="sm" variant="secondary" onClick={()=>setOpen(true)}>Import font</Button>
-  {fonts.length>0&&<ul className={styles.list} aria-label="Imported fonts">{fonts.map(font=><li key={font.sha256}><span>{font.displayName} - {font.script}{font.kind==="legacy_fm"?" - Legacy":""}</span><Button size="sm" variant="ghost" disabled={busy} onClick={()=>void remove(font)}>Delete {font.displayName}</Button></li>)}</ul>}
-  {!open&&error&&<p role="alert">{error}</p>}
+  <ImportedFontsList fonts={fonts} busy={busy} onImport={()=>setOpen(true)} onDelete={font=>void remove(font)}/>
+  {!open&&error&&<p role="alert" className={styles.error}>{error}</p>}
   <ModalDialog isOpen={open} onClose={close} title="Import font" className={styles.dialog} dismissDisabled={busy}>
    <div className={styles.content}>
     <p>Fonts stay private to your account. Choose a TTF or OTF up to 4 MiB. Caption text always stays Unicode.</p>
     <label>Font file<input type="file" accept=".ttf,.otf" disabled={busy} onChange={event=>void choose(event.target.files?.[0]??null)}/></label>
     <label className={styles.check}><input type="checkbox" checked={license} disabled={busy} onChange={event=>setLicense(event.target.checked)}/>I have permission to upload and use this font.</label>
-    <Button size="sm" disabled={busy||!file||!browserReady||!license} onClick={()=>void send(true)}>Check font</Button>
+    <Button size="sm" variant="secondary" className={styles.checkButton} disabled={busy||!file||!browserReady||!license} onClick={()=>void send(true)}>Check font</Button>
     {preview&&<>
-     <p role="status">Detected script: {preview.script}. {preview.displayName}</p>
-     <FontCoverageWarnings font={preview} kind={kind} className={styles.warning}/>
+     <p role="status" className={styles.result}>Detected script: {preview.script}. {preview.displayName}</p>
+     <FontCoverageWarnings font={preview} kind={kind} className={styles.coverage}/>
      <label>Font type<select value={kind} disabled={busy} onChange={event=>{setKind(event.target.value==="legacy_fm"?"legacy_fm":"unicode");setApproved(false);}}><option value="unicode">Unicode</option>{preview.legacyEligible&&<option value="legacy_fm">Legacy FM/4u (Sinhala)</option>}</select></label>
      {!preview.legacyEligible&&<p>Legacy requires all existing FM mapping keys; it is unavailable for English-only fonts without these keys.</p>}
      {kind==="legacy_fm"&&<>
@@ -55,8 +55,8 @@ export function FontImportDialog({fonts,refresh,transport=fetch}: {fonts:readonl
       <label className={styles.check}><input type="checkbox" checked={approved} disabled={busy} onChange={event=>setApproved(event.target.checked)}/>I reviewed and approve the Sinhala legacy preview.</label>
      </>}
     </>}
-    {error&&<p role="alert" className={styles.warning}>{error}</p>}
-    <div className={styles.actions}><Button variant="secondary" disabled={busy} onClick={close}>Cancel</Button><Button disabled={busy||!preview||!license||!browserReady||(kind==="legacy_fm"&&!approved)} onClick={()=>void send(false)}>Save font</Button></div>
+    {error&&<p role="alert" className={styles.error}>{error}</p>}
+    <div className={styles.actions}><Button variant="secondary" disabled={busy} onClick={close}>Cancel</Button><Button variant="primary" className={styles.saveButton} disabled={busy||!preview||!license||!browserReady||(kind==="legacy_fm"&&!approved)} onClick={()=>void send(false)}>Save font</Button></div>
    </div>
   </ModalDialog>
  </div>;

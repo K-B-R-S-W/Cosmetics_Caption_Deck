@@ -1,0 +1,23 @@
+.section { display: grid; gap: var(--sp-3); min-width: 0; }
+.header, .row { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); min-width: 0; }
+.header { flex-wrap: wrap; }
+.heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--sp-2); }
+.heading h3 { margin: 0; color: var(--text-primary); font-size: var(--fs-body); font-weight: 600; }
+.count { color: var(--text-secondary); font-size: var(--fs-caption); }
+.empty { margin: 0; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--r-md); padding: var(--sp-3); color: var(--text-secondary); font-size: var(--fs-body); }
+.list { display: grid; gap: var(--sp-2); list-style: none; margin: 0; padding: 0; min-width: 0; }
+.card { display: grid; gap: var(--sp-2); min-width: 0; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--r-md); padding: var(--sp-3); }
+.name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-primary); font-weight: 600; font-size: var(--fs-body); }
+.chips { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.chip { display: inline-flex; align-items: center; gap: var(--sp-1); border: 1px solid var(--border); border-radius: var(--r-sm); padding: var(--sp-1) var(--sp-2); font-size: var(--fs-caption); background: var(--surface-3); color: var(--text-secondary); }
+.full { background: var(--success-wash); color: var(--text-primary); }
+.full .dot { background: var(--success); }
+.partial { background: var(--warning-wash); color: var(--text-primary); }
+.partial .dot { background: var(--warning); }
+.dot { width: var(--sp-2); height: var(--sp-2); border-radius: var(--r-sm); flex: none; }
+.deleteButton.deleteButton { color: var(--danger); flex: none; min-height: 32px; transition: none; }
+.deleteButton.deleteButton:hover:not(:disabled) { color: var(--danger); background: var(--danger-wash); }
+.deleteButton:focus-visible, .importButton:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.importButton { transition: none; }
+.importButton.importButton:active:not(:disabled) { background-color: var(--accent); }
+.coverage { margin: 0; }
