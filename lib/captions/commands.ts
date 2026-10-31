@@ -1039,7 +1039,15 @@ export function captionEditorReducer(
       });
       if (!result.ok) return reject(state, result.error);
       if (!result.changed) return reject(state, "REGROUP_UNCHANGED");
-      return commit(state, result.document);
+      const code = validationCode(state, result.document);
+      if (code) {
+        return rejectWithMessage(
+          state,
+          code,
+          `Word grouping could not create valid caption timing (${code}).`,
+        );
+      }
+      return commit(state, result.document, { validate: false });
     }
     case "setStyle":
       return commit(

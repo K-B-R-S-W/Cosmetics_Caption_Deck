@@ -65,7 +65,40 @@ function flattenWords(document: ProjectDocument): SourceWord[] | null {
     }
     flattened.push(...cue.words.map((word) => ({ word, sourceCue: cue })));
   }
-  return flattened;
+  return monotonicWords(flattened);
+}
+
+function monotonicWords(words: readonly SourceWord[]): SourceWord[] {
+  const monotonic = words.map((source) => ({
+    ...source,
+    word: { ...source.word },
+  }));
+  let clusterStart = 0;
+  while (clusterStart < monotonic.length) {
+    let clusterEnd = clusterStart + 1;
+    let maximumEnd = monotonic[clusterStart].word.endMs;
+    while (
+      clusterEnd < monotonic.length &&
+      monotonic[clusterEnd].word.startMs < maximumEnd
+    ) {
+      maximumEnd = Math.max(maximumEnd, monotonic[clusterEnd].word.endMs);
+      clusterEnd += 1;
+    }
+    if (clusterEnd - clusterStart > 1) {
+      const cluster = monotonic.slice(clusterStart, clusterEnd);
+      const startMs = cluster[0].word.startMs;
+      const endMs = Math.max(...cluster.map(({ word }) => word.endMs));
+      const durationMs = endMs - startMs;
+      cluster.forEach(({ word }, index) => {
+        word.startMs = startMs + durationMs * index / cluster.length;
+        word.endMs = index === cluster.length - 1
+          ? endMs
+          : startMs + durationMs * (index + 1) / cluster.length;
+      });
+    }
+    clusterStart = clusterEnd;
+  }
+  return monotonic;
 }
 
 function gapBetween(left: SourceWord, right: SourceWord): number {
@@ -102,8 +135,8 @@ function initialGroups(words: readonly SourceWord[], mode: RegroupMode): WordGro
     if (current.length === 0) return;
     groups.push({
       words: current,
-      startMs: current[0].word.startMs,
-      endMs: current[current.length - 1].word.endMs,
+      startMs: Math.min(...current.map(({ word }) => word.startMs)),
+      endMs: Math.max(...current.map(({ word }) => word.endMs)),
     });
     current = [];
   };
@@ -129,8 +162,8 @@ function mergeGroups(left: WordGroup, right: WordGroup): WordGroup {
   const words = [...left.words, ...right.words];
   return {
     words,
-    startMs: words[0].word.startMs,
-    endMs: words[words.length - 1].word.endMs,
+    startMs: Math.min(...words.map(({ word }) => word.startMs)),
+    endMs: Math.max(...words.map(({ word }) => word.endMs)),
   };
 }
 
