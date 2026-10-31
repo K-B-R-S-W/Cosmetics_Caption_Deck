@@ -1079,6 +1079,24 @@ describe("caption command history", () => {
     expect(brokenResult.notice?.code).toBe("WORD_TEXT_MISMATCH");
   });
 
+  it("includes the validation code when a regroup proposal fails commit validation", () => {
+    const invalidPosition = createProjectDocument({
+      cues: [cue("source", 0, 1_200, "one two three four")],
+      position: { ...createProjectDocument().position, x: 2 },
+    });
+    const initial = {
+      ...createCaptionEditorState(invalidPosition),
+      videoDurationMs: 1_200,
+    };
+    const rejected = captionEditorReducer(initial, { type: "regroupCues", mode: 2 });
+
+    expect(rejected.present).toBe(initial.present);
+    expect(rejected.notice).toEqual({
+      code: "POSITION_OUT_OF_RANGE",
+      message: "Word grouping could not create valid caption timing (POSITION_OUT_OF_RANGE).",
+    });
+  });
+
   it("applies global and selected-cue style properties as undoable commands", () => {
     const initial = state();
     const global = captionEditorReducer(initial, {
