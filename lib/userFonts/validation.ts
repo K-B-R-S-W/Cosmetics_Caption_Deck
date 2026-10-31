@@ -2,6 +2,10 @@ import "server-only";
 import { Worker, type WorkerOptions } from "node:worker_threads";
 import { createRequire } from "node:module";
 import { createHash } from "node:crypto";
+import { existsSync } from "node:fs";
+import { isAbsolute, resolve } from "node:path";
+import { logFontFault, WORKER_FAILURE_REASONS, type WorkerStage, type DirectoryReason } from "./diagnostics";
+export type { DirectoryReason } from "./diagnostics";
 import { FONT_LIMITS, LATIN_POINTS, SINHALA_POINTS, UserFontError, type FontKind, type UserFont } from "./types";
 import { uni2fm } from "../legacyFonts/converter";
 import { LEGACY_GOLDEN_SENTENCES } from "../legacyFonts/goldenSentences";
@@ -11,7 +15,6 @@ const requirePackage = createRequire(import.meta.url);
 const tableKeys = Object.values({...CONS,...IND,...SIGN,...PRE,...approvedPrejoined,...approvedConsonantSigns}).flatMap(value => Array.from(typeof value === "string" ? value : value.join("")).map(c => c.codePointAt(0)!));
 const legacyKeys = [...new Set([...tableKeys,...LEGACY_GOLDEN_SENTENCES.flatMap(s => uni2fm(s.unicode).runs.filter(r => r.encoding === "fm").flatMap(r => Array.from(r.drawingText).map(c => c.codePointAt(0)!)))])];
 export const LEGACY_REQUIRED_POINTS: readonly number[] = legacyKeys;
-export type DirectoryReason = "FILE_SIZE" | "HEADER" | "MAGIC" | "TABLE_COUNT" | "DIRECTORY_TRUNCATED" | "TABLE_RANGE" | "TABLE_OVERLAP" | "REQUIRED_TABLE_LENGTH" | "OUTLINE_TABLE" | "GLYPH_COUNT" | "HEAD_MAGIC";
 export class DirectoryValidationError extends UserFontError {
   constructor(readonly reason: DirectoryReason) { super("FONT_INVALID"); }
 }
@@ -46,47 +49,72 @@ export function inspectDirectory(bytes: Uint8Array, extension: string) {
 }
 const workerSource = `
 const { parentPort, workerData } = require("node:worker_threads");
+let stage = "require";
 try {
   const ot = require(workerData.module);
+  if (typeof ot.parse !== "function") throw new Error();
+  stage = "parse";
   const bytes = Uint8Array.from(workerData.bytes);
   const font = ot.parse(bytes.buffer);
+  stage = "glyph_count";
   if (font.numGlyphs !== workerData.glyphs) throw new Error();
+  stage = "coverage";
   const coverage = [];
   for (const point of workerData.points) {
     const glyph = font.charToGlyphIndex(String.fromCodePoint(point));
     if (!Number.isInteger(glyph) || glyph < 0 || glyph >= workerData.glyphs) throw new Error();
     if (glyph > 0) coverage.push(point);
   }
+  stage = "names";
   const names = font.names.unicode?.fontFamily || font.names.windows?.fontFamily || font.names.macintosh?.fontFamily || {};
   const name = names.en || Object.values(names).find(v => typeof v === "string") || "Imported font";
+  if (typeof name !== "string") throw new Error();
   parentPort.postMessage({ coverage, name });
-} catch { parentPort.postMessage(null); }
+} catch { parentPort.postMessage({ stage }); }
 `;
+export function resolveOpenTypeModule(dependencies:{cwd?:()=>string;exists?:(path:string)=>boolean;fallback?:()=>unknown}={}){
+  const exists=dependencies.exists??existsSync;
+  const direct=resolve((dependencies.cwd??process.cwd)(),"node_modules/opentype.js/dist/opentype.js");
+  if(exists(direct))return direct;
+  try{
+    const fallback=(dependencies.fallback??(()=>requirePackage.resolve("opentype.js")))();
+    if(typeof fallback==="string"&&isAbsolute(fallback)&&exists(fallback))return fallback;
+  }catch{/* Missing packages and bundler IDs fail closed. */}
+  throw new UserFontError("FONT_VALIDATION_UNAVAILABLE");
+}
 export async function parseInWorker(bytes: Uint8Array, glyphs: number, budgetMs: number = FONT_LIMITS.parseMs,
   dependencies: { resolvePackage?: () => string; startWorker?: (source:string,options:WorkerOptions)=>Worker } = {},
 ): Promise<{coverage:number[];name:string}> {
   return new Promise((resolve,reject) => {
     let settled=false;
     let worker: Worker;
+    let modulePath:string;
+    try { modulePath=(dependencies.resolvePackage??resolveOpenTypeModule)(); }
+    catch { logFontFault("worker_require","PACKAGE_PATH_UNAVAILABLE",bytes);reject(new UserFontError("FONT_VALIDATION_UNAVAILABLE"));return; }
     try {
-      const modulePath = (dependencies.resolvePackage ?? (() => requirePackage.resolve("opentype.js")))();
       worker=(dependencies.startWorker ?? ((source,options)=>new Worker(source,options)))(workerSource, {
         eval:true, execArgv:[], env:{}, stdout:true, stderr:true,
         resourceLimits:{maxOldGenerationSizeMb:64,stackSizeMb:4},
         workerData:{module:modulePath,bytes,glyphs,points:[...new Set([...LATIN_POINTS,...SINHALA_POINTS,...legacyKeys])]},
       });
-    } catch { reject(new UserFontError("FONT_VALIDATION_UNAVAILABLE")); return; }
+    } catch { logFontFault("worker_require","WORKER_START_FAILED",bytes);reject(new UserFontError("FONT_VALIDATION_UNAVAILABLE"));return; }
     const finish=(data:unknown, unavailable=false, timeout=false) => {
       if(settled)return; settled=true; clearTimeout(timer); void worker.terminate().catch(()=>undefined);
-      if (data && typeof data==="object" && "coverage" in data && Array.isArray(data.coverage) && data.coverage.every(n=>Number.isInteger(n)&&n>=0&&n<=0x10ffff) && "name" in data && typeof data.name==="string") resolve({coverage:data.coverage,name:data.name});
-      else reject(new UserFontError(timeout?"FONT_PARSE_TIMEOUT":unavailable?"FONT_VALIDATION_UNAVAILABLE":"FONT_INVALID"));
+      if (data && typeof data==="object" && !("stage" in data) && "coverage" in data && Array.isArray(data.coverage) && data.coverage.every(n=>Number.isInteger(n)&&n>=0&&n<=0x10ffff) && "name" in data && typeof data.name==="string") resolve({coverage:data.coverage,name:data.name});
+      else {
+        const stage:WorkerStage=data&&typeof data==="object"&&"stage"in data&&typeof data.stage==="string"&&Object.hasOwn(WORKER_FAILURE_REASONS,data.stage)?data.stage as WorkerStage:unavailable?"require":"parse";
+        const reason=timeout?"PARSE_TIMEOUT":unavailable?"WORKER_RUNTIME_FAILED":data&&typeof data==="object"&&"stage"in data?WORKER_FAILURE_REASONS[stage]:"WORKER_PROTOCOL_INVALID";
+        logFontFault(`worker_${stage}`,reason,bytes);
+        reject(new UserFontError(timeout?"FONT_PARSE_TIMEOUT":unavailable||stage==="require"?"FONT_VALIDATION_UNAVAILABLE":"FONT_INVALID"));
+      }
     };
     const timer=setTimeout(()=>finish(null,false,true),budgetMs);
     worker.once("message",data=>finish(data)); worker.once("error",()=>finish(null,true)); worker.once("exit",()=>finish(null,true));
   });
 }
 export async function validateFont(bytes: Uint8Array, extension:string, kind:FontKind): Promise<Omit<UserFont,"id">> {
-  const glyphs=inspectDirectory(bytes,extension);
+  let glyphs:number;
+  try{glyphs=inspectDirectory(bytes,extension);}catch(error){if(error instanceof DirectoryValidationError)logFontFault("directory",error.reason,bytes);throw error;}
   const {coverage,name}=await parseInWorker(bytes,glyphs);
   const covered=new Set(coverage);
   const has=(points:readonly number[])=>points.filter(p=>covered.has(p)).length;
