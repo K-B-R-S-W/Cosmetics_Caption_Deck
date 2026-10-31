@@ -1013,6 +1013,58 @@ describe("caption command history", () => {
     expect(repeated.notice?.code).toBe("REGROUP_UNCHANGED");
   });
 
+  it("regroups an editor-produced mixed document in every mode and undoes exactly", () => {
+    const sinhala = cue("sinhala", 0, 1_800, "සිංහල වචන සමඟ උපසිරිසි");
+    const editable = cue("editable", 1_800, 3_600, "before text split merge");
+    let produced = reduce(
+      state([sinhala, editable]),
+      { type: "setVideoDuration", durationMs: 3_600 },
+      { type: "updateCueText", cueId: "editable", text: "edited text split merge", at: 1 },
+      { type: "setCueWordTiming", cueId: "sinhala", wordTiming: { offsetMs: 75, speed: 0.9 } },
+      {
+        type: "splitCue",
+        cueId: "editable",
+        playheadMs: 2_700,
+        newCueId: "editable-right",
+        newWordIdPrefix: "editable-right-word",
+      },
+      { type: "mergeWithNext", cueId: "editable" },
+    );
+    produced = captionEditorReducer(produced, { type: "regroupCues", mode: "auto" });
+    const initial = {
+      ...createCaptionEditorState({ ...produced.present, wordGrouping: null }),
+      videoDurationMs: 3_600,
+    };
+    const initialDocument = structuredClone(initial.present);
+
+    const outcomes = (["auto", 2, 3, 4, 5] as const).map((mode) => {
+      const next = captionEditorReducer(initial, { type: "regroupCues", mode });
+      const changed = next.present !== initial.present;
+      return {
+        mode,
+        ok: changed,
+        changed,
+        error: next.notice?.code ?? null,
+        noticeText: next.notice?.message ?? null,
+        grouping: next.present.wordGrouping,
+        undoExactCues: changed
+          ? JSON.stringify(captionEditorReducer(next, { type: "undo" }).present.cues) ===
+            JSON.stringify(initialDocument.cues)
+          : false,
+      };
+    });
+
+    expect(outcomes).toEqual((["auto", 2, 3, 4, 5] as const).map((mode) => ({
+      mode,
+      ok: true,
+      changed: true,
+      error: null,
+      noticeText: null,
+      grouping: mode,
+      undoExactCues: true,
+    })));
+  });
+
   it("rejects regrouping empty or inconsistent captions without changing the document", () => {
     const empty = state([]);
     const emptyResult = captionEditorReducer(empty, { type: "regroupCues", mode: "auto" });

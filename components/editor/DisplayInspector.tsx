@@ -46,9 +46,10 @@ export function DisplayInspector({
   document: ProjectDocument;
   dispatch: (command: CaptionCommand) => void;
   wordGrouping: RegroupMode | null;
-  onWordGroupingChange: (mode: RegroupMode) => void;
+  onWordGroupingChange: (mode: RegroupMode) => string | null;
 }>) {
   const [scope, setScope] = useState<"global" | "selected">("global");
+  const [wordGroupingNotice, setWordGroupingNotice] = useState<string | null>(null);
   const interactionId = useRef<string | undefined>(undefined);
   const selectedCue = document.cues.find((cue) => cue.id === document.selectedCueId);
   const effectiveScope = scope === "selected" && !selectedCue ? "global" : scope;
@@ -206,7 +207,10 @@ export function DisplayInspector({
       <WordTimingControls document={document} selectedCue={selectedCue}
         scope={effectiveScope} highlightMode={highlight.mode} dispatch={dispatch} />
       <WordGroupingControl value={wordGrouping} disabled={document.cues.length === 0}
-        onChange={onWordGroupingChange} />
+        onChange={(mode) => setWordGroupingNotice(onWordGroupingChange(mode))} />
+      {wordGroupingNotice && (
+        <p className="cd-panel-desc" role="alert">{wordGroupingNotice}</p>
+      )}
     </div>
   );
 }
