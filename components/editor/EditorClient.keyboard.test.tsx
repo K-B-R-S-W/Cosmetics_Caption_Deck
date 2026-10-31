@@ -41,7 +41,7 @@ vi.mock("@/components/editor/Timeline", () => ({
       <output data-testid="range-cues">{rangeIds?.join(",") || "none"}</output>
       <button onClick={() => cues[0] && onSelectCue(cues[0].id)}>Select first fixture caption</button>
       <button onClick={onStartRangeBetween}>Start fixture range</button>
-      <button onClick={() => onDelete()}>Delete through timeline callback</button>
+      <button onClick={onDelete}>Delete through timeline callback</button>
       <select aria-label="Fixture select"><option>Choice</option></select>
       <div aria-label="Fixture content editor" contentEditable suppressContentEditableWarning>Editable</div>
       <button onClick={() => setMenuOpen(true)}>Open fixture menu</button>
@@ -56,7 +56,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { EditorClient } from "./EditorClient";
-import { createProjectDocument, fromTranscriptionResult } from "@/lib/captions";
+import * as captions from "@/lib/captions";
 import type { EditableProject } from "@/lib/projects/projectSaveCoordinator";
 
 beforeAll(() => {
@@ -84,8 +84,8 @@ function loadedProject(): EditableProject {
     status: "draft",
     sourceMetadata: {},
     kind: "current",
-    document: createProjectDocument({
-      cues: fromTranscriptionResult([{ s: 0, e: 2.5, t: "Busy fixture caption" }]),
+    document: captions.createProjectDocument({
+      cues: captions.fromTranscriptionResult([{ s: 0, e: 2.5, t: "Busy fixture caption" }]),
     }),
   };
 }
@@ -203,5 +203,18 @@ describe("EditorClient Delete shortcut", () => {
     fireEvent.click(screen.getByRole("button", { name: "Delete through timeline callback" }));
     expect(screen.queryByDisplayValue("Welcome to Cosmetics.lk")).not.toBeInTheDocument();
     expect(screen.getByTestId("range-cues")).toHaveTextContent("none");
+  });
+
+  it("dispatches the selected cue id instead of the Timeline click event", async () => {
+    const reducer = vi.spyOn(captions, "captionEditorReducer");
+    await selectFirstCaption();
+    const selectedCueId = screen.getByTestId("selected-cue").textContent;
+    expect(selectedCueId).not.toBe("none");
+    reducer.mockClear();
+    fireEvent.click(screen.getByRole("button", { name: "Delete through timeline callback" }));
+    expect(reducer.mock.calls.map(([, command]) => command)).toContainEqual({
+      type: "deleteCue",
+      cueId: selectedCueId,
+    });
   });
 });

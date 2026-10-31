@@ -663,7 +663,7 @@ export function EditorClient({
     )
   );
   const deleteCaption = useCallback((cueId?: string) => {
-    const targetCueId = cueId ?? captionDocument.selectedCueId;
+    const targetCueId = typeof cueId === "string" ? cueId : captionDocument.selectedCueId;
     if (!targetCueId) return;
     dispatchCaption({ type: "deleteCue", cueId: targetCueId });
   }, [captionDocument.selectedCueId]);
@@ -1165,7 +1165,7 @@ export function EditorClient({
             onAdd={() => dispatchCaption(createAddCueCommand(
               Math.round(currentTime * 1_000),
             ))}
-            onDelete={deleteCaption}
+            onDelete={() => deleteCaption()}
             onMoveCue={(cueId, deltaMs) => applyTimingCommand({
               type: "moveCue",
               cueId,
