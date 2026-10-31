@@ -4,6 +4,7 @@ import { createRequire } from "node:module";
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { isAbsolute, resolve } from "node:path";
+import { fontCoverageFlags } from "./coverage";
 import { logFontFault, WORKER_FAILURE_REASONS, type WorkerStage, type DirectoryReason } from "./diagnostics";
 export type { DirectoryReason } from "./diagnostics";
 import { FONT_LIMITS, LATIN_POINTS, SINHALA_POINTS, UserFontError, type FontKind, type UserFont } from "./types";
@@ -123,7 +124,9 @@ export async function validateFont(bytes: Uint8Array, extension:string, kind:Fon
   if (kind==="legacy_fm" && !legacyKeys.every(p=>covered.has(p))) throw new UserFontError("FONT_LEGACY_KEYS");
   const sha256=createHash("sha256").update(bytes).digest("hex");
   const displayName=name.replace(/[\p{Cc}\p{Cf}<>]/gu,"").trim().slice(0,80)||"Imported font";
+  const script=kind==="legacy_fm"?"sinhala":si&&en?"both":si?"sinhala":"english";
+  const {sinhalaPartial,latinPartial}=fontCoverageFlags({coverage,script,kind});
   return {sha256,displayName,familyName:`Imported_${sha256}`,format:extension as "ttf"|"otf",kind,
-    script:kind==="legacy_fm"?"sinhala":si&&en?"both":si?"sinhala":"english",
-    byteSize:bytes.length,coverage,legacyEligible:legacyKeys.every(p=>covered.has(p)),partial:kind==="legacy_fm"?false:(si>0 && si<SINHALA_POINTS.length)||(en>0 && en<LATIN_POINTS.length)};
+    script,
+    byteSize:bytes.length,coverage,legacyEligible:legacyKeys.every(p=>covered.has(p)),partial:sinhalaPartial||latinPartial};
 }

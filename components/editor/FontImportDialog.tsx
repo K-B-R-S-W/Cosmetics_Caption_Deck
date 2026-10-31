@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ModalDialog } from "../ui/ModalDialog";
 import { Button } from "../ui/Button";
+import { FontCoverageWarnings } from "./FontCoverageWarnings";
 import { browserFont, fontRequest, fontMetadata } from "@/lib/userFonts/client";
 import { FONT_MESSAGES, UserFontError, type UserFont, type FontKind } from "@/lib/userFonts/types";
 import { LEGACY_GOLDEN_SENTENCES } from "@/lib/legacyFonts/goldenSentences";
@@ -45,7 +46,7 @@ export function FontImportDialog({fonts,refresh,transport=fetch}: {fonts:readonl
     <Button size="sm" disabled={busy||!file||!browserReady||!license} onClick={()=>void send(true)}>Check font</Button>
     {preview&&<>
      <p role="status">Detected script: {preview.script}. {preview.displayName}</p>
-     {preview.partial&&<p className={styles.warning}>Partial coverage. Unsupported characters use browser fallback fonts.</p>}
+     <FontCoverageWarnings font={preview} kind={kind} className={styles.warning}/>
      <label>Font type<select value={kind} disabled={busy} onChange={event=>{setKind(event.target.value==="legacy_fm"?"legacy_fm":"unicode");setApproved(false);}}><option value="unicode">Unicode</option>{preview.legacyEligible&&<option value="legacy_fm">Legacy FM/4u (Sinhala)</option>}</select></label>
      {!preview.legacyEligible&&<p>Legacy requires all existing FM mapping keys; it is unavailable for English-only fonts without these keys.</p>}
      {kind==="legacy_fm"&&<>

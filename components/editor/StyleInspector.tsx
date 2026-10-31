@@ -48,6 +48,7 @@ import {
   type FontInventoryEntry,
 } from "@/lib/fonts/fontInventory";
 import { FontImportDialog } from "./FontImportDialog";
+import { FontCoverageWarnings } from "./FontCoverageWarnings";
 import { isImportedFontId } from "@/lib/userFonts/types";
 import type { useImportedFonts } from "@/lib/userFonts/useImportedFonts";
 import { hasImportedFont, importedFontEntries } from "@/lib/fonts/fontInventory";
@@ -490,7 +491,7 @@ export function StyleInspector({
             {importedFonts?.enabled&&<FontImportDialog fonts={importedFonts.fonts} refresh={importedFonts.refresh}/>}
             {importedFonts?.notice&&<p role="status">{importedFonts.notice}</p>}
             {[style.fontFamily,style.sinhalaFontFamily].some(id=>isImportedFontId(id)&&!hasImportedFont(id))&&<p role="status">An imported font is missing or unavailable. Bundled fallback fonts are shown; the saved font choices are preserved.</p>}
-            {importedFonts?.fonts.some(font=>font.partial&&[style.fontFamily,style.sinhalaFontFamily].includes("user-font:"+font.sha256))&&<p role="status">This imported font has partial script coverage. Unsupported characters use browser fallback fonts.</p>}
+            {importedFonts?.fonts.filter(font=>[style.fontFamily,style.sinhalaFontFamily].includes("user-font:"+font.sha256)).map(font=><FontCoverageWarnings key={font.sha256} font={font}/>)}
             <FontsPane
               captionStyle={style}
               setProperty={setProperty}
