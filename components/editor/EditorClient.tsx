@@ -628,6 +628,7 @@ export function EditorClient({
     const command = { type: "regroupCues", mode } as const;
     const nextState = captionEditorReducer(captionState, command);
     dispatchCaption(command);
+    return nextState.notice?.message ?? null;
   }, [captionState]);
 
   const seekAdjacentCue = useCallback((direction: -1 | 1) => {

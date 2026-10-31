@@ -244,6 +244,8 @@ export function regroupCues(
   return {
     ok: true,
     document: nextDocument,
-    changed: !cuesEqual(document.cues, cues) || document.selectedCueId !== selectedCueId,
+    changed: !cuesEqual(document.cues, cues) ||
+      document.selectedCueId !== selectedCueId ||
+      document.wordGrouping !== mode,
   };
 }

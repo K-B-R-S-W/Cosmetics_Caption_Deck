@@ -52,6 +52,26 @@ describe("DisplayInspector", () => {
       .toHaveLength(1);
   });
 
+  it("shows regrouping rejections beside the word-grouping control", () => {
+    const cues = fromTranscriptionResult([{ s: 0, e: 1, t: "one two" }], () => "cue-id");
+    const onWordGroupingChange = vi.fn(() => "The captions already use this word grouping.");
+    render(
+      <DisplayInspector
+        document={createProjectDocument({ cues })}
+        dispatch={vi.fn()}
+        wordGrouping="auto"
+        onWordGroupingChange={onWordGroupingChange}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("radio", { name: "4" }));
+
+    expect(onWordGroupingChange).toHaveBeenCalledWith(4);
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "The captions already use this word grouping.",
+    );
+  });
+
   it("dispatches box controls and reset through the highlight commands", () => {
     const dispatch = vi.fn();
     const document = createProjectDocument({
