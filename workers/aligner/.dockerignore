@@ -1,0 +1,32 @@
+# Rename this file to .dockerignore (saved in workers/aligner/).
+# Build context is workers/aligner/ (see docs/fly-aligner-worker.md).
+# Secrets are injected at runtime with `fly secrets set`; they are never copied
+# into the image and never live in fly.toml.
+.env
+.env.*
+!.env.example
+*.env.example
+
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.venv/
+venv/
+
+# Tests, fixtures and local media never ship in the image.
+tests/
+*.wav
+*.mp3
+*.mp4
+*.m4a
+*.json.local
+
+# Local scratch and logs
+scratch/
+*.log
+_*.out
+_*.err

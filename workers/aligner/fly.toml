@@ -1,0 +1,70 @@
+# ==============================================================================
+# CaptionDeck word-timing aligner: on-demand worker Machine (template).
+# ==============================================================================
+# Save as workers/aligner/fly.toml. Run every flyctl build command FROM
+# workers/aligner/ (that directory is the Docker build context).
+#
+# There is deliberately NO [http_service] and NO [[services]] section: a Machine
+# without services is not managed by the Fly proxy. It starts only when the
+# Vercel app calls the Machines API (start) and it stops only when the worker
+# process exits (restart policy "never"). Nothing runs, and nothing is billed
+# for compute, between jobs.
+#
+# Secrets are NEVER written here. Names only (set with `fly secrets set`):
+#   ALIGNER_SHARED_SECRET   HMAC key shared with the Vercel app
+#   ALIGNER_API_BASE        base URL of the Vercel deployment this machine serves
+# ==============================================================================
+
+app = "caption-deck-aligner"     # must be unique on Fly; must equal FLY_ALIGNER_APP on Vercel
+primary_region = "sin"           # check the Supabase and Vercel function regions before deciding
+
+# runner.py handles SIGTERM (finish or release the current job, then exit).
+kill_signal = "SIGTERM"
+kill_timeout = "30s"
+
+[build]
+  dockerfile = "Dockerfile"
+  ignorefile = ".dockerignore"
+
+[processes]
+  worker = "python -m aligner_worker.runner"
+
+# A clean idle exit must leave the Machine stopped so the next job can start it
+# again. Do not use --rm / auto_destroy=true: a destroyed Machine cannot be
+# started again.
+[[restart]]
+  policy = "never"
+  processes = ["worker"]
+
+[env]
+  PYTHONUNBUFFERED = "1"
+  # Seconds to keep polling for another job after the queue is empty, then exit.
+  # Short on purpose: billing is per second while the Machine runs.
+  ALIGNER_IDLE_EXIT_SEC = "10"
+  # Ephemeral scratch for the downloaded audio; deleted after every job.
+  ALIGNER_DATA_DIR = "/tmp/aligner"
+  # The model is baked into the image at a pinned revision; a cold start must
+  # download nothing.
+  ALIGNER_MODEL_DIR = "/opt/model"
+  HF_HOME = "/opt/hf"
+  HF_HUB_OFFLINE = "1"
+  TRANSFORMERS_OFFLINE = "1"
+
+[[vm]]
+  # FIRST SIZE (owner decision): 2 shared CPUs and 4 GB, the same as the older
+  # Fly worker. Decide the final size only after a measured run on Fly (see
+  # docs/fly-aligner-worker.md). Colab test: 73 s of audio, 1 CPU thread, fp32:
+  # about 114 s and a peak of 2.9 GB, so 4 GB is the floor. Shared CPUs can be
+  # throttled under sustained load: if the measured time is not clearly better
+  # than 1 thread, compare more CPUs or performance-2x.
+  size = "shared-cpu-2x"
+  memory = "4gb"
+
+# No [http_service].
+# No [[services]].
+# No auto_stop_machines / auto_start_machines / min_machines_running.
+# auto_destroy is false by default; never pass --rm.
+#
+# After creating the Machine, verify:
+#   fly machine status <machine-id> --app caption-deck-aligner
+# Expected: restart policy no/never, auto_destroy=false, services=[].
