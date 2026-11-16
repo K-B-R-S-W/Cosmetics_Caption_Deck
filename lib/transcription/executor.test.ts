@@ -105,6 +105,102 @@ describe("executeTranscriptionJob", () => {
     expect(deps.releaseSlot).toHaveBeenCalledOnce();
   });
 
+  it("flag off keeps the exact immediate-cleanup path and never calls the aligner", async () => {
+    const enqueue = vi.fn();
+    const deps = dependencies();
+    const response = await executeTranscriptionJob(
+      { mode: "initial", userId: "user", jobId: "job" },
+      deps,
+    );
+    expect(response.status).toBe(200);
+    expect(response.body).not.toHaveProperty("alignmentEnqueued");
+    expect(enqueue).not.toHaveBeenCalled();
+    expect(deps.deleteObject).toHaveBeenCalledOnce();
+    expect(deps.markCleanupSucceeded).toHaveBeenCalledOnce();
+    expect(vi.mocked(deps.deleteObject).mock.invocationCallOrder[0]).toBeLessThan(
+      vi.mocked(deps.markCleanupSucceeded).mock.invocationCallOrder[0],
+    );
+  });
+
+  it("flag on skips immediate cleanup and reports the start flag", async () => {
+    const enqueue = vi.fn().mockResolvedValue({ enqueued: true, shouldStart: true });
+    const deps = dependencies({
+      alignment: { maxAudioSec: 300, enqueue },
+    });
+    const response = await executeTranscriptionJob(
+      { mode: "initial", userId: "user", jobId: "job" },
+      deps,
+    );
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({
+      status: "completed",
+      cleanupPending: true,
+      alignmentEnqueued: true,
+      alignmentStart: true,
+    });
+    expect(enqueue).toHaveBeenCalledWith(expect.objectContaining({
+      jobId: "job",
+      userId: "user",
+      durationSeconds: 1,
+      wordSnapshot: [{ id: "c1w1", text: "Hello" }],
+    }));
+    expect(deps.deleteObject).not.toHaveBeenCalled();
+    expect(deps.markCleanupSucceeded).not.toHaveBeenCalled();
+  });
+
+  it("falls back to immediate cleanup when enqueue throws", async () => {
+    const deps = dependencies({
+      alignment: {
+        maxAudioSec: 300,
+        enqueue: vi.fn().mockRejectedValue(new Error("private alignment error")),
+      },
+    });
+    const response = await executeTranscriptionJob(
+      { mode: "initial", userId: "user", jobId: "job" },
+      deps,
+    );
+    expect(response.status).toBe(200);
+    expect(response.body).not.toHaveProperty("alignmentEnqueued");
+    expect(deps.deleteObject).toHaveBeenCalledOnce();
+    expect(JSON.stringify(response)).not.toContain("private alignment error");
+  });
+
+  it("does not enqueue ALREADY_COMPLETED replays", async () => {
+    const enqueue = vi.fn();
+    const deps = dependencies({
+      claim: vi.fn().mockResolvedValue({
+        data: {
+          outcome_code: "ALREADY_COMPLETED",
+          persisted_result: { version: 1, captions: [] },
+          persisted_metadata: { model: "gemini-3.1-pro-preview" },
+          persisted_cleanup_pending: true,
+        },
+        error: null,
+      }),
+      alignment: { maxAudioSec: 300, enqueue },
+    });
+    const response = await executeTranscriptionJob(
+      { mode: "initial", userId: "user", jobId: "job" },
+      deps,
+    );
+    expect(response.status).toBe(200);
+    expect(enqueue).not.toHaveBeenCalled();
+  });
+
+  it("does not enqueue audio above the alignment limit", async () => {
+    const enqueue = vi.fn();
+    const deps = dependencies({
+      alignment: { maxAudioSec: 0.5, enqueue },
+    });
+    const response = await executeTranscriptionJob(
+      { mode: "initial", userId: "user", jobId: "job" },
+      deps,
+    );
+    expect(response.status).toBe(200);
+    expect(enqueue).not.toHaveBeenCalled();
+    expect(deps.deleteObject).toHaveBeenCalledOnce();
+  });
+
   it("runs four jobs while the fifth waits and automatically starts on release (mocked capacity RPC)", async () => {
     vi.useFakeTimers();
     try {

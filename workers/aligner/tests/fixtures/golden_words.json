@@ -1,0 +1,1302 @@
+{
+ "_note": "Golden result from the Colab test of MahmoudAshraf/mms-300m-1130-forced-aligner (fp32, CPU) on the 73.4 s sample video 'full edited.mp4' with the Gemini text of job 1787af98. Owner confirmed the caption-level result as correct. The last word of caption 10 (end = audio end) is a known stretched-tail artifact. Use with the original audio only (not committed; supplied locally).",
+ "audio_duration_s": 73.4,
+ "model": "MahmoudAshraf/mms-300m-1130-forced-aligner",
+ "language": "sin",
+ "gemini_segments": [
+  {
+   "caption": 1,
+   "s": 0,
+   "e": 4.3
+  },
+  {
+   "caption": 2,
+   "s": 4.3,
+   "e": 10.9
+  },
+  {
+   "caption": 3,
+   "s": 10.9,
+   "e": 15.5
+  },
+  {
+   "caption": 4,
+   "s": 15.5,
+   "e": 22.2
+  },
+  {
+   "caption": 5,
+   "s": 22.2,
+   "e": 30.9
+  },
+  {
+   "caption": 6,
+   "s": 30.9,
+   "e": 39.1
+  },
+  {
+   "caption": 7,
+   "s": 39.1,
+   "e": 44.2
+  },
+  {
+   "caption": 8,
+   "s": 44.2,
+   "e": 58.7
+  },
+  {
+   "caption": 9,
+   "s": 58.7,
+   "e": 65.7
+  },
+  {
+   "caption": 10,
+   "s": 65.7,
+   "e": 73.4
+  }
+ ],
+ "captions": [
+  {
+   "caption": 1,
+   "text": "The Ordinary බ්‍රෑන්ඩ් එකේ Glycolic Toning එකද? එහෙම නැත්නම් Peeling Solution එකද?"
+  },
+  {
+   "caption": 2,
+   "text": "The Ordinary බ්‍රෑන්ඩ් එකේ නෙමෙයි Peeling Solution එක Oily, Combination, Anti-aging skin එකකට ඔයාලට use කරන්න පුළුවන්."
+  },
+  {
+   "caption": 3,
+   "text": "හැබැයි අපි මේක daily use කරන්නේ නැහැ. සතියට මේක වතාවක් වගේ තමයි පාවිච්චි කරන්නේ."
+  },
+  {
+   "caption": 4,
+   "text": "Pigmentation තියෙනවා නම්, Sunburns තියෙනවා නම්, ඒ වගේම අපේ මැරුණු හම ඉවත් කරන්න මේ Product එක ගොඩක් හොඳයි."
+  },
+  {
+   "caption": 5,
+   "text": "හැබැයි ඔයා ඇස් වටා, කට වටා එහෙම මේ Product එක apply කරන්න එපා. සහ මේ Product එක use කරන දවසට වෙන කිසිම product එකක් apply කරන්නත් එපා."
+  },
+  {
+   "caption": 6,
+   "text": "The Ordinary බ්‍රෑන්ඩ් එකේ එන Glycolic Acid Toning Solution එක ඔයාලට use කරන්න පුළුවන් Oily skin එකකට, Combination, Anti-aging skin එකකට."
+  },
+  {
+   "caption": 7,
+   "text": "හැබැයි Dry skin එකක් තියෙනවා නම්, Sensitive skin එකක් තියෙනවා නම් ඔයාලට මේ product එක use කරන්න බැහැ."
+  },
+  {
+   "caption": 8,
+   "text": "ඒ වගේම Inner thigh වලට, ඒ වගේම Armpits වල තියෙන Darkness එකට, බෙල්ල වටේ කළු වෙලා තියෙනවා නම්, Pigmentation තියෙනවා නම්, Dark spots තියෙනවා නම්, ඒ වගේම අපේ මැරුණු හම ඉවත් කරන්න මේ Toner එක use කරන්න පුළුවන්."
+  },
+  {
+   "caption": 9,
+   "text": "මේ Toner එක අපි use කරන්නේ හරියටම ඒ කියන්නේ සතියට දවස් දෙකක් වගේ තමයි මේක රෑට ගාලා උදේට wash කරන්න තමයි තියෙන්නේ."
+  },
+  {
+   "caption": 10,
+   "text": "ඉතින් ඔයාලට පුළුවන් ඔයාගේ skin concern එක අනුව ඔයාට ගැළපෙන product එක තෝරගන්න."
+  }
+ ],
+ "words": [
+  {
+   "caption": 1,
+   "text": "The",
+   "start": 0.14,
+   "end": 0.22
+  },
+  {
+   "caption": 1,
+   "text": "Ordinary",
+   "start": 0.34,
+   "end": 0.68
+  },
+  {
+   "caption": 1,
+   "text": "බ්‍රෑන්ඩ්",
+   "start": 0.74,
+   "end": 1.02
+  },
+  {
+   "caption": 1,
+   "text": "එකේ",
+   "start": 1.08,
+   "end": 1.28
+  },
+  {
+   "caption": 1,
+   "text": "Glycolic",
+   "start": 1.36,
+   "end": 1.86
+  },
+  {
+   "caption": 1,
+   "text": "Toning",
+   "start": 1.94,
+   "end": 2.24
+  },
+  {
+   "caption": 1,
+   "text": "එකද?",
+   "start": 2.26,
+   "end": 2.4
+  },
+  {
+   "caption": 1,
+   "text": "එහෙම",
+   "start": 2.62,
+   "end": 2.82
+  },
+  {
+   "caption": 1,
+   "text": "නැත්නම්",
+   "start": 2.86,
+   "end": 3.14
+  },
+  {
+   "caption": 1,
+   "text": "Peeling",
+   "start": 3.2,
+   "end": 3.46
+  },
+  {
+   "caption": 1,
+   "text": "Solution",
+   "start": 3.5,
+   "end": 3.84
+  },
+  {
+   "caption": 1,
+   "text": "එකද?",
+   "start": 3.9,
+   "end": 4.12
+  },
+  {
+   "caption": 2,
+   "text": "The",
+   "start": 4.68,
+   "end": 4.76
+  },
+  {
+   "caption": 2,
+   "text": "Ordinary",
+   "start": 4.86,
+   "end": 5.16
+  },
+  {
+   "caption": 2,
+   "text": "බ්‍රෑන්ඩ්",
+   "start": 5.22,
+   "end": 5.52
+  },
+  {
+   "caption": 2,
+   "text": "එකේ",
+   "start": 5.56,
+   "end": 5.7
+  },
+  {
+   "caption": 2,
+   "text": "නෙමෙයි",
+   "start": 5.74,
+   "end": 5.92
+  },
+  {
+   "caption": 2,
+   "text": "Peeling",
+   "start": 5.98,
+   "end": 6.3
+  },
+  {
+   "caption": 2,
+   "text": "Solution",
+   "start": 6.36,
+   "end": 6.78
+  },
+  {
+   "caption": 2,
+   "text": "එක",
+   "start": 6.86,
+   "end": 7.02
+  },
+  {
+   "caption": 2,
+   "text": "Oily,",
+   "start": 7.34,
+   "end": 7.62
+  },
+  {
+   "caption": 2,
+   "text": "Combination,",
+   "start": 7.76,
+   "end": 8.44
+  },
+  {
+   "caption": 2,
+   "text": "Anti-aging",
+   "start": 8.66,
+   "end": 9.12
+  },
+  {
+   "caption": 2,
+   "text": "skin",
+   "start": 9.14,
+   "end": 9.34
+  },
+  {
+   "caption": 2,
+   "text": "එකකට",
+   "start": 9.42,
+   "end": 9.68
+  },
+  {
+   "caption": 2,
+   "text": "ඔයාලට",
+   "start": 9.72,
+   "end": 9.98
+  },
+  {
+   "caption": 2,
+   "text": "use",
+   "start": 10.06,
+   "end": 10.18
+  },
+  {
+   "caption": 2,
+   "text": "කරන්න",
+   "start": 10.2,
+   "end": 10.5
+  },
+  {
+   "caption": 2,
+   "text": "පුළුවන්.",
+   "start": 10.52,
+   "end": 10.82
+  },
+  {
+   "caption": 3,
+   "text": "හැබැයි",
+   "start": 11.18,
+   "end": 11.4
+  },
+  {
+   "caption": 3,
+   "text": "අපි",
+   "start": 11.42,
+   "end": 11.48
+  },
+  {
+   "caption": 3,
+   "text": "මේක",
+   "start": 11.52,
+   "end": 11.68
+  },
+  {
+   "caption": 3,
+   "text": "daily",
+   "start": 11.74,
+   "end": 12.02
+  },
+  {
+   "caption": 3,
+   "text": "use",
+   "start": 12.08,
+   "end": 12.18
+  },
+  {
+   "caption": 3,
+   "text": "කරන්නේ",
+   "start": 12.22,
+   "end": 12.54
+  },
+  {
+   "caption": 3,
+   "text": "නැහැ.",
+   "start": 12.56,
+   "end": 12.78
+  },
+  {
+   "caption": 3,
+   "text": "සතියට",
+   "start": 12.86,
+   "end": 13.2
+  },
+  {
+   "caption": 3,
+   "text": "මේක",
+   "start": 13.22,
+   "end": 13.38
+  },
+  {
+   "caption": 3,
+   "text": "වතාවක්",
+   "start": 13.42,
+   "end": 13.82
+  },
+  {
+   "caption": 3,
+   "text": "වගේ",
+   "start": 13.86,
+   "end": 14.08
+  },
+  {
+   "caption": 3,
+   "text": "තමයි",
+   "start": 14.1,
+   "end": 14.32
+  },
+  {
+   "caption": 3,
+   "text": "පාවිච්චි",
+   "start": 14.36,
+   "end": 14.76
+  },
+  {
+   "caption": 3,
+   "text": "කරන්නේ.",
+   "start": 14.82,
+   "end": 15.24
+  },
+  {
+   "caption": 4,
+   "text": "Pigmentation",
+   "start": 15.64,
+   "end": 16.14
+  },
+  {
+   "caption": 4,
+   "text": "තියෙනවා",
+   "start": 16.38,
+   "end": 16.74
+  },
+  {
+   "caption": 4,
+   "text": "නම්,",
+   "start": 16.76,
+   "end": 16.88
+  },
+  {
+   "caption": 4,
+   "text": "Sunburns",
+   "start": 17.02,
+   "end": 17.58
+  },
+  {
+   "caption": 4,
+   "text": "තියෙනවා",
+   "start": 17.62,
+   "end": 18.04
+  },
+  {
+   "caption": 4,
+   "text": "නම්,",
+   "start": 18.06,
+   "end": 18.16
+  },
+  {
+   "caption": 4,
+   "text": "ඒ",
+   "start": 18.26,
+   "end": 18.32
+  },
+  {
+   "caption": 4,
+   "text": "වගේම",
+   "start": 18.34,
+   "end": 18.66
+  },
+  {
+   "caption": 4,
+   "text": "අපේ",
+   "start": 18.68,
+   "end": 18.86
+  },
+  {
+   "caption": 4,
+   "text": "මැරුණු",
+   "start": 18.92,
+   "end": 19.2
+  },
+  {
+   "caption": 4,
+   "text": "හම",
+   "start": 19.26,
+   "end": 19.44
+  },
+  {
+   "caption": 4,
+   "text": "ඉවත්",
+   "start": 19.48,
+   "end": 19.68
+  },
+  {
+   "caption": 4,
+   "text": "කරන්න",
+   "start": 19.74,
+   "end": 20.1
+  },
+  {
+   "caption": 4,
+   "text": "මේ",
+   "start": 20.5,
+   "end": 20.62
+  },
+  {
+   "caption": 4,
+   "text": "Product",
+   "start": 20.66,
+   "end": 21.0
+  },
+  {
+   "caption": 4,
+   "text": "එක",
+   "start": 21.06,
+   "end": 21.18
+  },
+  {
+   "caption": 4,
+   "text": "ගොඩක්",
+   "start": 21.26,
+   "end": 21.54
+  },
+  {
+   "caption": 4,
+   "text": "හොඳයි.",
+   "start": 21.56,
+   "end": 21.88
+  },
+  {
+   "caption": 5,
+   "text": "හැබැයි",
+   "start": 22.22,
+   "end": 22.5
+  },
+  {
+   "caption": 5,
+   "text": "ඔයා",
+   "start": 22.54,
+   "end": 22.72
+  },
+  {
+   "caption": 5,
+   "text": "ඇස්",
+   "start": 22.74,
+   "end": 23.02
+  },
+  {
+   "caption": 5,
+   "text": "වටා,",
+   "start": 23.1,
+   "end": 23.44
+  },
+  {
+   "caption": 5,
+   "text": "කට",
+   "start": 23.56,
+   "end": 23.78
+  },
+  {
+   "caption": 5,
+   "text": "වටා",
+   "start": 23.8,
+   "end": 24.06
+  },
+  {
+   "caption": 5,
+   "text": "එහෙම",
+   "start": 24.1,
+   "end": 24.3
+  },
+  {
+   "caption": 5,
+   "text": "මේ",
+   "start": 24.36,
+   "end": 24.48
+  },
+  {
+   "caption": 5,
+   "text": "Product",
+   "start": 24.54,
+   "end": 24.86
+  },
+  {
+   "caption": 5,
+   "text": "එක",
+   "start": 24.92,
+   "end": 25.0
+  },
+  {
+   "caption": 5,
+   "text": "apply",
+   "start": 25.06,
+   "end": 25.28
+  },
+  {
+   "caption": 5,
+   "text": "කරන්න",
+   "start": 25.42,
+   "end": 25.72
+  },
+  {
+   "caption": 5,
+   "text": "එපා.",
+   "start": 25.76,
+   "end": 26.04
+  },
+  {
+   "caption": 5,
+   "text": "සහ",
+   "start": 26.42,
+   "end": 26.6
+  },
+  {
+   "caption": 5,
+   "text": "මේ",
+   "start": 26.64,
+   "end": 26.76
+  },
+  {
+   "caption": 5,
+   "text": "Product",
+   "start": 26.78,
+   "end": 27.06
+  },
+  {
+   "caption": 5,
+   "text": "එක",
+   "start": 27.12,
+   "end": 27.2
+  },
+  {
+   "caption": 5,
+   "text": "use",
+   "start": 27.36,
+   "end": 27.46
+  },
+  {
+   "caption": 5,
+   "text": "කරන",
+   "start": 27.48,
+   "end": 27.7
+  },
+  {
+   "caption": 5,
+   "text": "දවසට",
+   "start": 27.72,
+   "end": 28.12
+  },
+  {
+   "caption": 5,
+   "text": "වෙන",
+   "start": 28.2,
+   "end": 28.38
+  },
+  {
+   "caption": 5,
+   "text": "කිසිම",
+   "start": 28.46,
+   "end": 28.8
+  },
+  {
+   "caption": 5,
+   "text": "product",
+   "start": 28.84,
+   "end": 29.12
+  },
+  {
+   "caption": 5,
+   "text": "එකක්",
+   "start": 29.16,
+   "end": 29.38
+  },
+  {
+   "caption": 5,
+   "text": "apply",
+   "start": 29.42,
+   "end": 29.7
+  },
+  {
+   "caption": 5,
+   "text": "කරන්නත්",
+   "start": 29.74,
+   "end": 30.22
+  },
+  {
+   "caption": 5,
+   "text": "එපා.",
+   "start": 30.26,
+   "end": 30.48
+  },
+  {
+   "caption": 6,
+   "text": "The",
+   "start": 30.92,
+   "end": 31.0
+  },
+  {
+   "caption": 6,
+   "text": "Ordinary",
+   "start": 31.12,
+   "end": 31.4
+  },
+  {
+   "caption": 6,
+   "text": "බ්‍රෑන්ඩ්",
+   "start": 31.46,
+   "end": 31.76
+  },
+  {
+   "caption": 6,
+   "text": "එකේ",
+   "start": 31.78,
+   "end": 31.96
+  },
+  {
+   "caption": 6,
+   "text": "එන",
+   "start": 32.0,
+   "end": 32.1
+  },
+  {
+   "caption": 6,
+   "text": "Glycolic",
+   "start": 32.18,
+   "end": 32.66
+  },
+  {
+   "caption": 6,
+   "text": "Acid",
+   "start": 32.68,
+   "end": 32.86
+  },
+  {
+   "caption": 6,
+   "text": "Toning",
+   "start": 32.96,
+   "end": 33.26
+  },
+  {
+   "caption": 6,
+   "text": "Solution",
+   "start": 33.28,
+   "end": 33.66
+  },
+  {
+   "caption": 6,
+   "text": "එක",
+   "start": 33.74,
+   "end": 33.86
+  },
+  {
+   "caption": 6,
+   "text": "ඔයාලට",
+   "start": 33.88,
+   "end": 34.2
+  },
+  {
+   "caption": 6,
+   "text": "use",
+   "start": 34.3,
+   "end": 34.4
+  },
+  {
+   "caption": 6,
+   "text": "කරන්න",
+   "start": 34.42,
+   "end": 34.72
+  },
+  {
+   "caption": 6,
+   "text": "පුළුවන්",
+   "start": 34.74,
+   "end": 35.0
+  },
+  {
+   "caption": 6,
+   "text": "Oily",
+   "start": 35.1,
+   "end": 35.34
+  },
+  {
+   "caption": 6,
+   "text": "skin",
+   "start": 35.44,
+   "end": 35.66
+  },
+  {
+   "caption": 6,
+   "text": "එකකට,",
+   "start": 35.74,
+   "end": 36.08
+  },
+  {
+   "caption": 6,
+   "text": "Combination,",
+   "start": 36.16,
+   "end": 36.9
+  },
+  {
+   "caption": 6,
+   "text": "Anti-aging",
+   "start": 37.02,
+   "end": 37.62
+  },
+  {
+   "caption": 6,
+   "text": "skin",
+   "start": 37.64,
+   "end": 37.86
+  },
+  {
+   "caption": 6,
+   "text": "එකකට.",
+   "start": 37.94,
+   "end": 38.26
+  },
+  {
+   "caption": 7,
+   "text": "හැබැයි",
+   "start": 38.64,
+   "end": 38.9
+  },
+  {
+   "caption": 7,
+   "text": "Dry",
+   "start": 38.94,
+   "end": 39.16
+  },
+  {
+   "caption": 7,
+   "text": "skin",
+   "start": 39.24,
+   "end": 39.46
+  },
+  {
+   "caption": 7,
+   "text": "එකක්",
+   "start": 39.52,
+   "end": 39.74
+  },
+  {
+   "caption": 7,
+   "text": "තියෙනවා",
+   "start": 39.8,
+   "end": 40.18
+  },
+  {
+   "caption": 7,
+   "text": "නම්,",
+   "start": 40.2,
+   "end": 40.32
+  },
+  {
+   "caption": 7,
+   "text": "Sensitive",
+   "start": 40.4,
+   "end": 40.86
+  },
+  {
+   "caption": 7,
+   "text": "skin",
+   "start": 40.88,
+   "end": 41.08
+  },
+  {
+   "caption": 7,
+   "text": "එකක්",
+   "start": 41.14,
+   "end": 41.36
+  },
+  {
+   "caption": 7,
+   "text": "තියෙනවා",
+   "start": 41.42,
+   "end": 41.74
+  },
+  {
+   "caption": 7,
+   "text": "නම්",
+   "start": 41.76,
+   "end": 41.86
+  },
+  {
+   "caption": 7,
+   "text": "ඔයාලට",
+   "start": 41.94,
+   "end": 42.26
+  },
+  {
+   "caption": 7,
+   "text": "මේ",
+   "start": 42.28,
+   "end": 42.38
+  },
+  {
+   "caption": 7,
+   "text": "product",
+   "start": 42.4,
+   "end": 42.7
+  },
+  {
+   "caption": 7,
+   "text": "එක",
+   "start": 42.74,
+   "end": 42.86
+  },
+  {
+   "caption": 7,
+   "text": "use",
+   "start": 43.0,
+   "end": 43.1
+  },
+  {
+   "caption": 7,
+   "text": "කරන්න",
+   "start": 43.12,
+   "end": 43.46
+  },
+  {
+   "caption": 7,
+   "text": "බැහැ.",
+   "start": 43.5,
+   "end": 43.7
+  },
+  {
+   "caption": 8,
+   "text": "ඒ",
+   "start": 43.72,
+   "end": 44.24
+  },
+  {
+   "caption": 8,
+   "text": "වගේම",
+   "start": 44.3,
+   "end": 44.72
+  },
+  {
+   "caption": 8,
+   "text": "Inner",
+   "start": 46.02,
+   "end": 46.24
+  },
+  {
+   "caption": 8,
+   "text": "thigh",
+   "start": 46.28,
+   "end": 46.5
+  },
+  {
+   "caption": 8,
+   "text": "වලට,",
+   "start": 46.52,
+   "end": 46.86
+  },
+  {
+   "caption": 8,
+   "text": "ඒ",
+   "start": 47.0,
+   "end": 47.06
+  },
+  {
+   "caption": 8,
+   "text": "වගේම",
+   "start": 47.08,
+   "end": 47.5
+  },
+  {
+   "caption": 8,
+   "text": "Armpits",
+   "start": 47.74,
+   "end": 48.2
+  },
+  {
+   "caption": 8,
+   "text": "වල",
+   "start": 48.24,
+   "end": 48.42
+  },
+  {
+   "caption": 8,
+   "text": "තියෙන",
+   "start": 48.46,
+   "end": 48.64
+  },
+  {
+   "caption": 8,
+   "text": "Darkness",
+   "start": 48.72,
+   "end": 49.14
+  },
+  {
+   "caption": 8,
+   "text": "එකට,",
+   "start": 49.18,
+   "end": 49.44
+  },
+  {
+   "caption": 8,
+   "text": "බෙල්ල",
+   "start": 49.56,
+   "end": 49.82
+  },
+  {
+   "caption": 8,
+   "text": "වටේ",
+   "start": 49.86,
+   "end": 50.14
+  },
+  {
+   "caption": 8,
+   "text": "කළු",
+   "start": 50.2,
+   "end": 50.4
+  },
+  {
+   "caption": 8,
+   "text": "වෙලා",
+   "start": 50.42,
+   "end": 50.68
+  },
+  {
+   "caption": 8,
+   "text": "තියෙනවා",
+   "start": 50.74,
+   "end": 51.14
+  },
+  {
+   "caption": 8,
+   "text": "නම්,",
+   "start": 51.16,
+   "end": 51.3
+  },
+  {
+   "caption": 8,
+   "text": "Pigmentation",
+   "start": 51.36,
+   "end": 52.18
+  },
+  {
+   "caption": 8,
+   "text": "තියෙනවා",
+   "start": 52.24,
+   "end": 52.58
+  },
+  {
+   "caption": 8,
+   "text": "නම්,",
+   "start": 52.62,
+   "end": 52.78
+  },
+  {
+   "caption": 8,
+   "text": "Dark",
+   "start": 52.86,
+   "end": 53.12
+  },
+  {
+   "caption": 8,
+   "text": "spots",
+   "start": 53.18,
+   "end": 53.46
+  },
+  {
+   "caption": 8,
+   "text": "තියෙනවා",
+   "start": 53.5,
+   "end": 53.86
+  },
+  {
+   "caption": 8,
+   "text": "නම්,",
+   "start": 53.92,
+   "end": 54.06
+  },
+  {
+   "caption": 8,
+   "text": "ඒ",
+   "start": 54.38,
+   "end": 54.44
+  },
+  {
+   "caption": 8,
+   "text": "වගේම",
+   "start": 54.48,
+   "end": 54.74
+  },
+  {
+   "caption": 8,
+   "text": "අපේ",
+   "start": 54.76,
+   "end": 54.92
+  },
+  {
+   "caption": 8,
+   "text": "මැරුණු",
+   "start": 54.96,
+   "end": 55.26
+  },
+  {
+   "caption": 8,
+   "text": "හම",
+   "start": 55.3,
+   "end": 55.5
+  },
+  {
+   "caption": 8,
+   "text": "ඉවත්",
+   "start": 55.56,
+   "end": 55.76
+  },
+  {
+   "caption": 8,
+   "text": "කරන්න",
+   "start": 55.82,
+   "end": 56.2
+  },
+  {
+   "caption": 8,
+   "text": "මේ",
+   "start": 56.56,
+   "end": 56.7
+  },
+  {
+   "caption": 8,
+   "text": "Toner",
+   "start": 56.8,
+   "end": 57.12
+  },
+  {
+   "caption": 8,
+   "text": "එක",
+   "start": 57.14,
+   "end": 57.24
+  },
+  {
+   "caption": 8,
+   "text": "use",
+   "start": 57.42,
+   "end": 57.54
+  },
+  {
+   "caption": 8,
+   "text": "කරන්න",
+   "start": 57.56,
+   "end": 57.92
+  },
+  {
+   "caption": 8,
+   "text": "පුළුවන්.",
+   "start": 57.98,
+   "end": 58.3
+  },
+  {
+   "caption": 9,
+   "text": "මේ",
+   "start": 58.72,
+   "end": 58.86
+  },
+  {
+   "caption": 9,
+   "text": "Toner",
+   "start": 58.98,
+   "end": 59.18
+  },
+  {
+   "caption": 9,
+   "text": "එක",
+   "start": 59.2,
+   "end": 59.32
+  },
+  {
+   "caption": 9,
+   "text": "අපි",
+   "start": 59.36,
+   "end": 59.46
+  },
+  {
+   "caption": 9,
+   "text": "use",
+   "start": 59.56,
+   "end": 59.66
+  },
+  {
+   "caption": 9,
+   "text": "කරන්නේ",
+   "start": 59.68,
+   "end": 59.94
+  },
+  {
+   "caption": 9,
+   "text": "හරියටම",
+   "start": 59.96,
+   "end": 60.32
+  },
+  {
+   "caption": 9,
+   "text": "ඒ",
+   "start": 60.4,
+   "end": 60.48
+  },
+  {
+   "caption": 9,
+   "text": "කියන්නේ",
+   "start": 60.5,
+   "end": 60.76
+  },
+  {
+   "caption": 9,
+   "text": "සතියට",
+   "start": 60.78,
+   "end": 61.18
+  },
+  {
+   "caption": 9,
+   "text": "දවස්",
+   "start": 61.2,
+   "end": 61.44
+  },
+  {
+   "caption": 9,
+   "text": "දෙකක්",
+   "start": 61.48,
+   "end": 61.74
+  },
+  {
+   "caption": 9,
+   "text": "වගේ",
+   "start": 61.82,
+   "end": 62.06
+  },
+  {
+   "caption": 9,
+   "text": "තමයි",
+   "start": 62.14,
+   "end": 62.5
+  },
+  {
+   "caption": 9,
+   "text": "මේක",
+   "start": 62.94,
+   "end": 63.12
+  },
+  {
+   "caption": 9,
+   "text": "රෑට",
+   "start": 63.18,
+   "end": 63.46
+  },
+  {
+   "caption": 9,
+   "text": "ගාලා",
+   "start": 63.5,
+   "end": 63.82
+  },
+  {
+   "caption": 9,
+   "text": "උදේට",
+   "start": 63.86,
+   "end": 64.08
+  },
+  {
+   "caption": 9,
+   "text": "wash",
+   "start": 64.12,
+   "end": 64.28
+  },
+  {
+   "caption": 9,
+   "text": "කරන්න",
+   "start": 64.32,
+   "end": 64.6
+  },
+  {
+   "caption": 9,
+   "text": "තමයි",
+   "start": 64.62,
+   "end": 64.9
+  },
+  {
+   "caption": 9,
+   "text": "තියෙන්නේ.",
+   "start": 64.98,
+   "end": 65.3
+  },
+  {
+   "caption": 10,
+   "text": "ඉතින්",
+   "start": 65.74,
+   "end": 65.92
+  },
+  {
+   "caption": 10,
+   "text": "ඔයාලට",
+   "start": 65.98,
+   "end": 66.22
+  },
+  {
+   "caption": 10,
+   "text": "පුළුවන්",
+   "start": 66.24,
+   "end": 66.48
+  },
+  {
+   "caption": 10,
+   "text": "ඔයාගේ",
+   "start": 66.52,
+   "end": 66.84
+  },
+  {
+   "caption": 10,
+   "text": "skin",
+   "start": 66.86,
+   "end": 67.08
+  },
+  {
+   "caption": 10,
+   "text": "concern",
+   "start": 67.16,
+   "end": 67.58
+  },
+  {
+   "caption": 10,
+   "text": "එක",
+   "start": 67.6,
+   "end": 67.74
+  },
+  {
+   "caption": 10,
+   "text": "අනුව",
+   "start": 67.78,
+   "end": 67.94
+  },
+  {
+   "caption": 10,
+   "text": "ඔයාට",
+   "start": 67.96,
+   "end": 68.16
+  },
+  {
+   "caption": 10,
+   "text": "ගැළපෙන",
+   "start": 68.22,
+   "end": 68.62
+  },
+  {
+   "caption": 10,
+   "text": "product",
+   "start": 68.64,
+   "end": 68.96
+  },
+  {
+   "caption": 10,
+   "text": "එක",
+   "start": 69.02,
+   "end": 69.12
+  },
+  {
+   "caption": 10,
+   "text": "තෝරගන්න.",
+   "start": 69.16,
+   "end": 73.4
+  }
+ ]
+}

@@ -20,6 +20,7 @@ import {
   type TranscriptionValidationDiagnostics,
 } from "./safeTranscriptionError";
 import type { ProviderFailureDiagnostics } from "./providerFailureDiagnostics";
+import { buildWordSnapshot } from "@/lib/aligner/snapshot";
 
 export const TRANSCRIPTION_PROMPT =
   'Transcribe this audio exactly as spoken (Sinhala in Sinhala script, English words in English). Return ONLY a JSON array [{"start":0.0,"end":2.5,"text":"..."}] in seconds, 1-2 short sentences per item. Return raw JSON without markdown code fences.';
@@ -158,6 +159,15 @@ export interface ExecutorDependencies {
   deleteObject: (path: string) => Promise<{ error: unknown | null }>;
   markCleanupSucceeded: (jobId: string, token: string) => Promise<boolean>;
   markCleanupFailed: (jobId: string, token: string) => Promise<boolean>;
+  alignment?: Readonly<{
+    maxAudioSec: number;
+    enqueue: (input: {
+      jobId: string;
+      userId: string;
+      wordSnapshot: readonly { id: string; text: string }[];
+      durationSeconds: number;
+    }) => Promise<{ enqueued: boolean; shouldStart: boolean }>;
+  }>;
   now?: () => number;
   createLeaseOwner?: () => string;
 }
@@ -572,12 +582,36 @@ export async function executeTranscriptionJob(
       throw new ExecutionFailure("PERSISTENCE_FAILED", "db_write", null);
     }
 
-    const cleanup = await cleanupNow(
-      input.jobId,
-      completed.data.cleanup_audio_path,
-      completed.data.cleanup_token,
-      dependencies,
-    );
+    let alignmentEnqueued = false;
+    let alignmentStart = false;
+    if (
+      completed.data.outcome_code === "COMPLETED" &&
+      dependencies.alignment &&
+      completed.data.cleanup_audio_path &&
+      wav.durationSeconds <= dependencies.alignment.maxAudioSec
+    ) {
+      try {
+        const enqueued = await dependencies.alignment.enqueue({
+          jobId: input.jobId,
+          userId: input.userId,
+          wordSnapshot: buildWordSnapshot(result.captions),
+          durationSeconds: wav.durationSeconds,
+        });
+        alignmentEnqueued = enqueued.enqueued;
+        alignmentStart = enqueued.enqueued && enqueued.shouldStart;
+      } catch {
+        alignmentEnqueued = false;
+      }
+    }
+
+    const cleanup = alignmentEnqueued
+      ? { cleanupPending: true, cleanupMs: 0 }
+      : await cleanupNow(
+          input.jobId,
+          completed.data.cleanup_audio_path,
+          completed.data.cleanup_token,
+          dependencies,
+        );
     return {
       status: 200,
       body: {
@@ -586,6 +620,7 @@ export async function executeTranscriptionJob(
         result: completed.data.stored_result ?? result,
         metadata: completed.data.stored_metadata ?? metadata,
         cleanupPending: cleanup.cleanupPending,
+        ...(alignmentEnqueued ? { alignmentEnqueued: true, alignmentStart } : {}),
         stats: {
           model: stats.model,
           downloadMs: stats.downloadMs,

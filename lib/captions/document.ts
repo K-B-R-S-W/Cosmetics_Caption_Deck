@@ -13,6 +13,7 @@ import {
   isCaptionTransition,
   type CaptionTransition,
 } from "./transitions";
+import { alignmentWordId } from "@/lib/aligner/snapshot";
 import {
   ENGLISH_FONT_INVENTORY,
   LEGACY_FONT_INVENTORY,
@@ -32,7 +33,7 @@ export type TimedWord = {
   text: string;
   startMs: number;
   endMs: number;
-  timingSource: "approximate" | "provider" | "manual";
+  timingSource: "approximate" | "provider" | "aligned" | "manual";
 };
 
 export type CaptionCue = {
@@ -665,12 +666,33 @@ export function fromTranscriptionResult(
       words: [],
       sourceSentenceId: `sentence-${index + 1}`,
     };
-    if (!caption.words) return recalculateApproximateWords(cue, {}, createId);
-    const timing = resolveTranscribedWords(caption.t, caption.s, caption.e, caption.timingSource === "model" ? caption.words : undefined);
-    return { ...cue, words: timing.words.map((word) => ({
-      id: createId(), text: word.text, startMs: word.start * 1_000, endMs: word.end * 1_000,
-      timingSource: timing.timingSource === "model" ? "provider" as const : "approximate" as const,
-    })) };
+    const base = !caption.words
+      ? recalculateApproximateWords(cue, {}, createId)
+      : (() => {
+          const timing = resolveTranscribedWords(
+            caption.t,
+            caption.s,
+            caption.e,
+            caption.timingSource === "model" ? caption.words : undefined,
+          );
+          return {
+            ...cue,
+            words: timing.words.map((word) => ({
+              id: createId(),
+              text: word.text,
+              startMs: word.start * 1_000,
+              endMs: word.end * 1_000,
+              timingSource: timing.timingSource === "model" ? "provider" as const : "approximate" as const,
+            })),
+          };
+        })();
+    return {
+      ...base,
+      words: base.words.map((word, wordIndex) => ({
+        ...word,
+        id: alignmentWordId(index, wordIndex),
+      })),
+    };
   });
 }
 

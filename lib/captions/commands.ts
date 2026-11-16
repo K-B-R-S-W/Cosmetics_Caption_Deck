@@ -36,6 +36,7 @@ import {
   type RangeTimingErrorCode,
 } from "./rangeTiming";
 import { affineTimeMapper, retimeCue } from "./wordTimeMapping";
+import { applyAlignmentToDocument, type AlignmentWordTime } from "./alignment";
 import {
   freezeWordTiming,
   planWordEdit,
@@ -174,6 +175,7 @@ export type CaptionCommand =
     }>
   | Readonly<{ type: "removeAllCues" }>
   | Readonly<{ type: "regroupCues"; mode: RegroupMode }>
+  | Readonly<{ type: "applyAlignment"; words: readonly AlignmentWordTime[] }>
   | Readonly<{ type: "setStyle"; style: CaptionGlobalStyle }>
   | Readonly<{
       type: "setGlobalStyleProperty";
@@ -1515,6 +1517,14 @@ export function captionEditorReducer(
       };
     case "clearNotice":
       return { ...state, notice: null };
+    case "applyAlignment": {
+      const next = applyAlignmentToDocument(
+        state.present,
+        command.words,
+        state.videoDurationMs ?? historyDuration(state, state.present),
+      );
+      return commit(state, next);
+    }
     case "undo": {
       const previous = state.past.at(-1);
       if (!previous) return state;

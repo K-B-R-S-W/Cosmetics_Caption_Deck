@@ -122,8 +122,8 @@ function shouldBreakBefore(
   return current.length >= REGROUPING_RULES.autoMaximumWords ||
     endsSentence(previous.word.text) ||
     (
-      previous.word.timingSource === "provider" &&
-      next.word.timingSource === "provider" &&
+      (previous.word.timingSource === "provider" || previous.word.timingSource === "aligned") &&
+      (next.word.timingSource === "provider" || next.word.timingSource === "aligned") &&
       gapMs >= REGROUPING_RULES.providerBreakGapMs
     );
 }
