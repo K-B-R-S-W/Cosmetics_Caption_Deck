@@ -3,6 +3,8 @@ import "server-only";
 import { GoogleGenAI, ThinkingLevel, Type } from "@google/genai";
 
 import { createAdminClient } from "@/lib/supabase/admin";
+import { alignerConfig } from "@/lib/aligner/config";
+import { createEnqueueAlignment } from "@/lib/aligner/enqueue";
 
 import type { ExecutorDependencies } from "./executor";
 import { TRANSCRIPTION_AUDIO_BUCKET } from "./reservation";
@@ -38,6 +40,15 @@ function requireGeminiKey(): string {
 
 export function createSupabaseExecutorDependencies(context?: { userId: string; jobId: string }): ExecutorDependencies {
   const admin = createAdminClient();
+  const aligner = alignerConfig();
+  const enqueueAlignment = aligner
+    ? createEnqueueAlignment({
+        rpc: async (name, args) => {
+          const { data, error } = await admin.rpc(name, args);
+          return { data, error };
+        },
+      })
+    : null;
   const selection = context ? createJobKeySelection({ ownerId: context.userId, jobId: context.jobId, sharedKey: requireGeminiKey, repository: {
     async jobMode(ownerId, jobId) {
       const { data, error } = await admin.from("transcription_jobs").select("key_mode").eq("id", jobId).eq("owner_id", ownerId).maybeSingle();
@@ -60,6 +71,12 @@ export function createSupabaseExecutorDependencies(context?: { userId: string; j
 
   return {
     keyMode: selection?.mode,
+    alignment: aligner && enqueueAlignment
+      ? {
+          maxAudioSec: aligner.maxAudioSec,
+          enqueue: enqueueAlignment,
+        }
+      : undefined,
     rejectUpload: async (userId, jobId, errorCode) => {
       const { error } = await admin.rpc("reject_transcription_upload", { p_user_id: userId, p_job_id: jobId, p_error_code: errorCode });
       if (error) throw new Error("UPLOAD_REJECTION_FAILED");

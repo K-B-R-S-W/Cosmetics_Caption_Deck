@@ -48,6 +48,64 @@ describe("production transcription job routes", () => {
     });
   });
 
+  it("schedules one Fly start after an enqueued job without changing the response", async () => {
+    const execute = vi.fn().mockResolvedValue({
+      status: 200,
+      body: {
+        success: true,
+        status: "completed",
+        cleanupPending: true,
+        alignmentEnqueued: true,
+        alignmentStart: true,
+      },
+    });
+    const startMachine = vi.fn().mockResolvedValue({ ok: false, status: null, reason: "timeout" });
+    const schedule = vi.fn((task: () => void | Promise<void>) => void task());
+    const response = await createFinalizePost({
+      verify: async () => verifiedUser,
+      execute,
+      schedule,
+      startMachine,
+      config: () => ({
+        sharedSecret: "secret",
+        flyApiToken: "fly-token-value",
+        flyApp: "caption-deck-aligner",
+        flyMachineId: "machine-1",
+        startTimeoutMs: 2_000,
+        maxStartAttempts: 3,
+        leaseSeconds: 900,
+        deadlineSec: 1_800,
+        restartMinIntervalSec: 60,
+        maxAudioSec: 300,
+      }),
+    })(post(), context);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ status: "completed", cleanupPending: true });
+    expect(schedule).toHaveBeenCalledTimes(1);
+    expect(startMachine).toHaveBeenCalledWith({
+      app: "caption-deck-aligner",
+      machineId: "machine-1",
+      token: "fly-token-value",
+      timeoutMs: 2_000,
+    });
+  });
+
+  it("does not schedule a start when the feature is disabled", async () => {
+    const schedule = vi.fn();
+    const response = await createFinalizePost({
+      verify: async () => verifiedUser,
+      execute: async () => ({
+        status: 200,
+        body: { success: true, status: "completed", alignmentEnqueued: true, alignmentStart: true },
+      }),
+      schedule,
+      startMachine: vi.fn(),
+      config: () => null,
+    })(post(), context);
+    expect(response.status).toBe(200);
+    expect(schedule).not.toHaveBeenCalled();
+  });
+
   it("rejects malformed IDs and every client-supplied body before execution", async () => {
     const execute = vi.fn();
     const handler = createFinalizePost({

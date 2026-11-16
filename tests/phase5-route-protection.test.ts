@@ -125,7 +125,7 @@ describe("current API boundary contracts", () => {
       }
     };
     walk("app/api");
-    expect(routes).toHaveLength(18);
+    expect(routes).toHaveLength(22);
     expect(routes.map(file=>file.replaceAll("\\","/"))).toEqual(expect.arrayContaining(["app/api/user-fonts/route.ts","app/api/user-fonts/[hash]/route.ts"]));
     expect(routes.map((file) => file.replaceAll("\\", "/"))).toContain("app/api/settings/provider-key/route.ts");
     expect(routes.map((file) => file.replaceAll("\\", "/"))).toContain(
@@ -135,6 +135,13 @@ describe("current API boundary contracts", () => {
       (p) => !p.replaceAll("\\", "/").includes("/transcribe/executor/"),
     )) {
       const source = fs.readFileSync(file, "utf8");
+      if (file.replaceAll("\\", "/").includes("/api/internal/aligner/")) {
+        expect(source, file).toContain("readAlignerBody");
+        expect(source, file).toContain("alignerConfig");
+        expect(source, file).toMatch(/export const POST = create\w+Post\(\)/);
+        expect(source, file).not.toContain("withVerifiedUser");
+        continue;
+      }
       if (file.replaceAll("\\", "/").endsWith("/document/route.ts")) {
         expect(source, file).toContain("return guardedDocument");
         expect(source, file).toMatch(/export const GET = createDocumentGET/);

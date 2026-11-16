@@ -1,4 +1,8 @@
 import type { User } from "@supabase/supabase-js";
+import { after } from "next/server";
+import { alignerConfig } from "@/lib/aligner/config";
+import type { AlignerConfig } from "@/lib/aligner/config";
+import { startAlignerMachine } from "@/lib/aligner/flyStart";
 import { ownKeyEnabled } from "@/lib/providerKeys/config";
 import { reportTerminalJob, reportServer } from "@/lib/monitoring/server";
 
@@ -27,8 +31,20 @@ async function runWithProductionDependencies(userId: string, jobId: string) {
 export function createFinalizePost(options?: {
   verify?: VerifyUser;
   execute?: RunExecutor;
+  schedule?: (task: () => void | Promise<void>) => void;
+  config?: () => AlignerConfig | null;
+  startMachine?: typeof startAlignerMachine;
 }) {
   const execute = options?.execute ?? runWithProductionDependencies;
+  const config = options?.config ?? alignerConfig;
+  const startMachine = options?.startMachine ?? startAlignerMachine;
+  const schedule = options?.schedule ?? ((task) => {
+    try {
+      after(task);
+    } catch {
+      void task();
+    }
+  });
   return withVerifiedUser<JobRouteContext>(async (request, user, context) => {
     const jobId = await readJobId(context);
     if (!jobId || await hasUnexpectedBody(request)) {
@@ -39,6 +55,22 @@ export function createFinalizePost(options?: {
     }
     try {
       const result = await execute(user.id, jobId);
+      if (
+        result.body.alignmentEnqueued === true &&
+        result.body.alignmentStart === true
+      ) {
+        const current = config();
+        if (current) {
+          schedule(() => {
+            void startMachine({
+              app: current.flyApp,
+              machineId: current.flyMachineId,
+              token: current.flyApiToken,
+              timeoutMs: current.startTimeoutMs,
+            }).catch(() => undefined);
+          });
+        }
+      }
       if (result.status >= 400) await reportTerminalJob(jobId, result.body, result.body.key_mode === "own" ? "own" : "shared");
       return Response.json(result.body, {
         status: result.status,
