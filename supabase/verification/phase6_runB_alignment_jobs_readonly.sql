@@ -24,19 +24,17 @@ select jsonb_build_object(
       )
   ),
   'service_only_functions', (
-    select count(*) = 5
+    select count(*) = 6
     from pg_proc p
     join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'public'
       and p.proname in (
         'enqueue_alignment_job','claim_alignment_job','get_alignment_job_context',
-        'complete_alignment_job','fail_alignment_job'
+        'complete_alignment_job','fail_alignment_job','get_alignment_status'
       )
       and not has_function_privilege('authenticated', p.oid, 'EXECUTE')
+      and not has_function_privilege('anon', p.oid, 'EXECUTE')
       and has_function_privilege('service_role', p.oid, 'EXECUTE')
-  ),
-  'status_function_authenticated', has_function_privilege(
-    'authenticated', 'public.get_alignment_status(uuid,uuid)', 'EXECUTE'
   ),
   'cleanup_guard_present', (
     select count(*) >= 2

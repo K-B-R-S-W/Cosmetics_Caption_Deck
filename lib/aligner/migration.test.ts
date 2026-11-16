@@ -73,32 +73,37 @@ describe("Run B alignment_jobs migration text", () => {
     expect(sql).not.toMatch(/grant\s+(?:select|insert|update|delete|all)\s+on table public\.alignment_jobs/);
   });
 
-  it("defines the five worker functions and the owner status function", () => {
+  it("defines the six alignment functions and grants every one to service_role only", () => {
     const sql = normalized(migration);
-    for (const name of [
+    const functions = [
       "enqueue_alignment_job",
       "claim_alignment_job",
       "get_alignment_job_context",
       "complete_alignment_job",
       "fail_alignment_job",
       "get_alignment_status",
-    ]) {
+    ];
+    for (const name of functions) {
       expect(sql).toContain(`function public.${name}`);
+      expect(sql).toContain(`grant execute on function public.${name}`);
+      expect(sql).toContain(`revoke all on function public.${name}`);
     }
     expect(sql.match(/security definer/g)?.length).toBeGreaterThanOrEqual(8);
     expect(sql.match(/set search_path = ''/g)?.length).toBeGreaterThanOrEqual(8);
-    for (const name of [
-      "enqueue_alignment_job",
-      "claim_alignment_job",
-      "get_alignment_job_context",
-      "complete_alignment_job",
-      "fail_alignment_job",
-    ]) {
-      expect(sql).toContain(`grant execute on function public.${name}`);
-      expect(sql).toContain(`revoke all on function public.${name}`);
-      expect(sql).toContain(`to service_role;`);
+
+    const grants = [...sql.matchAll(
+      /grant execute on function public\.[a-z_]+\([^)]*\) to ([^;]+);/g,
+    )];
+    expect(grants.length).toBeGreaterThanOrEqual(8);
+    for (const [, roles] of grants) {
+      expect(roles.trim()).toBe("service_role");
     }
-    expect(sql).toContain("grant execute on function public.get_alignment_status(uuid, uuid) to authenticated, service_role");
+    expect(sql).not.toMatch(
+      /grant execute on function public\.[a-z_]+\([^)]*\) to [^;]*\b(?:authenticated|anon|public)\b/,
+    );
+    expect(sql).toContain(
+      "revoke all on function public.get_alignment_status(uuid, uuid) from public, anon, authenticated;",
+    );
     expect(sql).toContain("for update of aj skip locked");
   });
 

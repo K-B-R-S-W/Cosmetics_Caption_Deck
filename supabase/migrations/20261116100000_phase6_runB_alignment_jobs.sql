@@ -448,8 +448,9 @@ begin
 end;
 $$;
 
--- Owner-scoped status. The route passes the verified user id. This function
--- lazily expires overdue rows and atomically claims one restart opportunity.
+-- Owner-scoped status. Service-role only: p_user_id is caller-supplied, so an
+-- authenticated client must never be able to pass an arbitrary user id. The
+-- status route verifies the user first and passes that id server-side.
 create or replace function public.get_alignment_status(
   p_job_id uuid,
   p_user_id uuid
@@ -723,7 +724,7 @@ revoke all on function public.claim_alignment_job(text, text, text, integer) fro
 revoke all on function public.get_alignment_job_context(uuid) from public, anon, authenticated;
 revoke all on function public.complete_alignment_job(uuid, text, jsonb, jsonb) from public, anon, authenticated;
 revoke all on function public.fail_alignment_job(uuid, text, text, text) from public, anon, authenticated;
-revoke all on function public.get_alignment_status(uuid, uuid) from public, anon;
+revoke all on function public.get_alignment_status(uuid, uuid) from public, anon, authenticated;
 revoke all on function public.cleanup_expired_jobs(integer) from public, anon, authenticated;
 revoke all on function public.claim_pending_storage_cleanup(integer, integer) from public, anon, authenticated;
 
@@ -732,7 +733,7 @@ grant execute on function public.claim_alignment_job(text, text, text, integer) 
 grant execute on function public.get_alignment_job_context(uuid) to service_role;
 grant execute on function public.complete_alignment_job(uuid, text, jsonb, jsonb) to service_role;
 grant execute on function public.fail_alignment_job(uuid, text, text, text) to service_role;
-grant execute on function public.get_alignment_status(uuid, uuid) to authenticated, service_role;
+grant execute on function public.get_alignment_status(uuid, uuid) to service_role;
 grant execute on function public.cleanup_expired_jobs(integer) to service_role;
 grant execute on function public.claim_pending_storage_cleanup(integer, integer) to service_role;
 
