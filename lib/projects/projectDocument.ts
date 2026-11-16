@@ -229,7 +229,7 @@ const word = shape({
   text: string,
   startMs: number,
   endMs: number,
-  timingSource: oneOf("approximate", "provider", "manual"),
+  timingSource: oneOf("approximate", "provider", "aligned", "manual"),
 });
 const cue = shape(
   {

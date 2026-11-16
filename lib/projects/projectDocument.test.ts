@@ -341,6 +341,7 @@ describe("real producer compatibility (coarse SQL assertions are text expectatio
         "loadTranscription",
         "importSrt",
         "autoSplitLongCue",
+        "applyAlignment",
       ].sort(),
     ).toEqual(names.sort());
   });
@@ -365,6 +366,27 @@ describe("real producer compatibility (coarse SQL assertions are text expectatio
   );
   it("covers transcription producer and the loadTranscription command", () =>
     survives(base().present));
+  it("round trips a document with aligned word timing", () => {
+    const cues = fromTranscriptionResult([
+      { s: 0, e: 2, t: "Hello world", timingSource: "estimated" },
+    ]);
+    const before = reduce(
+      { ...createCaptionEditorState(createProjectDocument()), videoDurationMs: 5000 },
+      { type: "loadTranscription", cues },
+    );
+    const after = reduce(before, {
+      type: "applyAlignment",
+      words: [
+        { id: "c1w1", start: 0.1, end: 0.5 },
+        { id: "c1w2", start: 0.5, end: 1.1 },
+      ],
+    });
+    expect(after.present.cues[0].words.map((word) => word.timingSource)).toEqual([
+      "aligned",
+      "aligned",
+    ]);
+    survives(after.present);
+  });
   it.each(["sinhalaWithJoiners", "mixedSinhalaEnglishEmojiBomCrlf"] as const)(
     "uses existing canonical Unicode SRT fixture %s",
     (name) => {

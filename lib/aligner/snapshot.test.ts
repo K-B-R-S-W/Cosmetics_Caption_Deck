@@ -11,6 +11,12 @@ function words(captions: readonly TranscriptionCaption[]) {
   );
 }
 
+function editorWords(captions: readonly TranscriptionCaption[]) {
+  return fromTranscriptionResult(captions).flatMap((cue) =>
+    cue.words.map((word) => ({ id: word.id, text: word.text }))
+  );
+}
+
 const cases: ReadonlyArray<Readonly<{ name: string; captions: TranscriptionCaption[] }>> = [
   {
     name: "model timed",
@@ -49,6 +55,7 @@ describe("buildWordSnapshot", () => {
   it.each(cases)("matches the editor's word sequence for $name", ({ captions }) => {
     const snapshot = buildWordSnapshot(captions);
     expect(snapshot.map((word) => word.text)).toEqual(words(captions));
+    expect(snapshot).toEqual(editorWords(captions));
     for (const word of snapshot) {
       expect(word.id).toMatch(/^c[1-9]\d*w[1-9]\d*$/);
     }
