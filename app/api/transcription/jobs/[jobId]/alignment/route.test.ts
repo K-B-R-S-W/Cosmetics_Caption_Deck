@@ -56,6 +56,46 @@ describe("GET /api/transcription/jobs/[jobId]/alignment", () => {
     });
   });
 
+  it("waits for the scheduled Fly request and reports a safe start failure", async () => {
+    let task: (() => void | Promise<void>) | undefined;
+    let resolveStart: (value: { ok: boolean; status: number | null; reason?: "timeout" }) => void = () => undefined;
+    const startMachine = vi.fn(() => new Promise<{ ok: boolean; status: number | null; reason?: "timeout" }>((resolve) => {
+      resolveStart = resolve;
+    }));
+    const report = vi.fn().mockResolvedValue(undefined);
+    const handler = createAlignmentStatusGet({
+      verify,
+      getStatus: async () => ({ data: [{ state: "queued", restart_due: true }], error: null }),
+      config: () => config,
+      startMachine,
+      schedule: (scheduled) => {
+        task = scheduled;
+      },
+      report,
+    });
+
+    await handler(request(), context());
+    expect(task).toBeTypeOf("function");
+    let settled = false;
+    const pending = Promise.resolve(task!()).then(() => {
+      settled = true;
+    });
+    await Promise.resolve();
+    expect(settled).toBe(false);
+
+    resolveStart({ ok: false, status: null, reason: "timeout" });
+    await pending;
+    expect(settled).toBe(true);
+    expect(report).toHaveBeenCalledWith("aligner_start_failed", {
+      code: "TIMEOUT",
+      stage: "status",
+    });
+    const reported = JSON.stringify(report.mock.calls);
+    expect(reported).not.toContain("fly-token-value");
+    expect(reported).not.toContain("caption-deck-aligner");
+    expect(reported).not.toContain("machine-1");
+  });
+
   it("returns completed words and does not restart", async () => {
     const words = [{ id: "c1w1", start: 0, end: 1 }];
     const schedule = vi.fn();

@@ -47,7 +47,7 @@ describe("aligner config", () => {
       flyApiToken: "test-token",
       flyApp: "caption-deck-aligner",
       flyMachineId: "machine-1",
-      startTimeoutMs: 2_000,
+      startTimeoutMs: 8_000,
       maxStartAttempts: 3,
       leaseSeconds: 900,
       deadlineSec: 1_800,

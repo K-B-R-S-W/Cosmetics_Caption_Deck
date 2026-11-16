@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { startAlignerMachine } from "./flyStart";
+import { flyStartFailureCode, startAlignerMachine } from "./flyStart";
 
 const input = {
   app: "caption-deck-aligner",
@@ -51,5 +51,12 @@ describe("startAlignerMachine", () => {
       fetch: vi.fn().mockResolvedValue(response(200)),
     });
     expect(JSON.stringify(result)).not.toContain(input.token);
+  });
+
+  it("builds a stable failure code from status or reason", () => {
+    expect(flyStartFailureCode({ ok: false, status: 503, reason: "http" })).toBe("HTTP_503");
+    expect(flyStartFailureCode({ ok: false, status: null, reason: "timeout" })).toBe("TIMEOUT");
+    expect(flyStartFailureCode({ ok: false, status: null, reason: "network" })).toBe("NETWORK");
+    expect(flyStartFailureCode({ ok: false, status: null })).toBe("HTTP");
   });
 });

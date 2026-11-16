@@ -3,10 +3,11 @@ import { after } from "next/server";
 
 import { withVerifiedUser } from "@/lib/auth/routeHandler";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { reportServer } from "@/lib/monitoring/server";
 import { NO_STORE_HEADERS } from "@/lib/transcription/jobApi";
 
 import { alignerConfig, type AlignerConfig } from "@/lib/aligner/config";
-import { startAlignerMachine } from "@/lib/aligner/flyStart";
+import { startAlignerMachine, flyStartFailureCode } from "@/lib/aligner/flyStart";
 import type { AlignmentState } from "@/lib/aligner/status";
 
 const UUID_PATTERN =
@@ -58,11 +59,18 @@ export function createAlignmentStatusGet(options?: {
   config?: () => AlignerConfig | null;
   startMachine?: StartMachine;
   schedule?: Schedule;
+  report?: typeof reportServer;
 }) {
   const getStatus = options?.getStatus ?? productionStatus;
   const config = options?.config ?? alignerConfig;
   const startMachine = options?.startMachine ?? startAlignerMachine;
   const schedule = options?.schedule ?? defaultSchedule;
+  const report = options?.report ?? reportServer;
+  const reportStartFailure = (code: string) =>
+    report("aligner_start_failed" as Parameters<typeof reportServer>[0], {
+      code,
+      stage: "status",
+    });
 
   return withVerifiedUser<Context>(async (_request, user, context) => {
     const jobId = context ? (await context.params).jobId : null;
@@ -94,13 +102,20 @@ export function createAlignmentStatusGet(options?: {
     if (row.restart_due === true) {
       const current = config();
       if (current) {
-        schedule(() => {
-          void startMachine({
-            app: current.flyApp,
-            machineId: current.flyMachineId,
-            token: current.flyApiToken,
-            timeoutMs: current.startTimeoutMs,
-          }).catch(() => undefined);
+        schedule(async () => {
+          try {
+            const outcome = await startMachine({
+              app: current.flyApp,
+              machineId: current.flyMachineId,
+              token: current.flyApiToken,
+              timeoutMs: current.startTimeoutMs,
+            });
+            if (!outcome.ok) {
+              await reportStartFailure(flyStartFailureCode(outcome)).catch(() => undefined);
+            }
+          } catch {
+            await reportStartFailure("START_EXCEPTION").catch(() => undefined);
+          }
         });
       }
     }

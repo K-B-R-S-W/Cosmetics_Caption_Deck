@@ -8,6 +8,13 @@ export type FlyStartResult = Readonly<{
   reason?: "timeout" | "network" | "http";
 }>;
 
+export function flyStartFailureCode(result: FlyStartResult): string {
+  if (result.status !== null) return `HTTP_${result.status}`;
+  if (result.reason === "timeout") return "TIMEOUT";
+  if (result.reason === "network") return "NETWORK";
+  return "HTTP";
+}
+
 export async function startAlignerMachine(
   input: Readonly<{
     app: string;

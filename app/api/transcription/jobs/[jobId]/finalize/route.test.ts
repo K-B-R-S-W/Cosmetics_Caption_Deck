@@ -90,6 +90,100 @@ describe("production transcription job routes", () => {
     });
   });
 
+  it("returns a scheduled promise that waits for the Fly request and reports failures without secrets", async () => {
+    let task: (() => void | Promise<void>) | undefined;
+    let resolveStart: (value: { ok: boolean; status: number | null; reason?: "http" }) => void = () => undefined;
+    const startMachine = vi.fn(() => new Promise<{ ok: boolean; status: number | null; reason?: "http" }>((resolve) => {
+      resolveStart = resolve;
+    }));
+    const report = vi.fn().mockResolvedValue(undefined);
+    const schedule = vi.fn((scheduled: () => void | Promise<void>) => {
+      task = scheduled;
+    });
+    const handler = createFinalizePost({
+      verify: async () => verifiedUser,
+      execute: async () => ({
+        status: 200,
+        body: {
+          success: true,
+          status: "completed",
+          cleanupPending: true,
+          alignmentEnqueued: true,
+          alignmentStart: true,
+        },
+      }),
+      schedule,
+      startMachine,
+      report,
+      config: () => ({
+        sharedSecret: "secret",
+        flyApiToken: "fly-token-value",
+        flyApp: "caption-deck-aligner",
+        flyMachineId: "machine-1",
+        startTimeoutMs: 8_000,
+        maxStartAttempts: 3,
+        leaseSeconds: 900,
+        deadlineSec: 1_800,
+        restartMinIntervalSec: 60,
+        maxAudioSec: 300,
+      }),
+    });
+    expect((await handler(post(), context)).status).toBe(200);
+    expect(task).toBeTypeOf("function");
+
+    let settled = false;
+    const pending = Promise.resolve(task!()).then(() => {
+      settled = true;
+    });
+    await Promise.resolve();
+    expect(settled).toBe(false);
+
+    resolveStart({ ok: false, status: 503, reason: "http" });
+    await pending;
+    expect(settled).toBe(true);
+    expect(report).toHaveBeenCalledWith("aligner_start_failed", {
+      code: "HTTP_503",
+      stage: "finalize",
+    });
+    const reported = JSON.stringify(report.mock.calls);
+    expect(reported).not.toContain("fly-token-value");
+    expect(reported).not.toContain("caption-deck-aligner");
+    expect(reported).not.toContain("machine-1");
+    expect(reported).not.toContain("https://");
+  });
+
+  it("does not report a successful scheduled start", async () => {
+    let task: (() => void | Promise<void>) | undefined;
+    const report = vi.fn().mockResolvedValue(undefined);
+    const handler = createFinalizePost({
+      verify: async () => verifiedUser,
+      execute: async () => ({
+        status: 200,
+        body: { success: true, status: "completed", alignmentEnqueued: true, alignmentStart: true },
+      }),
+      schedule: (scheduled) => {
+        task = scheduled;
+      },
+      startMachine: vi.fn().mockResolvedValue({ ok: true, status: 200 }),
+      report,
+      config: () => ({
+        sharedSecret: "secret",
+        flyApiToken: "fly-token-value",
+        flyApp: "caption-deck-aligner",
+        flyMachineId: "machine-1",
+        startTimeoutMs: 8_000,
+        maxStartAttempts: 3,
+        leaseSeconds: 900,
+        deadlineSec: 1_800,
+        restartMinIntervalSec: 60,
+        maxAudioSec: 300,
+      }),
+    });
+    await handler(post(), context);
+    await task!();
+    expect(report).not.toHaveBeenCalled();
+  });
+
   it("does not schedule a start when the feature is disabled", async () => {
     const schedule = vi.fn();
     const response = await createFinalizePost({

@@ -2,7 +2,7 @@ import type { User } from "@supabase/supabase-js";
 import { after } from "next/server";
 import { alignerConfig } from "@/lib/aligner/config";
 import type { AlignerConfig } from "@/lib/aligner/config";
-import { startAlignerMachine } from "@/lib/aligner/flyStart";
+import { startAlignerMachine, flyStartFailureCode } from "@/lib/aligner/flyStart";
 import { ownKeyEnabled } from "@/lib/providerKeys/config";
 import { reportTerminalJob, reportServer } from "@/lib/monitoring/server";
 
@@ -34,10 +34,17 @@ export function createFinalizePost(options?: {
   schedule?: (task: () => void | Promise<void>) => void;
   config?: () => AlignerConfig | null;
   startMachine?: typeof startAlignerMachine;
+  report?: typeof reportServer;
 }) {
   const execute = options?.execute ?? runWithProductionDependencies;
   const config = options?.config ?? alignerConfig;
   const startMachine = options?.startMachine ?? startAlignerMachine;
+  const report = options?.report ?? reportServer;
+  const reportStartFailure = (code: string) =>
+    report("aligner_start_failed" as Parameters<typeof reportServer>[0], {
+      code,
+      stage: "finalize",
+    });
   const schedule = options?.schedule ?? ((task) => {
     try {
       after(task);
@@ -61,13 +68,20 @@ export function createFinalizePost(options?: {
       ) {
         const current = config();
         if (current) {
-          schedule(() => {
-            void startMachine({
-              app: current.flyApp,
-              machineId: current.flyMachineId,
-              token: current.flyApiToken,
-              timeoutMs: current.startTimeoutMs,
-            }).catch(() => undefined);
+          schedule(async () => {
+            try {
+              const outcome = await startMachine({
+                app: current.flyApp,
+                machineId: current.flyMachineId,
+                token: current.flyApiToken,
+                timeoutMs: current.startTimeoutMs,
+              });
+              if (!outcome.ok) {
+                await reportStartFailure(flyStartFailureCode(outcome)).catch(() => undefined);
+              }
+            } catch {
+              await reportStartFailure("START_EXCEPTION").catch(() => undefined);
+            }
           });
         }
       }
