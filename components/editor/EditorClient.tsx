@@ -77,6 +77,9 @@ import {
   type TranscriptionResult,
 } from "@/lib/transcription/client";
 import type { EditorMediaState } from "@/components/editor/EditorStateMessage";
+import { AlignmentStatus } from "@/components/editor/AlignmentStatus";
+import { useAlignmentPolling } from "@/lib/aligner/useAlignmentPolling";
+import type { AlignedWordResult } from "@/lib/aligner/status";
 import { isSupportedEditorDuration } from "@/lib/editor/editorShellState";
 import {
   hasOpenEditorOverlay,
@@ -823,6 +826,16 @@ export function EditorClient({
     setExportNotice({ type: "warning", message: "Export canceled." });
   };
 
+  const applyAlignedWords = useCallback((words: readonly AlignedWordResult[]) => {
+    dispatchCaption({ type: "applyAlignment", words });
+  }, [dispatchCaption]);
+  const {
+    start: startAlignmentPolling,
+    state: alignmentState,
+    dismissed: alignmentDismissed,
+    dismiss: dismissAlignmentNotice,
+  } = useAlignmentPolling(applyAlignedWords, { resetKey: projectId });
+
   const commitCompletedTranscription = useCallback((
     result: Extract<TranscriptionResult, { status: "completed" }>,
   ) => {
@@ -832,7 +845,8 @@ export function EditorClient({
       });
       setTranscriptionState("done");
       setRetryJob(null);
-  }, []);
+      startAlignmentPolling(result.jobId);
+  }, [startAlignmentPolling]);
 
   const applyTranscriptionResult = useCallback((result: TranscriptionResult) => {
     if (result.status === "cancelled") {
@@ -868,6 +882,7 @@ export function EditorClient({
         return;
       }
       if (result.status === "completed" && (loadedProject?.kind !== "empty" || !persistence.coordinator?.canResume() || resumedResultApplied.current || sourceBindingGeneration.current>0)) {
+        startAlignmentPolling(result.jobId);
         if (loadedProject?.kind && !offeredTranscriptions.current.has(result.jobId)) {
           offeredTranscriptions.current.add(result.jobId);
           setAvailableTranscription(result);
@@ -887,7 +902,7 @@ export function EditorClient({
       controller.abort();
       if (transcriptionResumeProjectRef.current === projectId) transcriptionResumeProjectRef.current = null;
     };
-  }, [applyTranscriptionResult, projectId, loadedProject?.kind, persistence.coordinator]);
+  }, [applyTranscriptionResult, projectId, loadedProject?.kind, persistence.coordinator, startAlignmentPolling]);
 
   const handleTranscribe = async () => {
     if (!videoFile || !sourceFingerprint || !projectId) {
@@ -1376,6 +1391,12 @@ export function EditorClient({
                           </Button>
                         )}
                       </div>
+                    )}
+                    {!alignmentDismissed && (
+                      <AlignmentStatus
+                        state={alignmentState}
+                        onDismiss={dismissAlignmentNotice}
+                      />
                     )}
                     {captionState.notice && (
                       <div className="cd-panel-desc" role="alert">
