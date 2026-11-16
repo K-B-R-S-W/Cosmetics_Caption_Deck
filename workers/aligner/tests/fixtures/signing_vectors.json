@@ -1,0 +1,30 @@
+{
+  "secret": "aligner-test-secret-6f2c9d41e8b7a530",
+  "maxSkewSeconds": 300,
+  "vectors": [
+    {
+      "name": "claim",
+      "timestamp": 1763200000,
+      "method": "POST",
+      "path": "/api/internal/aligner/claim",
+      "body": "{\"workerId\":\"machine-1\",\"model\":\"MahmoudAshraf/mms-300m-1130-forced-aligner@49402e9577b1158620820667c218cd494cc44486\"}",
+      "expectedSignature": "190df5dcf91a8bbaec2533283cf374b9e5630b3f35aec5060a7b78be9cd8cb2e"
+    },
+    {
+      "name": "complete",
+      "timestamp": 1763200300,
+      "method": "POST",
+      "path": "/api/internal/aligner/complete",
+      "body": "{\"jobId\":\"018f3a6e-6f0e-7c3a-9d10-2b7f4b8a1c22\",\"attemptToken\":\"tok_7f3a\",\"words\":[{\"id\":\"c1w1\",\"start\":0.14,\"end\":0.22}],\"metrics\":{\"audioSec\":1.0}}",
+      "expectedSignature": "9d3f88c713790e5ad4eecfcf715cb26f6274250a88eea6dfb5ae97b471d28233"
+    },
+    {
+      "name": "fail",
+      "timestamp": 1763200600,
+      "method": "POST",
+      "path": "/api/internal/aligner/fail",
+      "body": "{\"jobId\":\"018f3a6e-6f0e-7c3a-9d10-2b7f4b8a1c22\",\"attemptToken\":\"tok_7f3a\",\"code\":\"audio_invalid\",\"message\":\"audio is invalid\"}",
+      "expectedSignature": "9dfc6d49ad7c1559b1c81a2d507c51026686a8459aa09088b140701e56aae1a0"
+    }
+  ]
+}
