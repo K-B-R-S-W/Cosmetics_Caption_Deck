@@ -120,7 +120,7 @@ or Git.
 ```powershell
 # check with: fly secrets set --help
 fly secrets set ALIGNER_SHARED_SECRET="<long random value shared with Vercel>" --app caption-deck-aligner
-fly secrets set ALIGNER_API_BASE="https://<production-or-preview-deployment>" --app caption-deck-aligner
+fly secrets set ALIGNER_API_BASE="https://<stable-production-domain>" --app caption-deck-aligner
 ```
 
 `ALIGNER_SHARED_SECRET` must match Vercel. `ALIGNER_API_BASE` is the Vercel
@@ -128,22 +128,17 @@ base URL this Machine serves. `fly.toml` already sets the non-secret values:
 `ALIGNER_IDLE_EXIT_SEC`, `ALIGNER_DATA_DIR`, `ALIGNER_MODEL_DIR`, `HF_HOME`,
 `HF_HUB_OFFLINE`, `TRANSFORMERS_OFFLINE`.
 
-## Choose the region
+## Region
 
-Vercel functions run in `bom1` (Mumbai) per `vercel.json`. The Supabase
-connection in `.env.example` points at the `ap-south-1` pooler (Mumbai). The
-closest Fly region is normally `bom`; `fly.toml` currently says `sin`
-(Singapore), which was a placeholder. Check the live list:
+Vercel functions run in `bom1` (Mumbai) per `vercel.json`. The owner chose Fly
+`sin` (Singapore); `fly.toml` already says `sin`. Keep it unless a measured run
+shows a better region. The Preview environment has no Machine and keeps
+`ALIGNER_ENABLED` off. Check the live region list before changing anything:
 
 ```powershell
 # check with: fly platform regions --help
 fly platform regions
 ```
-
-Pick the region closest to both `bom1` and Supabase. If `bom` is available and
-the measured network time is good, change `primary_region = "bom"`; otherwise
-keep `sin` and record the measured trade-off. Do not guess from old region
-lists.
 
 ## Create exactly one Machine
 
@@ -181,20 +176,33 @@ fly logs --app caption-deck-aligner
 
 ## Vercel environment
 
-Run B owns the server side. These names are the contract:
+Production only. Preview has no Machine and keeps `ALIGNER_ENABLED` off. These
+names are the final contract:
 
 | Name | Meaning |
 | --- | --- |
+| `ALIGNER_ENABLED` | Feature flag, default **off**; only `true` enables enqueue/start |
+| `ALIGNER_SHARED_SECRET` | Same HMAC key as the Machine |
 | `FLY_API_TOKEN` | App-scoped Fly deploy token, server-only |
 | `FLY_ALIGNER_APP` | `caption-deck-aligner` |
 | `FLY_ALIGNER_MACHINE_ID` | The one worker Machine ID |
-| `ALIGNER_SHARED_SECRET` | Same HMAC key as the Machine |
-| `ALIGNER_ENABLED` | Feature flag, default **off**; `true` enables the enqueue/start path |
 
+`ALIGNER_MAX_AUDIO_SEC` (default 300) is optional and must match the worker.
 Vercel starts the Machine with a short-timeout
 `POST https://api.machines.dev/v1/apps/{FLY_ALIGNER_APP}/machines/{FLY_ALIGNER_MACHINE_ID}/start`
-and never lets that call block the transcription response. Starting an already
-running Machine is safe.
+inside `after()` and never lets that call block the transcription response.
+Starting an already running Machine is safe.
+
+On Fly, `ALIGNER_API_BASE` must be the stable Production domain. The
+`/api/internal/aligner/*` routes must **not** sit behind Vercel Deployment
+Protection, or the worker cannot reach them.
+
+## Turn it off
+
+Set `ALIGNER_ENABLED=false` in Vercel and redeploy (or update the environment).
+In-flight alignment rows expire by themselves (30-minute deadline), and the
+existing hourly cleanup deletes their audio. Transcription continues exactly as
+before; the editor keeps Gemini timing and the alignment indicator disappears.
 
 ## Sizing procedure (measured, not guessed)
 
@@ -243,12 +251,10 @@ is started for every job; the worker exits promptly on purpose.
 
 ## One Machine per environment
 
-The Supabase project is shared by production and preview. Use a separate Fly
-Machine for each environment and point each at its own `ALIGNER_API_BASE` and
-`ALIGNER_SHARED_SECRET`. Never let a preview Machine claim production jobs (or
-the reverse). The app name or a per-environment suffix must differ so the two
-Machines cannot be confused; update `FLY_ALIGNER_APP` and
-`FLY_ALIGNER_MACHINE_ID` per Vercel environment.
+Production has one Machine. Preview has no Machine and keeps
+`ALIGNER_ENABLED` off, because the Supabase project is shared. If Preview ever
+needs alignment, give it its own Machine, app name, `ALIGNER_API_BASE` and
+`ALIGNER_SHARED_SECRET`; never let Preview claim Production jobs.
 
 ## Image updates and rollback
 
@@ -279,10 +285,13 @@ Check every command's `--help` first.
 - `tailStretched` is a metric flag for the known last-word artifact. It never
   edits word times.
 
-## Not verified in Run A
+## Not verified in Run A / Run B
 
 - The image was built and the golden/bench runs succeeded locally in Docker on
   Windows. No Fly Machine, secret, app, region, or Machines API call was made.
 - Fly's machine start/stop timing, actual `shared-cpu-2x` throughput, and the
   price per second were not measured. Run `bench` on Fly first.
-- The Vercel endpoints and Run B server side do not exist yet.
+- The migration in Run B was written and checked as SQL text only; it was not
+  applied to a database.
+- Run B's editor flow was tested at unit/component level, not in a browser
+  against Supabase and Fly.
