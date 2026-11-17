@@ -2491,18 +2491,6 @@
   .cd-editor-root .cd-inspector-body {
     overflow-y: visible;
   }
-  .cd-captions-panel > * {
-    order: 2;
-  }
-  .cd-captions-panel > .cd-caption-action-card {
-    order: 1;
-  }
-  .cd-captions-panel > .cd-caption-rows {
-    order: 3;
-  }
-  .cd-captions-panel > .cd-srt-import-card {
-    order: 4;
-  }
 }
 
 .cd-editor-root .cd-sr-only {

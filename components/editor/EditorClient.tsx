@@ -1358,7 +1358,7 @@ export function EditorClient({
                 closeOnSmallScreensOnly
               >
                 {activeTab === "captions" && (
-                  <div className="cd-panel-section cd-captions-panel">
+                  <div className="cd-panel-section">
                     <div className="cd-caption-action-card">
                       <LegacyInputModeControl
                         enabled={legacyTypingEnabled}
@@ -1421,16 +1421,6 @@ export function EditorClient({
                         </Button>
                       </div>
                     </div>
-                    <section className="cd-srt-import-card" aria-labelledby="srt-import-heading">
-                      <h3 id="srt-import-heading">Import SRT</h3>
-                      <SrtImportControl
-                        durationMs={logicalDurationMs}
-                        documentOnly={Boolean(loadedProject)}
-                        existingCueCount={captionDocument.cues.length}
-                        disabled={!loadedProject && !mediaReady}
-                        onConfirm={(cues) => {if(loadedProject)dispatchCaption({type:"setVideoDuration",durationMs:Math.max(logicalDurationMs,captionExtent(cues))});dispatchCaption({type:"importSrt",cues});}}
-                      />
-                    </section>
                     {loadedProject && transcriptionLookup === "failed" && transcriptionState === "idle" && (
                       <div className="cd-panel-desc" role="status">
                         {"Couldn't check transcription status."}{" "}
@@ -1542,6 +1532,16 @@ export function EditorClient({
                         );
                       })}
                     </div>
+                    <section className="cd-srt-import-card" aria-labelledby="srt-import-heading">
+                      <h3 id="srt-import-heading">Import SRT</h3>
+                      <SrtImportControl
+                        durationMs={logicalDurationMs}
+                        documentOnly={Boolean(loadedProject)}
+                        existingCueCount={captionDocument.cues.length}
+                        disabled={!loadedProject && !mediaReady}
+                        onConfirm={(cues) => {if(loadedProject)dispatchCaption({type:"setVideoDuration",durationMs:Math.max(logicalDurationMs,captionExtent(cues))});dispatchCaption({type:"importSrt",cues});}}
+                      />
+                    </section>
                   </div>
                 )}
 
