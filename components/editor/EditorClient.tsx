@@ -252,9 +252,32 @@ export function EditorClient({
 
   const persistence = useProjectPersistence(loadedProject, accountId, { document: captionDocument, title: projectTitle, sourceMetadata: sourceSummary, sourceFingerprint:savedSourceIdentity });
   const captionDocumentRef = useRef(captionDocument);
+  const pendingCaptionFocus = useRef<string | null>(null);
   useEffect(() => {
     captionDocumentRef.current = captionDocument;
   }, [captionDocument]);
+  useEffect(() => {
+    const cueId = pendingCaptionFocus.current;
+    if (!cueId) return;
+    let frame = 0;
+    let attempts = 0;
+    const focusRow = () => {
+      const row = document.querySelector<HTMLElement>(`.cd-caption-rows [data-cue-id="${CSS.escape(cueId)}"]`);
+      if (!row) {
+        if (attempts++ < 5) frame = requestAnimationFrame(focusRow);
+        return;
+      }
+      pendingCaptionFocus.current = null;
+      try {
+        row.scrollIntoView({ block: "center" });
+      } catch {
+        // jsdom has no layout to scroll.
+      }
+      row.querySelector<HTMLInputElement>("input")?.focus();
+    };
+    frame = requestAnimationFrame(focusRow);
+    return () => cancelAnimationFrame(frame);
+  }, [captionDocument.cues]);
   const rangeIds = useMemo(() => {
     if (!rangeSelection) return [];
     if (rangeSelection.sourceIds.some((id) =>
@@ -1313,7 +1336,7 @@ export function EditorClient({
                 closeOnSmallScreensOnly
               >
                 {activeTab === "captions" && (
-                  <div className="cd-panel-section">
+                  <div className="cd-panel-section cd-captions-panel">
                     <div className="cd-caption-action-card">
                       <LegacyInputModeControl
                         enabled={legacyTypingEnabled}
@@ -1353,9 +1376,13 @@ export function EditorClient({
                         size="sm"
                         variant="secondary"
                         onClick={() => {
-                          dispatchCaption(createAddCueCommand(
+                          const command = createAddCueCommand(
                             Math.round(currentTime * 1_000),
-                          ));
+                          );
+                          if (command.type === "addCue") {
+                            pendingCaptionFocus.current = command.cueId;
+                          }
+                          dispatchCaption(command);
                         }}
                       >
                         + Add Caption
@@ -1442,6 +1469,7 @@ export function EditorClient({
                         return (
                         <div
                           key={cue.id}
+                          data-cue-id={cue.id}
                           className={`cd-caption-item${
                             captionDocument.selectedCueId === cue.id
                               ? " cd-caption-item-selected"

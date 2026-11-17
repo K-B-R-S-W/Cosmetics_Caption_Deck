@@ -88,6 +88,16 @@
   background-color: var(--surface-3);
   border-color: var(--border-strong);
 }
+@media (max-width: 400px) {
+  .cd-home-header {
+    flex-wrap: wrap;
+    row-gap: var(--sp-3);
+    padding: var(--sp-3) var(--sp-4);
+  }
+  .cd-home-header .cd-seg-ctrl {
+    margin-left: auto;
+  }
+}
 
 /* app/login/page.tsx */
 .cd-login-container {
@@ -2435,6 +2445,27 @@
   }
   .cd-editor-root .cd-safezone-toggle {
     margin-inline-start: auto;
+  }
+  .cd-editor-root .cd-editor-sidebar {
+    max-height: none;
+  }
+  .cd-editor-root .cd-inspector-panel {
+    height: auto;
+  }
+  .cd-editor-root .cd-inspector-body {
+    overflow-y: visible;
+  }
+  .cd-captions-panel > * {
+    order: 2;
+  }
+  .cd-captions-panel > .cd-caption-action-card {
+    order: 1;
+  }
+  .cd-captions-panel > .cd-caption-rows {
+    order: 3;
+  }
+  .cd-captions-panel > .cd-srt-import-card {
+    order: 4;
   }
 }
 
