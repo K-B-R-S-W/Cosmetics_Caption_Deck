@@ -16,6 +16,7 @@ import { createPortal } from "react-dom";
 import { captionExtent, sourceOutliers, type SourceCandidate } from "@/lib/media/sourceReconnect";
 import type { SourceIdentity } from "@/lib/media/sourceIdentity";
 import { TopBar } from "@/components/editor/TopBar";
+import { SkipLink } from "@/components/ui/SkipLink";
 import { useProjectPersistence } from "@/components/editor/useProjectPersistence";
 import { ProjectSaveStatus } from "@/components/editor/ProjectSaveStatus";
 import { ProjectConflictPanel } from "@/components/editor/ProjectConflictPanel";
@@ -125,6 +126,7 @@ import {
 } from "@/lib/captions";
 
 type TranscriptionUiState = "idle" | "uploading" | "transcribing" | "waiting" | "retrying" | "cancelled" | "done" | "failed";
+type TranscriptionLookupState = "idle" | "checking" | "failed";
 
 const INITIAL_CAPTION_DOCUMENT = (() => {
   let id = 0;
@@ -161,6 +163,7 @@ export function EditorClient({
   const [savedSourceIdentity,setSavedSourceIdentity] = useState<SourceIdentity|null>(loadedProject?.sourceFingerprint??null);
   const sourceBindingGeneration=useRef(0);
   const [pendingOldJob,setPendingOldJob]=useState<Extract<TranscriptionResult,{status:"completed"}>|null>(null);
+  const [resumedOldJobProject,setResumedOldJobProject]=useState<string|null>(null);
   const [videoFile, setVideoFile] = useState<File | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
@@ -206,6 +209,10 @@ export function EditorClient({
   } | null>(null);
   const [transcriptionState, setTranscriptionState] =
     useState<TranscriptionUiState>("idle");
+  const [transcriptionLookup, setTranscriptionLookup] =
+    useState<TranscriptionLookupState>("idle");
+  const [transcriptionLookupAttempt, setTranscriptionLookupAttempt] = useState(0);
+  const resumedOldJob = Boolean(projectId) && resumedOldJobProject === projectId;
   const activeTranscriptionJob = useRef<string | null>(null);
   const transcriptionAbort = useRef<AbortController | null>(null);
   const [providerAttempt, setProviderAttempt] = useState(1);
@@ -246,9 +253,32 @@ export function EditorClient({
 
   const persistence = useProjectPersistence(loadedProject, accountId, { document: captionDocument, title: projectTitle, sourceMetadata: sourceSummary, sourceFingerprint:savedSourceIdentity });
   const captionDocumentRef = useRef(captionDocument);
+  const pendingCaptionFocus = useRef<string | null>(null);
   useEffect(() => {
     captionDocumentRef.current = captionDocument;
   }, [captionDocument]);
+  useEffect(() => {
+    const cueId = pendingCaptionFocus.current;
+    if (!cueId) return;
+    let frame = 0;
+    let attempts = 0;
+    const focusRow = () => {
+      const row = document.querySelector<HTMLElement>(`.cd-caption-rows [data-cue-id="${CSS.escape(cueId)}"]`);
+      if (!row) {
+        if (attempts++ < 5) frame = requestAnimationFrame(focusRow);
+        return;
+      }
+      pendingCaptionFocus.current = null;
+      try {
+        row.scrollIntoView({ block: "center" });
+      } catch {
+        // jsdom has no layout to scroll.
+      }
+      row.querySelector<HTMLInputElement>("input")?.focus();
+    };
+    frame = requestAnimationFrame(focusRow);
+    return () => cancelAnimationFrame(frame);
+  }, [captionDocument.cues]);
   const rangeIds = useMemo(() => {
     if (!rangeSelection) return [];
     if (rangeSelection.sourceIds.some((id) =>
@@ -866,17 +896,27 @@ export function EditorClient({
   }, [commitCompletedTranscription]);
 
   useEffect(() => {
-    if (!projectId || transcriptionResumeProjectRef.current === projectId) return;
-    transcriptionResumeProjectRef.current = projectId;
-    setTranscriptionState("transcribing");
+    if (!projectId) return;
+    const resumeKey = `${projectId}:${transcriptionLookupAttempt}`;
+    if (transcriptionResumeProjectRef.current === resumeKey) return;
+    transcriptionResumeProjectRef.current = resumeKey;
+    setTranscriptionLookup("checking");
+    setTranscriptionState("idle");
+    setRetryJob(null);
     const controller = new AbortController();
     transcriptionAbort.current = controller;
     void resumeLatestTranscription(projectId, {
       signal: controller.signal,
       onJob: (jobId) => { if (transcriptionAbort.current === controller) activeTranscriptionJob.current = jobId; },
-      onProgress: (progress, attempt) => { if (transcriptionAbort.current !== controller || controller.signal.aborted) return; setTranscriptionState(progress); if (attempt) setProviderAttempt(attempt); },
+      onProgress: (progress, attempt) => {
+        if (transcriptionAbort.current !== controller || controller.signal.aborted) return;
+        setTranscriptionLookup("idle");
+        setTranscriptionState(progress);
+        if (attempt) setProviderAttempt(attempt);
+      },
     }).then((result) => {
       if (transcriptionAbort.current !== controller || controller.signal.aborted) return;
+      setTranscriptionLookup("idle");
       if (!result) {
         setTranscriptionState("idle");
         return;
@@ -890,19 +930,22 @@ export function EditorClient({
         setTranscriptionState("done");
         return;
       }
-      if (result.status === "completed") resumedResultApplied.current = true;
+      if (result.status === "completed") {
+        resumedResultApplied.current = true;
+        setResumedOldJobProject(projectId);
+      }
       applyTranscriptionResult(result);
     }).catch(() => {
       if (transcriptionAbort.current !== controller || controller.signal.aborted) return;
-      setTranscriptionState("failed");
-      setTranscriptionErrorMessage(GENERIC_TRANSCRIPTION_ERROR_MESSAGE);
+      setTranscriptionLookup("failed");
+      setTranscriptionState("idle");
       setRetryJob(null);
     });
     return () => {
       controller.abort();
-      if (transcriptionResumeProjectRef.current === projectId) transcriptionResumeProjectRef.current = null;
+      if (transcriptionResumeProjectRef.current === resumeKey) transcriptionResumeProjectRef.current = null;
     };
-  }, [applyTranscriptionResult, projectId, loadedProject?.kind, persistence.coordinator, startAlignmentPolling]);
+  }, [applyTranscriptionResult, projectId, loadedProject?.kind, persistence.coordinator, startAlignmentPolling, transcriptionLookupAttempt]);
 
   const handleTranscribe = async () => {
     if (!videoFile || !sourceFingerprint || !projectId) {
@@ -913,6 +956,7 @@ export function EditorClient({
     }
     setRetryJob(null);
     setTranscriptionErrorMessage(GENERIC_TRANSCRIPTION_ERROR_MESSAGE);
+    setResumedOldJobProject(null);
     const controller = new AbortController();
     transcriptionAbort.current = controller;
     activeTranscriptionJob.current = null;
@@ -939,6 +983,7 @@ export function EditorClient({
     if (!retryJob) return;
     setTranscriptionState("transcribing");
     setTranscriptionErrorMessage(GENERIC_TRANSCRIPTION_ERROR_MESSAGE);
+    setResumedOldJobProject(null);
     const controller = new AbortController();
     transcriptionAbort.current = controller;
     try {
@@ -968,6 +1013,7 @@ export function EditorClient({
       onPointerUp={event => persistence.coordinator?.endPointer(event.pointerId)}
       onPointerCancel={event => persistence.coordinator?.endPointer(event.pointerId)}
       onLostPointerCapture={event => persistence.coordinator?.endPointer(event.pointerId)}>
+      <SkipLink />
       <TopBar
         sourceStatusRef={setSourceHeaderTarget}
         hasCaptions={captionState.present.cues.length > 0}
@@ -1055,7 +1101,7 @@ export function EditorClient({
       )}
 
       <div className="cd-editor-body">
-        <main className="cd-editor-stage-area">
+        <main className="cd-editor-stage-area" id="main-content">
           <video
             ref={videoRef}
             playsInline
@@ -1292,7 +1338,7 @@ export function EditorClient({
                 closeOnSmallScreensOnly
               >
                 {activeTab === "captions" && (
-                  <div className="cd-panel-section">
+                  <div className="cd-panel-section cd-captions-panel">
                     <div className="cd-caption-action-card">
                       <LegacyInputModeControl
                         enabled={legacyTypingEnabled}
@@ -1332,9 +1378,13 @@ export function EditorClient({
                         size="sm"
                         variant="secondary"
                         onClick={() => {
-                          dispatchCaption(createAddCueCommand(
+                          const command = createAddCueCommand(
                             Math.round(currentTime * 1_000),
-                          ));
+                          );
+                          if (command.type === "addCue") {
+                            pendingCaptionFocus.current = command.cueId;
+                          }
+                          dispatchCaption(command);
                         }}
                       >
                         + Add Caption
@@ -1361,7 +1411,19 @@ export function EditorClient({
                         onConfirm={(cues) => {if(loadedProject)dispatchCaption({type:"setVideoDuration",durationMs:Math.max(logicalDurationMs,captionExtent(cues))});dispatchCaption({type:"importSrt",cues});}}
                       />
                     </section>
-                    {loadedProject && transcriptionState!=="idle" && <p className="cd-source-audio-notice">from previously submitted audio; source not verified</p>}
+                    {loadedProject && transcriptionLookup === "failed" && (
+                      <div className="cd-panel-desc" role="status">
+                        {"Couldn't check transcription status."}{" "}
+                        <button
+                          type="button"
+                          className="cd-notice-dismiss"
+                          onClick={() => setTranscriptionLookupAttempt((attempt) => attempt + 1)}
+                        >
+                          Try again
+                        </button>
+                      </div>
+                    )}
+                    {loadedProject && Boolean(availableTranscription || pendingOldJob || resumedOldJob) && <p className="cd-source-audio-notice">from previously submitted audio; source not verified</p>}
                     {transcriptionState !== "idle" && (
                       <div
                         className="cd-panel-desc"
@@ -1409,6 +1471,7 @@ export function EditorClient({
                         return (
                         <div
                           key={cue.id}
+                          data-cue-id={cue.id}
                           className={`cd-caption-item${
                             captionDocument.selectedCueId === cue.id
                               ? " cd-caption-item-selected"
@@ -1576,7 +1639,7 @@ export function EditorClient({
       </ModalDialog>
       <ModalDialog isOpen={pendingOldJob!==null} onClose={()=>setPendingOldJob(null)} title="Use previously submitted audio?">
         <p>This result is from previously submitted audio; source not verified. It replaces captions, not the local video. All timing will be retained and checked against the video.</p>
-        <div className="cd-dialog-actions"><Button onClick={()=>{if(!pendingOldJob)return;const cues=fromTranscriptionResult(pendingOldJob.captions);dispatchCaption({type:"setVideoDuration",durationMs:Math.max(logicalDurationMs,captionExtent(cues))});applyTranscriptionResult(pendingOldJob);setPendingOldJob(null);}}>Apply previously submitted audio</Button><Button variant="ghost" onClick={()=>setPendingOldJob(null)}>Cancel</Button></div>
+        <div className="cd-dialog-actions"><Button onClick={()=>{if(!pendingOldJob)return;const cues=fromTranscriptionResult(pendingOldJob.captions);dispatchCaption({type:"setVideoDuration",durationMs:Math.max(logicalDurationMs,captionExtent(cues))});applyTranscriptionResult(pendingOldJob);setResumedOldJobProject(projectId ?? null);setPendingOldJob(null);}}>Apply previously submitted audio</Button><Button variant="ghost" onClick={()=>setPendingOldJob(null)}>Cancel</Button></div>
       </ModalDialog>
       <RetranscriptionConfirmation
         isOpen={pendingTranscriptionResult !== null}
@@ -1584,6 +1647,7 @@ export function EditorClient({
         onCancel={() => {
           setPendingTranscriptionResult(null);
           setTranscriptionState("done");
+          setResumedOldJobProject((current) => current === projectId ? null : current);
         }}
         onReplace={() => {
           if (!pendingTranscriptionResult) return;

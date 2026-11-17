@@ -1,5 +1,6 @@
 import { LoginForm } from "@/components/auth/LoginForm";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
+import { SkipLink } from "@/components/ui/SkipLink";
 import {
   AuthenticationRequiredError,
   requireVerifiedUser,
@@ -32,11 +33,12 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
 
   return (
     <div className="cd-login-container">
+      <SkipLink />
       <div className="cd-login-topbar">
         <ThemeToggle size="sm" />
       </div>
 
-      <main className="cd-login-card-wrap">
+      <main className="cd-login-card-wrap" id="main-content">
         <div className="cd-login-card">
           <div className="cd-login-header">
             <div className="cd-login-logo">

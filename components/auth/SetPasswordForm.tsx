@@ -13,7 +13,7 @@ import {
   type SetPasswordState,
 } from "@/lib/auth/passwordState";
 
-export function SetPasswordForm() {
+export function SetPasswordForm({ email = "" }: { email?: string }) {
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
   const [visible, setVisible] = useState({
@@ -116,6 +116,18 @@ export function SetPasswordForm() {
       noValidate
       onSubmit={submit}
     >
+      {email && (
+        <input
+          type="email"
+          name="username"
+          autoComplete="username"
+          value={email}
+          readOnly
+          tabIndex={-1}
+          aria-hidden="true"
+          className="cd-visually-hidden"
+        />
+      )}
       {(state.status === "validation-error" || errorMessage) && (
         <div
           className="cd-login-alert cd-login-error-summary cd-alert-error"

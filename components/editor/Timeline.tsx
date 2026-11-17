@@ -604,7 +604,7 @@ export function Timeline({
     <section className="cd-timeline-shell" aria-label="Caption timeline">
       <div className="cd-timeline-toolbar">
         <span className="cd-timeline-meta">
-          {cues.length} captions · {(durationMs / 1_000).toFixed(1)}s
+          {cues.length} {cues.length === 1 ? "caption" : "captions"} · {(durationMs / 1_000).toFixed(1)}s
         </span>
         <div className="cd-timeline-toolbar-actions">
           <Button

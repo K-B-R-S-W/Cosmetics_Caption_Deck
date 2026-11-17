@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AccountMenu } from "@/components/auth/AccountMenu";
 import { Button } from "@/components/ui/Button";
+import { SkipLink } from "@/components/ui/SkipLink";
 import {
   projectClient,
   projectMessage,
@@ -204,6 +205,7 @@ export function ProjectsDashboard({
       : { projects: [], hasMore: false, nextCursor: null };
   return (
     <div className="cd-projects">
+      <SkipLink />
       <header className="cd-project-header">
         <Link
           className="cd-project-brand"
@@ -214,7 +216,7 @@ export function ProjectsDashboard({
         </Link>
         <AccountMenu userEmail={userEmail} />
       </header>
-      <main className="cd-project-main">
+      <main className="cd-project-main" id="main-content">
         <div className="cd-project-heading">
           <h1>Projects</h1>
           <Button

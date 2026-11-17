@@ -18,6 +18,7 @@ import {
 import type { EditableProject } from "@/lib/projects/projectSaveCoordinator";
 import { saveProjectDocument, getProjectSnapshot } from "@/lib/projects/projectPersistenceClient";
 import {
+  GENERIC_TRANSCRIPTION_ERROR_MESSAGE,
   resumeLatestTranscription,
   type TranscriptionResult,
 } from "@/lib/transcription/client";
@@ -286,6 +287,53 @@ it("recovery does not change the loaded title/summary or enqueue a save", async 
   expect(saveProjectDocument).not.toHaveBeenCalled();
 });
 
+it("does not flash transcribing while the latest-job lookup is in flight and stays idle when no job exists", async () => {
+  let finishLookup!: (value: TranscriptionResult | null) => void;
+  vi.mocked(resumeLatestTranscription).mockReturnValue(
+    new Promise((resolve) => {
+      finishLookup = resolve;
+    }),
+  );
+  mount(initial("current", "Original captions"));
+  await settle();
+  expect(screen.queryByText(/Transcribing\. You can keep this page open/)).toBeNull();
+  expect(screen.queryByText("from previously submitted audio; source not verified")).toBeNull();
+  await act(async () => finishLookup(null));
+  await settle();
+  expect(screen.queryByText(/Transcribing\. You can keep this page open/)).toBeNull();
+  expect(screen.queryByText("Couldn't check transcription status.")).toBeNull();
+  expect(screen.queryByText("from previously submitted audio; source not verified")).toBeNull();
+});
+it("a failed latest-job lookup shows a retry line instead of a failed-job banner or old-audio note", async () => {
+  vi.mocked(resumeLatestTranscription).mockRejectedValue(new Error("HTTP_500"));
+  mount(initial("current", "Original captions"));
+  await settle();
+  await settle();
+  expect(screen.getByText("Couldn't check transcription status.")).toBeVisible();
+  expect(screen.queryByText(GENERIC_TRANSCRIPTION_ERROR_MESSAGE)).toBeNull();
+  expect(screen.queryByText("from previously submitted audio; source not verified")).toBeNull();
+  const callsBeforeRetry = vi.mocked(resumeLatestTranscription).mock.calls.length;
+  vi.mocked(resumeLatestTranscription).mockResolvedValue(null);
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+  await settle();
+  await settle();
+  expect(vi.mocked(resumeLatestTranscription).mock.calls.length).toBe(callsBeforeRetry + 1);
+  expect(screen.queryByText("Couldn't check transcription status.")).toBeNull();
+  expect(screen.queryByText(GENERIC_TRANSCRIPTION_ERROR_MESSAGE)).toBeNull();
+});
+it("a real failed job still shows its server message", async () => {
+  vi.mocked(resumeLatestTranscription).mockResolvedValue({
+    status: "failed",
+    jobId: "failed-job",
+    retryAvailable: true,
+    errorCode: "PROVIDER_UNAVAILABLE",
+  });
+  mount(initial("current", "Original captions"));
+  await settle();
+  expect(screen.getByText("The transcription service is temporarily unavailable. Please try again.")).toBeVisible();
+  expect(screen.getByRole("button", { name: "Try again" })).toBeVisible();
+  expect(screen.queryByText("from previously submitted audio; source not verified")).toBeNull();
+});
 it("offers a completed saved-project job once; cancel/dismiss preserve captions and confirm is undoable", async () => {
   vi.mocked(resumeLatestTranscription).mockResolvedValue({
     status: "completed",
@@ -319,6 +367,7 @@ it("offers a completed saved-project job once; cancel/dismiss preserve captions 
   expect(screen.getByLabelText("Caption 1 text")).toHaveValue(
     "Replacement captions",
   );
+  expect(screen.getByText("from previously submitted audio; source not verified",{exact:true})).toHaveClass("cd-source-audio-notice");
   expect(screen.queryByText("A transcription is available.")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Undo" }));
   await settle();

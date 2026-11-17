@@ -42,6 +42,11 @@ for (const viewport of [
             "data-theme",
             theme,
           );
+          if (state !== "error") {
+            await expect(
+              page.getByText("Loading projects...", { exact: true }),
+            ).toHaveCount(0);
+          }
           if (state === "duplicate-confirm")
             await page
               .getByRole("button", {

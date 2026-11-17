@@ -72,7 +72,7 @@ export function ProjectCard({
         >
           Duplicate
         </Button>
-        <Button disabled={!deleteEnabled} aria-describedby={deleteEnabled ? undefined : deleteDescriptionId} onClick={event => { event.currentTarget.focus(); onDelete?.(project); }}>
+        <Button variant="danger" disabled={!deleteEnabled} aria-describedby={deleteEnabled ? undefined : deleteDescriptionId} onClick={event => { event.currentTarget.focus(); onDelete?.(project); }}>
           Delete
         </Button>
         {!deleteEnabled && <p className="cd-project-muted" id={deleteDescriptionId}>

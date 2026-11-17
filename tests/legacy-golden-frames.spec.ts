@@ -37,21 +37,23 @@ test("writes the deterministic FMAbhaya golden and pre-joined comparison sheet",
     "ඳු": "ª",
     "ඳූ": "÷",
     "ඹ්": "ò",
+    "ඞ්": "Ù",
+    "ඩ්": "â",
   });
 
   await sheet.locator(".cd-legacy-golden-header p").evaluate((element) => {
-    element.textContent = "Mapping version 7. Unicode and FM columns use CaptionDeck's shared renderer on the same plain dark frame.";
+    element.textContent = "Mapping version 8. Unicode and FM columns use CaptionDeck's shared renderer on the same plain dark frame.";
   });
   await sheet.locator("#prejoined-heading").evaluate((element) => {
     element.textContent = "Approved pre-joined FMAbhaya keys";
   });
   await sheet.locator("#prejoined-heading + p").evaluate((element) => {
-    element.textContent = "Fifteen halant/sign pairs owner-approved in Microsoft Word through 2026-10-23. Each Unicode pair and its approved pre-joined key are shown at the same size.";
+    element.textContent = "Seventeen halant/sign pairs owner-approved in Microsoft Word through 2026-10-23. Each Unicode pair and its approved pre-joined key are shown at the same size.";
   });
   const candidateRows = sheet.locator("#prejoined-heading ~ .cd-legacy-golden-list .cd-legacy-golden-row");
   await candidateRows.locator("figure:first-child figcaption").evaluateAll((captions) => {
     for (const caption of captions) {
-      caption.textContent = "Approved Unicode pair — converted through mapping version 7";
+      caption.textContent = "Approved Unicode pair — converted through mapping version 8";
     }
   });
   await candidateRows.locator("figure:last-child figcaption").evaluateAll((captions) => {
@@ -87,6 +89,8 @@ test("writes the deterministic FMAbhaya golden and pre-joined comparison sheet",
     ["ඳු", "ª"],
     ["ඳූ", "÷"],
     ["ඹ්", "ò"],
+    ["ඞ්", "Ù"],
+    ["ඩ්", "â"],
   ] as const;
   await sheet.locator("#prejoined-heading ~ .cd-legacy-golden-list").evaluate(
     (list, pairs) => {
@@ -112,7 +116,7 @@ test("writes the deterministic FMAbhaya golden and pre-joined comparison sheet",
         const pair = document.createElement("div");
         pair.className = "cd-legacy-golden-pair";
         for (const [text, family, captionText, label] of [
-          [unicode, "Noto Sans Sinhala", "Approved Unicode pair — mapping version 7", `Unicode pair ${unicode}`],
+          [unicode, "Noto Sans Sinhala", "Approved Unicode pair — mapping version 8", `Unicode pair ${unicode}`],
           [key, "FMAbhaya", `Approved pre-joined FM key ${key} — owner-confirmed in Word`, `Approved FM Abhaya pre-joined key ${key}`],
         ]) {
           const figure = document.createElement("figure");
@@ -132,7 +136,7 @@ test("writes the deterministic FMAbhaya golden and pre-joined comparison sheet",
     },
     reviewedPairAdditions,
   );
-  await expect(sheet.locator("canvas")).toHaveCount(50);
+  await expect(sheet.locator("canvas")).toHaveCount(54);
 
   await sheet.screenshot({
     path: OUTPUT_PATH,

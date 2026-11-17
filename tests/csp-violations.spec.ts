@@ -195,7 +195,7 @@ test("enforced production policy has no violations across core routes, 404, logi
         .getByLabel("Password", { exact: true })
         .fill(TEST_AUTH_PASSWORD);
       await page.getByRole("button", { name: "Sign In" }).click();
-      await expect(page).toHaveURL(/\/editor$/);
+      await expect(page).toHaveURL(/\/projects$/);
     }
 
     await drainViolations(page, route, violations);

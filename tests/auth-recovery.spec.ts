@@ -21,6 +21,14 @@ async function start(page: Page, token = recovery, type = "recovery") {
   expect(page.url()).not.toContain("token_hash");
 }
 async function password(page: Page, value: string, confirmation = value) {
+  await page.waitForFunction(() => {
+    const input = document.querySelector<HTMLInputElement>(
+      'form[aria-label="Set password"] input[type="password"]',
+    );
+    return Boolean(
+      input && Object.keys(input).some((key) => key.startsWith("__reactProps$")),
+    );
+  });
   await page
     .getByLabel(SET_PASSWORD_COPY.newPasswordLabel, { exact: true })
     .fill(value);
