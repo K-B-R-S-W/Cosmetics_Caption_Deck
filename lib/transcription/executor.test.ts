@@ -33,7 +33,7 @@ function dependencies(overrides: Partial<ExecutorDependencies> = {}): ExecutorDe
         claimed_project_id: "22222222-2222-4222-8222-222222222222",
         claimed_expected_audio_bytes: blob.size,
         claimed_actual_audio_bytes: blob.size,
-        claimed_model: "gemini-3.1-pro-preview",
+        claimed_model: "gemini-4-hydrogen",
         claimed_attempt_count: 1,
       },
       error: null,
@@ -67,10 +67,10 @@ function dependencies(overrides: Partial<ExecutorDependencies> = {}): ExecutorDe
 describe("executeTranscriptionJob", () => {
   beforeEach(() => vi.spyOn(console, "error").mockImplementation(() => undefined));
 
-  it.each([undefined, "backup"])("records exhausted 504 diagnostics with fallback %s", async (fallbackModel) => {
+  it.each([undefined, "gemini-3.1-pro-preview"])("records exhausted 504 diagnostics with fallback %s", async (fallbackModel) => {
     const deps = dependencies({ fallbackModel, sleep: async () => undefined, generate: vi.fn().mockRejectedValue({ status: 504, body: "private provider body", url: "private URL" }) });
     const response = await executeTranscriptionJob({ mode: "initial", userId: "user", jobId: "job" }, deps);
-    const expected = { providerStatus: 504, providerAttempts: fallbackModel ? 4 : 3, fallbackTried: Boolean(fallbackModel) };
+    const expected = { providerStatus: 504, providerAttempts: fallbackModel ? 3 : 2, fallbackTried: Boolean(fallbackModel) };
     expect(response.body).toMatchObject({ errorCode: "PROVIDER_FAILED", ...expected });
     expect(deps.fail).toHaveBeenCalledWith(expect.objectContaining({ errorCode: "PROVIDER_FAILED" }));
     expect(deps.generate).toHaveBeenCalledTimes(expected.providerAttempts);
@@ -78,18 +78,18 @@ describe("executeTranscriptionJob", () => {
     expect(JSON.stringify([response.body, vi.mocked(deps.fail).mock.calls, vi.mocked(console.error).mock.calls])).not.toContain("private");
   });
 
-  it("persists budget exhaustion after only two slow 504s, without starting a third attempt", async () => {
+  it("persists budget exhaustion after one slow Hydrogen ceiling", async () => {
     let now = 0;
     const deps = dependencies({ now: () => now, random: () => 0,
       download: async () => { now += 65_000; return pcmWavBlob(); },
       sleep: async (delay) => { now += delay; },
-      generate: vi.fn().mockImplementation(async ({ timeoutMs }) => { expect(timeoutMs).toBe(60_000); now += timeoutMs; throw { status: 504 }; }),
+      generate: vi.fn().mockImplementation(async ({ timeoutMs }) => { expect(timeoutMs).toBe(160_000); now += timeoutMs; throw { status: 504 }; }),
     });
     const response = await executeTranscriptionJob({ mode: "initial", userId: "user", jobId: "job" }, deps);
-    expect(response.body).toMatchObject({ errorCode: "PROVIDER_BUDGET_EXHAUSTED", providerStatus: 504, providerAttempts: 2, fallbackTried: false });
+    expect(response.body).toMatchObject({ errorCode: "PROVIDER_BUDGET_EXHAUSTED", providerStatus: 504, providerAttempts: 1, fallbackTried: false });
     expect(deps.fail).toHaveBeenCalledWith(expect.objectContaining({ errorCode: "PROVIDER_BUDGET_EXHAUSTED" }));
-    expect(deps.generate).toHaveBeenCalledTimes(2);
-    expect(now).toBeLessThan(235_000);
+    expect(deps.generate).toHaveBeenCalledTimes(1);
+    expect(now).toBeLessThan(285_000);
   });
 
   it("waits for capacity, retries automatically and releases the slot", async () => {
@@ -271,11 +271,67 @@ describe("executeTranscriptionJob", () => {
   it.each(["long", "mismatch", "large"])("checks actual uploaded WAV data: %s", async (kind) => {
     const blob = kind === "long" ? pcmWavBlob(241) : kind === "large" ? new Blob([new Uint8Array(16_777_217)]) : pcmWavBlob();
     const deps = dependencies({ download: async () => blob, declaredDuration: async () => kind === "mismatch" ? 0.5 : 1,
-      claim: vi.fn().mockResolvedValue({ data: { outcome_code: "CLAIMED", claimed_audio_path: "path", claimed_expected_audio_bytes: blob.size, claimed_model: "gemini-3.1-pro-preview", claimed_attempt_count: 1 }, error: null }),
+      claim: vi.fn().mockResolvedValue({ data: { outcome_code: "CLAIMED", claimed_audio_path: "path", claimed_expected_audio_bytes: blob.size, claimed_model: "gemini-4-hydrogen", claimed_attempt_count: 1 }, error: null }),
     });
     const response = await executeTranscriptionJob({ mode: "initial", userId: "user", jobId: "job" }, deps);
     expect(response.body.errorCode).toBe(kind === "long" ? "VIDEO_TOO_LONG" : kind === "large" ? "AUDIO_TOO_LARGE" : "MEDIA_MISMATCH");
     expect(deps.generate).not.toHaveBeenCalled();
+  });
+
+  it("runs a legacy flash claim as Hydrogen and records the model actually used", async () => {
+    const deps = dependencies({
+      claim: vi.fn().mockResolvedValue({
+        data: {
+          outcome_code: "CLAIMED",
+          claimed_audio_path: "owner/project/job/audio",
+          claimed_expected_audio_bytes: pcmWavBlob().size,
+          claimed_actual_audio_bytes: pcmWavBlob().size,
+          claimed_model: "gemini-3.5-flash",
+          claimed_attempt_count: 1,
+        },
+        error: null,
+      }),
+    });
+    const response = await executeTranscriptionJob(
+      { mode: "initial", userId: "user", jobId: "job" },
+      deps,
+    );
+    expect(response.status).toBe(200);
+    expect(deps.generate).toHaveBeenCalledWith(expect.objectContaining({
+      model: "gemini-4-hydrogen",
+      timeoutMs: 160_000,
+    }));
+    expect(deps.complete).toHaveBeenCalledWith(expect.objectContaining({
+      metadata: expect.objectContaining({
+        model: "gemini-4-hydrogen",
+        providerAttempts: 1,
+        fallbackUsed: false,
+      }),
+    }));
+  });
+
+  it("keeps an allow-listed 3.1 Pro claim on 3.1 Pro", async () => {
+    const deps = dependencies({
+      claim: vi.fn().mockResolvedValue({
+        data: {
+          outcome_code: "CLAIMED",
+          claimed_audio_path: "owner/project/job/audio",
+          claimed_expected_audio_bytes: pcmWavBlob().size,
+          claimed_actual_audio_bytes: pcmWavBlob().size,
+          claimed_model: "gemini-3.1-pro-preview",
+          claimed_attempt_count: 1,
+        },
+        error: null,
+      }),
+    });
+    await executeTranscriptionJob(
+      { mode: "initial", userId: "user", jobId: "job" },
+      deps,
+    );
+    expect(deps.generate).toHaveBeenCalledWith(expect.objectContaining({
+      model: "gemini-3.1-pro-preview",
+      timeoutMs: 100_000,
+    }));
   });
 
   it("uses one download, validates, persists, deletes, and acknowledges cleanup", async () => {
@@ -428,7 +484,7 @@ describe("executeTranscriptionJob", () => {
           outcome_code: "CLAIMED",
           claimed_audio_path: "owner/project/job/audio",
           claimed_expected_audio_bytes: blob.size,
-          claimed_model: "gemini-3.1-pro-preview",
+          claimed_model: "gemini-4-hydrogen",
           claimed_attempt_count: 1,
         },
         error: null,
@@ -522,7 +578,7 @@ describe("executeTranscriptionJob", () => {
       endPastDurationCount: 0,
       endsNonDecreasing: true,
       stats: {
-        model: "gemini-3.1-pro-preview",
+        model: "gemini-4-hydrogen",
         downloadMs: expect.any(Number),
         geminiMs: expect.any(Number),
         parseMs: expect.any(Number),

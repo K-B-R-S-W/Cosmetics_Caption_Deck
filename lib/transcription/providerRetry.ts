@@ -1,6 +1,14 @@
+import { geminiModelProfile } from "./geminiModel";
 import { extractSafeUpstreamStatus } from "./safeTranscriptionError";
 
-export const PROVIDER_RETRY = Object.freeze({ attempts: 3, attemptMs: 60_000, marginMs: 15_000, baseDelayMs: 1_000, waitingMs: 60_000, slotPollMs: 1_000 });
+export const PROVIDER_RETRY = Object.freeze({
+  primaryAttempts: 2,
+  fallbackAttempts: 1,
+  marginMs: 15_000,
+  baseDelayMs: 1_000,
+  waitingMs: 60_000,
+  slotPollMs: 1_000,
+});
 export class RetryableJsonError extends Error {}
 export class ProviderBlockedError extends Error {}
 export class ProviderBudgetError extends Error {}
@@ -46,18 +54,28 @@ export async function withProviderRetry<T>(input: {
   const now = input.now ?? performance.now.bind(performance);
   let jsonFailures = 0;
   let lastError: unknown;
-  const models = [input.model, ...(input.fallbackModel ? [input.fallbackModel] : [])];
+  const fallbackModel =
+    input.fallbackModel && input.fallbackModel !== input.model
+      ? input.fallbackModel
+      : undefined;
+  const models = [input.model, ...(fallbackModel ? [fallbackModel] : [])];
   let attempts = 0;
   for (let modelIndex = 0; modelIndex < models.length; modelIndex++) {
-    const limit = modelIndex === 0 ? PROVIDER_RETRY.attempts : 1;
+    const limit = modelIndex === 0
+      ? PROVIDER_RETRY.primaryAttempts
+      : PROVIDER_RETRY.fallbackAttempts;
+    const profile = geminiModelProfile(models[modelIndex]);
     for (let attempt = 1; attempt <= limit; attempt++) {
       input.signal.throwIfAborted();
-      if (input.deadline - now() < PROVIDER_RETRY.attemptMs + PROVIDER_RETRY.marginMs) throw new ProviderBudgetError("PROVIDER_BUDGET_EXHAUSTED");
+      if (input.deadline - now() < profile.attemptMs + PROVIDER_RETRY.marginMs) {
+        if (modelIndex === 0 && fallbackModel) break;
+        throw new ProviderBudgetError("PROVIDER_BUDGET_EXHAUSTED");
+      }
       attempts++;
       if (attempts > 1) await input.onRetry?.(attempts);
       try {
         input.onAttempt?.(attempts, modelIndex > 0);
-        return { value: await input.run(models[modelIndex], PROVIDER_RETRY.attemptMs), model: models[modelIndex], attempts };
+        return { value: await input.run(models[modelIndex], profile.attemptMs), model: models[modelIndex], attempts };
       }
       catch (error) {
         lastError = error;
@@ -65,7 +83,10 @@ export async function withProviderRetry<T>(input: {
         if (error instanceof RetryableJsonError && ++jsonFailures > 1) throw error;
         if (attempt === limit && modelIndex === models.length - 1) break;
         const delay = retryDelayMs(attempt, error, input.random);
-        if (input.deadline - now() < delay + PROVIDER_RETRY.attemptMs + PROVIDER_RETRY.marginMs) throw new ProviderBudgetError("PROVIDER_BUDGET_EXHAUSTED");
+        if (input.deadline - now() < delay + profile.attemptMs + PROVIDER_RETRY.marginMs) {
+          if (modelIndex === 0 && fallbackModel) break;
+          throw new ProviderBudgetError("PROVIDER_BUDGET_EXHAUSTED");
+        }
         await (input.sleep ?? abortableSleep)(delay, input.signal);
       }
     }

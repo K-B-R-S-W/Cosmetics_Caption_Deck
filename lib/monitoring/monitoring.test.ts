@@ -64,8 +64,8 @@ describe("monitoring privacy and categories", () => {
     expect(safeExportError(new ExportError("VERIFICATION_TIMEOUT")).code).toBe("VERIFICATION_TIMEOUT");
   });
   it.each(["shared", "own"])("preserves only safe numeric provider diagnostics for %s", key_mode => {
-    const event = sanitizeEvent(key_mode === "own" ? "provider_own" : "provider_shared", { code: "PROVIDER_FAILED", stage: "gemini", key_mode, providerAttempts: 3, providerStatus: 429, model: "gemini-3.1-pro-preview", elapsed: 61111, verifyMs: 15111, outputSize: 18000000, secret: "hidden" });
-    expect(event).toEqual({ code: "PROVIDER_FAILED", stage: "gemini", category: `transcription_${key_mode}`, key_mode, cause_class: "other", providerAttempts: 3, providerStatus: 429, model: "gemini-3.1-pro-preview", elapsed: "lt_240000ms", verifyMs: "lt_60000ms", outputSize: "lt_134217728bytes" });
+    const event = sanitizeEvent(key_mode === "own" ? "provider_own" : "provider_shared", { code: "PROVIDER_FAILED", stage: "gemini", key_mode, providerAttempts: 3, providerStatus: 429, model: "gemini-4-hydrogen", elapsed: 61111, verifyMs: 15111, outputSize: 18000000, secret: "hidden" });
+    expect(event).toEqual({ code: "PROVIDER_FAILED", stage: "gemini", category: `transcription_${key_mode}`, key_mode, cause_class: "other", providerAttempts: 3, providerStatus: 429, model: "gemini-4-hydrogen", elapsed: "lt_240000ms", verifyMs: "lt_60000ms", outputSize: "lt_134217728bytes" });
     expect(beforeSend(transportEvent(event))!.extra!.monitoring).toEqual(event);
   });
   it("drops unbudgeted SDK captures and all automatic breadcrumbs", () => {

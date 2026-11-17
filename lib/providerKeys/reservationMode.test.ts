@@ -15,7 +15,7 @@ const payload = { projectId: project, idempotencyKey: "44444444-4444-4444-8444-4
 const upload = { outcome_code: "RESERVED", reserved_job_id: job, reserved_project_id: project, reserved_audio_path: "offline/path", reserved_expected_audio_bytes: 200, reserved_status: "reserved", reserved_upload_deadline_at: "2050-01-01T00:00:00Z", reserved_expires_at: "2050-01-02T00:00:00Z", replayed: false };
 function adapter(enabled: boolean, options: { statusRow?: Record<string, unknown>; active?: boolean; rpcRow?: unknown } = {}) {
   vi.stubEnv("OWN_KEY_ENABLED", enabled ? "true" : "false");
-  vi.stubEnv("GEMINI_MODEL", "gemini-3.1-pro-preview");
+  vi.stubEnv("GEMINI_MODEL", "gemini-4-hydrogen");
   mocks.report.mockReset();
   const selects: Array<[string, string]> = [], tables: string[] = [];
   const rpc = vi.fn((_name: string, _args: Record<string, unknown>) => ({ single: async () => ({ data: options.rpcRow ?? upload, error: null }) }));
@@ -33,7 +33,7 @@ function adapter(enabled: boolean, options: { statusRow?: Record<string, unknown
   return { selects, tables, rpc };
 }
 const reserveRequest = () => new Request("https://offline.invalid/api/transcription/reservations", { method: "POST", body: JSON.stringify(payload) });
-const expectedRpcArguments = { p_user_id: owner, p_project_id: project, p_expected_audio_bytes: payload.expectedAudioBytes, p_idempotency_key: payload.idempotencyKey, p_model: "gemini-3.1-pro-preview", p_source_bytes: payload.source.sourceBytes, p_source_type: payload.source.sourceType, p_duration_seconds: payload.source.durationSeconds };
+const expectedRpcArguments = { p_user_id: owner, p_project_id: project, p_expected_audio_bytes: payload.expectedAudioBytes, p_idempotency_key: payload.idempotencyKey, p_model: "gemini-4-hydrogen", p_source_bytes: payload.source.sourceBytes, p_source_type: payload.source.sourceType, p_duration_seconds: payload.source.durationSeconds };
 
 describe("flag-off production adapters on the pre-migration schema", () => {
   it("uses exactly the legacy status projection and response without own fields or provider-key reads", async () => {

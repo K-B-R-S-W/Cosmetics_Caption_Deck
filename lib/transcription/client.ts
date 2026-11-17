@@ -8,13 +8,16 @@ import {
 import { createClient } from "@/lib/supabase/client";
 import type { TranscriptionCaption } from "@/lib/captions/document";
 import { MAX_TRANSCRIPTION_AUDIO_BYTES, sourceLimitCode, MEDIA_LIMIT_MESSAGES, type MediaLimitCode } from "./audioLimits";
+import { EXECUTOR_TIMING } from "./executorTiming";
 import { resolveTranscribedWords } from "./wordTiming";
 
 const OUTPUT_SAMPLE_RATE = 16_000;
 const VISIBLE_POLL_INTERVAL_MS = 2_000;
 const MAX_POLL_INTERVAL_MS = 10_000;
 const POLL_BACKOFF_AFTER_RESULTS = 3;
-const POLL_TIMEOUT_MS = 240_000;
+/** Longer than the server's 300 s platform ceiling plus a 30 s response tail. */
+export const POLL_TIMEOUT_MS =
+  EXECUTOR_TIMING.maxDurationSeconds * 1_000 + 30_000;
 const IDEMPOTENCY_STORAGE_PREFIX = "captiondeck:transcription:idempotency:";
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;

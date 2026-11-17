@@ -21,7 +21,7 @@ beforeEach(() => {
 
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.useRealTimers(); afterMock.mockReset(); terminalMock.mockReset(); });
 describe("terminal provider reporting", () => {
-  it.each(["shared", "own"] as const)("three provider attempts create exactly one terminal event in %s mode", async keyMode => {
+  it.each(["shared", "own"] as const)("two provider attempts create exactly one terminal event in %s mode", async keyMode => {
     const sink = vi.fn(); const reporter = new ErrorReporter("server", sink); const report = createTerminalReporter((source, input) => reporter.report(source, input));
     const operation = vi.fn().mockRejectedValue({ status: 503, message: "private provider body" });
     let attempts = 0;
@@ -31,7 +31,7 @@ describe("terminal provider reporting", () => {
       await report("opaque-job", { errorCode: "PROVIDER_FAILED", stage: "gemini", providerStatus: 503, providerAttempts: attempts }, keyMode);
       await report("opaque-job", { errorCode: "PROVIDER_FAILED", stage: "gemini", providerAttempts: attempts }, keyMode);
     }
-    expect(operation).toHaveBeenCalledTimes(3); expect(attempts).toBe(3);
+    expect(operation).toHaveBeenCalledTimes(2); expect(attempts).toBe(2);
     await vi.advanceTimersByTimeAsync(0);
     if (keyMode === "own") { expect(sink).not.toHaveBeenCalled(); expect(afterMock).not.toHaveBeenCalled(); }
     else {

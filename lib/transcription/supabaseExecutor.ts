@@ -7,13 +7,17 @@ import { alignerConfig } from "@/lib/aligner/config";
 import { createEnqueueAlignment } from "@/lib/aligner/enqueue";
 
 import type { ExecutorDependencies } from "./executor";
+import { geminiModelProfile, selectFallbackModel } from "./geminiModel";
 import { TRANSCRIPTION_AUDIO_BUCKET } from "./reservation";
 import { extractSafeUpstreamStatus } from "./safeTranscriptionError";
 import { createJobKeySelection, type KeyMode } from "../providerKeys/execution";
 import { ownKeyEnabled, ProviderKeyError } from "../providerKeys/config";
 import type { StoredKey } from "../providerKeys/repository";
 
-export const TRANSCRIPTION_MAX_OUTPUT_TOKENS = 32_768;
+const THINKING_LEVELS = {
+  MEDIUM: ThinkingLevel.MEDIUM,
+  LOW: ThinkingLevel.LOW,
+} as const;
 
 const TRANSCRIPTION_RESPONSE_SCHEMA = {
   type: Type.ARRAY,
@@ -81,7 +85,7 @@ export function createSupabaseExecutorDependencies(context?: { userId: string; j
       const { error } = await admin.rpc("reject_transcription_upload", { p_user_id: userId, p_job_id: jobId, p_error_code: errorCode });
       if (error) throw new Error("UPLOAD_REJECTION_FAILED");
     },
-    fallbackModel: process.env.GEMINI_FALLBACK_MODEL?.trim() || undefined,
+    fallbackModel: selectFallbackModel(process.env.GEMINI_FALLBACK_MODEL) ?? undefined,
     acquireSlot: async (jobId, leaseOwner) => {
       const { data, error } = await admin.rpc("acquire_transcription_slot", { p_job_id: jobId, p_lease_owner: leaseOwner });
       if (error || !["acquired", "waiting", "cancelled", "lost"].includes(data)) throw new Error("SLOT_CLAIM_FAILED");
@@ -128,6 +132,7 @@ export function createSupabaseExecutorDependencies(context?: { userId: string; j
       return data;
     },
     generate: async ({ model, audioBase64, prompt, signal, timeoutMs }) => {
+      const profile = geminiModelProfile(model);
       // ApiError retains status but drops response headers. Capture only the
       // retry hint, never the request URL, headers, key, audio or response body.
       let retryAfter: string | null = null;
@@ -156,12 +161,12 @@ export function createSupabaseExecutorDependencies(context?: { userId: string; j
             ],
           }],
           config: {
-            thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+            thinkingConfig: { thinkingLevel: THINKING_LEVELS[profile.thinkingLevel] },
             httpOptions: { timeout: timeoutMs, retryOptions: { attempts: 1 }, fetch: providerFetch },
             abortSignal,
             responseMimeType: "application/json",
             responseSchema: TRANSCRIPTION_RESPONSE_SCHEMA,
-            maxOutputTokens: TRANSCRIPTION_MAX_OUTPUT_TOKENS,
+            maxOutputTokens: profile.maxOutputTokens,
           },
         });
         return {

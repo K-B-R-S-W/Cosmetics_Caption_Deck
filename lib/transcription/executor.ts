@@ -1,8 +1,7 @@
 import { Buffer } from "node:buffer";
 import { randomUUID } from "node:crypto";
 
-import type { AllowedGeminiModel } from "./geminiModel";
-import { ALLOWED_GEMINI_MODELS } from "./geminiModel";
+import { normalizeGeminiModel } from "./geminiModel";
 import {
   TranscriptionValidationError,
   validateCaptionResult,
@@ -203,11 +202,6 @@ function duration(now: () => number, start: number): number {
   return Math.max(0, Math.round(now() - start));
 }
 
-function isAllowedModel(value: unknown): value is AllowedGeminiModel {
-  return typeof value === "string" &&
-    ALLOWED_GEMINI_MODELS.includes(value as AllowedGeminiModel);
-}
-
 function claimResponse(row: ClaimRow): ExecutorResponse | null {
   switch (row.outcome_code) {
     case "CANCELLED":
@@ -397,9 +391,9 @@ export async function executeTranscriptionJob(
 
   const path = claim.data.claimed_audio_path;
   const expectedBytes = claim.data.claimed_expected_audio_bytes;
-  const model = claim.data.claimed_model;
-  if (isAllowedModel(model)) stats.model = model;
-  if (!path || !Number.isSafeInteger(expectedBytes) || !isAllowedModel(model)) {
+  const model = normalizeGeminiModel(claim.data.claimed_model);
+  stats.model = model;
+  if (!path || !Number.isSafeInteger(expectedBytes)) {
     stopTimers();
     return persistFailure(
       input.jobId,
@@ -542,6 +536,8 @@ export async function executeTranscriptionJob(
     const metadata = {
       model: stats.model,
       attempt: claim.data.claimed_attempt_count,
+      providerAttempts,
+      fallbackUsed: fallbackTried,
       audio: {
         bytes: wav.bytes.byteLength,
         durationSeconds: wav.durationSeconds,

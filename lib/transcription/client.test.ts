@@ -1,9 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 
+import { EXECUTOR_TIMING } from "./executorTiming";
+
 import {
   GENERIC_TRANSCRIPTION_ERROR_MESSAGE,
   getTranscriptionPollDelay,
   getTranscriptionErrorMessage,
+  POLL_TIMEOUT_MS,
   retryTranscription,
   resumeLatestTranscription,
   transcribeVideo,
@@ -13,6 +16,16 @@ import {
 
 const PROJECT_ID = "11111111-1111-4111-8111-111111111111";
 const JOB_ID = "22222222-2222-4222-8222-222222222222";
+
+describe("client poll timeout", () => {
+  it("outlives the server's 300 s ceiling", () => {
+    expect(POLL_TIMEOUT_MS).toBe(330_000);
+    expect(POLL_TIMEOUT_MS).toBeGreaterThan(EXECUTOR_TIMING.overallDeadlineMs);
+    expect(POLL_TIMEOUT_MS).toBeGreaterThan(
+      EXECUTOR_TIMING.maxDurationSeconds * 1_000,
+    );
+  });
+});
 
 function json(body: unknown, status = 200): Response {
   return Response.json(body, { status });

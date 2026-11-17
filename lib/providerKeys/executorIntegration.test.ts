@@ -31,7 +31,7 @@ describe("production adapter own-key execution", () => {
     const deps = createSupabaseExecutorDependencies({ userId: "account-a", jobId: "job-a" });
     await expect(withProviderRetry({ model: "primary", fallbackModel: "fallback", signal: args.signal, deadline: 235000, now: () => 0, sleep: async () => undefined, run: (model, timeoutMs) => deps.generate({ ...args, model, timeoutMs }) })).rejects.toBeDefined();
     expect(sdk.construct.mock.calls.map(([key]) => key)).toEqual([own]);
-    expect(sdk.generate).toHaveBeenCalledTimes(status === 402 ? 1 : 4);
+    expect(sdk.generate).toHaveBeenCalledTimes(status === 402 ? 1 : 3);
     for (const [key] of sdk.generate.mock.calls) expect(key).toBe(own);
     if (status !== 402) expect(sdk.generate.mock.calls.at(-1)![1].model).toBe("fallback");
     expect(deps.keyMode!()).toBe("own"); expect(f.reject).not.toHaveBeenCalled();
