@@ -52,6 +52,14 @@ function renderTimeline(overrides: Partial<React.ComponentProps<typeof Timeline>
 }
 
 describe("Timeline interactions", () => {
+  it.each([
+    ["1 caption", [cues[0]]],
+    ["2 captions", cues],
+  ])("shows %s in the timeline meta", (label, timelineCues) => {
+    renderTimeline({ cues: timelineCues });
+    expect(screen.getByText(`${label} · 2.0s`)).toBeVisible();
+  });
+
   it("zooms to editable words and restores zoom and scroll without a document callback", () => {
     const { props, container } = renderTimeline({ selectedCueId: "b" });
     const viewport = container.querySelector(".cd-timeline-viewport") as HTMLElement;

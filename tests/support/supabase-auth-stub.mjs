@@ -308,6 +308,13 @@ export function startSupabaseAuthStub() {
           .map((p) => Object.fromEntries(columns.map((k) => [k, p[k]]))),
       );
     }
+    if (url.pathname === "/rest/v1/transcription_jobs" && request.method === "GET") {
+      if (!(request.headers.authorization ?? "").startsWith("Bearer ey"))
+        return sendJson(response, 401, { message: "denied" });
+      // Editor fixtures start without a transcription job. Tests needing jobs
+      // intercept the app's latest-job endpoint instead of seeding this table.
+      return sendJson(response, 200, []);
+    }
     if (
       request.method === "POST" &&
       [
