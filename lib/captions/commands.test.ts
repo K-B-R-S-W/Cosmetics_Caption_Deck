@@ -5,9 +5,11 @@ import {
   captionEditorReducer,
   createCaptionEditorState,
   getHistoryShortcut,
+  regroupNotice,
   type CaptionCommand,
   type CaptionEditorState,
 } from "./commands";
+import { regroupCues } from "./regroup";
 import {
   DEFAULT_HIGHLIGHT_SETTINGS,
   createProjectDocument,
@@ -1078,6 +1080,63 @@ describe("caption command history", () => {
     expect(regrouped.present.cues).toHaveLength(1);
     expect(captionEditorReducer(regrouped, { type: "undo" }).present.cues)
       .toEqual(initial.present.cues);
+  });
+
+  it("summarizes many real regroupCues merge notices and keeps the first example", () => {
+    const words = Array.from({ length: 60 }, (_, index) => `w${index + 1}`).join(" ");
+    const source = cue("fast", 0, 3_600, words);
+    const regrouped = regroupCues(
+      createProjectDocument({ cues: [source] }),
+      3,
+      { videoDurationMs: 3_600 },
+    );
+    expect(regrouped.ok).toBe(true);
+    if (!regrouped.ok) return;
+    const merges = regrouped.notices.filter(
+      (item) => item.code === "REGROUP_MERGED_SHORT_GROUP",
+    );
+    expect(merges.length).toBeGreaterThan(1);
+    const example = merges[0].message.match(/“([^”]+)”/)?.[1];
+    const notice = regroupNotice(regrouped.notices);
+    expect(notice).toEqual({
+      code: "REGROUP_MERGED_SHORT_GROUP",
+      message: `Merged ${merges.length} short groups because there was no silence to reach 300 ms (first: “${example}”).`,
+    });
+  });
+
+  it("keeps a single merge notice unchanged and appends trim separately", () => {
+    const source = cue("short", 0, 400, "one two three four");
+    const single = regroupCues(
+      createProjectDocument({ cues: [source] }),
+      2,
+      { videoDurationMs: 1_000 },
+    );
+    expect(single.ok).toBe(true);
+    if (!single.ok) return;
+    expect(regroupNotice(single.notices)).toEqual({
+      code: "REGROUP_MERGED_SHORT_GROUP",
+      message: single.notices[0].message,
+    });
+
+    const trim = {
+      code: "REGROUP_TRIMMED_OVERLAPS" as const,
+      message: "Trimmed 2 overlapping word boundaries (largest 50 ms) so captions do not overlap.",
+    };
+    expect(regroupNotice([single.notices[0], trim])).toEqual({
+      code: "REGROUP_MERGED_SHORT_GROUP",
+      message: `${single.notices[0].message} ${trim.message}`,
+    });
+  });
+
+  it("falls back to no example when merge wording cannot be parsed", () => {
+    const notice = regroupNotice([
+      { code: "REGROUP_MERGED_SHORT_GROUP", message: "first merge" },
+      { code: "REGROUP_MERGED_SHORT_GROUP", message: "second merge" },
+    ]);
+    expect(notice).toEqual({
+      code: "REGROUP_MERGED_SHORT_GROUP",
+      message: "Merged 2 short groups because there was no silence to reach 300 ms.",
+    });
   });
 
   it("keeps the partial style failure message byte-for-byte when regroup is unsafe", () => {

@@ -412,13 +412,31 @@ function partialStyleConfigurationNotice(
   };
 }
 
-function regroupNotice(
+export function regroupNotice(
   notices: readonly RegroupNotice[],
 ): CaptionCommandNotice | null {
   if (notices.length === 0) return null;
+  const merges = notices.filter((item) => item.code === "REGROUP_MERGED_SHORT_GROUP");
+  const trims = notices.filter((item) => item.code === "REGROUP_TRIMMED_OVERLAPS");
+  const trimText = trims.map((item) => item.message).join(" ");
+
+  if (merges.length === 0) {
+    return { code: notices[0].code, message: notices.map((item) => item.message).join(" ") };
+  }
+  if (merges.length === 1) {
+    return {
+      code: merges[0].code,
+      message: trimText ? `${merges[0].message} ${trimText}` : merges[0].message,
+    };
+  }
+
+  const example = merges[0].message.match(/“([^”]+)”/)?.[1];
+  const summary = example
+    ? `Merged ${merges.length} short groups because there was no silence to reach 300 ms (first: “${example}”).`
+    : `Merged ${merges.length} short groups because there was no silence to reach 300 ms.`;
   return {
-    code: notices[0].code,
-    message: notices.map((item) => item.message).join(" "),
+    code: merges[0].code,
+    message: trimText ? `${summary} ${trimText}` : summary,
   };
 }
 
