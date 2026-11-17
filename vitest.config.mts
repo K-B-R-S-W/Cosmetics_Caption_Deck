@@ -9,6 +9,10 @@ export default defineConfig({
     exclude: ["node_modules", "Test", "scratch", ".next"],
     testTimeout: 30000,
     hookTimeout: 30000,
+    // The rangeTiming performance test asserts a machine-speed ceiling. Running
+    // test files in parallel lets it compete for CPU and fail intermittently, so
+    // serialize files to keep that measurement isolated. The threshold is unchanged.
+    fileParallelism: false,
   },
   resolve: {
     alias: {
