@@ -216,7 +216,7 @@ export function ProjectsDashboard({
         </Link>
         <AccountMenu userEmail={userEmail} />
       </header>
-      <main className="cd-project-main" id="main-content">
+      <main className="cd-project-main" id="main-content" tabIndex={-1}>
         <div className="cd-project-heading">
           <h1>Projects</h1>
           <Button

@@ -21,7 +21,7 @@ export default async function HomePage() {
   return (
     <>
       <SkipLink />
-      <main className="cd-home" id="main-content">
+      <main className="cd-home" id="main-content" tabIndex={-1}>
         <header className="cd-home-header">
           <div className="cd-home-brand">
             {/* A fixed local brand asset avoids next/image's CSP-incompatible inline style. */}

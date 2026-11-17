@@ -17,6 +17,10 @@
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
+#main-content:focus,
+#main-content:focus-visible {
+  outline: none;
+}
 .cd-visually-hidden {
   position: absolute;
   width: 1px;
@@ -2317,7 +2321,7 @@
 @media(max-width:760px) {
   .cd-source-status-bar { flex-wrap:wrap; gap:var(--sp-2); padding:var(--sp-2) var(--sp-3); }
   .cd-source-status { flex:1 1 100%; flex-wrap:nowrap; gap:var(--sp-2); }
-  .cd-source-status-detail { flex:1; }
+  .cd-source-status-detail { flex:1; white-space:normal; overflow:visible; text-overflow:clip; }
   .cd-source-reconnect .cd-source-actions { flex-wrap:wrap; }
 }
 

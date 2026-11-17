@@ -1121,7 +1121,7 @@ export function EditorClient({
       )}
 
       <div className="cd-editor-body">
-        <main className="cd-editor-stage-area" id="main-content">
+        <main className="cd-editor-stage-area" id="main-content" tabIndex={-1}>
           <video
             ref={videoRef}
             playsInline
