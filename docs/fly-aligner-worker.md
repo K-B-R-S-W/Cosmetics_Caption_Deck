@@ -142,8 +142,9 @@ fly platform regions
 
 ## Create exactly one Machine
 
-The first machine is intentionally fixed at the owner's chosen size:
-`shared-cpu-2x` with 4 GB. Do not use `--rm` / `auto_destroy=true`: a destroyed
+The Machine runs at the owner's chosen size: `performance-2x` with 4 GB. The
+first `shared-cpu-2x` size was throttled and was replaced in place (see
+"Measured on Fly" below). Do not use `--rm` / `auto_destroy=true`: a destroyed
 Machine cannot be started again. Do not add services.
 
 ```powershell
@@ -151,7 +152,7 @@ Machine cannot be started again. Do not add services.
 fly machine run registry.fly.io/caption-deck-aligner:<image-tag> `
   --app caption-deck-aligner `
   --region <region> `
-  --vm-size shared-cpu-2x `
+  --vm-size performance-2x `
   --vm-memory 4096 `
   --restart no
 ```
@@ -206,7 +207,28 @@ before; the editor keeps Gemini timing and the alignment indicator disappears.
 
 ## Sizing procedure (measured, not guessed)
 
-Start at `shared-cpu-2x` / 4 GB. The Colab probe (1 thread, fp32) measured about
+### Measured on Fly
+
+Owner-measured on Fly in Singapore with the same 73.4 s clip at commit
+3480656:
+
+| Size | Memory | elapsedSec | emissionSec | modelWaitSec | peakRssMb | Notes |
+| --- | --- | ---: | ---: | ---: | ---: | --- |
+| `shared-cpu-2x` | 4 GB | 793.6 | 702.7 | 84.0 | 2694.6 | First size; shared CPU throttled (5 ms per 80 ms per vCPU baseline) |
+| `performance-2x` | 4 GB | 64.1 | 47.7 | 14.7 | 2695.4 | Same Machine ID; 2 threads; Machine uptime about 69 s |
+
+Peak memory grows with clip length. A 99.1 s clip peaked at 3443 MB on the old
+Machine, leaving about 650 MB of headroom at 4 GB; clips over roughly 2 minutes
+may need more memory, and 8 GB is the next step for longer clips.
+
+Update the existing Machine in place:
+
+```powershell
+# check with: fly machine update --help
+fly machine update <id> --app caption-deck-aligner --vm-size performance-2x --vm-memory 4096
+```
+
+Start at `performance-2x` / 4 GB. The Colab probe (1 thread, fp32) measured about
 114 s of emissions and 2.9 GB peak for 73 s of audio. A Docker Desktop run of
 this image measured 40.9 s of emissions on 12 host CPUs and 2691.9 MB peak RSS;
 those are **not** Fly numbers.
@@ -228,10 +250,11 @@ those are **not** Fly numbers.
    ```
    The benchmark prints `modelLoadSec`, `emissionSec`, `alignSec`, `threads`,
    `peakRssMb`, and `tailStretched`.
-5. Choose the size from `peakRssMb` (leave headroom for model + activations) and
-   `emissionSec`. Compare more CPUs or `performance-2x` only if the run shows
-   throttling or a time that is not clearly better than one thread. Destroy the
-   throwaway Machine afterwards (check `fly machine destroy --help`).
+5. Choose memory from `peakRssMb` (leave headroom for model + activations) and
+   confirm the time from `emissionSec` against the measured table above. The CPU
+   size is already `performance-2x`; the next step for longer clips is 8 GB, not
+   another CPU-size experiment. Destroy the throwaway Machine afterwards (check
+   `fly machine destroy --help`).
 6. Remove the audio from the throwaway Machine before destroying it.
 
 ## Cost method
@@ -289,8 +312,9 @@ Check every command's `--help` first.
 
 - The image was built and the golden/bench runs succeeded locally in Docker on
   Windows. No Fly Machine, secret, app, region, or Machines API call was made.
-- Fly's machine start/stop timing, actual `shared-cpu-2x` throughput, and the
-  price per second were not measured. Run `bench` on Fly first.
+- Fly's machine start/stop timing and the price per second were not measured.
+  The 73.4 s clip was measured on Fly at commit 3480656; longer clips and 8 GB
+  memory headroom remain unmeasured.
 - The migration in Run B was written and checked as SQL text only; it was not
   applied to a database.
 - Run B's editor flow was tested at unit/component level, not in a browser

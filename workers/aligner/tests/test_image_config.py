@@ -32,10 +32,10 @@ def test_no_services_or_http_service_or_autostop():
     assert "min_machines_running" not in FLY
 
 
-def test_first_machine_size_is_owner_decision():
+def test_machine_size_matches_measured_owner_decision():
     vms = FLY.get("vm", [])
     assert vms, "fly.toml must declare [[vm]]"
-    assert vms[0]["size"] == "shared-cpu-2x"
+    assert vms[0]["size"] == "performance-2x"
     assert vms[0]["memory"] == "4gb"
 
 
