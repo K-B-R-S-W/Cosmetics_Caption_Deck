@@ -1,0 +1,613 @@
+{
+  "results": [
+    {
+      "page": "home",
+      "theme": "light",
+      "viewport": "1440x900",
+      "ok": true,
+      "metrics": {
+        "innerWidth": 1440,
+        "docScrollWidth": 1440,
+        "docClientWidth": 1440,
+        "bodyScrollWidth": 1440,
+        "bodyClientWidth": 1440
+      }
+    },
+    {
+      "page": "home",
+      "theme": "light",
+      "viewport": "768x1024",
+      "ok": true,
+      "metrics": {
+        "innerWidth": 768,
+        "docScrollWidth": 768,
+        "docClientWidth": 768,
+        "bodyScrollWidth": 768,
+        "bodyClientWidth": 768
+      }
+    },
+    {
+      "page": "home",
+      "theme": "light",
+      "viewport": "390x844",
+      "ok": true,
+      "metrics": {
+        "innerWidth": 390,
+        "docScrollWidth": 390,
+        "docClientWidth": 390,
+        "bodyScrollWidth": 390,
+        "bodyClientWidth": 390
+      }
+    },
+    {
+      "page": "home",
+      "theme": "light",
+      "viewport": "320x568",
+      "ok": true,
+      "metrics": {
+        "innerWidth": 320,
+        "docScrollWidth": 320,
+        "docClientWidth": 320,
+        "bodyScrollWidth": 320,
+        "bodyClientWidth": 320
+      }
+    },
+    {
+      "page": "projects",
+      "theme": "light",
+      "viewport": "1440x900",
+      "ok": true,
+      "metrics": {
+        "innerWidth": 1440,
+        "docScrollWidth": 1440,
+        "docClientWidth": 1440,
+        "bodyScrollWidth": 1440,
+        "bodyClientWidth": 1440
+      }
+    },
+    {
+      "page": "editor-empty",
+      "theme": "light",
+      "viewport": "1440x900",
+      "ok": true,
+      "metrics": {
+        "innerWidth": 1440,
+        "docScrollWidth": 1440,
+        "docClientWidth": 1440,
+        "bodyScrollWidth": 1440,
+        "bodyClientWidth": 1440
+      }
+    },
+    {
+      "page": "editor-title",
+      "theme": "light",
+      "viewport": "1440x900",
+      "ok": true,
+      "metrics": {
+        "width": 320,
+        "height": 27,
+        "textOverflow": "ellipsis",
+        "value": "Untitled Caption Project"
+      }
+    },
+    {
+      "page": "projects",
+      "theme": "light",
+      "viewport": "768x1024",
+      "ok": true,
+      "metrics": {
+        "innerWidth": 768,
+        "docScrollWidth": 768,
+        "docClientWidth": 768,
+        "bodyScrollWidth": 768,
+        "bodyClientWidth": 768
+      }
+    },
+    {
+      "page": "editor-empty",
+      "theme": "light",
+      "viewport": "768x1024",
+      "ok": true,
+      "metrics": {
+        "innerWidth": 768,
+        "docScrollWidth": 768,
+        "docClientWidth": 768,
+        "bodyScrollWidth": 768,
+        "bodyClientWidth": 768
+      }
+    },
+    {
+      "page": "editor-title",
+      "theme": "light",
+      "viewport": "768x1024",
+      "ok": true,
+      "metrics": {
+        "width": 269,
+        "height": 27,
+        "textOverflow": "ellipsis",
+        "value": "Untitled Caption Project"
+      }
+    },
+    {
+      "page": "projects",
+      "theme": "light",
+      "viewport": "390x844",
+      "ok": true,
+      "metrics": {
+        "innerWidth": 390,
+        "docScrollWidth": 390,
+        "docClientWidth": 390,
+        "bodyScrollWidth": 390,
+        "bodyClientWidth": 390
+      }
+    },
+    {
+      "page": "editor-empty",
+      "theme": "light",
+      "viewport": "390x844",
+      "ok": true,
+      "metrics": {
+        "innerWidth": 390,
+        "docScrollWidth": 390,
+        "docClientWidth": 390,
+        "bodyScrollWidth": 390,
+        "bodyClientWidth": 390
+      }
+    },
+    {
+      "page": "editor-title",
+      "theme": "light",
+      "viewport": "390x844",
+      "ok": true,
+      "metrics": {
+        "width": 334,
+        "height": 27,
+        "textOverflow": "ellipsis",
+        "value": "Untitled Caption Project"
+      }
+    },
+    {
+      "page": "projects",
+      "theme": "light",
+      "viewport": "320x568",
+      "ok": true,
+      "metrics": {
+        "innerWidth": 320,
+        "docScrollWidth": 320,
+        "docClientWidth": 320,
+        "bodyScrollWidth": 320,
+        "bodyClientWidth": 320
+      }
+    },
+    {
+      "page": "editor-empty",
+      "theme": "light",
+      "viewport": "320x568",
+      "ok": true,
+      "metrics": {
+        "innerWidth": 320,
+        "docScrollWidth": 320,
+        "docClientWidth": 320,
+        "bodyScrollWidth": 320,
+        "bodyClientWidth": 320
+      }
+    },
+    {
+      "page": "editor-title",
+      "theme": "light",
+      "viewport": "320x568",
+      "ok": true,
+      "metrics": {
+        "width": 264,
+        "height": 27,
+        "textOverflow": "ellipsis",
+        "value": "Untitled Caption Project"
+      }
+    },
+    {
+      "page": "editor-loaded",
+      "theme": "light",
+      "viewport": "1440x900",
+      "ok": true,
+      "metrics": {
+        "innerWidth": 1440,
+        "docScrollWidth": 1440,
+        "docClientWidth": 1440,
+        "bodyScrollWidth": 1440,
+        "bodyClientWidth": 1440
+      }
+    },
+    {
+      "page": "editor-title",
+      "theme": "light",
+      "viewport": "1440x900",
+      "ok": true,
+      "metrics": {
+        "width": 927.703125,
+        "height": 27,
+        "textOverflow": "ellipsis",
+        "value": "A long English project title for the weekly media production campaign and review"
+      }
+    },
+    {
+      "page": "editor-loaded",
+      "theme": "light",
+      "viewport": "768x1024",
+      "ok": true,
+      "metrics": {
+        "innerWidth": 768,
+        "docScrollWidth": 768,
+        "docClientWidth": 768,
+        "bodyScrollWidth": 768,
+        "bodyClientWidth": 768
+      }
+    },
+    {
+      "page": "editor-title",
+      "theme": "light",
+      "viewport": "768x1024",
+      "ok": true,
+      "metrics": {
+        "width": 255.703125,
+        "height": 27,
+        "textOverflow": "ellipsis",
+        "value": "A long English project title for the weekly media production campaign and review"
+      }
+    },
+    {
+      "page": "editor-loaded",
+      "theme": "light",
+      "viewport": "390x844",
+      "ok": true,
+      "metrics": {
+        "innerWidth": 390,
+        "docScrollWidth": 390,
+        "docClientWidth": 390,
+        "bodyScrollWidth": 390,
+        "bodyClientWidth": 390
+      }
+    },
+    {
+      "page": "editor-title",
+      "theme": "light",
+      "viewport": "390x844",
+      "ok": true,
+      "metrics": {
+        "width": 293.796875,
+        "height": 27,
+        "textOverflow": "ellipsis",
+        "value": "A long English project title for the weekly media production campaign and review"
+      }
+    },
+    {
+      "page": "editor-loaded",
+      "theme": "light",
+      "viewport": "320x568",
+      "ok": true,
+      "metrics": {
+        "innerWidth": 320,
+        "docScrollWidth": 320,
+        "docClientWidth": 320,
+        "bodyScrollWidth": 320,
+        "bodyClientWidth": 320
+      }
+    },
+    {
+      "page": "editor-title",
+      "theme": "light",
+      "viewport": "320x568",
+      "ok": true,
+      "metrics": {
+        "width": 223.796875,
+        "height": 27,
+        "textOverflow": "ellipsis",
+        "value": "A long English project title for the weekly media production campaign and review"
+      }
+    },
+    {
+      "page": "home",
+      "theme": "dark",
+      "viewport": "1440x900",
+      "ok": true,
+      "metrics": {
+        "innerWidth": 1440,
+        "docScrollWidth": 1440,
+        "docClientWidth": 1440,
+        "bodyScrollWidth": 1440,
+        "bodyClientWidth": 1440
+      }
+    },
+    {
+      "page": "home",
+      "theme": "dark",
+      "viewport": "768x1024",
+      "ok": true,
+      "metrics": {
+        "innerWidth": 768,
+        "docScrollWidth": 768,
+        "docClientWidth": 768,
+        "bodyScrollWidth": 768,
+        "bodyClientWidth": 768
+      }
+    },
+    {
+      "page": "home",
+      "theme": "dark",
+      "viewport": "390x844",
+      "ok": true,
+      "metrics": {
+        "innerWidth": 390,
+        "docScrollWidth": 390,
+        "docClientWidth": 390,
+        "bodyScrollWidth": 390,
+        "bodyClientWidth": 390
+      }
+    },
+    {
+      "page": "home",
+      "theme": "dark",
+      "viewport": "320x568",
+      "ok": true,
+      "metrics": {
+        "innerWidth": 320,
+        "docScrollWidth": 320,
+        "docClientWidth": 320,
+        "bodyScrollWidth": 320,
+        "bodyClientWidth": 320
+      }
+    },
+    {
+      "page": "projects",
+      "theme": "dark",
+      "viewport": "1440x900",
+      "ok": true,
+      "metrics": {
+        "innerWidth": 1440,
+        "docScrollWidth": 1440,
+        "docClientWidth": 1440,
+        "bodyScrollWidth": 1440,
+        "bodyClientWidth": 1440
+      }
+    },
+    {
+      "page": "editor-empty",
+      "theme": "dark",
+      "viewport": "1440x900",
+      "ok": true,
+      "metrics": {
+        "innerWidth": 1440,
+        "docScrollWidth": 1440,
+        "docClientWidth": 1440,
+        "bodyScrollWidth": 1440,
+        "bodyClientWidth": 1440
+      }
+    },
+    {
+      "page": "editor-title",
+      "theme": "dark",
+      "viewport": "1440x900",
+      "ok": true,
+      "metrics": {
+        "width": 320,
+        "height": 27,
+        "textOverflow": "ellipsis",
+        "value": "Untitled Caption Project"
+      }
+    },
+    {
+      "page": "projects",
+      "theme": "dark",
+      "viewport": "768x1024",
+      "ok": true,
+      "metrics": {
+        "innerWidth": 768,
+        "docScrollWidth": 768,
+        "docClientWidth": 768,
+        "bodyScrollWidth": 768,
+        "bodyClientWidth": 768
+      }
+    },
+    {
+      "page": "editor-empty",
+      "theme": "dark",
+      "viewport": "768x1024",
+      "ok": true,
+      "metrics": {
+        "innerWidth": 768,
+        "docScrollWidth": 768,
+        "docClientWidth": 768,
+        "bodyScrollWidth": 768,
+        "bodyClientWidth": 768
+      }
+    },
+    {
+      "page": "editor-title",
+      "theme": "dark",
+      "viewport": "768x1024",
+      "ok": true,
+      "metrics": {
+        "width": 269,
+        "height": 27,
+        "textOverflow": "ellipsis",
+        "value": "Untitled Caption Project"
+      }
+    },
+    {
+      "page": "projects",
+      "theme": "dark",
+      "viewport": "390x844",
+      "ok": true,
+      "metrics": {
+        "innerWidth": 390,
+        "docScrollWidth": 390,
+        "docClientWidth": 390,
+        "bodyScrollWidth": 390,
+        "bodyClientWidth": 390
+      }
+    },
+    {
+      "page": "editor-empty",
+      "theme": "dark",
+      "viewport": "390x844",
+      "ok": true,
+      "metrics": {
+        "innerWidth": 390,
+        "docScrollWidth": 390,
+        "docClientWidth": 390,
+        "bodyScrollWidth": 390,
+        "bodyClientWidth": 390
+      }
+    },
+    {
+      "page": "editor-title",
+      "theme": "dark",
+      "viewport": "390x844",
+      "ok": true,
+      "metrics": {
+        "width": 334,
+        "height": 27,
+        "textOverflow": "ellipsis",
+        "value": "Untitled Caption Project"
+      }
+    },
+    {
+      "page": "projects",
+      "theme": "dark",
+      "viewport": "320x568",
+      "ok": true,
+      "metrics": {
+        "innerWidth": 320,
+        "docScrollWidth": 320,
+        "docClientWidth": 320,
+        "bodyScrollWidth": 320,
+        "bodyClientWidth": 320
+      }
+    },
+    {
+      "page": "editor-empty",
+      "theme": "dark",
+      "viewport": "320x568",
+      "ok": true,
+      "metrics": {
+        "innerWidth": 320,
+        "docScrollWidth": 320,
+        "docClientWidth": 320,
+        "bodyScrollWidth": 320,
+        "bodyClientWidth": 320
+      }
+    },
+    {
+      "page": "editor-title",
+      "theme": "dark",
+      "viewport": "320x568",
+      "ok": true,
+      "metrics": {
+        "width": 264,
+        "height": 27,
+        "textOverflow": "ellipsis",
+        "value": "Untitled Caption Project"
+      }
+    },
+    {
+      "page": "editor-loaded",
+      "theme": "dark",
+      "viewport": "1440x900",
+      "ok": true,
+      "metrics": {
+        "innerWidth": 1440,
+        "docScrollWidth": 1440,
+        "docClientWidth": 1440,
+        "bodyScrollWidth": 1440,
+        "bodyClientWidth": 1440
+      }
+    },
+    {
+      "page": "editor-title",
+      "theme": "dark",
+      "viewport": "1440x900",
+      "ok": true,
+      "metrics": {
+        "width": 927.703125,
+        "height": 27,
+        "textOverflow": "ellipsis",
+        "value": "A long English project title for the weekly media production campaign and review"
+      }
+    },
+    {
+      "page": "editor-loaded",
+      "theme": "dark",
+      "viewport": "768x1024",
+      "ok": true,
+      "metrics": {
+        "innerWidth": 768,
+        "docScrollWidth": 768,
+        "docClientWidth": 768,
+        "bodyScrollWidth": 768,
+        "bodyClientWidth": 768
+      }
+    },
+    {
+      "page": "editor-title",
+      "theme": "dark",
+      "viewport": "768x1024",
+      "ok": true,
+      "metrics": {
+        "width": 255.703125,
+        "height": 27,
+        "textOverflow": "ellipsis",
+        "value": "A long English project title for the weekly media production campaign and review"
+      }
+    },
+    {
+      "page": "editor-loaded",
+      "theme": "dark",
+      "viewport": "390x844",
+      "ok": true,
+      "metrics": {
+        "innerWidth": 390,
+        "docScrollWidth": 390,
+        "docClientWidth": 390,
+        "bodyScrollWidth": 390,
+        "bodyClientWidth": 390
+      }
+    },
+    {
+      "page": "editor-title",
+      "theme": "dark",
+      "viewport": "390x844",
+      "ok": true,
+      "metrics": {
+        "width": 293.796875,
+        "height": 27,
+        "textOverflow": "ellipsis",
+        "value": "A long English project title for the weekly media production campaign and review"
+      }
+    },
+    {
+      "page": "editor-loaded",
+      "theme": "dark",
+      "viewport": "320x568",
+      "ok": true,
+      "metrics": {
+        "innerWidth": 320,
+        "docScrollWidth": 320,
+        "docClientWidth": 320,
+        "bodyScrollWidth": 320,
+        "bodyClientWidth": 320
+      }
+    },
+    {
+      "page": "editor-title",
+      "theme": "dark",
+      "viewport": "320x568",
+      "ok": true,
+      "metrics": {
+        "width": 223.796875,
+        "height": 27,
+        "textOverflow": "ellipsis",
+        "value": "A long English project title for the weekly media production campaign and review"
+      }
+    }
+  ],
+  "failures": []
+}
