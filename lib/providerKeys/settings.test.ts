@@ -38,7 +38,7 @@ describe("gated provider-key settings", () => {
   it.each(["GET", "PUT", "DELETE"] as const)("flag off makes %s unavailable without accessing configuration or keys", async method => {
     const f = fixture(); const repo = vi.fn();
     const result = await createProviderKeyHandlers({ ...f.options, enabled: () => false, repository: repo })[method](post(JSON.stringify({ key: sentinel })));
-    expect(result.status).toBe(404); expect(await result.json()).toEqual({ error: "Not available" }); expect(repo).not.toHaveBeenCalled(); expect(result.headers.get("cache-control")).toBe("no-store");
+    expect(result.status).toBe(200); expect(await result.json()).toEqual({ enabled: false }); expect(repo).not.toHaveBeenCalled(); expect(result.headers.get("cache-control")).toBe("no-store");
   });
   it("requires verified auth before parsing or touching storage", async () => {
     const f = fixture(); const request = post(JSON.stringify({ key: sentinel }));
@@ -295,7 +295,7 @@ describe("provider-key server fault reporting", () => {
     const f = fixture(); let request: Request = changeRequest("PUT");
     let options = f.options; let method: "PUT" | "DELETE" = "PUT";
     let status = 400; let body: unknown = { error: "Enter a valid API key.", errorCode: "KEY_INVALID" };
-    if (kind === "feature off") { options = { ...options, enabled: () => false }; status = 404; body = { error: "Not available" }; }
+    if (kind === "feature off") { options = { ...options, enabled: () => false }; status = 200; body = { enabled: false }; }
     if (kind === "invalid origin") { request = post(JSON.stringify({ key: sentinel }), "https://other.invalid"); body = { error: "Invalid request" }; }
     if (kind === "rate limited") { options = { ...options, allowChange: () => false }; status = 429; body = { error: "Too many key changes. Wait a minute and try again.", errorCode: "KEY_CHANGE_RATE_LIMITED" }; }
     if (kind === "DELETE body") { method = "DELETE"; request = new Request("https://local.invalid/api/settings/provider-key", { method, body: "unexpected", headers: { Origin: "https://local.invalid" } }); body = { error: "Invalid request" }; }

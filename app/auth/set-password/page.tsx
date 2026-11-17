@@ -13,7 +13,7 @@ export default async function SetPasswordPage() {
     <AuthFrame title={SET_PASSWORD_COPY.inviteTitle}>
       <div className="cd-login-form">
         <p className="cd-login-help">Account: {user.email}</p>
-        <SetPasswordForm />
+        <SetPasswordForm email={user.email ?? ""} />
       </div>
     </AuthFrame>
   );

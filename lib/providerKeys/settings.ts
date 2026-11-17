@@ -37,7 +37,7 @@ export type ProviderKeySettingsOptions = {
 };
 export function createProviderKeyAction(method: "GET" | "PUT" | "DELETE", options: ProviderKeySettingsOptions = {}) {
   return async (request: Request, user: User) => {
-    if (!(options.enabled ?? ownKeyEnabled)()) return json({ error: "Not available" }, 404);
+    if (!(options.enabled ?? ownKeyEnabled)()) return json({ enabled: false });
     let input: Record<string, unknown> | undefined;
     let key = "";
     try {

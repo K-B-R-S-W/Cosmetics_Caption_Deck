@@ -16,6 +16,7 @@ import { createPortal } from "react-dom";
 import { captionExtent, sourceOutliers, type SourceCandidate } from "@/lib/media/sourceReconnect";
 import type { SourceIdentity } from "@/lib/media/sourceIdentity";
 import { TopBar } from "@/components/editor/TopBar";
+import { SkipLink } from "@/components/ui/SkipLink";
 import { useProjectPersistence } from "@/components/editor/useProjectPersistence";
 import { ProjectSaveStatus } from "@/components/editor/ProjectSaveStatus";
 import { ProjectConflictPanel } from "@/components/editor/ProjectConflictPanel";
@@ -1012,6 +1013,7 @@ export function EditorClient({
       onPointerUp={event => persistence.coordinator?.endPointer(event.pointerId)}
       onPointerCancel={event => persistence.coordinator?.endPointer(event.pointerId)}
       onLostPointerCapture={event => persistence.coordinator?.endPointer(event.pointerId)}>
+      <SkipLink />
       <TopBar
         sourceStatusRef={setSourceHeaderTarget}
         hasCaptions={captionState.present.cues.length > 0}
@@ -1099,7 +1101,7 @@ export function EditorClient({
       )}
 
       <div className="cd-editor-body">
-        <main className="cd-editor-stage-area">
+        <main className="cd-editor-stage-area" id="main-content">
           <video
             ref={videoRef}
             playsInline
