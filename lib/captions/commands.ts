@@ -17,7 +17,12 @@ import {
   normalizeWordTiming,
   type CaptionWordTiming,
 } from "./wordTiming";
-import { regroupCues, type RegroupErrorCode } from "./regroup";
+import {
+  regroupCues,
+  type RegroupErrorCode,
+  type RegroupNotice,
+  type RegroupNoticeCode,
+} from "./regroup";
 import {
   DEFAULT_CAPTION_TRANSITION,
   type CaptionTransition,
@@ -56,6 +61,7 @@ export type CaptionCommandNoticeCode =
   | "VIDEO_DURATION_REQUIRED"
   | "INVALID_ZOOM"
   | "REGROUP_UNCHANGED"
+  | RegroupNoticeCode
   | "STYLE_CONFIGURATION_INVALID"
   | "CAPTION_TEXT_TOO_LONG"
   | "LONG_CAPTION_SPLIT_UNAVAILABLE"
@@ -370,6 +376,8 @@ function notice(
               ? "Word grouping could not be applied because the caption text is out of sync."
               : code === "REGROUPING_IMPOSSIBLE"
                 ? "Word grouping could not create valid caption timing."
+                : code === "OVERLAPPING_CUES"
+                  ? "Word grouping could not be applied because word timings overlap and cannot be trimmed safely."
                 : code === "REGROUP_UNCHANGED"
                   ? "The captions already use this word grouping."
                 : code === "STYLE_CONFIGURATION_INVALID"
@@ -395,10 +403,22 @@ function partialStyleConfigurationNotice(
     ? "the caption text is out of sync"
     : code === "REGROUPING_IMPOSSIBLE"
       ? "valid caption timing could not be created"
-      : "there are no captions to regroup";
+      : code === "OVERLAPPING_CUES"
+        ? "word timings overlap and cannot be trimmed safely"
+        : "there are no captions to regroup";
   return {
     code,
     message: `${subject} applied. Word grouping was not applied because ${reason}.`,
+  };
+}
+
+function regroupNotice(
+  notices: readonly RegroupNotice[],
+): CaptionCommandNotice | null {
+  if (notices.length === 0) return null;
+  return {
+    code: notices[0].code,
+    message: notices.map((item) => item.message).join(" "),
   };
 }
 
@@ -1049,7 +1069,10 @@ export function captionEditorReducer(
           `Word grouping could not create valid caption timing (${code}).`,
         );
       }
-      return commit(state, result.document, { validate: false });
+      return commit(state, result.document, {
+        validate: false,
+        notice: regroupNotice(result.notices),
+      });
     }
     case "setStyle":
       return commit(
@@ -1414,7 +1437,10 @@ export function captionEditorReducer(
       return withOutcome(commit(
         state,
         groupedDocument?.ok ? groupedDocument.document : configuredDocument,
-        { validate: false },
+        {
+          validate: false,
+          notice: groupedDocument?.ok ? regroupNotice(groupedDocument.notices) : null,
+        },
       ), true);
     }
     case "applyCueStyleConfiguration": {

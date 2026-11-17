@@ -1,6 +1,5 @@
 import {
   MINIMUM_CUE_DURATION_MS,
-  recalculateApproximateWords,
   type CaptionCue,
   type ProjectDocument,
   type RegroupMode,
@@ -14,20 +13,30 @@ export const REGROUPING_RULES = Object.freeze({
   autoMaximumWords: 4,
   providerBreakGapMs: 350,
   hardSilentGapMs: 1_000,
-  targetCueDurationMs: 600,
   minimumCueDurationMs: MINIMUM_CUE_DURATION_MS,
 });
+
+export type RegroupNoticeCode =
+  | "REGROUP_MERGED_SHORT_GROUP"
+  | "REGROUP_TRIMMED_OVERLAPS";
+
+export type RegroupNotice = Readonly<{
+  code: RegroupNoticeCode;
+  message: string;
+}>;
 
 export type RegroupErrorCode =
   | "NO_CAPTIONS"
   | "WORD_TEXT_MISMATCH"
-  | "REGROUPING_IMPOSSIBLE";
+  | "REGROUPING_IMPOSSIBLE"
+  | "OVERLAPPING_CUES";
 
 export type RegroupResult =
   | Readonly<{
       ok: true;
       document: ProjectDocument;
       changed: boolean;
+      notices: readonly RegroupNotice[];
     }>
   | Readonly<{
       ok: false;
@@ -63,42 +72,12 @@ function flattenWords(document: ProjectDocument): SourceWord[] | null {
     ) {
       return null;
     }
-    flattened.push(...cue.words.map((word) => ({ word, sourceCue: cue })));
+    flattened.push(...cue.words.map((word) => ({
+      word: { ...word },
+      sourceCue: cue,
+    })));
   }
-  return monotonicWords(flattened);
-}
-
-function monotonicWords(words: readonly SourceWord[]): SourceWord[] {
-  const monotonic = words.map((source) => ({
-    ...source,
-    word: { ...source.word },
-  }));
-  let clusterStart = 0;
-  while (clusterStart < monotonic.length) {
-    let clusterEnd = clusterStart + 1;
-    let maximumEnd = monotonic[clusterStart].word.endMs;
-    while (
-      clusterEnd < monotonic.length &&
-      monotonic[clusterEnd].word.startMs < maximumEnd
-    ) {
-      maximumEnd = Math.max(maximumEnd, monotonic[clusterEnd].word.endMs);
-      clusterEnd += 1;
-    }
-    if (clusterEnd - clusterStart > 1) {
-      const cluster = monotonic.slice(clusterStart, clusterEnd);
-      const startMs = cluster[0].word.startMs;
-      const endMs = Math.max(...cluster.map(({ word }) => word.endMs));
-      const durationMs = endMs - startMs;
-      cluster.forEach(({ word }, index) => {
-        word.startMs = startMs + durationMs * index / cluster.length;
-        word.endMs = index === cluster.length - 1
-          ? endMs
-          : startMs + durationMs * (index + 1) / cluster.length;
-      });
-    }
-    clusterStart = clusterEnd;
-  }
-  return monotonic;
+  return flattened;
 }
 
 function gapBetween(left: SourceWord, right: SourceWord): number {
@@ -107,6 +86,10 @@ function gapBetween(left: SourceWord, right: SourceWord): number {
 
 function endsSentence(text: string): boolean {
   return /[.!?\u2026\u3002\uff01\uff1f]$/u.test(text);
+}
+
+function isProviderTiming(word: TimedWord): boolean {
+  return word.timingSource === "provider" || word.timingSource === "aligned";
 }
 
 function shouldBreakBefore(
@@ -122,10 +105,21 @@ function shouldBreakBefore(
   return current.length >= REGROUPING_RULES.autoMaximumWords ||
     endsSentence(previous.word.text) ||
     (
-      (previous.word.timingSource === "provider" || previous.word.timingSource === "aligned") &&
-      (next.word.timingSource === "provider" || next.word.timingSource === "aligned") &&
+      isProviderTiming(previous.word) &&
+      isProviderTiming(next.word) &&
       gapMs >= REGROUPING_RULES.providerBreakGapMs
     );
+}
+
+function boundsOf(words: readonly SourceWord[]): { startMs: number; endMs: number } {
+  return {
+    startMs: Math.min(...words.map(({ word }) => word.startMs)),
+    endMs: Math.max(...words.map(({ word }) => word.endMs)),
+  };
+}
+
+function createGroup(words: SourceWord[]): WordGroup {
+  return { words, ...boundsOf(words) };
 }
 
 function initialGroups(words: readonly SourceWord[], mode: RegroupMode): WordGroup[] {
@@ -133,11 +127,7 @@ function initialGroups(words: readonly SourceWord[], mode: RegroupMode): WordGro
   let current: SourceWord[] = [];
   const finish = () => {
     if (current.length === 0) return;
-    groups.push({
-      words: current,
-      startMs: Math.min(...current.map(({ word }) => word.startMs)),
-      endMs: Math.max(...current.map(({ word }) => word.endMs)),
-    });
+    groups.push(createGroup(current));
     current = [];
   };
   for (const word of words) {
@@ -148,88 +138,146 @@ function initialGroups(words: readonly SourceWord[], mode: RegroupMode): WordGro
   return groups;
 }
 
-function groupWordGap(left: WordGroup, right: WordGroup): number {
-  return gapBetween(left.words[left.words.length - 1], right.words[0]);
+function describeGroup(words: readonly SourceWord[]): string {
+  const text = words.map(({ word }) => word.text).join(" ");
+  return text.length > 60 ? `${text.slice(0, 57)}…` : text;
 }
 
-function canMerge(left: WordGroup | undefined, right: WordGroup | undefined): boolean {
-  return Boolean(
-    left && right && groupWordGap(left, right) < REGROUPING_RULES.hardSilentGapMs,
-  );
-}
-
-function mergeGroups(left: WordGroup, right: WordGroup): WordGroup {
-  const words = [...left.words, ...right.words];
+function mergeNotice(
+  direction: "previous" | "next",
+  words: readonly SourceWord[],
+): RegroupNotice {
   return {
-    words,
-    startMs: Math.min(...words.map(({ word }) => word.startMs)),
-    endMs: Math.max(...words.map(({ word }) => word.endMs)),
+    code: "REGROUP_MERGED_SHORT_GROUP",
+    message: `Merged the short group “${describeGroup(words)}” with the ${direction} group because there was no silence to reach ${MINIMUM_CUE_DURATION_MS} ms.`,
   };
 }
 
-function extendOrMergeGroups(
+function mergeGroups(left: WordGroup, right: WordGroup): WordGroup {
+  return createGroup([...left.words, ...right.words]);
+}
+
+function padAndMergeShortGroups(
   sourceGroups: readonly WordGroup[],
   durationMs: number,
-): WordGroup[] | null {
+): { groups: WordGroup[]; notices: RegroupNotice[] } | { error: RegroupErrorCode } {
   const groups = sourceGroups.map((group) => ({
     ...group,
     words: [...group.words],
   }));
+  const notices: RegroupNotice[] = [];
   let index = 0;
+
   while (index < groups.length) {
     const group = groups[index];
-    const duration = group.endMs - group.startMs;
-    if (duration >= REGROUPING_RULES.targetCueDurationMs) {
+    if (group.endMs - group.startMs >= MINIMUM_CUE_DURATION_MS) {
       index += 1;
       continue;
     }
 
-    const leftLimit = index === 0 ? 0 : groups[index - 1].endMs;
-    const rightLimit = index === groups.length - 1
-      ? durationMs
-      : groups[index + 1].startMs;
-    const needed = REGROUPING_RULES.targetCueDurationMs - duration;
-    const leftAvailable = Math.max(0, group.startMs - leftLimit);
-    const rightAvailable = Math.max(0, rightLimit - group.endMs);
-    let takeLeft = Math.min(Math.floor(needed / 2), leftAvailable);
-    let takeRight = Math.min(needed - takeLeft, rightAvailable);
-    takeLeft += Math.min(needed - takeLeft - takeRight, leftAvailable - takeLeft);
-    takeRight += Math.min(needed - takeLeft - takeRight, rightAvailable - takeRight);
-    group.startMs -= takeLeft;
-    group.endMs += takeRight;
-
-    if (group.endMs - group.startMs >= REGROUPING_RULES.targetCueDurationMs) {
+    const nextStart = index + 1 < groups.length
+      ? groups[index + 1].startMs
+      : durationMs;
+    const rightLimit = Math.max(group.endMs, Math.min(nextStart, durationMs));
+    const rightSilence = Math.max(0, rightLimit - group.endMs);
+    const needed = MINIMUM_CUE_DURATION_MS - (group.endMs - group.startMs);
+    const pad = Math.min(needed, rightSilence);
+    group.endMs += pad;
+    if (group.endMs - group.startMs >= MINIMUM_CUE_DURATION_MS) {
       index += 1;
       continue;
     }
 
-    const left = groups[index - 1];
-    const right = groups[index + 1];
-    const mergeLeft = canMerge(left, group);
-    const mergeRight = canMerge(group, right);
-    if (!mergeLeft && !mergeRight) {
-      if (group.endMs - group.startMs < REGROUPING_RULES.minimumCueDurationMs) {
-        return null;
+    const previous = index > 0 ? groups[index - 1] : undefined;
+    const next = index + 1 < groups.length ? groups[index + 1] : undefined;
+    if (!previous && !next) {
+      if (group.endMs - group.startMs < MINIMUM_CUE_DURATION_MS) {
+        return { error: "REGROUPING_IMPOSSIBLE" };
       }
       index += 1;
       continue;
     }
 
-    const chooseLeft = mergeLeft && (!mergeRight || groupWordGap(left, group) <= groupWordGap(group, right));
-    if (chooseLeft) {
-      groups.splice(index - 1, 2, mergeGroups(left, group));
+    const shortWords = group.words;
+    const choosePrevious = previous !== undefined &&
+      (!next || previous.words.length <= next.words.length);
+    if (choosePrevious && previous) {
+      groups.splice(index - 1, 2, mergeGroups(previous, group));
+      notices.push(mergeNotice("previous", shortWords));
       index = Math.max(0, index - 1);
+    } else if (next) {
+      groups.splice(index, 2, mergeGroups(group, next));
+      notices.push(mergeNotice("next", shortWords));
     } else {
-      groups.splice(index, 2, mergeGroups(group, right));
+      return { error: "REGROUPING_IMPOSSIBLE" };
     }
   }
-  return groups;
+
+  return { groups, notices };
+}
+
+function trimGroupBoundaryOverlaps(
+  groups: readonly WordGroup[],
+): { trims: number; maxTrimMs: number } | { error: RegroupErrorCode } {
+  let trims = 0;
+  let maxTrimMs = 0;
+
+  for (let index = 0; index + 1 < groups.length; index += 1) {
+    const left = groups[index];
+    const right = groups[index + 1];
+    if (left.endMs <= right.startMs) continue;
+
+    let boundaryTrim = 0;
+    let guard = 0;
+    while (left.endMs > right.startMs && guard < 100) {
+      guard += 1;
+      let overhangingIndex = -1;
+      for (let wordIndex = left.words.length - 1; wordIndex >= 0; wordIndex -= 1) {
+        if (left.words[wordIndex].word.endMs > right.startMs) {
+          overhangingIndex = wordIndex;
+          break;
+        }
+      }
+      if (overhangingIndex < 0) break;
+
+      const earlier = left.words[overhangingIndex];
+      const later = right.words[0];
+      const overlapMs = earlier.word.endMs - later.word.startMs;
+      if (overlapMs <= 0) break;
+
+      if (earlier.word.timingSource === "manual" && later.word.timingSource === "manual") {
+        return { error: "OVERLAPPING_CUES" };
+      }
+
+      if (earlier.word.timingSource === "manual") {
+        if (later.word.endMs <= earlier.word.endMs) {
+          return { error: "OVERLAPPING_CUES" };
+        }
+        later.word.startMs = earlier.word.endMs;
+      } else {
+        if (earlier.word.startMs >= later.word.startMs) {
+          return { error: "OVERLAPPING_CUES" };
+        }
+        earlier.word.endMs = later.word.startMs;
+      }
+
+      boundaryTrim = Math.max(boundaryTrim, overlapMs);
+      Object.assign(left, boundsOf(left.words));
+      Object.assign(right, boundsOf(right.words));
+    }
+
+    if (boundaryTrim > 0) {
+      trims += 1;
+      maxTrimMs = Math.max(maxTrimMs, boundaryTrim);
+    }
+  }
+
+  return { trims, maxTrimMs };
 }
 
 function makeCue(group: WordGroup): CaptionCue {
   const source = group.words[0].sourceCue;
-  const text = group.words.map(({ word }) => word.text).join(" ");
-  const cue: CaptionCue = {
+  return {
     ...source,
     originalTiming: undefined,
     highlightOverride: source.highlightOverride
@@ -241,10 +289,9 @@ function makeCue(group: WordGroup): CaptionCue {
     id: `regroup-${group.words[0].word.id}`,
     startMs: group.startMs,
     endMs: group.endMs,
-    text,
+    text: group.words.map(({ word }) => word.text).join(" "),
     words: group.words.map(({ word }) => ({ ...word })),
   };
-  return recalculateApproximateWords(cue);
 }
 
 function cuesEqual(left: readonly CaptionCue[], right: readonly CaptionCue[]): boolean {
@@ -263,8 +310,41 @@ export function regroupCues(
   }
   const inferredDuration = Math.max(...document.cues.map((cue) => cue.endMs));
   const durationMs = Math.max(inferredDuration, options.videoDurationMs ?? 0);
-  const groups = extendOrMergeGroups(initialGroups(words, mode), durationMs);
-  if (!groups) return { ok: false, error: "REGROUPING_IMPOSSIBLE" };
+
+  let groups = initialGroups(words, mode);
+  const mergeNotices: RegroupNotice[] = [];
+  let trims = 0;
+  let maxTrimMs = 0;
+  for (let pass = 0; pass < 4; pass += 1) {
+    const padded = padAndMergeShortGroups(groups, durationMs);
+    if ("error" in padded) return { ok: false, error: padded.error };
+    groups = padded.groups;
+    mergeNotices.push(...padded.notices);
+
+    const trimmed = trimGroupBoundaryOverlaps(groups);
+    if ("error" in trimmed) return { ok: false, error: trimmed.error };
+    trims += trimmed.trims;
+    maxTrimMs = Math.max(maxTrimMs, trimmed.maxTrimMs);
+
+    if (!groups.some(
+      (group) => group.endMs - group.startMs < MINIMUM_CUE_DURATION_MS,
+    )) {
+      break;
+    }
+  }
+
+  if (groups.some(
+    (group) => group.endMs - group.startMs < MINIMUM_CUE_DURATION_MS,
+  )) {
+    return { ok: false, error: "REGROUPING_IMPOSSIBLE" };
+  }
+
+  const notices = [...mergeNotices];
+  if (trims > 0) {    notices.push({
+      code: "REGROUP_TRIMMED_OVERLAPS",
+      message: `Trimmed ${trims} overlapping word ${trims === 1 ? "boundary" : "boundaries"} (largest ${maxTrimMs} ms) so captions do not overlap.`,
+    });
+  }
 
   const cues = groups.map(makeCue);
   const selectedFirstWordId = document.cues.find(
@@ -280,5 +360,6 @@ export function regroupCues(
     changed: !cuesEqual(document.cues, cues) ||
       document.selectedCueId !== selectedCueId ||
       document.wordGrouping !== mode,
+    notices,
   };
 }

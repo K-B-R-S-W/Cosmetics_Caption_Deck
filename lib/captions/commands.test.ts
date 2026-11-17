@@ -16,6 +16,7 @@ import {
   type CaptionCue,
 } from "./document";
 import { DEFAULT_CAPTION_TRANSITION } from "./transitions";
+import { configurationFromTemplate, getBuiltinCaptionTemplate } from "./templates";
 
 function cue(
   id: string,
@@ -1065,8 +1066,74 @@ describe("caption command history", () => {
     })));
   });
 
-  it("rejects regrouping empty or inconsistent captions without changing the document", () => {
-    const empty = state([]);
+  it("surfaces a short-group merge notice and keeps one undo step", () => {
+    const source = cue("short", 0, 400, "one two three four");
+    const initial = {
+      ...state([source]),
+      videoDurationMs: 1_000,
+    };
+    const regrouped = captionEditorReducer(initial, { type: "regroupCues", mode: 2 });
+    expect(regrouped.notice?.code).toBe("REGROUP_MERGED_SHORT_GROUP");
+    expect(regrouped.notice?.message).toContain("one two");
+    expect(regrouped.present.cues).toHaveLength(1);
+    expect(captionEditorReducer(regrouped, { type: "undo" }).present.cues)
+      .toEqual(initial.present.cues);
+  });
+
+  it("keeps the partial style failure message byte-for-byte when regroup is unsafe", () => {
+    const broken = cue("broken", 0, 1_000, "one two");
+    broken.words[1] = { ...broken.words[1], text: "different" };
+    const initial = {
+      ...state([broken]),
+      videoDurationMs: 2_000,
+    };
+    const configuration = configurationFromTemplate(getBuiltinCaptionTemplate("gold-block"));
+    const applied = captionEditorReducer(initial, {
+      type: "applyStyleConfiguration",
+      configuration,
+      requestId: "partial-template",
+      source: "template",
+    });
+    expect(applied.present.cues).toEqual(initial.present.cues);
+    expect(applied.present.globalStyle).toEqual(configuration.style);
+    expect(applied.notice).toEqual({
+      code: "WORD_TEXT_MISMATCH",
+      message: "Template applied. Word grouping was not applied because the caption text is out of sync.",
+    });
+    expect(applied.styleConfigurationOutcome).toEqual({
+      requestId: "partial-template",
+      committed: true,
+      notice: applied.notice,
+    });
+  });
+
+  it("surfaces a merge notice from the style-template regroup success path", () => {
+    const source = cue("style-short", 0, 400, "one two three four");
+    const initial = {
+      ...state([source]),
+      videoDurationMs: 1_000,
+    };
+    const configuration = {
+      ...configurationFromTemplate(getBuiltinCaptionTemplate("gold-block")),
+      grouping: 2 as const,
+    };
+    const applied = captionEditorReducer(initial, {
+      type: "applyStyleConfiguration",
+      configuration,
+      requestId: "merge-template",
+      source: "template",
+    });
+    expect(applied.present.wordGrouping).toBe(2);
+    expect(applied.present.cues).toHaveLength(1);
+    expect(applied.notice?.code).toBe("REGROUP_MERGED_SHORT_GROUP");
+    expect(applied.styleConfigurationOutcome).toEqual({
+      requestId: "merge-template",
+      committed: true,
+      notice: applied.notice,
+    });
+  });
+
+  it("rejects regrouping empty or inconsistent captions without changing the document", () => {    const empty = state([]);
     const emptyResult = captionEditorReducer(empty, { type: "regroupCues", mode: "auto" });
     expect(emptyResult.present).toBe(empty.present);
     expect(emptyResult.notice?.code).toBe("NO_CAPTIONS");
