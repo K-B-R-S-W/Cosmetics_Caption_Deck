@@ -53,6 +53,7 @@ vi.mock("@/lib/projects/projectPersistenceClient", () => ({
 }));
 vi.mock("@/lib/transcription/client", async (original) => ({
   ...(await original<typeof import("@/lib/transcription/client")>()),
+  cancelTranscription: vi.fn(async () => "cancelled"),
   resumeLatestTranscription: vi.fn(),
   transcribeVideo: vi.fn(),
   retryTranscription: vi.fn(),
@@ -417,6 +418,26 @@ it("a cancelled job shows its existing cancelled message", async () => {
   await settle();
   expect(screen.getByText("Transcription cancelled. You can start a new job.")).toBeVisible();
   expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+});
+it("cancelling a resumed job ignores a late progress callback", async () => {
+  let lateProgress: (() => void) | undefined;
+  vi.mocked(resumeLatestTranscription).mockImplementation(async (_projectId, deps) => {
+    deps?.onJob?.("resumed-job");
+    deps?.onProgress?.("transcribing");
+    lateProgress = () => deps?.onProgress?.("transcribing");
+    return new Promise<TranscriptionResult | null>(() => {});
+  });
+  const { container } = mount(initial("current", "Original captions"));
+  await settle();
+  expect(screen.getByText(/Transcribing\. You can keep this page open/)).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Cancel transcription" }));
+  await settle();
+  expect(screen.getByText("Transcription cancelled. You can start a new job.")).toBeVisible();
+  expect(container.querySelector(".cd-editor-root")).toHaveAttribute("data-transcription-lookup", "idle");
+  await act(async () => lateProgress?.());
+  await settle();
+  expect(screen.getByText("Transcription cancelled. You can start a new job.")).toBeVisible();
+  expect(screen.queryByText(/Transcribing\. You can keep this page open/)).toBeNull();
 });
 it("a real failed job still shows its server message", async () => {
   vi.mocked(resumeLatestTranscription).mockResolvedValue({

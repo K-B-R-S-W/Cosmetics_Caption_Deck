@@ -1390,6 +1390,7 @@ export function EditorClient({
                               if (status !== "cancelled") return;
                             }
                             transcriptionAbort.current?.abort();
+                            cancelTranscriptionLookup();
                             setTranscriptionState("cancelled"); setRetryJob(null);
                           } catch { setTranscriptionErrorMessage("Unable to cancel transcription. Please try again."); }
                         }}>Cancel transcription</Button>
