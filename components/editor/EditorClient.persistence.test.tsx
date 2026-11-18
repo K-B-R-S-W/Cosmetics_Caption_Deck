@@ -20,6 +20,7 @@ import { saveProjectDocument, getProjectSnapshot } from "@/lib/projects/projectP
 import {
   GENERIC_TRANSCRIPTION_ERROR_MESSAGE,
   resumeLatestTranscription,
+  transcribeVideo,
   type TranscriptionResult,
 } from "@/lib/transcription/client";
 import { recoverSourceFile } from "@/lib/media/sourceHandleStore";
@@ -52,7 +53,10 @@ vi.mock("@/lib/projects/projectPersistenceClient", () => ({
 }));
 vi.mock("@/lib/transcription/client", async (original) => ({
   ...(await original<typeof import("@/lib/transcription/client")>()),
+  cancelTranscription: vi.fn(async () => "cancelled"),
   resumeLatestTranscription: vi.fn(),
+  transcribeVideo: vi.fn(),
+  retryTranscription: vi.fn(),
 }));
 vi.mock("@/lib/media/sourceHandleStore", async original => ({
   ...(await original<typeof import("@/lib/media/sourceHandleStore")>()),
@@ -133,6 +137,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.clearAllMocks();
   vi.spyOn(HTMLMediaElement.prototype, "load").mockImplementation(() => {});
+  vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => {});
   vi.mocked(saveProjectDocument).mockImplementation(async (_id, input) => ({
     kind: "saved",
     revision: input.expectedRevision + 1,
@@ -161,6 +166,15 @@ function mount(project: EditableProject) {
       accountId="owner"
     />,
   );
+}
+async function attachLocalVideo() {
+  fireEvent.click(screen.getByRole("button", { name: "Attach local fixture" }));
+  await settle();
+  fireEvent.click(screen.getByRole("button", { name: "Use this file anyway" }));
+  await settle(800);
+  const video = document.querySelector("video");
+  if (video) fireEvent.loadedMetadata(video);
+  await settle();
 }
 it.each(["empty", "current"] as const)(
   "hydrates %s with loaded title and empty history without PUT",
@@ -306,10 +320,11 @@ it("does not flash transcribing while the latest-job lookup is in flight and sta
 });
 it("a failed latest-job lookup shows a retry line instead of a failed-job banner or old-audio note", async () => {
   vi.mocked(resumeLatestTranscription).mockRejectedValue(new Error("HTTP_500"));
-  mount(initial("current", "Original captions"));
+  const { container } = mount(initial("current", "Original captions"));
   await settle();
   await settle();
   expect(screen.getByText("Couldn't check transcription status.")).toBeVisible();
+  expect(container.querySelector(".cd-editor-root")).toHaveAttribute("data-transcription-lookup", "failed");
   expect(screen.queryByText(GENERIC_TRANSCRIPTION_ERROR_MESSAGE)).toBeNull();
   expect(screen.queryByText("from previously submitted audio; source not verified")).toBeNull();
   const callsBeforeRetry = vi.mocked(resumeLatestTranscription).mock.calls.length;
@@ -318,8 +333,111 @@ it("a failed latest-job lookup shows a retry line instead of a failed-job banner
   await settle();
   await settle();
   expect(vi.mocked(resumeLatestTranscription).mock.calls.length).toBe(callsBeforeRetry + 1);
+  expect(container.querySelector(".cd-editor-root")).toHaveAttribute("data-transcription-lookup", "idle");
   expect(screen.queryByText("Couldn't check transcription status.")).toBeNull();
   expect(screen.queryByText(GENERIC_TRANSCRIPTION_ERROR_MESSAGE)).toBeNull();
+});
+it("starting a transcription supersedes a failed lookup and still applies the job", async () => {
+  vi.mocked(resumeLatestTranscription).mockRejectedValue(new Error("HTTP_500"));
+  let finishTranscription!: (value: TranscriptionResult) => void;
+  vi.mocked(transcribeVideo).mockImplementation(async (input) => {
+    input.onProgress?.("transcribing");
+    return new Promise((resolve) => {
+      finishTranscription = resolve;
+    });
+  });
+  const { container } = mount(initial("empty"));
+  await settle();
+  await settle();
+  expect(screen.getByText("Couldn't check transcription status.")).toBeVisible();
+  await attachLocalVideo();
+  fireEvent.click(screen.getByRole("button", { name: "Transcribe Video" }));
+  await settle();
+  expect(screen.queryByText("Couldn't check transcription status.")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  expect(container.querySelector(".cd-editor-root")).toHaveAttribute("data-transcription-lookup", "idle");
+  await act(async () =>
+    finishTranscription({
+      status: "completed",
+      jobId: "user-job",
+      captions: [{ s: 0, e: 2, t: "Applied job" }],
+    }),
+  );
+  await settle();
+  expect(screen.getByLabelText("Caption 1 text")).toHaveValue("Applied job");
+});
+it("a superseded lookup never leaves the lookup state checking", async () => {
+  let finishLookup!: (value: TranscriptionResult | null) => void;
+  vi.mocked(resumeLatestTranscription).mockReturnValue(
+    new Promise((resolve) => {
+      finishLookup = resolve;
+    }),
+  );
+  vi.mocked(transcribeVideo).mockImplementation(async (input) => {
+    input.onProgress?.("transcribing");
+    return new Promise(() => {});
+  });
+  const { container } = mount(initial("empty"));
+  await settle();
+  const root = container.querySelector(".cd-editor-root");
+  expect(root).toHaveAttribute("data-transcription-lookup", "checking");
+  await attachLocalVideo();
+  fireEvent.click(screen.getByRole("button", { name: "Transcribe Video" }));
+  await settle();
+  expect(root).toHaveAttribute("data-transcription-lookup", "idle");
+  await act(async () =>
+    finishLookup({
+      status: "completed",
+      jobId: "late-lookup",
+      captions: [{ s: 0, e: 2, t: "Late lookup" }],
+    }),
+  );
+  await settle();
+  expect(root).toHaveAttribute("data-transcription-lookup", "idle");
+  expect(screen.queryByLabelText("Caption 1 text")).toBeNull();
+});
+it("a timed-out job shows its existing failure message", async () => {
+  vi.mocked(resumeLatestTranscription).mockResolvedValue({
+    status: "timed_out",
+    jobId: "timed-out-job",
+    retryAvailable: true,
+    errorCode: "JOB_TIMED_OUT",
+  });
+  mount(initial("current", "Original captions"));
+  await settle();
+  expect(screen.getByText(GENERIC_TRANSCRIPTION_ERROR_MESSAGE)).toBeVisible();
+  expect(screen.getByRole("button", { name: "Try again" })).toBeVisible();
+});
+it("a cancelled job shows its existing cancelled message", async () => {
+  vi.mocked(resumeLatestTranscription).mockResolvedValue({
+    status: "cancelled",
+    jobId: "cancelled-job",
+    retryAvailable: false,
+  });
+  mount(initial("current", "Original captions"));
+  await settle();
+  expect(screen.getByText("Transcription cancelled. You can start a new job.")).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+});
+it("cancelling a resumed job ignores a late progress callback", async () => {
+  let lateProgress: (() => void) | undefined;
+  vi.mocked(resumeLatestTranscription).mockImplementation(async (_projectId, deps) => {
+    deps?.onJob?.("resumed-job");
+    deps?.onProgress?.("transcribing");
+    lateProgress = () => deps?.onProgress?.("transcribing");
+    return new Promise<TranscriptionResult | null>(() => {});
+  });
+  const { container } = mount(initial("current", "Original captions"));
+  await settle();
+  expect(screen.getByText(/Transcribing\. You can keep this page open/)).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Cancel transcription" }));
+  await settle();
+  expect(screen.getByText("Transcription cancelled. You can start a new job.")).toBeVisible();
+  expect(container.querySelector(".cd-editor-root")).toHaveAttribute("data-transcription-lookup", "idle");
+  await act(async () => lateProgress?.());
+  await settle();
+  expect(screen.getByText("Transcription cancelled. You can start a new job.")).toBeVisible();
+  expect(screen.queryByText(/Transcribing\. You can keep this page open/)).toBeNull();
 });
 it("a real failed job still shows its server message", async () => {
   vi.mocked(resumeLatestTranscription).mockResolvedValue({

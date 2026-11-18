@@ -38,7 +38,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
         <ThemeToggle size="sm" />
       </div>
 
-      <main className="cd-login-card-wrap" id="main-content">
+      <main className="cd-login-card-wrap" id="main-content" tabIndex={-1}>
         <div className="cd-login-card">
           <div className="cd-login-header">
             <div className="cd-login-logo">

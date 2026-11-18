@@ -51,13 +51,11 @@ kill_timeout = "30s"
   TRANSFORMERS_OFFLINE = "1"
 
 [[vm]]
-  # FIRST SIZE (owner decision): 2 shared CPUs and 4 GB, the same as the older
-  # Fly worker. Decide the final size only after a measured run on Fly (see
-  # docs/fly-aligner-worker.md). Colab test: 73 s of audio, 1 CPU thread, fp32:
-  # about 114 s and a peak of 2.9 GB, so 4 GB is the floor. Shared CPUs can be
-  # throttled under sustained load: if the measured time is not clearly better
-  # than 1 thread, compare more CPUs or performance-2x.
-  size = "shared-cpu-2x"
+  # The first size, shared-cpu-2x, was throttled: about 13 minutes for 73 s
+  # of audio. The owner moved the Machine to performance-2x, which brought the
+  # same clip to about 64 s. 4 GB is enough for the measured short clips; peak
+  # RSS grows with clip length, so 8 GB is the next step for longer clips.
+  size = "performance-2x"
   memory = "4gb"
 
 # No [http_service].

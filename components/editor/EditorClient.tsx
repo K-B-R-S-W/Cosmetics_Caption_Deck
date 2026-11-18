@@ -215,6 +215,7 @@ export function EditorClient({
   const resumedOldJob = Boolean(projectId) && resumedOldJobProject === projectId;
   const activeTranscriptionJob = useRef<string | null>(null);
   const transcriptionAbort = useRef<AbortController | null>(null);
+  const transcriptionLookupAbort = useRef<AbortController | null>(null);
   const [providerAttempt, setProviderAttempt] = useState(1);
   const transcriptionBusy = ["uploading", "transcribing", "waiting", "retrying"].includes(transcriptionState);
   const transcriptionDependencies = (controller: AbortController) => ({
@@ -904,18 +905,22 @@ export function EditorClient({
     setTranscriptionState("idle");
     setRetryJob(null);
     const controller = new AbortController();
-    transcriptionAbort.current = controller;
+    transcriptionLookupAbort.current = controller;
     void resumeLatestTranscription(projectId, {
       signal: controller.signal,
-      onJob: (jobId) => { if (transcriptionAbort.current === controller) activeTranscriptionJob.current = jobId; },
+      onJob: (jobId) => { if (transcriptionLookupAbort.current === controller) activeTranscriptionJob.current = jobId; },
       onProgress: (progress, attempt) => {
-        if (transcriptionAbort.current !== controller || controller.signal.aborted) return;
+        if (transcriptionLookupAbort.current !== controller || controller.signal.aborted) return;
         setTranscriptionLookup("idle");
         setTranscriptionState(progress);
         if (attempt) setProviderAttempt(attempt);
       },
     }).then((result) => {
-      if (transcriptionAbort.current !== controller || controller.signal.aborted) return;
+      if (transcriptionLookupAbort.current !== controller) return;
+      if (controller.signal.aborted) {
+        setTranscriptionLookup("idle");
+        return;
+      }
       setTranscriptionLookup("idle");
       if (!result) {
         setTranscriptionState("idle");
@@ -936,16 +941,29 @@ export function EditorClient({
       }
       applyTranscriptionResult(result);
     }).catch(() => {
-      if (transcriptionAbort.current !== controller || controller.signal.aborted) return;
+      if (transcriptionLookupAbort.current !== controller) return;
+      if (controller.signal.aborted) {
+        setTranscriptionLookup("idle");
+        return;
+      }
       setTranscriptionLookup("failed");
       setTranscriptionState("idle");
       setRetryJob(null);
     });
     return () => {
       controller.abort();
+      if (transcriptionLookupAbort.current === controller) transcriptionLookupAbort.current = null;
       if (transcriptionResumeProjectRef.current === resumeKey) transcriptionResumeProjectRef.current = null;
+      setTranscriptionLookup("idle");
     };
   }, [applyTranscriptionResult, projectId, loadedProject?.kind, persistence.coordinator, startAlignmentPolling, transcriptionLookupAttempt]);
+
+  const cancelTranscriptionLookup = () => {
+    const controller = transcriptionLookupAbort.current;
+    transcriptionLookupAbort.current = null;
+    controller?.abort();
+    setTranscriptionLookup("idle");
+  };
 
   const handleTranscribe = async () => {
     if (!videoFile || !sourceFingerprint || !projectId) {
@@ -957,6 +975,7 @@ export function EditorClient({
     setRetryJob(null);
     setTranscriptionErrorMessage(GENERIC_TRANSCRIPTION_ERROR_MESSAGE);
     setResumedOldJobProject(null);
+    cancelTranscriptionLookup();
     const controller = new AbortController();
     transcriptionAbort.current = controller;
     activeTranscriptionJob.current = null;
@@ -984,6 +1003,7 @@ export function EditorClient({
     setTranscriptionState("transcribing");
     setTranscriptionErrorMessage(GENERIC_TRANSCRIPTION_ERROR_MESSAGE);
     setResumedOldJobProject(null);
+    cancelTranscriptionLookup();
     const controller = new AbortController();
     transcriptionAbort.current = controller;
     try {
@@ -1008,7 +1028,7 @@ export function EditorClient({
         : mediaState;
 
   return (
-    <div className="cd-editor-root" data-font-status={fontStatus}
+    <div className="cd-editor-root" data-font-status={fontStatus} data-transcription-lookup={transcriptionLookup}
       onPointerDownCapture={event => persistence.coordinator?.beginPointer(event.pointerId)}
       onPointerUp={event => persistence.coordinator?.endPointer(event.pointerId)}
       onPointerCancel={event => persistence.coordinator?.endPointer(event.pointerId)}
@@ -1101,7 +1121,7 @@ export function EditorClient({
       )}
 
       <div className="cd-editor-body">
-        <main className="cd-editor-stage-area" id="main-content">
+        <main className="cd-editor-stage-area" id="main-content" tabIndex={-1}>
           <video
             ref={videoRef}
             playsInline
@@ -1338,7 +1358,7 @@ export function EditorClient({
                 closeOnSmallScreensOnly
               >
                 {activeTab === "captions" && (
-                  <div className="cd-panel-section cd-captions-panel">
+                  <div className="cd-panel-section">
                     <div className="cd-caption-action-card">
                       <LegacyInputModeControl
                         enabled={legacyTypingEnabled}
@@ -1370,6 +1390,7 @@ export function EditorClient({
                               if (status !== "cancelled") return;
                             }
                             transcriptionAbort.current?.abort();
+                            cancelTranscriptionLookup();
                             setTranscriptionState("cancelled"); setRetryJob(null);
                           } catch { setTranscriptionErrorMessage("Unable to cancel transcription. Please try again."); }
                         }}>Cancel transcription</Button>
@@ -1401,17 +1422,7 @@ export function EditorClient({
                         </Button>
                       </div>
                     </div>
-                    <section className="cd-srt-import-card" aria-labelledby="srt-import-heading">
-                      <h3 id="srt-import-heading">Import SRT</h3>
-                      <SrtImportControl
-                        durationMs={logicalDurationMs}
-                        documentOnly={Boolean(loadedProject)}
-                        existingCueCount={captionDocument.cues.length}
-                        disabled={!loadedProject && !mediaReady}
-                        onConfirm={(cues) => {if(loadedProject)dispatchCaption({type:"setVideoDuration",durationMs:Math.max(logicalDurationMs,captionExtent(cues))});dispatchCaption({type:"importSrt",cues});}}
-                      />
-                    </section>
-                    {loadedProject && transcriptionLookup === "failed" && (
+                    {loadedProject && transcriptionLookup === "failed" && transcriptionState === "idle" && (
                       <div className="cd-panel-desc" role="status">
                         {"Couldn't check transcription status."}{" "}
                         <button
@@ -1522,6 +1533,16 @@ export function EditorClient({
                         );
                       })}
                     </div>
+                    <section className="cd-srt-import-card" aria-labelledby="srt-import-heading">
+                      <h3 id="srt-import-heading">Import SRT</h3>
+                      <SrtImportControl
+                        durationMs={logicalDurationMs}
+                        documentOnly={Boolean(loadedProject)}
+                        existingCueCount={captionDocument.cues.length}
+                        disabled={!loadedProject && !mediaReady}
+                        onConfirm={(cues) => {if(loadedProject)dispatchCaption({type:"setVideoDuration",durationMs:Math.max(logicalDurationMs,captionExtent(cues))});dispatchCaption({type:"importSrt",cues});}}
+                      />
+                    </section>
                   </div>
                 )}
 
