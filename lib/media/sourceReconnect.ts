@@ -21,6 +21,9 @@ export function sourceOutliers(cues: readonly CaptionCue[], durationMs: number):
 export function captionExtent(cues: readonly CaptionCue[]): number {
   return cues.reduce((end,cue) => Math.max(end,cue.endMs,...cue.words.map(word => word.endMs)),0);
 }
+function hasMeaningfulSummary(summary: SourceSummary): boolean {
+  return Boolean(summary.fileName || summary.duration || summary.width || summary.height || summary.container);
+}
 export function sourceSummary(file: File, metadata: SourceProbeMetadata, identity: SourceIdentity): SourceSummary {
   // A safe display name replaces an unrepresentable name; never reuse old metadata.
   let fileName = file.name;
@@ -105,6 +108,12 @@ export class SourceReconnectCoordinator {
       const candidate={file,handle,metadata:outcome.metadata,identity,summary};
       const comparison=compareSourceIdentity(this.context.identity,identity,this.context.summary,summary);
       if (comparison === "unusable") { this.publish({phase:"error",message:"This file cannot be used. Choose another local video."}); return; }
+      const neverHadSource = this.context.identity == null && !hasMeaningfulSummary(this.context.summary);
+      if (!passive && comparison === "unknown" && neverHadSource) {
+        if (sourceOutliers(this.dependencies.cues(),identity.duration*1000).length) { this.publish({phase:"timing-review",candidate,comparison}); return; }
+        this.accept(candidate,true,generation);
+        return;
+      }
       if (comparison === "exact" && !sourceOutliers(this.dependencies.cues(),identity.duration*1000).length) { this.accept(candidate,false,generation); return; }
       // Even a recovered handle needs explicit confirmation if it cannot match saved checks.
       this.publish({phase:"comparison",candidate,comparison,message:passive?"The stored handle does not establish a saved-source match.":undefined});

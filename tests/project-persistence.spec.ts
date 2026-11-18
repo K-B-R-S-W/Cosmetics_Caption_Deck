@@ -46,7 +46,6 @@ test("empty project saves edited captions and reloads the owned document", async
   await page
     .locator("input.cd-hidden-file-input")
     .setInputFiles("tests/fixtures/sample.mp4");
-  await page.getByRole("button", { name: "Use this file anyway" }).click();
   await expect(page.getByRole("button", { name: "Export MP4" })).toBeEnabled();
   await expect
     .poll(

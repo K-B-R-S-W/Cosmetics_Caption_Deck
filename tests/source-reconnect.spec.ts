@@ -10,19 +10,27 @@ async function setup(page:Page,request:APIRequestContext,mode:SourceFixtureMode=
   await signInForTest(page,editor);await expect(page.locator('.cd-editor-root[data-font-status="loaded"]')).toBeVisible();return media;
 }
 async function pick(page:Page){await page.locator(".cd-source-picker").setInputFiles(sample);await expect(page.getByRole("dialog",{name:"Reconnect this video?"})).toBeVisible();}
+async function pickFirst(page:Page){await page.locator(".cd-source-picker").setInputFiles(sample);}
 async function attached(page:Page){await expect(page.locator("header").getByRole("button",{name:"Video attached",exact:true})).toBeVisible();await page.getByRole("button",{name:"Video attached",exact:true}).click();await expect(page.getByRole("menuitem",{name:"Change video",exact:true})).toBeVisible();await page.getByRole("menuitem",{name:"Change video",exact:true}).press("Escape");await expect(page.getByRole("button",{name:"Replace video",exact:true})).toHaveCount(0);}
 for(const name of ["source.mp4","renamed-identical.mp4"])test(`passive exact ${name} attaches without save or title rewrite`,async({page,request})=>{
   await setup(page,request,"exact",{stored:true,name});await attached(page);await expect(page.getByLabel("Project title",{exact:true})).toHaveValue("Reconnect project");
   expect((await(await request.get("http://127.0.0.1:54329/__test/persistence")).json()).writes).toBe(0);
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
-for(const mode of ["unknown","probable","mismatch"] as const)test(`${mode} requires confirmation and Cancel retains captions`,async({page,request})=>{
+for(const mode of ["legacy","probable","mismatch"] as const)test(`${mode} requires confirmation and Cancel retains captions`,async({page,request})=>{
   await setup(page,request,mode);await pick(page);await expect(page.getByRole("dialog")).toContainText(mode==="mismatch"?"differs from the saved source":mode==="probable"?"look similar":"No saved source identity");
   await page.getByRole("button",{name:"Cancel",exact:true}).click();await expect(page.getByLabel("Caption 1 text")).toHaveValue("Retained source captions");
   expect((await(await request.get("http://127.0.0.1:54329/__test/persistence")).json()).writes).toBe(0);
 });
+test("first pick on a never-sourced project attaches without a comparison dialog",async({page,request})=>{
+  await setup(page,request,"unknown");await pickFirst(page);await attached(page);
+  await expect(page.getByRole("dialog",{name:"Reconnect this video?"})).toHaveCount(0);await expect(page.locator(".cd-owned-save")).toContainText("Saved");
+});
+test("passive recovery of a never-sourced project still asks for confirmation",async({page,request})=>{
+  await setup(page,request,"unknown",{stored:true});await expect(page.getByRole("dialog",{name:"Reconnect this video?"})).toContainText("No saved source identity");
+});
 test("Use anyway sends one fingerprint-bearing revisioned save and preserves the title",async({page,request})=>{
-  await setup(page,request,"unknown");const bodies:Record<string,unknown>[]=[];page.on("request",req=>{if(req.method()==="PUT"&&req.url().includes("/document"))bodies.push(req.postDataJSON());});
+  await setup(page,request,"legacy");const bodies:Record<string,unknown>[]=[];page.on("request",req=>{if(req.method()==="PUT"&&req.url().includes("/document"))bodies.push(req.postDataJSON());});
   await pick(page);await page.getByRole("button",{name:"Use this file anyway"}).dblclick();await attached(page);await expect(page.locator(".cd-owned-save")).toContainText("Saved");
   await expect.poll(()=>bodies.length).toBe(1);expect(bodies[0].expectedRevision).toBe(1);expect(bodies[0].sourceFingerprint).toMatchObject({version:"v1"});expect(bodies[0].title).toBe("Reconnect project");
   expect(JSON.stringify(bodies[0].document)).not.toContain("sampleSha256");
@@ -40,19 +48,19 @@ test("denied permission offers a file-input fallback without File System Access"
   await page.locator(".cd-source-picker").setInputFiles(sample);await attached(page);
 });
 test("unavailable source keeps editing and SRT available while gating media and keyboard playback",async({page,request})=>{
-  await setup(page,request);await expect(page.getByText(/Your captions are saved. Reconnect/)).toBeVisible();
+  await setup(page,request,"legacy");await expect(page.getByText(/Your captions are saved. Reconnect/)).toBeVisible();
   await expect(page.getByLabel("Caption 1 text")).toHaveValue("Retained source captions");await expect(page.getByRole("button",{name:"Play",exact:true})).toBeDisabled();await expect(page.getByRole("button",{name:"Export MP4"})).toBeDisabled();
   await expect(page.getByRole("button",{name:"Import SRT",exact:true})).toBeEnabled();await page.locator("body").press("Space");expect(await page.locator("video.cd-editor-video-source").evaluate((v:HTMLVideoElement)=>v.paused)).toBe(true);
 });
 test("shorter video keeps every cue, blocks export, jumps to text and clears after retiming",async({page,request})=>{
-  const media=await setup(page,request,"shorter");await pick(page);await page.getByRole("button",{name:"Use this file anyway"}).click();await page.getByRole("button",{name:"Keep all captions and review timing"}).click();await attached(page);
+  const media=await setup(page,request,"shorter");await pickFirst(page);await expect(page.getByRole("dialog",{name:"Review caption timing"})).toBeVisible();await page.getByRole("button",{name:"Keep all captions and review timing"}).click();await attached(page);
   await expect(page.getByText(/MP4 export is disabled until/)).toBeVisible();await expect(page.getByRole("button",{name:"Export MP4"})).toBeDisabled();
   await page.getByRole("button",{name:"Review caption: Retained source captions"}).click();await expect(page.getByLabel("Caption 1 text")).toBeFocused();
   await page.getByLabel("Caption end time").fill(media.identity.duration.toFixed(3));await page.getByLabel("Caption end time").press("Enter");await expect(page.getByText(/MP4 export is disabled until/)).toHaveCount(0);
   await expect(page.getByLabel("Caption 1 text")).toHaveValue("Retained source captions");
 });
 test("longer video extends media bounds without timing review or caption replacement",async({page,request})=>{
-  await setup(page,request,"longer");await pick(page);await page.getByRole("button",{name:"Use this file anyway"}).click();await attached(page);await expect(page.getByRole("dialog")).toHaveCount(0);await expect(page.getByLabel("Caption 1 text")).toHaveValue("Retained source captions");
+  await setup(page,request,"longer");await pickFirst(page);await attached(page);await expect(page.getByRole("dialog")).toHaveCount(0);await expect(page.getByLabel("Caption 1 text")).toHaveValue("Retained source captions");
 });
 test("Duplicate opens unavailable even when the parent has a recovered handle",async({page,request})=>{
   await setup(page,request,"exact",{stored:true});await attached(page);
@@ -60,11 +68,11 @@ test("Duplicate opens unavailable even when the parent has a recovered handle",a
   await page.goto(`/editor?project=${project.id}`);await expect(page.getByText(/Your captions are saved. Reconnect/)).toBeVisible();await expect(page.getByRole("button",{name:"Play",exact:true})).toBeDisabled();
 });
 for(const status of [409,401])test(`${status} during binding retains the draft and accepted association`,async({page,request})=>{
-  await setup(page,request,"unknown");await page.route("**/api/projects/*/document",route=>route.request().method()==="PUT"?route.fulfill({status,json:{errorCode:status===409?"REVISION_CONFLICT":"AUTH_REQUIRED"}}):route.continue());
+  await setup(page,request,"legacy");await page.route("**/api/projects/*/document",route=>route.request().method()==="PUT"?route.fulfill({status,json:{errorCode:status===409?"REVISION_CONFLICT":"AUTH_REQUIRED"}}):route.continue());
   await pick(page);await page.getByRole("button",{name:"Use this file anyway"}).click();await attached(page);await expect(page.locator(".cd-owned-save")).toContainText(status===409?"Conflict":/Sign in|Signed out/i);await expect(page.getByLabel("Caption 1 text")).toHaveValue("Retained source captions");
 });
 test("offline binding retains the association and unsaved draft",async({page,request,context})=>{
-  await setup(page,request,"unknown");await pick(page);await context.setOffline(true);await page.getByRole("button",{name:"Use this file anyway"}).click();await attached(page);await expect(page.locator(".cd-owned-save")).toContainText("Offline");await context.setOffline(false);
+  await setup(page,request,"legacy");await pick(page);await context.setOffline(true);await page.getByRole("button",{name:"Use this file anyway"}).click();await attached(page);await expect(page.locator(".cd-owned-save")).toContainText("Offline");await context.setOffline(false);
 });
 test("Stay and failed sign-out keep handles; successful sign-out erases only this account",async({page,request})=>{
   await setup(page,request,"exact",{stored:true});await attached(page);
@@ -80,11 +88,11 @@ test("Stay and failed sign-out keep handles; successful sign-out erases only thi
   const records=await page.evaluate(()=>JSON.parse(sessionStorage.getItem("captiondeck-test-source-records")??"{}"));expect(records[own]).toBeUndefined();expect(records["v2:other-account:other-project"]).toBeTruthy();
 });
 test("a cross-tab session end fences pending comparison without confirmed-success cleanup",async({page,request})=>{
-  await setup(page,request,"unknown");await pick(page);await page.evaluate(()=>{const channel=new BroadcastChannel("captiondeck-source-session-v2");channel.postMessage({type:"signed-out",accountId:"00000000-0000-4000-8000-000000000001"});channel.close();});
+  await setup(page,request,"legacy");await pick(page);await page.evaluate(()=>{const channel=new BroadcastChannel("captiondeck-source-session-v2");channel.postMessage({type:"signed-out",accountId:"00000000-0000-4000-8000-000000000001"});channel.close();});
   await expect(page.getByRole("dialog")).toHaveCount(0);await expect(page.getByText("Sign in again before reconnecting a local video.")).toBeVisible();await expect(page.getByRole("button",{name:"Reconnect video"})).toBeDisabled();
 });
 test("late old job results cannot replace captions after a source binding",async({page,request})=>{
-  const media=await setSourceReconnectFixture(request,"unknown");await installSourceHandleFixture(page,media);let release!:()=>void;const gate=new Promise<void>(resolve=>{release=resolve;});
+  const media=await setSourceReconnectFixture(request,"legacy");await installSourceHandleFixture(page,media);let release!:()=>void;const gate=new Promise<void>(resolve=>{release=resolve;});
   await page.route("**/api/transcription/projects/*/latest-job",async route=>{await gate;await route.fulfill({json:{job:persistenceCompletedJob}});});await signInForTest(page,editor);await pick(page);await page.getByRole("button",{name:"Use this file anyway"}).click();await attached(page);release();
   await expect(page.getByText("A transcription is available.")).toBeVisible();await expect(page.getByLabel("Caption 1 text")).toHaveValue("Retained source captions");
 });
@@ -115,7 +123,7 @@ test("leaving the owned account/project context fences an in-flight authorizatio
 });
 
 test("old saved access is hidden when this eligible project has none",async({page,request})=>{
- await setup(page,request,"unavailable",{legacy:false});await expect(page.getByText("Video not connected",{exact:true})).toBeVisible();await expect(page.getByRole("button",{name:"Remove old saved access"})).toHaveCount(0);
+ await setup(page,request,"legacy",{legacy:false});await expect(page.getByText("Video not connected",{exact:true})).toBeVisible();await expect(page.getByRole("button",{name:"Remove old saved access"})).toHaveCount(0);
 });
 test("removing old access confirms once, hides the action, and preserves account-scoped media",async({page,request})=>{
  await setup(page,request,"exact",{stored:true,legacy:true});await attached(page);await page.getByRole("button",{name:"Video attached",exact:true}).click();await page.getByRole("menuitem",{name:"Remove old saved access"}).click();
@@ -123,6 +131,6 @@ test("removing old access confirms once, hides the action, and preserves account
  const records=await page.evaluate(()=>JSON.parse(sessionStorage.getItem("captiondeck-test-source-records")??"{}"));expect(records[PROJECT_FIXTURE_ID]).toBeUndefined();expect(records[`v2:00000000-0000-4000-8000-000000000001:${PROJECT_FIXTURE_ID}`]).toBeTruthy();expect(records["v2:other-account:other-project"]).toBeTruthy();
 });
 test("old-access removal failure shows an error, keeps the action and preserves the record",async({page,request})=>{
- await setup(page,request,"unavailable",{legacy:true,failLegacyClear:true});await page.getByRole("button",{name:"Remove old saved access"}).click();await expect(page.getByRole("alert").filter({hasText:"Old saved access could not be removed"})).toBeVisible();await expect(page.getByRole("button",{name:"Remove old saved access"})).toBeVisible();
+ await setup(page,request,"legacy",{legacy:true,failLegacyClear:true});await page.getByRole("button",{name:"Remove old saved access"}).click();await expect(page.getByRole("alert").filter({hasText:"Old saved access could not be removed"})).toBeVisible();await expect(page.getByRole("button",{name:"Remove old saved access"})).toBeVisible();
  expect(await page.evaluate(id=>JSON.parse(sessionStorage.getItem("captiondeck-test-source-records")??"{}")[id],PROJECT_FIXTURE_ID)).toBeTruthy();
 });

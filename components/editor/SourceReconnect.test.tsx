@@ -14,10 +14,22 @@ const candidate={file:new File(["local"],"new.mp4"),identity,metadata:{container
 
 const methods=()=>({retryAccess:vi.fn(),pick:vi.fn(),cancel:vi.fn(),confirm:vi.fn(),keepAll:vi.fn(),forgetLegacy:vi.fn()});
 it("keeps captions messaging and uses file-input fallback",async()=>{
- const controller=methods();render(<SourceReconnect coordinator={controller as unknown as SourceReconnectCoordinator} state={{phase:"unavailable"}} saved={{}} cues={[]} attached={false} unsaved={false} outliers={[]} jump={vi.fn()}/>);
- expect(screen.getByRole("status")).toHaveTextContent("captions are saved");expect(screen.getByText(/explicit 2-second/)).toBeVisible();
+ const controller=methods();render(<SourceReconnect coordinator={controller as unknown as SourceReconnectCoordinator} state={{phase:"unavailable"}} saved={{fileName:"old.mp4"}} cues={[]} attached={false} unsaved={false} outliers={[]} jump={vi.fn()}/>);
+ expect(screen.getByRole("status")).toHaveTextContent("captions are saved");expect(screen.queryByText(/explicit 2-second/)).toBeNull();
  await act(async()=>{fireEvent.click(screen.getByRole("button",{name:"Reconnect video"}));});
  fireEvent.change(screen.getByLabelText("Reconnect local video"),{target:{files:[candidate.file]}});expect(controller.pick).toHaveBeenCalledExactlyOnceWith(candidate.file);
+});
+it("hides the status bar for a never-sourced project and keeps the file fallback",()=>{
+ const controller=methods();render(<SourceReconnect coordinator={controller as unknown as SourceReconnectCoordinator} state={{phase:"unavailable"}} saved={{}} cues={[]} attached={false} unsaved={false} outliers={[]} jump={vi.fn()}/>);
+ expect(screen.queryByRole("status")).toBeNull();expect(document.querySelector(".cd-source-status-bar")).toBeNull();expect(screen.queryByText(/explicit 2-second/)).toBeNull();expect(document.querySelector(".cd-source-picker")).toBeInTheDocument();
+});
+it("shows the reconnect bar for a saved source with no video attached",()=>{
+ render(<SourceReconnect coordinator={methods() as unknown as SourceReconnectCoordinator} state={{phase:"unavailable"}} saved={{duration:2}} cues={[]} attached={false} unsaved={false} outliers={[]} jump={vi.fn()}/>);
+ expect(screen.getByRole("status")).toHaveTextContent("Video not connected");expect(screen.getByRole("button",{name:"Reconnect video"})).toBeVisible();
+});
+it("still shows a pick error on a never-sourced project",()=>{
+ render(<SourceReconnect coordinator={methods() as unknown as SourceReconnectCoordinator} state={{phase:"error",message:"This file cannot be used."}} saved={{}} cues={[]} attached={false} unsaved={false} outliers={[]} jump={vi.fn()}/>);
+ expect(screen.getByText("This file cannot be used.")).toBeVisible();expect(screen.getByRole("status")).toHaveTextContent("Video not connected");
 });
 it("Retry access is a direct user-event call and warning cues jump to text",()=>{
  const controller=methods(),jump=vi.fn(),cue={id:"c",text:"Outlier",startMs:0,endMs:4000,words:[]};
@@ -27,7 +39,7 @@ it("Retry access is a direct user-event call and warning cues jump to text",()=>
 });
 
 it("shows old access only when detected, then confirms and hides it after successful removal",()=>{
- const controller=methods();const props={coordinator:controller as unknown as SourceReconnectCoordinator,saved:{},cues:[],attached:false,unsaved:false,outliers:[],jump:vi.fn()};
+ const controller=methods();const props={coordinator:controller as unknown as SourceReconnectCoordinator,saved:{fileName:"old.mp4"},cues:[],attached:false,unsaved:false,outliers:[],jump:vi.fn()};
  const {rerender}=render(<SourceReconnect {...props} state={{phase:"unavailable",legacyHandle:false}}/>);
  expect(screen.queryByRole("button",{name:"Remove old saved access"})).not.toBeInTheDocument();
  rerender(<SourceReconnect {...props} state={{phase:"unavailable",legacyHandle:true}}/>);fireEvent.click(screen.getByRole("button",{name:"Remove old saved access"}));expect(controller.forgetLegacy).toHaveBeenCalledOnce();
