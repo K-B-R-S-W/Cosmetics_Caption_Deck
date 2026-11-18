@@ -784,7 +784,8 @@ export function EditorClient({
       }
       if (
         e.code === "Space" &&
-        !["INPUT", "TEXTAREA", "SELECT", "BUTTON"].includes(
+        !target?.closest("[data-space-activates]") &&
+        !["INPUT", "TEXTAREA", "SELECT"].includes(
           target?.tagName ?? "",
         )
       ) {
@@ -1500,6 +1501,7 @@ export function EditorClient({
                           <button
                             type="button"
                             className="cd-srt-import-toggle"
+                            data-space-activates
                             aria-expanded={srtExpanded}
                             aria-controls="srt-import-content"
                             onClick={() => setMobileSrtExpanded((expanded) => !expanded)}
