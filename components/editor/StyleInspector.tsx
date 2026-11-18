@@ -312,6 +312,13 @@ export function StyleInspector({
   const slider = (property: keyof CaptionGlobalStyle, value: number) => {
     setProperty(property, value, interactionId.current);
   };
+  const resetScriptSizeProperty = (property: "sinhalaSizeScale" | "latinSizeScale") => {
+    if (effectiveScope === "selected" && selectedCue) {
+      dispatch({ type: "resetCueStyleProperty", cueId: selectedCue.id, property });
+    } else {
+      dispatch({ type: "setGlobalStyleProperty", property, value: 1 });
+    }
+  };
   const setStylePatch = (
     patch: Partial<CaptionGlobalStyle>,
     property?: keyof CaptionGlobalStyle,
@@ -511,6 +518,10 @@ export function StyleInspector({
               sliderEvents={sliderEvents}
               setStylePatch={setStylePatch}
               patchSlider={(patch, property) => setStylePatch(patch, property, interactionId.current)}
+              scriptSizeScope={effectiveScope}
+              sinhalaSizeOverridden={selectedCue?.styleOverride?.sinhalaSizeScale !== undefined}
+              latinSizeOverridden={selectedCue?.styleOverride?.latinSizeScale !== undefined}
+              onResetScriptSize={resetScriptSizeProperty}
             />
           )}
           {effectiveScope === "selected" && selectedCue && (
@@ -987,7 +998,7 @@ function fontCategoryLabel(category: string): string {
   } as Record<string, string>)[category] ?? category;
 }
 
-function StylesPane({ captionStyle, setProperty, slider, nestedSlider, setBackground, sliderEvents, setStylePatch, patchSlider }: Readonly<{
+function StylesPane({ captionStyle, setProperty, slider, nestedSlider, setBackground, sliderEvents, setStylePatch, patchSlider, scriptSizeScope, sinhalaSizeOverridden, latinSizeOverridden, onResetScriptSize }: Readonly<{
   captionStyle: CaptionGlobalStyle;
   setProperty: <K extends keyof CaptionGlobalStyle>(property: K, value: CaptionGlobalStyle[K], interaction?: string) => void;
   slider: (property: keyof CaptionGlobalStyle, value: number) => void;
@@ -996,6 +1007,10 @@ function StylesPane({ captionStyle, setProperty, slider, nestedSlider, setBackgr
   sliderEvents: { onPointerDown: () => void; onPointerUp: () => void };
   setStylePatch: (patch: Partial<CaptionGlobalStyle>) => void;
   patchSlider: (patch: Partial<CaptionGlobalStyle>, property: keyof CaptionGlobalStyle) => void;
+  scriptSizeScope: Scope;
+  sinhalaSizeOverridden: boolean;
+  latinSizeOverridden: boolean;
+  onResetScriptSize: (property: "sinhalaSizeScale" | "latinSizeScale") => void;
 }>) {
   const outlineCustomized = captionStyle.outlineColor !== DEFAULT_GLOBAL_STYLE.outlineColor ||
     captionStyle.outlineWidthEm !== DEFAULT_GLOBAL_STYLE.outlineWidthEm;
@@ -1015,6 +1030,26 @@ function StylesPane({ captionStyle, setProperty, slider, nestedSlider, setBackgr
   return <>
     <StyleControlSection title="Text" defaultOpen>
       <Range label="Size" value={captionStyle.fontSize} min={0.025} max={0.12} step={0.005} onChange={(v) => slider("fontSize", v)} events={sliderEvents} />
+      <ScriptSizeRange
+        label="Sinhala size"
+        property="sinhalaSizeScale"
+        value={captionStyle.sinhalaSizeScale}
+        scope={scriptSizeScope}
+        overridden={sinhalaSizeOverridden}
+        onChange={(v) => slider("sinhalaSizeScale", v)}
+        onReset={onResetScriptSize}
+        events={sliderEvents}
+      />
+      <ScriptSizeRange
+        label="English size"
+        property="latinSizeScale"
+        value={captionStyle.latinSizeScale}
+        scope={scriptSizeScope}
+        overridden={latinSizeOverridden}
+        onChange={(v) => slider("latinSizeScale", v)}
+        onReset={onResetScriptSize}
+        events={sliderEvents}
+      />
       <Range label="Letter spacing" value={captionStyle.letterSpacingEm} min={-0.05} max={0.2} step={0.01} onChange={(v) => slider("letterSpacingEm", v)} events={sliderEvents} />
       <Range label="Line height" value={captionStyle.lineHeight} min={0.9} max={2} step={0.05} onChange={(v) => slider("lineHeight", v)} events={sliderEvents} />
       <Range label="Maximum line width" value={captionStyle.maxLineWidth} min={0.4} max={0.95} step={0.05} onChange={(v) => slider("maxLineWidth", v)} events={sliderEvents} />
@@ -1097,8 +1132,48 @@ function OptionalColor({ label, value, fallback, onChange }: Readonly<{
   return <div className="cd-control-group"><label className="cd-checkbox-label"><input type="checkbox" checked={value !== null} onChange={(event) => onChange(event.target.checked ? fallback : null)} /><span>{label}</span></label>{value !== null && <Color label={`${label} value`} value={value} onChange={onChange} />}</div>;
 }
 
-function Range({ label, value, min, max, step, onChange, events, disabled = false }: Readonly<{ label: string; value: number; min: number; max: number; step: number; onChange: (value: number) => void; events: { onPointerDown: () => void; onPointerUp: () => void }; disabled?: boolean }>) {
-  return <label className="cd-control-group"><span className="cd-control-label">{label}: {value}</span><input className="cd-panel-range" type="range" value={value} min={min} max={max} step={step} disabled={disabled} onChange={(event) => onChange(Number(event.target.value))} {...events} /></label>;
+function Range({ label, value, min, max, step, onChange, events, disabled = false, format }: Readonly<{ label: string; value: number; min: number; max: number; step: number; onChange: (value: number) => void; events: { onPointerDown: () => void; onPointerUp: () => void }; disabled?: boolean; format?: (value: number) => string }>) {
+  return <label className="cd-control-group"><span className="cd-control-label">{label}: {format ? format(value) : value}</span><input className="cd-panel-range" type="range" value={value} min={min} max={max} step={step} disabled={disabled} onChange={(event) => onChange(Number(event.target.value))} {...events} /></label>;
+}
+
+function ScriptSizeRange({ label, property, value, scope, overridden, onChange, onReset, events }: Readonly<{
+  label: string;
+  property: "sinhalaSizeScale" | "latinSizeScale";
+  value: number | undefined;
+  scope: Scope;
+  overridden: boolean;
+  onChange: (value: number) => void;
+  onReset: (property: "sinhalaSizeScale" | "latinSizeScale") => void;
+  events: { onPointerDown: () => void; onPointerUp: () => void };
+}>) {
+  const scale = Math.round((value ?? 1) * 100) / 100;
+  const resetDisabled = scope === "selected" ? !overridden : scale === 1;
+  return <div className="cd-script-size-control">
+    <Range
+      label={label}
+      value={scale}
+      min={0.6}
+      max={1.6}
+      step={0.05}
+      onChange={onChange}
+      events={events}
+      format={(next) => `${Math.round(next * 100)}%`}
+    />
+    <div className="cd-script-size-meta">
+      {scope === "selected" && <span className="cd-script-size-state">{overridden ? "Override" : "Inherited from Global"}</span>}
+      <Button
+        type="button"
+        size="sm"
+        variant="ghost"
+        className="cd-script-size-reset"
+        disabled={resetDisabled}
+        onClick={() => onReset(property)}
+        aria-label={`Reset ${label}`}
+      >
+        Reset
+      </Button>
+    </div>
+  </div>;
 }
 
 function Color({ label, value, onChange, disabled = false }: Readonly<{ label: string; value: string; onChange: (value: string) => void; disabled?: boolean }>) {
