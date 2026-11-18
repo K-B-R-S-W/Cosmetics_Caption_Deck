@@ -7,6 +7,7 @@ import React, {
   useCallback,
   useMemo,
   useReducer,
+  useSyncExternalStore,
 } from "react";
 import { useSourceReconnect } from "./useSourceReconnect";
 import { useRouter } from "next/navigation";
@@ -149,6 +150,21 @@ const INITIAL_CAPTION_DOCUMENT = (() => {
   });
 })();
 
+const NARROW_EDITOR_QUERY = "(max-width: 760px)";
+function subscribeNarrowEditor(callback: () => void) {
+  if (typeof window.matchMedia !== "function") return () => {};
+  const query = window.matchMedia(NARROW_EDITOR_QUERY);
+  query.addEventListener("change", callback);
+  return () => query.removeEventListener("change", callback);
+}
+function narrowEditorSnapshot() {
+  return typeof window.matchMedia === "function" &&
+    window.matchMedia(NARROW_EDITOR_QUERY).matches;
+}
+function narrowEditorServerSnapshot() {
+  return false;
+}
+
 export function EditorClient({
   fontImportEnabled = false,
   projectId,
@@ -187,6 +203,13 @@ export function EditorClient({
   // Inspector panel state (non-modal, persistent tab bar)
   const [activeTab, setActiveTab] = useState<string>("captions");
   const [isInspectorOpen, setIsInspectorOpen] = useState(true);
+  const isNarrow = useSyncExternalStore(
+    subscribeNarrowEditor,
+    narrowEditorSnapshot,
+    narrowEditorServerSnapshot,
+  );
+  const [mobileSrtExpanded, setMobileSrtExpanded] = useState(false);
+  const srtExpanded = !isNarrow || mobileSrtExpanded;
   const [reducedMotionPreview, setReducedMotionPreview] = useState(false);
   const [positionScope, setPositionScope] = useState<PositionScope>("global");
   const [isExporting, setIsExporting] = useState(false);
@@ -761,7 +784,7 @@ export function EditorClient({
       }
       if (
         e.code === "Space" &&
-        !["INPUT", "TEXTAREA", "SELECT"].includes(
+        !["INPUT", "TEXTAREA", "SELECT", "BUTTON"].includes(
           target?.tagName ?? "",
         )
       ) {
@@ -1471,6 +1494,37 @@ export function EditorClient({
                         </Button>
                       </div>
                     </div>
+                    <section className="cd-srt-import-card" aria-labelledby="srt-import-heading">
+                      {isNarrow ? (
+                        <h3 id="srt-import-heading">
+                          <button
+                            type="button"
+                            className="cd-srt-import-toggle"
+                            aria-expanded={srtExpanded}
+                            aria-controls="srt-import-content"
+                            onClick={() => setMobileSrtExpanded((expanded) => !expanded)}
+                          >
+                            <span>Import SRT</span>
+                            <span className="cd-srt-import-chevron" aria-hidden="true" />
+                          </button>
+                        </h3>
+                      ) : (
+                        <h3 id="srt-import-heading">Import SRT</h3>
+                      )}
+                      <div
+                        id="srt-import-content"
+                        className="cd-srt-import-content"
+                        hidden={isNarrow && !srtExpanded}
+                      >
+                        <SrtImportControl
+                          durationMs={logicalDurationMs}
+                          documentOnly={Boolean(loadedProject)}
+                          existingCueCount={captionDocument.cues.length}
+                          disabled={!loadedProject && !mediaReady}
+                          onConfirm={(cues) => {if(loadedProject)dispatchCaption({type:"setVideoDuration",durationMs:Math.max(logicalDurationMs,captionExtent(cues))});dispatchCaption({type:"importSrt",cues});}}
+                        />
+                      </div>
+                    </section>
                     {loadedProject && transcriptionLookup === "failed" && transcriptionState === "idle" && (
                       <div className="cd-panel-desc" role="status">
                         {"Couldn't check transcription status."}{" "}
@@ -1582,16 +1636,6 @@ export function EditorClient({
                         );
                       })}
                     </div>
-                    <section className="cd-srt-import-card" aria-labelledby="srt-import-heading">
-                      <h3 id="srt-import-heading">Import SRT</h3>
-                      <SrtImportControl
-                        durationMs={logicalDurationMs}
-                        documentOnly={Boolean(loadedProject)}
-                        existingCueCount={captionDocument.cues.length}
-                        disabled={!loadedProject && !mediaReady}
-                        onConfirm={(cues) => {if(loadedProject)dispatchCaption({type:"setVideoDuration",durationMs:Math.max(logicalDurationMs,captionExtent(cues))});dispatchCaption({type:"importSrt",cues});}}
-                      />
-                    </section>
                   </div>
                 )}
 
