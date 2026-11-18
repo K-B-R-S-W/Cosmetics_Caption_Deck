@@ -24,7 +24,7 @@ export function SourceReconnect({coordinator,state,saved,savedIdentity,cues,atta
   const label=checking?"Checking video?":attached&&!ended?"Video attached":"Video not connected";
   const detail=ended?"Sign in again before reconnecting a local video.":checking?undefined:attached?"Stays on this device":unsaved?"Your captions are retained in this editor. Reconnect to preview, play or export.":"Your captions are saved. Reconnect to preview, play or export.";
   const hasSavedSource=Boolean(savedIdentity)||Boolean(saved.fileName||saved.duration||saved.width||saved.height||saved.container);
-  const showStatusBar=hasSavedSource||attached||state.phase!=="unavailable"||Boolean(state.message)||Boolean(state.legacyFeedback);
+  const showStatusBar=hasSavedSource||attached||state.phase!=="unavailable"||Boolean(state.message)||Boolean(state.legacyFeedback)||Boolean(state.legacyHandle);
   if(attached && state.phase === "attached" && outliers.length === 0) {
     const menu=<><SourceVideoMenu change={()=>void pick()} remove={onRemove??(()=>void coordinator.disconnect())} forgetLegacy={state.legacyHandle?()=>void coordinator.forgetLegacy():undefined}/>
       <input ref={input} type="file" accept="video/mp4,video/quicktime,.mp4,.m4v,.mov" className="cd-source-picker" hidden aria-label="Reconnect local video" onChange={event=>{const file=event.target.files?.[0];event.target.value="";if(file)void coordinator.pick(file);}} />
