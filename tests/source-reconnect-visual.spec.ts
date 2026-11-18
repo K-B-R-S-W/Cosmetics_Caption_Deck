@@ -19,7 +19,7 @@ for(const viewport of [{name:"desktop",width:1440,height:900},{name:"mobile",wid
       if(state==="attached"||state==="audio-notice")await expect(page.getByText("Video attached",{exact:true})).toBeVisible();
       else if(state==="checking")await expect(page.getByText("Checking video?",{exact:true})).toBeVisible();
       else if(state==="session-ended") {
-        await expect(page.getByText("Video not connected",{exact:true})).toBeVisible();await page.evaluate(()=>{const channel=new BroadcastChannel("captiondeck-source-session-v2");channel.postMessage({type:"signed-out",accountId:"00000000-0000-4000-8000-000000000001"});channel.close();});await expect(page.getByText("Sign in again before reconnecting a local video.")).toBeVisible();
+        await page.evaluate(()=>{const channel=new BroadcastChannel("captiondeck-source-session-v2");channel.postMessage({type:"signed-out",accountId:"00000000-0000-4000-8000-000000000001"});channel.close();});await expect(page.getByText("Video not connected",{exact:true})).toBeVisible();await expect(page.getByText("Sign in again before reconnecting a local video.")).toBeVisible();
       }
       else if(state==="legacy-access"||state==="legacy-removed") {
         await expect(page.getByRole("button",{name:"Remove old saved access"})).toBeVisible();
