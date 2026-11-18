@@ -983,8 +983,53 @@
   gap: var(--sp-2);
 }
 .cd-caption-primary-actions .cd-btn,
-.cd-srt-import-card > .cd-btn {
+.cd-srt-import-content {
+  display: grid;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+.cd-srt-import-content[hidden] {
+  display: none;
+}
+.cd-srt-import-content > .cd-btn {
   width: 100%;
+}
+.cd-srt-import-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.cd-srt-import-toggle:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  border-radius: var(--r-sm);
+}
+.cd-srt-import-chevron {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-inline-end: 2px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg);
+  transition: transform 120ms ease;
+}
+.cd-srt-import-toggle[aria-expanded="true"] .cd-srt-import-chevron {
+  transform: rotate(225deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .cd-srt-import-chevron {
+    transition: none;
+  }
 }
 .cd-caption-destructive-row {
   display: flex;
