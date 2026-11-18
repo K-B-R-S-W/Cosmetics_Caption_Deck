@@ -4,7 +4,13 @@ import path from "node:path";
 import { ALL_FORMATS, BufferSource, Input } from "mediabunny";
 import { describe, expect, it, vi } from "vitest";
 
-import { paintFrame, type RenderCaption, type RenderStyle } from "./canvasRenderer";
+import { paintFrame, prepareCaptionLayout, type RenderCaption, type RenderStyle } from "./canvasRenderer";
+import {
+  DEFAULT_GLOBAL_STYLE,
+  createProjectDocument,
+  fromTranscriptionResult,
+  toRenderCaptions,
+} from "@/lib/captions";
 
 const captions: RenderCaption[] = [{ s: 0, e: 2.5, t: "Boundary caption" }];
 const style: RenderStyle = {
@@ -53,5 +59,42 @@ describe("preview/export cue-boundary timing parity", () => {
     expect(captionDrawCount(2.5 - frameSeconds)).toBeGreaterThan(0);
     expect(captionDrawCount(2.5)).toBe(0);
     expect(frameSeconds * 1_000).toBeLessThan(42);
+  });
+
+  it("keeps mixed Sinhala and English size scales on the shared path", () => {
+    const exportSource = fs.readFileSync(
+      path.resolve("lib/export/mediabunnyExporter.ts"),
+      "utf8",
+    );
+    expect(exportSource).toMatch(
+      /paintFrame\(displayContext, frameCanvas, width, height, timestampSec, captions, style/,
+    );
+
+    const cues = fromTranscriptionResult([
+      { s: 0, e: 2, t: "I am සතුටින් ඉන්නවා" },
+    ]);
+    const document = createProjectDocument({
+      cues,
+      globalStyle: {
+        ...DEFAULT_GLOBAL_STYLE,
+        sinhalaSizeScale: 1.2,
+        latinSizeScale: 0.8,
+      },
+    });
+    const [caption] = toRenderCaptions(document);
+    expect(caption.style?.sinhalaSizeScale).toBe(1.2);
+    expect(caption.style?.latinSizeScale).toBe(0.8);
+
+    const context = {
+      font: "",
+      measureText: (text: string) => ({ width: Array.from(text).length * 10 }),
+    } as unknown as CanvasRenderingContext2D;
+    const layout = prepareCaptionLayout(context, caption.t, 1_000, caption.style!);
+    const basePx = Math.round(1_000 * (caption.style!.fontSize ?? caption.style!.fs));
+    const runs = layout.lines.flatMap((line) => line.runs);
+    expect(runs.filter((run) => run.script === "sinhala")
+      .every((run) => run.fontSizePx === Math.round(basePx * 1.2))).toBe(true);
+    expect(runs.filter((run) => run.script === "latin")
+      .every((run) => run.fontSizePx === Math.round(basePx * 0.8))).toBe(true);
   });
 });

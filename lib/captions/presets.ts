@@ -107,6 +107,7 @@ const TOP_LEVEL_KEYS = [
   "transition",
 ] as const;
 const STYLE_KEYS = Object.keys(DEFAULT_GLOBAL_STYLE).sort();
+const OPTIONAL_STYLE_KEYS = ["sinhalaSizeScale", "latinSizeScale"] as const;
 const STYLE_KEYS_V3 = STYLE_KEYS.filter((key) => key !== "sinhalaFontFamily");
 const STYLE_ENGINE_KEYS = [
   "textFill", "sinhalaFillColor", "englishFillColor", "firstWordAccentColor",
@@ -144,6 +145,20 @@ function hasExactKeys(value: Record<string, unknown>, expected: readonly string[
   const sortedExpected = [...expected].sort();
   return actual.length === sortedExpected.length &&
     actual.every((key, index) => key === sortedExpected[index]);
+}
+
+function hasStyleKeys(
+  value: Record<string, unknown>,
+  required: readonly string[],
+  optional: readonly string[] = [],
+): boolean {
+  const actual = Object.keys(value);
+  return required.every((key) => actual.includes(key)) &&
+    actual.every((key) => required.includes(key) || optional.includes(key));
+}
+
+function optionalScale(value: unknown): boolean {
+  return value === undefined || finiteBetween(value, 0.6, 1.6);
 }
 
 function finiteBetween(value: unknown, minimum: number, maximum: number): value is number {
@@ -191,12 +206,12 @@ function normalizeStyle(
   notices: PresetFallbackNotice[],
   version: 0 | 1 | 2 | 3 | 4 | 5,
 ): CaptionGlobalStyle | null {
-  if (!isRecord(input) || !hasExactKeys(
-    input,
-    version >= 4
-      ? STYLE_KEYS
-      : version === 3 ? STYLE_KEYS_V3 : version === 2 ? STYLE_KEYS_V2 : STYLE_KEYS_V1,
-  )) return null;
+  if (!isRecord(input) || !(version >= 4
+    ? hasStyleKeys(input, STYLE_KEYS, OPTIONAL_STYLE_KEYS)
+    : hasExactKeys(
+      input,
+      version === 3 ? STYLE_KEYS_V3 : version === 2 ? STYLE_KEYS_V2 : STYLE_KEYS_V1,
+    ))) return null;
   if (!isRecord(input.background) || !hasExactKeys(input.background, BACKGROUND_KEYS)) {
     return null;
   }
@@ -294,6 +309,8 @@ function normalizeStyle(
     !finiteBetween(style.shadowOffsetXEm, -5, 5) ||
     !finiteBetween(style.shadowOffsetYEm, -5, 5) ||
     !finiteBetween(style.maxLineWidth, 0.05, 1) ||
+    !optionalScale(style.sinhalaSizeScale) ||
+    !optionalScale(style.latinSizeScale) ||
     !["solid", "linear-gradient"].includes(String(textFill.mode)) ||
     !Array.isArray(textFill.stops) ||
     ![2, 3].includes(textFill.stops.length) ||
@@ -482,10 +499,19 @@ export function applyStyleConfiguration(
   document: ProjectDocument,
   configuration: ProjectStyleConfiguration,
   clearPerCueOverrides = false,
+  preserveScales = false,
 ): ProjectDocument {
+  const globalStyle = structuredClone(configuration.style);
+  if (preserveScales) {
+    for (const key of OPTIONAL_STYLE_KEYS) {
+      const current = document.globalStyle[key];
+      if (current === undefined) delete globalStyle[key];
+      else globalStyle[key] = current;
+    }
+  }
   return {
     ...document,
-    globalStyle: structuredClone(configuration.style),
+    globalStyle,
     highlight: structuredClone(configuration.highlight),
     position: structuredClone(configuration.position),
     wordGrouping: configuration.grouping,

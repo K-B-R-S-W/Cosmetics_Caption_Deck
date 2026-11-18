@@ -223,7 +223,14 @@ const styleFields: Record<string, Check> = {
   }),
   maxLineWidth: number,
 };
+const sizeScale: Check = (v) =>
+  number(v) && (v as number) >= 0.6 && (v as number) <= 1.6;
+const optionalScaleFields: Record<string, Check> = {
+  sinhalaSizeScale: sizeScale,
+  latinSizeScale: sizeScale,
+};
 export const STYLE_KEYS = Object.keys(styleFields);
+export const OPTIONAL_STYLE_KEYS = Object.keys(optionalScaleFields);
 const word = shape({
   id,
   text: string,
@@ -243,7 +250,7 @@ const cue = shape(
     originalTiming: shape({ startMs: number, endMs: number }),
     sourceSentenceId: id,
     styleOverrideId: id,
-    styleOverride: shape({}, styleFields),
+    styleOverride: shape({}, { ...styleFields, ...optionalScaleFields }),
     highlightOverride: highlight,
     wordTimingOverride: wordTiming,
     transitionOverride: transition,
@@ -258,7 +265,7 @@ const cue = shape(
 const documentFields = {
   version: oneOf(17),
   cues: (v: unknown) => Array.isArray(v) && v.every(cue),
-  globalStyle: shape(styleFields),
+  globalStyle: shape(styleFields, optionalScaleFields),
   position,
   highlight,
   wordTiming,
@@ -291,10 +298,40 @@ export function decodeDocument(
   if (!validateDocument(doc, duration).valid) invalid();
   return doc;
 }
+function withoutDefaultSizeScales<T extends Partial<ProjectDocument["globalStyle"]>>(
+  style: T,
+): T {
+  const { sinhalaSizeScale, latinSizeScale, ...rest } = style;
+  if (sinhalaSizeScale === undefined && latinSizeScale === undefined) return style;
+  return {
+    ...rest,
+    ...(sinhalaSizeScale !== undefined && sinhalaSizeScale !== 1
+      ? { sinhalaSizeScale } : {}),
+    ...(latinSizeScale !== undefined && latinSizeScale !== 1
+      ? { latinSizeScale } : {}),
+  } as T;
+}
 export function persistedProjection(
   document: ProjectDocument,
 ): ProjectDocument {
-  return { ...document, selectedCueId: null, timelineZoom: 1 };
+  const cues = document.cues.some((cue) => cue.styleOverride !== undefined)
+    ? document.cues.map((cue) => {
+      if (!cue.styleOverride) return cue;
+      const styleOverride = withoutDefaultSizeScales(cue.styleOverride);
+      if (Object.keys(styleOverride).length > 0) {
+        return { ...cue, styleOverride };
+      }
+      const { styleOverride: _styleOverride, ...withoutOverride } = cue;
+      return withoutOverride;
+    })
+    : document.cues;
+  return {
+    ...document,
+    globalStyle: withoutDefaultSizeScales(document.globalStyle),
+    cues,
+    selectedCueId: null,
+    timelineZoom: 1,
+  };
 }
 function canonical(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;

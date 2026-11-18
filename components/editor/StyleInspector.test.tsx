@@ -14,6 +14,7 @@ import {
   getBuiltinCaptionTemplate,
 } from "@/lib/captions";
 import type { CaptionPresetDto } from "@/lib/captions/presetApi";
+import { persistedProjection } from "@/lib/projects/projectDocument";
 import { paintFrame } from "@/lib/renderer/canvasRenderer";
 import { StyleInspector, TemplatePreviewCanvas } from "./StyleInspector";
 
@@ -38,6 +39,12 @@ function ReducerHarness({ document = documentWithSelection() }: { document?: Ret
       property: "fillColor",
       value: "#abcdef",
     })}>Customize selected style</button>
+    <span data-testid="sinhala-state">
+      {`${String(state.present.globalStyle.sinhalaSizeScale)}|${String(state.present.cues[0]?.styleOverride?.sinhalaSizeScale)}`}
+    </span>
+    <span data-testid="latin-state">
+      {`${String(state.present.globalStyle.latinSizeScale)}|${String(state.present.cues[0]?.styleOverride?.latinSizeScale)}`}
+    </span>
   </>;
 }
 
@@ -628,6 +635,150 @@ describe("StyleInspector", () => {
       type: "resetCueStyle",
       cueId: document.cues[0].id,
     });
+  });
+
+  it("dispatches global and selected-cue changes from both script-size sliders", () => {
+    const dispatch = vi.fn();
+    const document = documentWithSelection();
+    render(<StyleInspector document={document} dispatch={dispatch} />);
+    fireEvent.click(screen.getByRole("radio", { name: "Styles" }));
+    fireEvent.change(screen.getByLabelText(/^Sinhala size:/u), { target: { value: "1.2" } });
+    expect(dispatch).toHaveBeenLastCalledWith(expect.objectContaining({
+      type: "setGlobalStyleProperty",
+      property: "sinhalaSizeScale",
+      value: 1.2,
+    }));
+    fireEvent.change(screen.getByLabelText(/^English size:/u), { target: { value: "0.8" } });
+    expect(dispatch).toHaveBeenLastCalledWith(expect.objectContaining({
+      type: "setGlobalStyleProperty",
+      property: "latinSizeScale",
+      value: 0.8,
+    }));
+    fireEvent.click(screen.getByRole("radio", { name: "Selected cue" }));
+    fireEvent.change(screen.getByLabelText(/^Sinhala size:/u), { target: { value: "1.3" } });
+    expect(dispatch).toHaveBeenLastCalledWith(expect.objectContaining({
+      type: "setCueStyleProperty",
+      cueId: document.cues[0].id,
+      property: "sinhalaSizeScale",
+      value: 1.3,
+    }));
+    fireEvent.change(screen.getByLabelText(/^English size:/u), { target: { value: "0.7" } });
+    expect(dispatch).toHaveBeenLastCalledWith(expect.objectContaining({
+      type: "setCueStyleProperty",
+      cueId: document.cues[0].id,
+      property: "latinSizeScale",
+      value: 0.7,
+    }));
+  });
+
+  it("resets a global scale to 1 and a selected-cue scale to inherited", () => {
+    const dispatch = vi.fn();
+    const base = documentWithSelection();
+    const document = {
+      ...base,
+      globalStyle: { ...base.globalStyle, sinhalaSizeScale: 1.2, latinSizeScale: 0.8 },
+      cues: base.cues.map((cue) => ({
+        ...cue,
+        styleOverride: { sinhalaSizeScale: 1.4, latinSizeScale: 0.6 },
+      })),
+    };
+    render(<StyleInspector document={document} dispatch={dispatch} />);
+    fireEvent.click(screen.getByRole("radio", { name: "Styles" }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Reset Sinhala size" }));
+    expect(dispatch).toHaveBeenLastCalledWith({
+      type: "setGlobalStyleProperty",
+      property: "sinhalaSizeScale",
+      value: 1,
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Reset English size" }));
+    expect(dispatch).toHaveBeenLastCalledWith({
+      type: "setGlobalStyleProperty",
+      property: "latinSizeScale",
+      value: 1,
+    });
+
+    fireEvent.click(screen.getByRole("radio", { name: "Selected cue" }));
+    expect(screen.getAllByText("Override")).toHaveLength(2);
+    fireEvent.click(screen.getByRole("button", { name: "Reset Sinhala size" }));
+    expect(dispatch).toHaveBeenLastCalledWith({
+      type: "resetCueStyleProperty",
+      cueId: document.cues[0].id,
+      property: "sinhalaSizeScale",
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Reset English size" }));
+    expect(dispatch).toHaveBeenLastCalledWith({
+      type: "resetCueStyleProperty",
+      cueId: document.cues[0].id,
+      property: "latinSizeScale",
+    });
+  });
+
+  it("falls back to the global scale when a selected-cue override is reset", () => {
+    render(<ReducerHarness />);
+    fireEvent.click(screen.getByRole("radio", { name: "Styles" }));
+    fireEvent.change(screen.getByLabelText(/^Sinhala size:/u), { target: { value: "1.2" } });
+    expect(screen.getByTestId("sinhala-state")).toHaveTextContent("1.2|undefined");
+
+    fireEvent.click(screen.getByRole("radio", { name: "Selected cue" }));
+    const sinhalaControl = screen.getByLabelText(/^Sinhala size:/u)
+      .closest(".cd-script-size-control")!;
+    expect(within(sinhalaControl as HTMLElement).getByText("Inherited from Global"))
+      .toBeVisible();
+    expect(screen.getByRole("button", { name: "Reset Sinhala size" })).toBeDisabled();
+
+    fireEvent.change(screen.getByLabelText(/^Sinhala size:/u), { target: { value: "0.8" } });
+    expect(within(sinhalaControl as HTMLElement).getByText("Override")).toBeVisible();
+    expect(screen.getByTestId("sinhala-state")).toHaveTextContent("1.2|0.8");
+
+    fireEvent.click(screen.getByRole("button", { name: "Reset Sinhala size" }));
+    expect((screen.getByLabelText(/^Sinhala size:/u) as HTMLInputElement).value).toBe("1.2");
+    expect(within(sinhalaControl as HTMLElement).getByText("Inherited from Global"))
+      .toBeVisible();
+    expect(screen.getByTestId("sinhala-state")).toHaveTextContent("1.2|undefined");
+  });
+
+  it("groups a script-size drag into one undo step and undoes a reset", () => {
+    render(<ReducerHarness />);
+    fireEvent.click(screen.getByRole("radio", { name: "Styles" }));
+    const slider = screen.getByLabelText(/^Sinhala size:/u);
+    expect(screen.getByRole("button", { name: "Reset Sinhala size" })).toBeDisabled();
+
+    fireEvent.pointerDown(slider);
+    fireEvent.change(slider, { target: { value: "1.1" } });
+    fireEvent.change(slider, { target: { value: "1.2" } });
+    fireEvent.pointerUp(slider);
+    expect((screen.getByLabelText(/^Sinhala size:/u) as HTMLInputElement).value).toBe("1.2");
+
+    fireEvent.click(screen.getByRole("button", { name: "Test undo" }));
+    expect((screen.getByLabelText(/^Sinhala size:/u) as HTMLInputElement).value).toBe("1");
+    fireEvent.click(screen.getByRole("button", { name: "Test redo" }));
+    expect((screen.getByLabelText(/^Sinhala size:/u) as HTMLInputElement).value).toBe("1.2");
+
+    fireEvent.click(screen.getByRole("button", { name: "Reset Sinhala size" }));
+    expect((screen.getByLabelText(/^Sinhala size:/u) as HTMLInputElement).value).toBe("1");
+    fireEvent.click(screen.getByRole("button", { name: "Test undo" }));
+    expect((screen.getByLabelText(/^Sinhala size:/u) as HTMLInputElement).value).toBe("1.2");
+    fireEvent.click(screen.getByRole("button", { name: "Test redo" }));
+    expect((screen.getByLabelText(/^Sinhala size:/u) as HTMLInputElement).value).toBe("1");
+  });
+
+  it("does not add scale keys to a project left at 100%", () => {
+    const document = documentWithSelection();
+    let state = createCaptionEditorState(document);
+    state = captionEditorReducer(state, {
+      type: "setGlobalStyleProperty",
+      property: "sinhalaSizeScale",
+      value: 1,
+    });
+    state = captionEditorReducer(state, {
+      type: "setGlobalStyleProperty",
+      property: "latinSizeScale",
+      value: 1,
+    });
+    const serialized = JSON.stringify(persistedProjection(state.present));
+    expect(serialized).not.toContain("sinhalaSizeScale");
+    expect(serialized).not.toContain("latinSizeScale");
   });
 
   it("shows loading, empty, error, and retry states for saved presets", async () => {

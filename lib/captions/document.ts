@@ -147,6 +147,8 @@ export type CaptionGlobalStyle = Omit<RenderStyle, "yPosition" | "placement"> & 
   glow: CaptionGlowStyle;
   background: CaptionBackgroundStyle;
   maxLineWidth: number;
+  sinhalaSizeScale?: number;
+  latinSizeScale?: number;
 }>;
 
 export type CaptionPosition = {
@@ -777,6 +779,11 @@ function isValidCaptionPosition(position: CaptionPosition): boolean {
 
 const STYLE_COLOR_PATTERN = /^(?:#[0-9a-f]{6}|rgba?\(.+\))$/iu;
 
+export function isValidScriptSizeScale(value: unknown): boolean {
+  return value === undefined ||
+    (typeof value === "number" && Number.isFinite(value) && value >= 0.6 && value <= 1.6);
+}
+
 function isValidStyleEngine(style: CaptionGlobalStyle): boolean {
   const colors = [
     ...style.textFill.stops,
@@ -794,7 +801,9 @@ function isValidStyleEngine(style: CaptionGlobalStyle): boolean {
     style.textFill.angleDeg >= 0 && style.textFill.angleDeg <= 360 &&
     CAPTION_SHADOW_PRESETS.includes(style.shadowPreset) &&
     Number.isFinite(style.glow.blurEm) && style.glow.blurEm >= 0 && style.glow.blurEm <= 1 &&
-    Number.isFinite(style.glow.strength) && style.glow.strength >= 0 && style.glow.strength <= 1;
+    Number.isFinite(style.glow.strength) && style.glow.strength >= 0 && style.glow.strength <= 1 &&
+    isValidScriptSizeScale(style.sinhalaSizeScale) &&
+    isValidScriptSizeScale(style.latinSizeScale);
 }
 
 function isValidCaptionHighlight(highlight: CaptionHighlightSettings): boolean {

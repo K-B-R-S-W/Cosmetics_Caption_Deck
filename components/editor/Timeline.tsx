@@ -453,6 +453,7 @@ export function Timeline({
       }
     };
     const handlePointerUp = () => {
+      const wasDrag = dragMoved.current;
       if (drag.mode === "move") {
         onMoveCue(drag.cueId, drag.preview.startMs - drag.original.startMs);
       } else {
@@ -462,7 +463,10 @@ export function Timeline({
           drag.mode === "resize-start" ? drag.preview.startMs : drag.preview.endMs,
         );
       }
-      suppressClickSeek.current = dragMoved.current;
+      // pointerdown prevents the compatibility click, so a plain click (no
+      // movement) has to activate here. Drags keep the playhead in place.
+      if (!wasDrag) onSelectCue(drag.cueId);
+      suppressClickSeek.current = wasDrag;
       dragMoved.current = false;
       setDrag(null);
     };
@@ -482,7 +486,7 @@ export function Timeline({
       window.removeEventListener("pointerup", handlePointerUp);
       window.removeEventListener("keydown", handleKeyDown);
     };
-  }, [cues, currentTimeMs, drag, durationMs, onMoveCue, onResizeCue, pixelsPerMs, waveformSilenceEdges, zoom]);
+  }, [cues, currentTimeMs, drag, durationMs, onMoveCue, onResizeCue, onSelectCue, pixelsPerMs, waveformSilenceEdges, zoom]);
 
   useEffect(() => {
     contentRef.current?.style.setProperty(
