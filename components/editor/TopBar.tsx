@@ -31,6 +31,7 @@ export interface TopBarProps {
   onCancelExport?: () => void;
   isExporting?: boolean;
   canExport?: boolean;
+  exportBlockedReason?: string;
   exportProgressText?: string;
   userEmail?: string;
 }
@@ -55,6 +56,7 @@ export function TopBar({
   onCancelExport,
   isExporting = false,
   canExport = false,
+  exportBlockedReason,
   exportProgressText,
   userEmail = "Signed-in account",
 }: TopBarProps) {
@@ -150,6 +152,7 @@ export function TopBar({
     });
   };
   const titleErrorId = useId();
+  const exportBlockedReasonId = useId();
   const handleProjectsClick = (event: React.MouseEvent<HTMLAnchorElement>) => {
     if (unsavedProjectChanges ?? hasCaptions) {
       event.preventDefault();
@@ -306,14 +309,30 @@ export function TopBar({
             </Button>
           </div>
         ) : (
-          <Button
-            variant="primary"
-            size="md"
-            onClick={onExport}
-            disabled={!canExport}
-          >
-            Export MP4
-          </Button>
+          <>
+            {!canExport && exportBlockedReason && (
+              <span
+                className="cd-export-blocked-reason"
+                id={exportBlockedReasonId}
+              >
+                {exportBlockedReason}
+              </span>
+            )}
+            <Button
+              variant="primary"
+              size="md"
+              onClick={onExport}
+              disabled={!canExport}
+              title={!canExport ? exportBlockedReason : undefined}
+              aria-describedby={
+                !canExport && exportBlockedReason
+                  ? exportBlockedReasonId
+                  : undefined
+              }
+            >
+              Export MP4
+            </Button>
+          </>
         )}
       </div>
     </header>
