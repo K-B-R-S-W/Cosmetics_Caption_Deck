@@ -23,6 +23,8 @@ export function SourceReconnect({coordinator,state,saved,savedIdentity,cues,atta
   const ended=state.phase==="session-ended";
   const label=checking?"Checking video?":attached&&!ended?"Video attached":"Video not connected";
   const detail=ended?"Sign in again before reconnecting a local video.":checking?undefined:attached?"Stays on this device":unsaved?"Your captions are retained in this editor. Reconnect to preview, play or export.":"Your captions are saved. Reconnect to preview, play or export.";
+  const hasSavedSource=Boolean(savedIdentity)||Boolean(saved.fileName||saved.duration||saved.width||saved.height||saved.container);
+  const showStatusBar=hasSavedSource||attached||state.phase!=="unavailable"||Boolean(state.message)||Boolean(state.legacyFeedback);
   if(attached && state.phase === "attached" && outliers.length === 0) {
     const menu=<><SourceVideoMenu change={()=>void pick()} remove={onRemove??(()=>void coordinator.disconnect())} forgetLegacy={state.legacyHandle?()=>void coordinator.forgetLegacy():undefined}/>
       <input ref={input} type="file" accept="video/mp4,video/quicktime,.mp4,.m4v,.mov" className="cd-source-picker" hidden aria-label="Reconnect local video" onChange={event=>{const file=event.target.files?.[0];event.target.value="";if(file)void coordinator.pick(file);}} />
@@ -31,7 +33,7 @@ export function SourceReconnect({coordinator,state,saved,savedIdentity,cues,atta
   }
   return <section className="cd-source-reconnect" aria-label="Local video source">
     {attached && state.phase==="attached" && headerTarget && createPortal(<SourceVideoMenu change={()=>void pick()} remove={onRemove??(()=>void coordinator.disconnect())} forgetLegacy={state.legacyHandle?()=>void coordinator.forgetLegacy():undefined}/>,headerTarget)}
-    <div className="cd-source-status-bar">
+    {showStatusBar && <div className="cd-source-status-bar">
       <div className="cd-source-status" role="status">
         <span className={`cd-source-status-dot ${checking?"is-checking":attached&&!ended?"is-attached":"is-disconnected"}`} aria-hidden="true" />
         <span className="cd-source-status-label">{label}</span>
@@ -43,7 +45,7 @@ export function SourceReconnect({coordinator,state,saved,savedIdentity,cues,atta
         {checking&&<Button size="sm" variant="ghost" onClick={cancel}>Cancel inspection</Button>}
         {state.legacyHandle&&!(attached&&state.phase==="attached")&&<Button size="sm" variant="ghost" className="cd-source-legacy-action" onClick={()=>void coordinator.forgetLegacy()}>Remove old saved access</Button>}
       </div>
-    </div>
+    </div>}
     {state.legacyFeedback&&<p className={`cd-source-feedback ${state.legacyFeedback.kind==="error"?"is-error":"is-success"}`} role={state.legacyFeedback.kind==="error"?"alert":"status"}>{state.legacyFeedback.message}</p>}
     {cues.length===0&&<p className="cd-source-detail-note">New captions use an explicit 2-second edit range. This is not a video duration.</p>}
     {state.message&&!ended&&<p className="cd-source-detail-note">{state.message}</p>}
