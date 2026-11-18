@@ -41,9 +41,6 @@ for (const viewport of viewports)
         await page
           .locator(".cd-hidden-file-input")
           .setInputFiles("tests/fixtures/sample.mp4");
-        await page
-          .getByRole("button", { name: "Use this file anyway", exact: true })
-          .click();
         const pill = page
           .locator("header")
           .getByRole("button", { name: "Video attached", exact: true });

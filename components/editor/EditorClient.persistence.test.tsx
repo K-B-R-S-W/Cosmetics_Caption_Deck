@@ -170,7 +170,8 @@ function mount(project: EditableProject) {
 async function attachLocalVideo() {
   fireEvent.click(screen.getByRole("button", { name: "Attach local fixture" }));
   await settle();
-  fireEvent.click(screen.getByRole("button", { name: "Use this file anyway" }));
+  const useAnyway = screen.queryByRole("button", { name: "Use this file anyway" });
+  if (useAnyway) fireEvent.click(useAnyway);
   await settle(800);
   const video = document.querySelector("video");
   if (video) fireEvent.loadedMetadata(video);
@@ -267,13 +268,10 @@ it.each(["current", "empty-edited", "empty-untouched"])(
     else expect(screen.queryByLabelText("Caption 1 text")).toBeNull();
   },
 );
-it("confirmed source selection saves bounded summary and identity and never auto-renames an owned project", async () => {
+it("first source selection saves bounded summary and identity and never auto-renames an owned project", async () => {
   mount(initial());
   await settle();
   fireEvent.click(screen.getByRole("button", { name: "Attach local fixture" }));
-  await settle();
-  expect(saveProjectDocument).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole("button",{name:"Use this file anyway"}));
   await settle(800);
   const input = vi.mocked(saveProjectDocument).mock.calls[0][1];
   expect(input.title).toBe("Owned title");
@@ -544,7 +542,7 @@ it("an empty source-less project has an explicit two-second new-cue edit range",
 });
 it("shorter-source keep-all retains cue/word timing and manual retiming clears the warning",async()=>{
  const project=initial("current","Keep all words");project.document={...project.document,cues:fromTranscriptionResult([{s:0,e:4,t:"Keep all words"}])};const original=JSON.stringify(project.document.cues);
- const {container}=mount(project);await settle();fireEvent.click(screen.getByRole("button",{name:"Attach local fixture"}));await settle();fireEvent.click(screen.getByRole("button",{name:"Use this file anyway"}));
+ const {container}=mount(project);await settle();fireEvent.click(screen.getByRole("button",{name:"Attach local fixture"}));await settle(800);
  expect(screen.getByRole("dialog")).toHaveTextContent("All captions will be retained");fireEvent.click(screen.getByRole("button",{name:"Keep all captions and review timing"}));await settle();
  fireEvent.loadedMetadata(container.querySelector("video")!);await settle(800);expect(screen.getByText(/MP4 export is disabled/)).toBeVisible();
  expect(JSON.stringify(vi.mocked(saveProjectDocument).mock.calls[0][1].document.cues)).toBe(original);
@@ -554,7 +552,7 @@ it("shorter-source keep-all retains cue/word timing and manual retiming clears t
 });
 it("a completed job arriving after a source binding is offered and never auto-applied",async()=>{
  let complete!:(result:TranscriptionResult)=>void;vi.mocked(resumeLatestTranscription).mockImplementationOnce(()=>new Promise(resolve=>{complete=resolve;}));
- mount(initial());await settle();fireEvent.click(screen.getByRole("button",{name:"Attach local fixture"}));await settle();fireEvent.click(screen.getByRole("button",{name:"Use this file anyway"}));await settle();
+ mount(initial());await settle();fireEvent.click(screen.getByRole("button",{name:"Attach local fixture"}));await settle(800);
  complete({status:"completed",jobId:"old",captions:[{s:0,e:1,t:"Old audio"}]});await settle();
  expect(screen.queryByLabelText("Caption 1 text")).toBeNull();expect(screen.getByText("A transcription is available.")).toBeVisible();
 });

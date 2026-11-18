@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { SourceReconnectCoordinator, captionExtent, sourceOutliers, sourceSummary } from "./sourceReconnect";
 import { createProjectDocument, fromTranscriptionResult } from "@/lib/captions/document";
 import type { SourceIdentity } from "./sourceIdentity";
-import type { SourceProbeMetadata } from "./sourceProbe";
+import type { SourceProbeMetadata, SourceProbeOutcome } from "./sourceProbe";
 const metadata: SourceProbeMetadata={container:"video/mp4",duration:2,width:1920,height:1080,rotation:0,videoCodec:"avc",audioCodec:"aac",videoDecodable:true,audioDecodable:true};
 const identity: SourceIdentity={version:"v1",size:5,lastModified:0,duration:2,width:1920,height:1080,rotation:0,videoCodec:"avc",audioCodec:"aac",sampleSha256:"a".repeat(64)};
 function fixture(saved: SourceIdentity | null=identity) {
@@ -10,7 +10,7 @@ function fixture(saved: SourceIdentity | null=identity) {
   const handle={kind:"file" as const,name:file.name,getFile:vi.fn(async()=>file),queryPermission:vi.fn(async()=>"granted" as PermissionState),requestPermission:vi.fn(async()=>"granted" as PermissionState)};
   const store={load:vi.fn(async(_key: string):Promise<typeof handle|null>=>handle),save:vi.fn(async()=>{}),clear:vi.fn(async()=>{}),clearAccount:vi.fn(async()=>{})};
   const authorize=vi.fn(async()=>true),attach=vi.fn(),release=vi.fn(),cues=vi.fn(()=>createProjectDocument().cues);
-  const probe=vi.fn(async()=>({ok:true as const,metadata})),fingerprint=vi.fn(async()=>identity);
+  const probe=vi.fn<() => Promise<SourceProbeOutcome>>(async()=>({ok:true,metadata})),fingerprint=vi.fn(async()=>identity);
   const context={accountId:"A",projectId:"P",editable:true,identity:saved,summary:{}};
   const coordinator=new SourceReconnectCoordinator(context,{authorize,attach,release,cues,store,probe,fingerprint});
   return {file,handle,store,authorize,attach,release,cues,probe,fingerprint,context,coordinator};
@@ -39,15 +39,35 @@ describe("local reconnect lifecycle",()=>{
     const f=fixture();f.context.editable=editable;f.authorize.mockResolvedValue(false);await f.coordinator.recover();
     expect(f.store.load).not.toHaveBeenCalled();expect(f.probe).not.toHaveBeenCalled();
   });
-  it.each(["unknown","probable","mismatch"])("%s needs confirmation",async kind=>{
+  it.each(["legacy","probable","mismatch"])("%s needs confirmation",async kind=>{
     const f=fixture(kind==="mismatch"?{...identity,sampleSha256:"b".repeat(64)}:null);
     if(kind==="probable")f.context.summary={duration:2,width:1920,height:1080} as typeof f.context.summary;
-    await f.coordinator.pick(f.file,f.handle);expect(f.coordinator.getSnapshot().comparison).toBe(kind);expect(f.attach).not.toHaveBeenCalled();
+    if(kind==="legacy")f.context.summary={fileName:"legacy.mp4"} as typeof f.context.summary;
+    await f.coordinator.pick(f.file,f.handle);expect(f.coordinator.getSnapshot().comparison).toBe(kind==="legacy"?"unknown":kind);expect(f.attach).not.toHaveBeenCalled();
     f.coordinator.confirm();expect(f.attach.mock.calls[0][1]).toBe(true);
     f.coordinator.confirm();expect(f.attach).toHaveBeenCalledOnce();
   });
+  it("first pick on a never-sourced project attaches, binds identity and saves the handle",async()=>{
+    const f=fixture(null);await f.coordinator.pick(f.file,f.handle);
+    expect(f.coordinator.getSnapshot()).toMatchObject({phase:"attached"});expect(f.coordinator.getSnapshot().comparison).toBeUndefined();expect(f.attach).toHaveBeenCalledOnce();expect(f.attach.mock.calls[0][1]).toBe(true);
+    expect(f.store.save).toHaveBeenCalledExactlyOnceWith("v2:A:P",f.handle);expect(f.context.identity).toEqual(identity);
+    expect(f.context.summary).toEqual({fileName:"source.mp4",duration:2,width:1920,height:1080,container:"video/mp4"});
+  });
+  it("first pick with timing outliers goes straight to timing-review",async()=>{
+    const f=fixture(null);f.cues.mockReturnValue(fromTranscriptionResult([{s:0,e:4,t:"Too long"}]));await f.coordinator.pick(f.file,f.handle);
+    expect(f.coordinator.getSnapshot()).toMatchObject({phase:"timing-review",comparison:"unknown",candidate:{file:f.file}});expect(f.attach).not.toHaveBeenCalled();
+    f.coordinator.keepAll();expect(f.attach).toHaveBeenCalledOnce();expect(f.attach.mock.calls[0][1]).toBe(true);expect(f.store.save).toHaveBeenCalledOnce();
+  });
+  it("a failed first pick shows its error and does not attach",async()=>{
+    const f=fixture(null);f.probe.mockResolvedValue({ok:false,code:"SOURCE_UNREADABLE",message:"Unreadable video."});await f.coordinator.pick(f.file,f.handle);
+    expect(f.coordinator.getSnapshot()).toMatchObject({phase:"error",message:"Unreadable video."});expect(f.attach).not.toHaveBeenCalled();expect(f.store.save).not.toHaveBeenCalled();
+  });
+  it("passive recovery of a never-sourced project still asks for confirmation",async()=>{
+    const f=fixture(null);await f.coordinator.recover();
+    expect(f.coordinator.getSnapshot()).toMatchObject({phase:"comparison",comparison:"unknown"});expect(f.attach).not.toHaveBeenCalled();
+  });
   it("Cancel releases the candidate and never writes or changes accepted media",async()=>{
-    const f=fixture(null);await f.coordinator.pick(f.file);f.coordinator.cancel();
+    const f=fixture(null);f.context.summary={fileName:"legacy.mp4"};await f.coordinator.pick(f.file);f.coordinator.cancel();
     expect(f.coordinator.getSnapshot().candidate).toBeUndefined();expect(f.attach).not.toHaveBeenCalled();expect(f.store.save).not.toHaveBeenCalled();expect(f.release).not.toHaveBeenCalled();
   });
   it("requestPermission starts in the retry call before any awaited authorization",async()=>{
@@ -68,7 +88,7 @@ describe("local reconnect lifecycle",()=>{
   });
   it("reviews every cue and word extent and preserves all data on keep-all",async()=>{
     const f=fixture(null);const cues=fromTranscriptionResult([{s:0,e:4,t:"Retain these words"}]);f.cues.mockReturnValue(cues);
-    const original=JSON.stringify(cues);await f.coordinator.pick(f.file);f.coordinator.confirm();
+    const original=JSON.stringify(cues);await f.coordinator.pick(f.file);
     expect(f.coordinator.getSnapshot().phase).toBe("timing-review");expect(f.attach).not.toHaveBeenCalled();
     f.coordinator.keepAll();expect(f.attach).toHaveBeenCalledOnce();expect(JSON.stringify(cues)).toBe(original);
     expect(sourceOutliers(cues,2000)).toHaveLength(1);expect(captionExtent(cues)).toBe(4000);

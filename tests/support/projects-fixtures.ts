@@ -29,13 +29,13 @@ export async function sourceMediaFixture() {
     return {identity:await createSourceFingerprint(file,metadata),summary:{fileName:file.name,duration:Math.round(metadata.duration*1000)/1000,width:metadata.width,height:metadata.height,container:metadata.container},base64:bytes.toString("base64")};
   } finally {input.dispose();}
 }
-export type SourceFixtureMode="unavailable"|"exact"|"unknown"|"probable"|"mismatch"|"shorter"|"longer"|"permission";
+export type SourceFixtureMode="unavailable"|"exact"|"unknown"|"legacy"|"probable"|"mismatch"|"shorter"|"longer"|"permission";
 export async function setSourceReconnectFixture(request:APIRequestContext,mode:SourceFixtureMode="unavailable") {
   const media=await sourceMediaFixture();
   const end=mode==="shorter"?media.identity.duration+2:mode==="longer"?1:2;
   const document=createProjectDocument({cues:fromTranscriptionResult([{s:0,e:end,t:"Retained source captions"}],(()=>{let id=0;return()=>`source-${++id}`;})())});
   const identity=mode==="exact"||mode==="permission"?media.identity:mode==="mismatch"?{...media.identity,sampleSha256:"b".repeat(64)}:null;
-  const summary=mode==="unknown"||mode==="unavailable"||mode==="shorter"||mode==="longer"?{}:media.summary;
+  const summary=mode==="legacy"?{fileName:"legacy.mp4"}:mode==="unknown"||mode==="unavailable"||mode==="shorter"||mode==="longer"?{}:media.summary;
   const response=await request.post("http://127.0.0.1:54329/__test/source-reconnect",{data:{identity,summary,document}});
   if(!response.ok())throw new Error("Local reconnect fixture setup failed");return media;
 }
