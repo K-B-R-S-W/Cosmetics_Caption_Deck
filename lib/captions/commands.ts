@@ -297,6 +297,27 @@ export type CaptionCommand =
   | Readonly<{ type: "undo" }>
   | Readonly<{ type: "redo" }>;
 
+const TIMING_ONLY_COMMANDS: ReadonlySet<CaptionCommand["type"]> = new Set([
+  "moveCue",
+  "resizeCue",
+  "nudgeCue",
+  "setCueTiming",
+  "resetCueTiming",
+  "shiftCues",
+  "stretchCues",
+  "resetCuesTiming",
+  "setWordTiming",
+  "resetCueWordTimes",
+  "setCueWordTiming",
+  "resetCueWordTiming",
+]);
+
+// Timing edits keep the playhead where the editor left it. Structural edits
+// (split, merge, duplicate) still move it to the newly selected caption.
+export function isTimingOnlyCommand(command: CaptionCommand): boolean {
+  return TIMING_ONLY_COMMANDS.has(command.type);
+}
+
 let commandIdSequence = 0;
 
 export function createCaptionId(prefix: "cue" | "word"): string {

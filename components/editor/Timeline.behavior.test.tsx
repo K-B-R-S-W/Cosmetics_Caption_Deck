@@ -305,6 +305,57 @@ describe("Timeline interactions", () => {
     expect(props.onMoveCue).not.toHaveBeenCalled();
   });
 
+  it("selects without seeking when a drag moves a caption", () => {
+    const { props } = renderTimeline({ selectedCueId: "b" });
+    const block = screen.getByRole("button", { name: /Caption 2:/ });
+
+    fireEvent.pointerDown(block, { clientX: 100 });
+    fireEvent.pointerMove(window, { clientX: 124 });
+    fireEvent.pointerUp(window, { clientX: 124 });
+    fireEvent.click(block);
+
+    expect(props.onMoveCue).toHaveBeenCalledWith("b", 500);
+    expect(props.onSelectCue).toHaveBeenCalledWith("b", false, false);
+    expect(props.onSeek).not.toHaveBeenCalled();
+  });
+
+  it("selects without seeking when a resize handle drag ends on the caption", () => {
+    const { props } = renderTimeline({ selectedCueId: "b" });
+    const block = screen.getByRole("button", { name: /Caption 2:/ });
+    const endHandle = screen.getByRole("separator", { name: "Resize end of caption 2" });
+
+    fireEvent.pointerDown(endHandle, { clientX: 100 });
+    fireEvent.pointerMove(window, { clientX: 124 });
+    fireEvent.pointerUp(window, { clientX: 124 });
+    fireEvent.click(block);
+
+    expect(props.onResizeCue).toHaveBeenCalledWith("b", "end", 2_000);
+    expect(props.onSeek).not.toHaveBeenCalled();
+  });
+
+  it("keeps the playhead fixed for keyboard nudges", () => {
+    const { props } = renderTimeline({ selectedCueId: "a" });
+    const first = screen.getByRole("button", { name: "Caption 1: Alpha full text" });
+
+    fireEvent.keyDown(first, { key: "ArrowRight" });
+    fireEvent.keyDown(first, { key: "ArrowLeft", shiftKey: true });
+
+    expect(props.onNudgeCue).toHaveBeenCalledTimes(2);
+    expect(props.onSeek).not.toHaveBeenCalled();
+  });
+
+  it("still seeks after a plain click without movement", () => {
+    const { props } = renderTimeline({ selectedCueId: "b" });
+    const block = screen.getByRole("button", { name: /Caption 2:/ });
+
+    fireEvent.pointerDown(block, { clientX: 100 });
+    fireEvent.pointerUp(window, { clientX: 100 });
+    fireEvent.click(block);
+
+    expect(props.onSelectCue).toHaveBeenCalledWith("b");
+    expect(props.onSeek).toHaveBeenCalledWith(1_200);
+  });
+
   it("routes the editing keyboard shortcuts to commands", () => {
     const { props } = renderTimeline({ selectedCueId: "a" });
     const first = screen.getByRole("button", { name: "Caption 1: Alpha full text" });

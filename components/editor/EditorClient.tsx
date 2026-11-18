@@ -115,6 +115,7 @@ import {
   countManualTimingCaptions,
   fromTranscriptionResult,
   getHistoryShortcut,
+  isTimingOnlyCommand,
   resolveCaptionStyle,
   resolveCaptionPosition,
   resolveWordTiming,
@@ -631,7 +632,7 @@ export function EditorClient({
     }
   }, []);
 
-  const selectCueAndSeek = useCallback((cueId: string, extendRange = false) => {
+  const selectCueAndSeek = useCallback((cueId: string, extendRange = false, seek = true) => {
     const cue = captionDocument.cues.find((item) => item.id === cueId);
     if (!cue) return;
     if (extendRange || isPickingRangeEnd) {
@@ -646,13 +647,16 @@ export function EditorClient({
       setIsPickingRangeEnd(false);
     }
     dispatchCaption({ type: "selectCue", cueId });
-    handleSeek(cue.startMs / 1_000);
+    if (seek) handleSeek(cue.startMs / 1_000);
   }, [captionDocument.cues, captionDocument.selectedCueId, handleSeek, isPickingRangeEnd, rangeSelection, updateRangePreview]);
 
   const applyTimingCommand = useCallback((command: CaptionCommand): CaptionCommandNotice | null => {
     const nextState = captionEditorReducer(captionState, command);
     dispatchCaption(command);
     if (nextState.present === captionState.present) return nextState.notice;
+    // Timing-only edits leave the playhead where the user put it; structural
+    // edits still follow the newly selected caption.
+    if (isTimingOnlyCommand(command)) return null;
     const selected = nextState.present.selectedCueId
       ? nextState.present.cues.find(
         (cue) => cue.id === nextState.present.selectedCueId,
