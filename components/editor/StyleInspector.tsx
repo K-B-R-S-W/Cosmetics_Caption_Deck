@@ -353,6 +353,7 @@ export function StyleInspector({
         cueId,
         configuration,
         requestId,
+        source,
       }
       : {
         type: "applyStyleConfiguration",

@@ -285,6 +285,7 @@ export type CaptionCommand =
       cueId: string;
       configuration: ProjectStyleConfiguration;
       requestId?: string;
+      source?: StyleConfigurationSource;
     }>
   | Readonly<{ type: "setPosition"; position: CaptionPosition }>
   | Readonly<{ type: "setCuePosition"; cueId: string; position: CaptionPosition }>
@@ -1205,7 +1206,15 @@ export function captionEditorReducer(
     case "applyTemplateColors":
       return commit(state, {
         ...state.present,
-        globalStyle: structuredClone(command.style),
+        globalStyle: {
+          ...structuredClone(command.style),
+          ...(state.present.globalStyle.sinhalaSizeScale !== undefined
+            ? { sinhalaSizeScale: state.present.globalStyle.sinhalaSizeScale }
+            : {}),
+          ...(state.present.globalStyle.latinSizeScale !== undefined
+            ? { latinSizeScale: state.present.globalStyle.latinSizeScale }
+            : {}),
+        },
         highlight: structuredClone(command.highlight),
       }, { validate: false });
     case "resetCueStyleProperty": {
@@ -1452,6 +1461,7 @@ export function captionEditorReducer(
         state.present,
         command.configuration,
         command.clearPerCueOverrides,
+        command.source === "template",
       );
       const groupedDocument = configuredDocument.cues.length > 0
         ? regroupCues(configuredDocument, command.configuration.grouping, {
@@ -1505,14 +1515,23 @@ export function captionEditorReducer(
       }
       const committedState = commit(state, {
         ...state.present,
-        cues: state.present.cues.map((cue) => cue.id === command.cueId
-          ? {
+        cues: state.present.cues.map((cue) => {
+          if (cue.id !== command.cueId) return cue;
+          const styleOverride = structuredClone(command.configuration.style);
+          if (command.source === "template") {
+            for (const key of ["sinhalaSizeScale", "latinSizeScale"] as const) {
+              const current = cue.styleOverride?.[key];
+              if (current === undefined) delete styleOverride[key];
+              else styleOverride[key] = current;
+            }
+          }
+          return {
             ...cue,
-            styleOverride: structuredClone(command.configuration.style),
+            styleOverride,
             highlightOverride: structuredClone(command.configuration.highlight),
             transitionOverride: structuredClone(command.configuration.transition),
-          }
-          : cue),
+          };
+        }),
       });
       return withOutcome(committedState, committedState.present !== state.present);
     }

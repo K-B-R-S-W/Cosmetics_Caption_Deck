@@ -136,12 +136,15 @@ export interface RenderStyle {
     radiusEm: number;
   };
   maxLineWidth?: number;
+  sinhalaSizeScale?: number;
+  latinSizeScale?: number;
 }
 
 export type PreparedRun = Readonly<{
   text: string;
   family: string;
   width: number;
+  fontSizePx: number;
   clusters: readonly Readonly<{ text: string; width: number }>[];
   script: "sinhala" | "latin";
 }>;
@@ -151,6 +154,7 @@ export type PreparedWord = Readonly<{
   tokenIndex: number;
   runs: readonly PreparedRun[];
   width: number;
+  fontSizePx: number;
   leadingSpaceWidth: number;
 }>;
 
@@ -158,12 +162,15 @@ type PreparedLine = Readonly<{
   runs: readonly PreparedRun[];
   words: readonly PreparedWord[];
   width: number;
+  fontSizePx: number;
+  heightPx: number;
 }>;
 
 export type PreparedCaptionLayout = Readonly<{
   lines: readonly PreparedLine[];
   fontSizePx: number;
   lineHeightPx: number;
+  maxRunFontSizePx: number;
   maxWidthPx: number;
 }>;
 
@@ -198,6 +205,15 @@ function graphemes(text: string): string[] {
 
 function isSinhala(value: string): boolean {
   return /[\u0d80-\u0dff]/u.test(value);
+}
+
+// Approximate distance from a line's vertical center to the alphabetic
+// baseline. Used only when a line mixes run sizes so every run shares it.
+const SCRIPT_BASELINE_OFFSET_EM = 0.35;
+
+export function clampScriptSizeScale(value: number | undefined): number {
+  if (value === undefined || !Number.isFinite(value)) return 1;
+  return Math.min(1.6, Math.max(0.6, value));
 }
 
 function resolved(style: RenderStyle) {
@@ -253,7 +269,18 @@ function resolved(style: RenderStyle) {
       radiusEm: 0.25,
     },
     maxLineWidth: style.maxLineWidth ?? 0.9,
+    sinhalaSizeScale: clampScriptSizeScale(style.sinhalaSizeScale),
+    latinSizeScale: clampScriptSizeScale(style.latinSizeScale),
   };
+}
+
+function scriptFontSizePx(
+  fontSizePx: number,
+  style: ReturnType<typeof resolved>,
+  script: PreparedRun["script"],
+): number {
+  const scale = script === "sinhala" ? style.sinhalaSizeScale : style.latinSizeScale;
+  return Math.max(1, Math.round(fontSizePx * scale));
 }
 
 function fontString(style: ReturnType<typeof resolved>, family: string, fontSizePx: number) {
@@ -275,8 +302,13 @@ function fontsAreReadyForLayoutCache(
   const families = style.sinhalaRendering === "fm-abhaya"
     ? [style.sinhalaFamilyName, style.englishFamilyName, style.fallbackSinhalaFamilyName]
     : [style.englishFamilyName, style.sinhalaFamilyName];
+  const sizes = [...new Set([
+    fontSizePx,
+    scriptFontSizePx(fontSizePx, style, "sinhala"),
+    scriptFontSizePx(fontSizePx, style, "latin"),
+  ])];
   return [...new Set(families)].every((family) =>
-    document.fonts.check(fontString(style, family, fontSizePx)));
+    sizes.every((size) => document.fonts.check(fontString(style, family, size))));
 }
 
 function measureRun(
@@ -317,6 +349,7 @@ function prepareRun(
     clusters,
     width: clusters.reduce((sum, cluster) => sum + cluster.width, 0) +
       Math.max(0, clusters.length - 1) * fontSizePx * style.letterSpacingEm,
+    fontSizePx,
     script,
   };
 }
@@ -328,18 +361,21 @@ function prepareRuns(
   style: ReturnType<typeof resolved>,
 ): PreparedRun[] {
   if (style.sinhalaRendering === "fm-abhaya") {
-    return prepareLegacyRenderRuns(text, style.sinhalaFontFamily).runs.map((run) => prepareRun(
-      ctx,
-      run.drawingText,
-      run.encoding === "fm"
-        ? run.family
-        : isSinhala(run.unicodeText)
-          ? style.fallbackSinhalaFamilyName
-          : style.englishFamilyName,
-      fontSizePx,
-      style,
-      isSinhala(run.unicodeText) ? "sinhala" : "latin",
-    ));
+    return prepareLegacyRenderRuns(text, style.sinhalaFontFamily).runs.map((run) => {
+      const script = isSinhala(run.unicodeText) ? "sinhala" as const : "latin" as const;
+      return prepareRun(
+        ctx,
+        run.drawingText,
+        run.encoding === "fm"
+          ? run.family
+          : isSinhala(run.unicodeText)
+            ? style.fallbackSinhalaFamilyName
+            : style.englishFamilyName,
+        scriptFontSizePx(fontSizePx, style, script),
+        style,
+        script,
+      );
+    });
   }
   const runs: Array<{ text: string; family: PreparedRun["family"]; script: PreparedRun["script"] }> = [];
   for (const cluster of graphemes(text)) {
@@ -357,7 +393,7 @@ function prepareRuns(
     ctx,
     run.text,
     run.family,
-    fontSizePx,
+    scriptFontSizePx(fontSizePx, style, run.script),
     style,
     run.script,
   ));
@@ -386,10 +422,11 @@ export function prepareCaptionLayout(
   const words = text.trim().split(/\s+/u).filter(Boolean);
   const wordRunCache = new Map<string, readonly PreparedRun[]>();
   const wordRuns = (word: string) => {
-    const cachedRuns = wordRunCache.get(word);
+    const cacheKey = `${style.sinhalaSizeScale}:${style.latinSizeScale}:${word}`;
+    const cachedRuns = wordRunCache.get(cacheKey);
     if (cachedRuns) return cachedRuns;
     const runs = prepareRuns(ctx, word, fontSizePx, style);
-    wordRunCache.set(word, runs);
+    wordRunCache.set(cacheKey, runs);
     return runs;
   };
   const preparedWords = words.map((word) => {
@@ -398,6 +435,9 @@ export function prepareCaptionLayout(
       text: word,
       runs,
       width: runs.reduce((sum, run) => sum + run.width, 0),
+      fontSizePx: runs.length > 0
+        ? Math.max(...runs.map((run) => run.fontSizePx))
+        : fontSizePx,
     };
   });
   const lineWords: typeof preparedWords[] = [];
@@ -410,10 +450,12 @@ export function prepareCaptionLayout(
     const previousFamily = previous.runs.at(-1)?.family ??
       style.englishFamilyName;
     const nextFamily = next.runs[0]?.family;
-    const letterSpacing = fontSizePx * style.letterSpacingEm;
-    return measureRun(ctx, " ", previousFamily, fontSizePx, style) +
-      (previous.runs.length > 0 ? letterSpacing : 0) +
-      (nextFamily === previousFamily ? letterSpacing : 0);
+    const latinSizePx = scriptFontSizePx(fontSizePx, style, "latin");
+    const previousSizePx = previous.runs.at(-1)?.fontSizePx ?? latinSizePx;
+    const nextSizePx = next.runs[0]?.fontSizePx ?? latinSizePx;
+    return measureRun(ctx, " ", previousFamily, latinSizePx, style) +
+      (previous.runs.length > 0 ? previousSizePx * style.letterSpacingEm : 0) +
+      (nextFamily === previousFamily ? nextSizePx * style.letterSpacingEm : 0);
   };
   for (const word of preparedWords) {
     const gapWidth = currentWords.length > 0
@@ -445,22 +487,38 @@ export function prepareCaptionLayout(
         tokenIndex: tokenIndex++,
         runs: word.runs,
         width: word.width,
+        fontSizePx: word.fontSizePx,
         leadingSpaceWidth: index === 0
           ? 0
-          : measureRun(ctx, " ", spaceFamily, fontSizePx, style),
+          : measureRun(
+            ctx,
+            " ",
+            spaceFamily,
+            scriptFontSizePx(fontSizePx, style, "latin"),
+            style,
+          ),
       };
       return prepared;
     });
+    const lineFontSizePx = runs.length > 0
+      ? Math.max(...runs.map((run) => run.fontSizePx))
+      : fontSizePx;
     return {
       runs,
       words,
       width: runs.reduce((sum, run) => sum + run.width, 0),
+      fontSizePx: lineFontSizePx,
+      heightPx: lineFontSizePx * style.lineHeight,
     };
   });
   const prepared = {
     lines,
     fontSizePx,
     lineHeightPx: fontSizePx * style.lineHeight,
+    maxRunFontSizePx: Math.max(
+      fontSizePx,
+      ...lines.map((line) => line.fontSizePx),
+    ),
     maxWidthPx,
   };
   if (fontsReadyForCache) layoutCache.set(key, prepared);
@@ -497,13 +555,12 @@ function sweptWidthAtProgress(
   word: PreparedWord,
   progress: number,
   direction: "ltr" | "rtl",
-  fontSizePx: number,
   letterSpacingEm: number,
   atomic: boolean,
 ): number {
   if (atomic) return progress >= 0.5 ? word.width : 0;
   const widths = word.runs.flatMap((run) => run.clusters.map((cluster, index) =>
-    cluster.width + (index < run.clusters.length - 1 ? fontSizePx * letterSpacingEm : 0)));
+    cluster.width + (index < run.clusters.length - 1 ? run.fontSizePx * letterSpacingEm : 0)));
   const ordered = direction === "rtl" ? [...widths].reverse() : widths;
   const target = word.width * progress;
   let swept = 0;
@@ -553,17 +610,23 @@ function drawRun(
   run: PreparedRun,
   x: number,
   y: number,
-  fontSizePx: number,
   style: ReturnType<typeof resolved>,
   stroke = true,
   clusterCount = run.clusters.length,
+  shadow = true,
 ) {
-  ctx.font = fontString(style, run.family, fontSizePx);
+  ctx.font = fontString(style, run.family, run.fontSizePx);
+  if (shadow) {
+    ctx.shadowBlur = run.fontSizePx * style.shadowBlurEm;
+    ctx.shadowOffsetX = run.fontSizePx * style.shadowOffsetXEm;
+    ctx.shadowOffsetY = run.fontSizePx * style.shadowOffsetYEm;
+  }
+  if (stroke) ctx.lineWidth = run.fontSizePx * style.outlineWidthEm;
   let cursor = x;
   for (const cluster of run.clusters.slice(0, clusterCount)) {
     if (stroke && style.outlineWidthEm > 0) ctx.strokeText(cluster.text, cursor, y);
     ctx.fillText(cluster.text, cursor, y);
-    cursor += cluster.width + fontSizePx * style.letterSpacingEm;
+    cursor += cluster.width + run.fontSizePx * style.letterSpacingEm;
   }
 }
 
@@ -577,12 +640,11 @@ export type WordRevealState = Readonly<{
 function visibleRunWidth(
   run: PreparedRun,
   clusterCount: number,
-  fontSizePx: number,
   letterSpacingEm: number,
 ): number {
   const clusters = run.clusters.slice(0, clusterCount);
   return clusters.reduce((sum, cluster) => sum + cluster.width, 0) +
-    Math.max(0, clusters.length - 1) * fontSizePx * letterSpacingEm;
+    Math.max(0, clusters.length - 1) * run.fontSizePx * letterSpacingEm;
 }
 
 export function captionRevealStates(
@@ -640,7 +702,7 @@ export function captionRevealStates(
       return shown;
     });
     const visibleWidth = word.runs.reduce((sum, run, runIndex) => sum +
-      visibleRunWidth(run, clusterCounts[runIndex], layout.fontSizePx, letterSpacingEm), 0);
+      visibleRunWidth(run, clusterCounts[runIndex], letterSpacingEm), 0);
     return [word.tokenIndex, { clusterCounts, visibleWidth, opacity: 1, riseEm: 0 }];
   }));
 }
@@ -717,27 +779,39 @@ export function paintFrame(
       ? barHeight / 2
       : (styleInput.placement?.y ?? styleInput.yPosition ?? 0.72) * canvasH;
   const widest = Math.max(0, ...layout.lines.map((line) => line.width));
+  const contentHeight = layout.lines.reduce(
+    (sum, line) => sum + line.heightPx,
+    0,
+  );
+  const maxRunFontSizePx = Math.max(
+    layout.fontSizePx,
+    ...layout.lines.map((line) => line.fontSizePx),
+  );
+  const activeWord = activeWordIndex === null
+    ? undefined
+    : layout.lines.flatMap((line) => line.words)
+      .find((word) => word.tokenIndex === activeWordIndex);
   const backgroundPadX = style.background.mode !== "none"
-    ? layout.fontSizePx * style.background.paddingEm
+    ? maxRunFontSizePx * style.background.paddingEm
     : 0;
   const backgroundPadY = style.background.mode !== "none" ? backgroundPadX * 0.55 : 0;
-  const highlightPad = activeWordIndex !== null && highlightBox?.enabled
-    ? layout.fontSizePx * highlightBox.paddingEm
+  const highlightPad = activeWord && highlightBox?.enabled
+    ? activeWord.fontSizePx * highlightBox.paddingEm
     : 0;
   const padX = Math.max(backgroundPadX, highlightPad);
   const padY = Math.max(backgroundPadY, highlightPad);
   const placement = placeCaptionBox(canvasW, canvasH, {
     contentWidth: widest,
-    contentHeight: layout.lines.length * layout.lineHeightPx,
+    contentHeight,
     backgroundPaddingX: padX,
     backgroundPaddingY: padY,
-    outlineWidth: layout.fontSizePx * style.outlineWidthEm,
-    shadowBlur: layout.fontSizePx * Math.max(
+    outlineWidth: maxRunFontSizePx * style.outlineWidthEm,
+    shadowBlur: maxRunFontSizePx * Math.max(
       style.shadowBlurEm,
       style.glow.blurEm * style.glow.strength,
     ),
-    shadowOffsetX: layout.fontSizePx * style.shadowOffsetXEm,
-    shadowOffsetY: layout.fontSizePx * style.shadowOffsetYEm,
+    shadowOffsetX: maxRunFontSizePx * style.shadowOffsetXEm,
+    shadowOffsetY: maxRunFontSizePx * style.shadowOffsetYEm,
   }, styleInput.lay === "over"
     ? styleInput.placement ?? {
       x: 0.5,
@@ -752,7 +826,7 @@ export function paintFrame(
       snapToSafeZone: false,
     });
   const centerY = placement.centerY;
-  const y0 = centerY - layout.lines.length * layout.lineHeightPx / 2;
+  const y0 = centerY - contentHeight / 2;
   const left = placement.centerX - widest / 2;
   const transitionInput = {
     cueStartMs: activeCaption.s * 1_000,
@@ -785,11 +859,11 @@ export function paintFrame(
   ctx.save();
   ctx.globalAlpha = transition.opacity;
   if (transition.blurEm > 0) {
-    ctx.filter = `blur(${transition.blurEm * layout.fontSizePx}px)`;
+    ctx.filter = `blur(${transition.blurEm * maxRunFontSizePx}px)`;
   }
   ctx.translate(
-    transition.translation.xEm * layout.fontSizePx,
-    transition.translation.yEm * layout.fontSizePx,
+    transition.translation.xEm * maxRunFontSizePx,
+    transition.translation.yEm * maxRunFontSizePx,
   );
   const transitionPivotX = placement.centerX;
   const transitionPivotY = transition.pivot === "top-center"
@@ -806,18 +880,18 @@ export function paintFrame(
     ctx.fillStyle = style.background.color;
     ctx.beginPath();
     const radius = style.background.mode === "pill"
-      ? layout.fontSizePx * style.background.radiusEm
+      ? maxRunFontSizePx * style.background.radiusEm
       : 0;
     if (radius > 0 && typeof ctx.roundRect === "function") {
       ctx.roundRect(
         left - backgroundPadX,
         y0 - backgroundPadY,
         widest + backgroundPadX * 2,
-        layout.lines.length * layout.lineHeightPx + backgroundPadY * 2,
+        contentHeight + backgroundPadY * 2,
         radius,
       );
     } else {
-      ctx.rect(left - backgroundPadX, y0 - backgroundPadY, widest + backgroundPadX * 2, layout.lines.length * layout.lineHeightPx + backgroundPadY * 2);
+      ctx.rect(left - backgroundPadX, y0 - backgroundPadY, widest + backgroundPadX * 2, contentHeight + backgroundPadY * 2);
     }
     ctx.fill();
     ctx.restore();
@@ -826,31 +900,38 @@ export function paintFrame(
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
   ctx.lineJoin = "round";
-  ctx.lineWidth = layout.fontSizePx * style.outlineWidthEm;
+  ctx.lineWidth = maxRunFontSizePx * style.outlineWidthEm;
   ctx.strokeStyle = style.outlineColor;
   ctx.fillStyle = style.fillColor;
   ctx.shadowColor = style.shadowColor;
-  ctx.shadowBlur = layout.fontSizePx * style.shadowBlurEm;
-  ctx.shadowOffsetX = layout.fontSizePx * style.shadowOffsetXEm;
-  ctx.shadowOffsetY = layout.fontSizePx * style.shadowOffsetYEm;
+  ctx.shadowBlur = maxRunFontSizePx * style.shadowBlurEm;
+  ctx.shadowOffsetX = maxRunFontSizePx * style.shadowOffsetXEm;
+  ctx.shadowOffsetY = maxRunFontSizePx * style.shadowOffsetYEm;
   const sweepProgresses = currentHighlightMode === "sweep" && activeCaption.words
     ? activeCaption.words.map((word) => options.reducedMotion
       ? 1
       : wordSweepProgress(word, currentTimeSec))
     : [];
   const sweepInProgressIndex = sweepProgresses.findIndex((value) => value > 0 && value < 1);
-  layout.lines.forEach((line, index) => {
+  let lineTop = y0;
+  layout.lines.forEach((line) => {
+    const lineHeightPx = line.heightPx;
+    const lineCenter = lineTop + lineHeightPx / 2;
+    const mixedSizes = line.runs.some((run) => run.fontSizePx !== line.fontSizePx);
+    ctx.textBaseline = mixedSizes ? "alphabetic" : "middle";
+    const baselineY = mixedSizes
+      ? lineCenter + line.fontSizePx * SCRIPT_BASELINE_OFFSET_EM
+      : lineCenter;
     let x = style.alignment === "center"
       ? placement.centerX - line.width / 2
       : style.alignment === "right"
         ? left + widest - line.width
         : left;
-    const y = y0 + layout.lineHeightPx * index + layout.lineHeightPx / 2;
-    const gradient = lineGradient(ctx, style, x, y, line.width, layout.lineHeightPx);
+    const gradient = lineGradient(ctx, style, x, lineCenter, line.width, lineHeightPx);
     for (const word of line.words) {
       x += word.leadingSpaceWidth;
       const reveal = revealStates.get(word.tokenIndex)!;
-      const drawY = y + reveal.riseEm * layout.fontSizePx;
+      const drawY = baselineY + reveal.riseEm * word.fontSizePx;
       if (reveal.visibleWidth <= 0 || reveal.opacity <= 0) {
         x += word.width;
         continue;
@@ -870,10 +951,10 @@ export function paintFrame(
         ctx.fillStyle = highlightBox.fillColor;
         ctx.beginPath();
         const boxX = x - highlightPad;
-        const boxY = drawY - layout.lineHeightPx / 2 - highlightPad;
+        const boxY = lineTop - highlightPad;
         const boxWidth = reveal.visibleWidth + highlightPad * 2;
-        const boxHeight = layout.lineHeightPx + highlightPad * 2;
-        const radius = layout.fontSizePx * highlightBox.radiusEm;
+        const boxHeight = lineHeightPx + highlightPad * 2;
+        const radius = word.fontSizePx * highlightBox.radiusEm;
         if (radius > 0 && typeof ctx.roundRect === "function") {
           ctx.roundRect(boxX, boxY, boxWidth, boxHeight, radius);
         } else {
@@ -897,13 +978,13 @@ export function paintFrame(
         ctx.save();
         ctx.globalAlpha *= style.glow.strength;
         ctx.shadowColor = style.glow.color;
-        ctx.shadowBlur = layout.fontSizePx * style.glow.blurEm;
+        ctx.shadowBlur = word.fontSizePx * style.glow.blurEm;
         ctx.shadowOffsetX = 0;
         ctx.shadowOffsetY = 0;
         ctx.fillStyle = style.glow.color;
         let glowX = x;
         for (const [runIndex, run] of word.runs.entries()) {
-          drawRun(ctx, run, glowX, drawY, layout.fontSizePx, style, false, reveal.clusterCounts[runIndex]);
+          drawRun(ctx, run, glowX, drawY, style, false, reveal.clusterCounts[runIndex], false);
           glowX += run.width;
         }
         ctx.restore();
@@ -914,7 +995,7 @@ export function paintFrame(
           (word.tokenIndex === 0 ? style.firstWordAccentColor : null) ??
           (run.script === "sinhala" ? style.sinhalaFillColor : style.englishFillColor) ??
           gradient;
-        drawRun(ctx, run, drawX, drawY, layout.fontSizePx, style, true, reveal.clusterCounts[runIndex]);
+        drawRun(ctx, run, drawX, drawY, style, true, reveal.clusterCounts[runIndex]);
         drawX += run.width;
       }
       if (
@@ -929,7 +1010,6 @@ export function paintFrame(
           word,
           sweepProgress,
           direction,
-          layout.fontSizePx,
           style.letterSpacingEm,
           atomic,
         );
@@ -947,7 +1027,7 @@ export function paintFrame(
           ctx.shadowOffsetX = 0;
           ctx.shadowOffsetY = 0;
           ctx.beginPath();
-          ctx.rect(clipLeft, drawY - layout.lineHeightPx / 2, clipRight - clipLeft, layout.lineHeightPx);
+          ctx.rect(clipLeft, lineTop, clipRight - clipLeft, lineHeightPx);
           ctx.clip();
           ctx.fillStyle = sweepGradient(
             ctx,
@@ -955,11 +1035,11 @@ export function paintFrame(
             clipLeft,
             clipRight,
             direction,
-            (sweepSettings?.featherEm ?? 0) * layout.fontSizePx,
+            (sweepSettings?.featherEm ?? 0) * word.fontSizePx,
           );
           let sweepX = x;
           for (const [runIndex, run] of word.runs.entries()) {
-            drawRun(ctx, run, sweepX, drawY, layout.fontSizePx, style, false, reveal.clusterCounts[runIndex]);
+            drawRun(ctx, run, sweepX, drawY, style, false, reveal.clusterCounts[runIndex], false);
             sweepX += run.width;
           }
           ctx.restore();
@@ -968,6 +1048,7 @@ export function paintFrame(
       ctx.restore();
       x += word.width;
     }
+    lineTop += lineHeightPx;
   });
   ctx.shadowBlur = 0;
   ctx.shadowOffsetX = 0;
