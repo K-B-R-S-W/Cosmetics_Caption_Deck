@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { EDITOR_PLAYBACK_RATES } from "@/lib/media/playbackRate";
 import { IconButton } from "../ui/IconButton";
 
 export interface TransportProps {
@@ -12,6 +13,8 @@ export interface TransportProps {
   onSeek: (time: number) => void;
   onPrevCue?: () => void;
   onNextCue?: () => void;
+  playbackRate?: number;
+  onPlaybackRateChange?: (rate: number) => void;
 }
 
 export function Transport({
@@ -23,6 +26,8 @@ export function Transport({
   onSeek,
   onPrevCue,
   onNextCue,
+  playbackRate = 1,
+  onPlaybackRateChange,
 }: TransportProps) {
   const formatTime = (seconds: number) => {
     const mins = Math.floor(seconds / 60);
@@ -130,6 +135,18 @@ export function Transport({
         <span className="cd-time-sep">/</span>
         <span>{formatTime(duration)}</span>
       </div>
+      <label className="cd-speed-control">
+        <span className="cd-speed-label">Speed</span>
+        <select
+          aria-label="Playback speed"
+          value={String(playbackRate)}
+          onChange={(event) => onPlaybackRateChange?.(Number(event.target.value))}
+        >
+          {EDITOR_PLAYBACK_RATES.map((rate) => (
+            <option key={rate} value={String(rate)}>{rate}×</option>
+          ))}
+        </select>
+      </label>
       {trailingControl}
     </div>
   );

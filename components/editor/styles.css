@@ -207,6 +207,7 @@
 /* Transport.tsx */
 .cd-transport {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--sp-4);
   padding: var(--sp-2) var(--sp-4);
@@ -221,7 +222,8 @@
   gap: var(--sp-1);
 }
 .cd-transport-scrubber {
-  flex: 1;
+  flex: 1 1 8rem;
+  min-width: 0;
   position: relative;
   display: flex;
   align-items: center;
@@ -334,6 +336,44 @@
 }
 .cd-time-sep {
   color: var(--text-tertiary);
+}
+.cd-speed-control {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--sp-1);
+  font-family: var(--font-ui);
+  font-size: var(--fs-caption);
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+.cd-speed-control select {
+  min-height: 28px;
+  padding: 0 var(--sp-1);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  color: var(--text-primary);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.cd-speed-control select:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+@media (max-width: 420px) {
+  .cd-speed-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
 }
 
 /* VideoStage.tsx */

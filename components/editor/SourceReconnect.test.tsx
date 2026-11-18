@@ -23,6 +23,10 @@ it("hides the status bar for a never-sourced project and keeps the file fallback
  const controller=methods();render(<SourceReconnect coordinator={controller as unknown as SourceReconnectCoordinator} state={{phase:"unavailable"}} saved={{}} cues={[]} attached={false} unsaved={false} outliers={[]} jump={vi.fn()}/>);
  expect(screen.queryByRole("status")).toBeNull();expect(document.querySelector(".cd-source-status-bar")).toBeNull();expect(screen.queryByText(/explicit 2-second/)).toBeNull();expect(document.querySelector(".cd-source-picker")).toBeInTheDocument();
 });
+it("shows the bar and removal action for a leftover legacy handle without a saved source",()=>{
+ const controller=methods();render(<SourceReconnect coordinator={controller as unknown as SourceReconnectCoordinator} state={{phase:"unavailable",legacyHandle:true}} saved={{}} cues={[]} attached={false} unsaved={false} outliers={[]} jump={vi.fn()}/>);
+ expect(screen.getByRole("status")).toHaveTextContent("Video not connected");fireEvent.click(screen.getByRole("button",{name:"Remove old saved access"}));expect(controller.forgetLegacy).toHaveBeenCalledOnce();
+});
 it("shows the reconnect bar for a saved source with no video attached",()=>{
  render(<SourceReconnect coordinator={methods() as unknown as SourceReconnectCoordinator} state={{phase:"unavailable"}} saved={{duration:2}} cues={[]} attached={false} unsaved={false} outliers={[]} jump={vi.fn()}/>);
  expect(screen.getByRole("status")).toHaveTextContent("Video not connected");expect(screen.getByRole("button",{name:"Reconnect video"})).toBeVisible();

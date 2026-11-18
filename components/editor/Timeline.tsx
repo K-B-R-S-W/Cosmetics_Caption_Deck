@@ -143,7 +143,7 @@ type TimelineProps = Readonly<{
   previewCues?: readonly CaptionCue[] | null;
   isPickingRangeEnd?: boolean;
   onSeek: (timeMs: number) => void;
-  onSelectCue: (cueId: string, extendRange?: boolean) => void;
+  onSelectCue: (cueId: string, extendRange?: boolean, seek?: boolean) => void;
   onRangeToEnd?: () => void;
   onStartRangeBetween?: () => void;
   onClearRange?: () => void;
@@ -184,6 +184,7 @@ function CueBlock({
   blocked,
   snapped,
   onActivate,
+  onClickActivate,
   onExtendRange,
   onNavigate,
   onNudge,
@@ -203,6 +204,7 @@ function CueBlock({
   blocked: boolean;
   snapped: boolean;
   onActivate: (extendRange?: boolean) => void;
+  onClickActivate: (extendRange?: boolean) => void;
   onExtendRange: (direction: -1 | 1) => void;
   onNavigate: (direction: -1 | 1) => void;
   onNudge: (deltaMs: number) => void;
@@ -260,7 +262,7 @@ function CueBlock({
       data-start-ms={cue.startMs}
       data-end-ms={cue.endMs}
       tabIndex={tabIndex}
-      onClick={(event) => onActivate(event.shiftKey)}
+      onClick={(event) => onClickActivate(event.shiftKey)}
       onKeyDown={handleKeyDown}
       onPointerDown={(event) => {
         if (event.shiftKey) {
@@ -366,6 +368,8 @@ export function Timeline({
     blocked: boolean;
     snapped: boolean;
   }> | null>(null);
+  const dragMoved = useRef(false);
+  const suppressClickSeek = useRef(false);
   const effectiveDurationMs = Math.max(
     durationMs,
     ...cues.map((cue) => cue.endMs),
@@ -427,11 +431,13 @@ export function Timeline({
   useEffect(() => {
     if (!drag) return;
     const handlePointerMove = (event: PointerEvent) => {
+      const deltaPx = event.clientX - drag.originClientX;
+      if (Math.abs(deltaPx) > 3) dragMoved.current = true;
       const preview = previewTimelineDrag({
         cues,
         cueId: drag.cueId,
         mode: drag.mode,
-        deltaMs: (event.clientX - drag.originClientX) / pixelsPerMs,
+        deltaMs: deltaPx / pixelsPerMs,
         durationMs,
         zoom,
         playheadMs: currentTimeMs,
@@ -456,11 +462,15 @@ export function Timeline({
           drag.mode === "resize-start" ? drag.preview.startMs : drag.preview.endMs,
         );
       }
+      suppressClickSeek.current = dragMoved.current;
+      dragMoved.current = false;
       setDrag(null);
     };
     const handleKeyDown = (event: globalThis.KeyboardEvent) => {
       if (event.key === "Escape") {
         event.preventDefault();
+        dragMoved.current = false;
+        suppressClickSeek.current = false;
         setDrag(null);
       }
     };
@@ -512,11 +522,17 @@ export function Timeline({
 
   const activeRovingId = selectedCueId ?? focusedCueId ?? cues[0]?.id ?? null;
 
-  function activate(cue: CaptionCue, extendRange = false) {
+  function activate(cue: CaptionCue, extendRange = false, seek = true) {
     setFocusedCueId(cue.id);
     if (extendRange) onSelectCue(cue.id, true);
     else onSelectCue(cue.id);
-    if(mediaAvailable)onSeek(cue.startMs);
+    if (seek && mediaAvailable) onSeek(cue.startMs);
+  }
+
+  function activateFromClick(cue: CaptionCue, extendRange: boolean) {
+    const seek = !suppressClickSeek.current;
+    suppressClickSeek.current = false;
+    activate(cue, extendRange, seek);
   }
 
   function navigate(index: number, direction: -1 | 1) {
@@ -545,7 +561,10 @@ export function Timeline({
   function startDrag(cue: CaptionCue, mode: TimelineDragMode, event: ReactPointerEvent) {
     if (durationMs <= 0) return;
     event.preventDefault();
-    activate(cue);
+    dragMoved.current = false;
+    suppressClickSeek.current = false;
+    setFocusedCueId(cue.id);
+    onSelectCue(cue.id, false, false);
     setDrag({
       cueId: cue.id,
       mode,
@@ -788,6 +807,7 @@ export function Timeline({
                 blocked={Boolean(drag?.cueId === cue.id && drag.blocked)}
                 snapped={Boolean(drag?.cueId === cue.id && drag.snapped)}
                 onActivate={(extendRange) => activate(cue, extendRange)}
+                onClickActivate={(extendRange) => activateFromClick(cue, Boolean(extendRange))}
                 onExtendRange={(direction) => extendRange(index, direction)}
                 onNavigate={(direction) => navigate(index, direction)}
                 onNudge={(deltaMs) => onNudgeCue(cue.id, deltaMs)}

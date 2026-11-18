@@ -5,6 +5,7 @@ import {
   captionEditorReducer,
   createCaptionEditorState,
   getHistoryShortcut,
+  isTimingOnlyCommand,
   regroupNotice,
   type CaptionCommand,
   type CaptionEditorState,
@@ -48,6 +49,35 @@ function reduce(
 ): CaptionEditorState {
   return commands.reduce(captionEditorReducer, current);
 }
+
+describe("playhead policy for timing commands", () => {
+  it.each([
+    { type: "moveCue", cueId: "cue-1", deltaMs: 30 },
+    { type: "resizeCue", cueId: "cue-1", edge: "end", timeMs: 1_200 },
+    { type: "nudgeCue", cueId: "cue-1", deltaMs: -30 },
+    { type: "setCueTiming", cueId: "cue-1", startMs: 100, endMs: 900 },
+    { type: "resetCueTiming", cueId: "cue-1" },
+    { type: "shiftCues", cueIds: ["cue-1"], deltaMs: 30 },
+    { type: "stretchCues", firstCueId: "cue-1", lastCueId: "cue-1", newStartMs: 0, newEndMs: 1_100 },
+    { type: "resetCuesTiming", cueIds: ["cue-1"] },
+    { type: "setWordTiming", cueId: "cue-1", wordId: "cue-1-word-1", edit: { startMs: 0, endMs: 400 } },
+    { type: "resetCueWordTimes", cueId: "cue-1" },
+    { type: "setCueWordTiming", cueId: "cue-1", wordTiming: { offsetMs: 0, speed: 1 } },
+    { type: "resetCueWordTiming", cueId: "cue-1" },
+  ] as CaptionCommand[])("keeps the playhead for $type", (command) => {
+    expect(isTimingOnlyCommand(command)).toBe(true);
+  });
+
+  it.each([
+    { type: "splitCue", cueId: "cue-1", playheadMs: 500, newCueId: "cue-2", newWordIdPrefix: "w" },
+    { type: "mergeWithNext", cueId: "cue-1" },
+    { type: "duplicateCue", cueId: "cue-1", newCueId: "cue-2", newWordIdPrefix: "w" },
+    { type: "addCue", playheadMs: 0, cueId: "cue-2", wordId: "w" },
+    { type: "deleteCue", cueId: "cue-1" },
+  ] as CaptionCommand[])("still seeks for structural command $type", (command) => {
+    expect(isTimingOnlyCommand(command)).toBe(false);
+  });
+});
 
 describe("caption command history", () => {
   it("freezes every word on the first manual edit and coalesces one interaction", () => {
