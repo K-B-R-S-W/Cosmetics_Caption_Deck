@@ -47,7 +47,6 @@ export function SourceReconnect({coordinator,state,saved,savedIdentity,cues,atta
       </div>
     </div>}
     {state.legacyFeedback&&<p className={`cd-source-feedback ${state.legacyFeedback.kind==="error"?"is-error":"is-success"}`} role={state.legacyFeedback.kind==="error"?"alert":"status"}>{state.legacyFeedback.message}</p>}
-    {cues.length===0&&<p className="cd-source-detail-note">New captions use an explicit 2-second edit range. This is not a video duration.</p>}
     {state.message&&!ended&&<p className="cd-source-detail-note">{state.message}</p>}
     <input ref={input} type="file" accept="video/mp4,video/quicktime,.mp4,.m4v,.mov" className="cd-source-picker" hidden aria-label="Reconnect local video" onChange={event=>{const file=event.target.files?.[0];event.target.value="";if(file)void coordinator.pick(file);}} />
     {outliers.length>0&&<div className="cd-source-timing-warning" role="status"><p>Caption timing needs review. MP4 export is disabled until all captions and words fit the video.</p><ul>{outliers.map(cue=><li key={cue.id}><Button variant="ghost" onClick={()=>jump(cue.id)}>Review caption: {cue.text}</Button></li>)}</ul></div>}
