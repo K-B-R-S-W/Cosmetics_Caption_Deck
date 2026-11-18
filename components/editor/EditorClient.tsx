@@ -78,8 +78,10 @@ import {
   type TranscriptionResult,
 } from "@/lib/transcription/client";
 import type { EditorMediaState } from "@/components/editor/EditorStateMessage";
+import { AlignmentBanner } from "@/components/editor/AlignmentBanner";
 import { AlignmentStatus } from "@/components/editor/AlignmentStatus";
-import { useAlignmentPolling } from "@/lib/aligner/useAlignmentPolling";
+import { useAlignmentProgress } from "@/components/editor/useAlignmentProgress";
+import { useReadyTitle } from "@/components/editor/useReadyTitle";
 import type { AlignedWordResult } from "@/lib/aligner/status";
 import { isSupportedEditorDuration } from "@/lib/editor/editorShellState";
 import {
@@ -792,7 +794,33 @@ export function EditorClient({
     return () => window.removeEventListener("beforeunload", warnExportUnload);
   }, [isExporting]);
 
+  const applyAlignedWords = useCallback((words: readonly AlignedWordResult[]) => {
+    dispatchCaption({ type: "applyAlignment", words });
+  }, [dispatchCaption]);
+  const {
+    start: startAlignmentPolling,
+    state: alignmentState,
+    dismissed: alignmentDismissed,
+    dismiss: dismissAlignmentNotice,
+    inProgress: alignmentInProgress,
+    completionSignal: alignmentCompletionSignal,
+  } = useAlignmentProgress(applyAlignedWords, { resetKey: projectId });
+  useReadyTitle(alignmentCompletionSignal, projectId);
+  const lastAlignmentCompletionSignal = useRef(0);
+  useEffect(() => {
+    if (
+      !alignmentCompletionSignal ||
+      lastAlignmentCompletionSignal.current === alignmentCompletionSignal
+    ) return;
+    lastAlignmentCompletionSignal.current = alignmentCompletionSignal;
+    setExportNotice({ type: "success", message: "Word timing ready" });
+  }, [alignmentCompletionSignal]);
+
   const performExport = async (settings: ExportSettings) => {
+    if (alignmentInProgress) {
+      setExportNotice({ type: "warning", message: "Waiting for word timing" });
+      return;
+    }
     if (!videoFile || !mediaReady || timingOutliers.length) return;
     const textLimitBlock = getCaptionExportBlock(captionDocument.cues);
     if (textLimitBlock.blocked) {
@@ -856,6 +884,10 @@ export function EditorClient({
 
   const handleExport = () => {
     retryAfterLegacyConfirmation.current = false;
+    if (alignmentInProgress) {
+      setExportNotice({ type: "warning", message: "Waiting for word timing" });
+      return;
+    }
     const textLimitBlock = getCaptionExportBlock(captionDocument.cues);
     if (textLimitBlock.blocked) {
       setExportNotice({
@@ -877,16 +909,6 @@ export function EditorClient({
     setExportProgressText("");
     setExportNotice({ type: "warning", message: "Export canceled." });
   };
-
-  const applyAlignedWords = useCallback((words: readonly AlignedWordResult[]) => {
-    dispatchCaption({ type: "applyAlignment", words });
-  }, [dispatchCaption]);
-  const {
-    start: startAlignmentPolling,
-    state: alignmentState,
-    dismissed: alignmentDismissed,
-    dismiss: dismissAlignmentNotice,
-  } = useAlignmentPolling(applyAlignedWords, { resetKey: projectId });
 
   const commitCompletedTranscription = useCallback((
     result: Extract<TranscriptionResult, { status: "completed" }>,
@@ -1078,7 +1100,9 @@ export function EditorClient({
           mediaReady && timingOutliers.length === 0 &&
           fontStatus === "loaded"
           && legacyFontStatus !== "loading"
+          && !alignmentInProgress
         }
+        exportBlockedReason={alignmentInProgress ? "Waiting for word timing" : undefined}
         exportProgressText={exportProgressText}
         userEmail={userEmail}
       />
@@ -1113,7 +1137,7 @@ export function EditorClient({
         hasArtifact={hasExportArtifact}
         resourceFailure={exportResourceFailure}
         busy={isExporting}
-        canRetry={mediaReady}
+        canRetry={mediaReady && !alignmentInProgress}
         onDownload={() => {
           try {
             if (exportArtifact.current.requestDownload()) setExportNotice({ type: "success", message: "Download requested again." });
@@ -1143,6 +1167,7 @@ export function EditorClient({
 
       <div className="cd-editor-body">
         <main className="cd-editor-stage-area" id="main-content" tabIndex={-1}>
+          {alignmentInProgress && <AlignmentBanner state={alignmentState} />}
           <video
             ref={videoRef}
             playsInline
@@ -1707,6 +1732,11 @@ export function EditorClient({
         onCancel={() => { retryAfterLegacyConfirmation.current = false; setLegacyExportConfirmOpen(false); }}
         onConfirm={() => {
           setLegacyExportConfirmOpen(false);
+          if (alignmentInProgress) {
+            retryAfterLegacyConfirmation.current = false;
+            setExportNotice({ type: "warning", message: "Waiting for word timing" });
+            return;
+          }
           if (retryAfterLegacyConfirmation.current) {
             retryAfterLegacyConfirmation.current = false;
             void performExport({ resolution: "720p", quality: "medium" });

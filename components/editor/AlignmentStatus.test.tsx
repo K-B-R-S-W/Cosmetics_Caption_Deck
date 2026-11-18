@@ -6,23 +6,29 @@ import { describe, expect, it, vi } from "vitest";
 import { AlignmentStatus } from "./AlignmentStatus";
 
 describe("AlignmentStatus", () => {
-  it("announces queued and aligning states", () => {
-    const { rerender } = render(<AlignmentStatus state="queued" />);
-    expect(screen.getByRole("status").textContent).toContain("Aligning word timings");
-    rerender(<AlignmentStatus state="aligning" />);
-    expect(screen.getByRole("status").textContent).toContain("Aligning word timings");
+  it("renders nothing while queued or aligning because the banner owns progress", () => {
+    for (const state of ["queued", "aligning"] as const) {
+      const { container, unmount } = render(<AlignmentStatus state={state} />);
+      expect(container.textContent).toBe("");
+      unmount();
+    }
   });
 
-  it("shows a dismissible failure note", () => {
-    const onDismiss = vi.fn();
-    render(<AlignmentStatus state="failed" onDismiss={onDismiss} />);
-    expect(screen.getByRole("status").textContent).toContain("Using the original timing");
-    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
-    expect(onDismiss).toHaveBeenCalledOnce();
-  });
+  it.each(["failed", "expired", "cancelled"] as const)(
+    "shows a dismissible fallback note for %s",
+    (state) => {
+      const onDismiss = vi.fn();
+      render(<AlignmentStatus state={state} onDismiss={onDismiss} />);
+      expect(screen.getByRole("status").textContent).toContain(
+        "Using the original timing",
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+      expect(onDismiss).toHaveBeenCalledOnce();
+    },
+  );
 
-  it("renders nothing for none, completed or cancelled", () => {
-    for (const state of ["none", "completed", "cancelled"] as const) {
+  it("renders nothing for none or completed", () => {
+    for (const state of ["none", "completed"] as const) {
       const { container, unmount } = render(<AlignmentStatus state={state} />);
       expect(container.textContent).toBe("");
       unmount();
