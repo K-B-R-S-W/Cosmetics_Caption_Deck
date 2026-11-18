@@ -48,6 +48,10 @@ for (const width of [1440, 768]) {
 test("mobile Import SRT is a collapsed disclosure above the rows", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await waitForEditor(page);
+  await page.locator("input.cd-hidden-file-input").setInputFiles("tests/fixtures/sample.mp4");
+  await expect(page.locator(".cd-scrubber-slider")).toBeEnabled();
+  const play = page.getByRole("button", { name: "Play", exact: true });
+  await expect(play).toBeVisible();
   const order = await panelOrder(page);
   expect(order).not.toBeNull();
   expect(order!.actionBeforeSrt).toBe(true);
@@ -66,15 +70,18 @@ test("mobile Import SRT is a collapsed disclosure above the rows", async ({ page
   await expect(page.locator("#srt-import-content")).toBeVisible();
   await expect(page.locator("#srt-import-content")
     .getByRole("button", { name: "Import SRT", exact: true })).toBeVisible();
+  await expect(play).toBeVisible();
 
   await toggle.focus();
   await page.keyboard.press("Enter");
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
   await expect(page.locator("#srt-import-content")).toBeHidden();
+  await expect(play).toBeVisible();
 
   await page.keyboard.press("Space");
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
   await expect(page.locator("#srt-import-content")).toBeVisible();
+  await expect(play).toBeVisible();
 });
 
 test("collapsed Import SRT does not overflow at 320px", async ({ page }) => {
