@@ -94,6 +94,7 @@ import {
   createSourceFingerprint,
   type SourceFingerprintV1,
 } from "@/lib/media/sourceFingerprint";
+import { applyPlaybackRate } from "@/lib/media/playbackRate";
 import { loadWaveformPeaks } from "@/lib/media/waveformClient";
 import {
   detectSilenceRegions,
@@ -167,6 +168,7 @@ export function EditorClient({
   const [resumedOldJobProject,setResumedOldJobProject]=useState<string|null>(null);
   const [videoFile, setVideoFile] = useState<File | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
+  const [playbackRate, setPlaybackRateState] = useState(1);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [mediaState, setMediaState] = useState<EditorMediaState>("empty");
@@ -475,6 +477,7 @@ export function EditorClient({
     dispatchCaption({ type: "setVideoDuration", durationMs: null });
     setCurrentTime(0);
     setIsPlaying(false);
+    setPlaybackRateState(1);
     setVideoFile(null);
     setSourceProbe(null);
     setSourceFingerprint(null);
@@ -539,7 +542,7 @@ export function EditorClient({
     if(videoUrlRef.current){URL.revokeObjectURL(videoUrlRef.current);videoUrlRef.current=null;}
     const video=videoRef.current;if(video){video.pause();video.removeAttribute("src");video.load();}
     setVideoFile(null);setSourceProbe(null);setSourceFingerprint(null);setWaveformPeaks(null);setWaveformState("idle");setWaveformProgress(0);
-    setMediaState("empty");setDuration(0);setCurrentTime(0);setIsPlaying(false);
+    setMediaState("empty");setDuration(0);setCurrentTime(0);setIsPlaying(false);setPlaybackRateState(1);
   },[]);
   const attachOwnedSource=useCallback((candidate:SourceCandidate,bind:boolean)=>{
     sourceSelectionRef.current++;
@@ -547,7 +550,7 @@ export function EditorClient({
     const video=videoRef.current;video?.pause();
     videoUrlRef.current=URL.createObjectURL(candidate.file);
     setVideoFile(candidate.file);setSourceProbe(candidate.metadata);setSourceFingerprint(candidate.identity);
-    setWaveformPeaks(null);setWaveformState("loading");setMediaState("video-loading");setCurrentTime(0);setIsPlaying(false);
+    setWaveformPeaks(null);setWaveformState("loading");setMediaState("video-loading");setCurrentTime(0);setIsPlaying(false);setPlaybackRateState(1);
     if(bind){sourceBindingGeneration.current++;setSourceSummary(candidate.summary);setSavedSourceIdentity(candidate.identity);if(pendingTranscriptionRef.current){setAvailableTranscription(pendingTranscriptionRef.current);setPendingTranscriptionResult(null);}}
     if(video){video.src=videoUrlRef.current;video.currentTime=0;video.load();}
   },[]);
@@ -570,6 +573,20 @@ export function EditorClient({
   const handleRemoveSource=useCallback(()=>{
     if(loadedProject)void reconnect.coordinator.disconnect();else releaseOwnedSource();
   },[loadedProject,reconnect.coordinator,releaseOwnedSource]);
+
+  const setPlaybackRate = useCallback((rate: number) => {
+    setPlaybackRateState(rate);
+    const video = videoRef.current;
+    if (video) applyPlaybackRate(video, rate);
+  }, []);
+
+  // Speed is editor-only state: not persisted, not applied to export. It resets
+  // in the source attach/detach paths above; project switches remount this
+  // component from app/editor/page.tsx.
+  useEffect(() => {
+    const video = videoRef.current;
+    if (video) applyPlaybackRate(video, playbackRate);
+  }, [playbackRate, videoFile, mediaState]);
 
   const handlePlayPause = useCallback(() => {
     const v = videoRef.current;
@@ -1132,6 +1149,7 @@ export function EditorClient({
             className="cd-editor-video-source"
             onLoadedMetadata={() => {
               const nextDuration = sourceProbe?.duration ?? videoRef.current?.duration ?? 0;
+              if (videoRef.current) applyPlaybackRate(videoRef.current, playbackRate);
               if (!isSupportedEditorDuration(nextDuration)) {
                 setDuration(0);
                 dispatchCaption({ type: "setVideoDuration", durationMs: null });
@@ -1204,6 +1222,8 @@ export function EditorClient({
             onSeek={handleSeek}
             onPrevCue={() => seekAdjacentCue(-1)}
             onNextCue={() => seekAdjacentCue(1)}
+            playbackRate={playbackRate}
+            onPlaybackRateChange={setPlaybackRate}
           />
 
           {referencesImportedFonts&&importedFonts.notice&&<p role="status">{importedFonts.notice}</p>}
