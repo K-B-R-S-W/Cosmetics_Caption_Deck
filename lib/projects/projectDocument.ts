@@ -277,17 +277,30 @@ const documentFields = {
 };
 export const DOCUMENT_KEYS = Object.keys(documentFields);
 const documentShape = shape(documentFields);
+// Must match v18_keys in the plan2_document_v18 migration.
+const v18Fields: Record<string, Check> = {
+  layers: (v) => Array.isArray(v) && v.every(jsonObject),
+  grade: jsonObject,
+  smartStyle: jsonObject,
+  loopAnimation: jsonObject,
+  exitAnimation: jsonObject,
+};
+export const V18_DOCUMENT_KEYS = Object.keys(v18Fields);
+const v18DocumentShape = shape(
+  { ...documentFields, version: oneOf(18) },
+  v18Fields,
+);
 export function decodeDocument(
   value: unknown,
   schemaVersion: unknown,
 ): ProjectDocument {
   safeJson(value);
   if (!jsonObject(value)) invalid();
-  if (schemaVersion !== 17 || value.version !== 17)
+  if ((schemaVersion !== 17 && schemaVersion !== 18) || value.version !== schemaVersion)
     throw new DocumentError("DOCUMENT_UNSUPPORTED");
   if (jsonBytes(value) > DOCUMENT_BYTES)
     throw new DocumentError("DOCUMENT_TOO_LARGE");
-  if (!documentShape(value)) invalid();
+  if (!(schemaVersion === 18 ? v18DocumentShape : documentShape)(value)) invalid();
   const doc = value as ProjectDocument;
   if (
     doc.selectedCueId !== null &&
@@ -325,8 +338,14 @@ export function persistedProjection(
       return withoutOverride;
     })
     : document.cues;
+  // Stay on 17 until a v18 feature is actually used, so untouched projects
+  // remain readable by older builds and a rollback stays possible.
+  const usesV18 = V18_DOCUMENT_KEYS.some(
+    (key) => document[key as keyof ProjectDocument] !== undefined,
+  );
   return {
     ...document,
+    version: usesV18 ? 18 : 17,
     globalStyle: withoutDefaultSizeScales(document.globalStyle),
     cues,
     selectedCueId: null,
@@ -380,7 +399,7 @@ export function parseSourceMetadata(value: unknown): SourceSummary {
 export type SaveInput = {
   expectedRevision: number;
   document: ProjectDocument;
-  documentSchemaVersion: 17;
+  documentSchemaVersion: 17 | 18;
   title: string;
   sourceMetadata: SourceSummary;
   sourceFingerprint?: SourceIdentity | null;
@@ -419,7 +438,7 @@ export function decodeSaveInput(value: unknown): SaveInput {
   return {
     expectedRevision: revision,
     document,
-    documentSchemaVersion: 17,
+    documentSchemaVersion: document.version,
     title,
     sourceMetadata,
     ...identity,

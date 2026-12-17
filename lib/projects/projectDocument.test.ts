@@ -444,7 +444,7 @@ describe("real producer compatibility (coarse SQL assertions are text expectatio
 });
 
 describe("untrusted document and snapshot boundaries", () => {
-  it.each(Array.from({ length: 16 }, (_, i) => i + 1).concat([18, 999]))(
+  it.each(Array.from({ length: 16 }, (_, i) => i + 1).concat([19, 999]))(
     "does not decode or migrate format %s",
     (version) => {
       const result = classifyDocument({ ...doc, version }, version);

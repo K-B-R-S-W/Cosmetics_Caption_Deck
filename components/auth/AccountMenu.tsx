@@ -7,13 +7,17 @@ import styles from "./ProviderKeySettings.module.css";
 export function AccountMenu({
   userEmail = "Signed-in account",
   signOutAction,
+  label,
 }: {
   userEmail?: string;
+  /** Visible text next to the avatar, inside the same button. */
+  label?: string;
   signOutAction?: () => Promise<void | "cancelled">;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  const wrapRef = useRef<HTMLDivElement>(null);
   const initials =
     userEmail === "Signed-in account"
       ? "CD"
@@ -31,6 +35,17 @@ export function AccountMenu({
       "input, button",
     ) ?? []).find(item => !item.matches(":disabled") && !item.closest("dialog"));
     first?.focus();
+  }, [menuOpen]);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const outside = (event: PointerEvent) => {
+      const target = event.target;
+      if (!(target instanceof Element) || wrapRef.current?.contains(target) || target.closest("dialog")) return;
+      setMenuOpen(false);
+    };
+    document.addEventListener("pointerdown", outside);
+    return () => document.removeEventListener("pointerdown", outside);
   }, [menuOpen]);
 
   function closeMenu() {
@@ -58,7 +73,7 @@ export function AccountMenu({
   }
 
   return (
-    <div className="cd-account-menu-wrap">
+    <div className="cd-account-menu-wrap" ref={wrapRef}>
       <button
         ref={menuButtonRef}
         type="button"
@@ -68,7 +83,8 @@ export function AccountMenu({
         aria-expanded={menuOpen}
         onClick={() => setMenuOpen((open) => !open)}
       >
-        <span aria-hidden="true">{initials}</span>
+        <span aria-hidden="true" data-avatar="">{initials}</span>
+        {label && <span aria-hidden="true">{label}</span>}
       </button>
       {menuOpen && (
         <div

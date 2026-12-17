@@ -1,0 +1,66 @@
+.card {
+  position: fixed;
+  left: 20px;
+  top: 76px;
+  z-index: 40;
+  width: min(300px, calc(100vw - 40px));
+  padding: 16px;
+  border-radius: 18px;
+  background: var(--surface-3);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-lg);
+  pointer-events: none;
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity var(--motion-base) var(--motion-ease-out),
+    transform var(--motion-base) var(--motion-ease-out);
+}
+@starting-style {
+  .card { opacity: 0; transform: translateX(-10px); }
+}
+.heading { margin: 0 0 12px; font-weight: 600; color: var(--text-primary); }
+.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.step { display: flex; gap: 11px; align-items: flex-start; }
+.marker {
+  flex: none;
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--surface-2);
+  color: var(--text-tertiary);
+  transition:
+    background-color var(--motion-base) var(--motion-ease-out),
+    color var(--motion-base) var(--motion-ease-out);
+}
+.step[data-state="active"] .marker { background: var(--accent); color: var(--on-accent); }
+.step[data-state="done"] .marker { background: var(--success-wash); color: var(--success); }
+.step[data-state="active"] .marker::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  border: 2px solid var(--accent);
+  animation: pulse 1.6s var(--motion-ease-out) infinite;
+}
+@keyframes pulse {
+  from { opacity: 0.7; transform: scale(0.9); }
+  to { opacity: 0; transform: scale(1.25); }
+}
+.text { display: grid; gap: 2px; padding-top: 4px; }
+.title { font-size: 13px; font-weight: 550; color: var(--text-primary); }
+.step[data-state="todo"] .title { color: var(--text-tertiary); }
+.detail { font-size: 12px; color: var(--text-secondary); line-height: 1.4; }
+
+@media (max-width: 760px) {
+  .card { left: 10px; right: 10px; top: auto; bottom: 10px; width: auto; padding: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .card, .marker { transition-duration: 1ms; }
+  .step[data-state="active"] .marker::after { animation: none; opacity: 0.4; }
+}

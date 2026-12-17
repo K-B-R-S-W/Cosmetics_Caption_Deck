@@ -305,7 +305,10 @@ export function startSupabaseAuthStub() {
         200,
         rows
           .slice(0, limit)
-          .map((p) => Object.fromEntries(columns.map((k) => [k, p[k]]))),
+          .map((p) => Object.fromEntries(columns.map((k) => k.startsWith("first_cue_id:")
+            // Projects page activity: every other fixture project has captions.
+            ? ["first_cue_id", Number(p.id.slice(-2)) % 2 ? "stub-cue" : null]
+            : [k, p[k]]))),
       );
     }
     if (url.pathname === "/rest/v1/transcription_jobs" && request.method === "GET") {

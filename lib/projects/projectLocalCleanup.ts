@@ -1,5 +1,6 @@
 import { browserSourceHandleStore, sourceHandleKey, type SourceHandleStore } from "@/lib/media/sourceHandleStore";
 import { classifyUnavailableProject } from "./projectDeletionClient";
+import { clearThumbnail } from "./projectThumbnails";
 
 export type DeletedProjectNotice = { accountId: string; projectId: string };
 const listeners = new Set<(notice: DeletedProjectNotice) => void>();
@@ -36,5 +37,6 @@ export async function confirmProjectDeleted(accountId: string, projectId: string
       channel.postMessage(notice); channel.close();
     }
   } catch { /* Receipt lookup on a later mutation remains authoritative. */ }
+  void clearThumbnail(accountId, projectId);
   await store.clear(key);
 }
