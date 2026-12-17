@@ -316,6 +316,11 @@ const cases: ProducerCase[] = [
     [{ type: "setCuePosition", cueId, position }],
     { type: "resetCuePosition", cueId },
   ],
+  [
+    "batch",
+    [],
+    { type: "batch", commands: [{ type: "setCuePosition", cueId, position }] },
+  ],
   ["setSafeZone", [], { type: "setSafeZone", safeZone: true }],
   ["selectCue", [], { type: "selectCue", cueId }],
   ["setTimelineZoom", [], { type: "setTimelineZoom", timelineZoom: 2 }],

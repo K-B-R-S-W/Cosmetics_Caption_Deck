@@ -1,5 +1,14 @@
 "use client";
 
+import React, { useCallback, useState } from "react";
+import { AdvancedLayout, railIcons, type RailTab } from "./v2/AdvancedLayout";
+import { SyncPanel } from "./v2/SyncPanel";
+import { EditorToasts } from "./v2/EditorToasts";
+import { ApplyTo, commandForTarget, describeTarget, resolveApplyTarget, type ApplyMode } from "./v2/ApplyTo";
+import type { CaptionCue } from "@/lib/captions";
+import skin from "./v2/skin.module.css";
+import type { StyleInspectorView } from "@/components/editor/StyleInspector";
+
 import { SourceReconnect } from "./SourceReconnect";
 import { SourceVideoMenu } from "./SourceVideoMenu";
 import { createPortal } from "react-dom";
@@ -50,7 +59,7 @@ contiguousRangeIds,
 createAddCueCommand,
 createAutoSplitLongCueCommand,createDuplicateCueCommand,createSplitCueCommand,
 countManualTimingCaptions,
-fromTranscriptionResult,resolveWordTiming
+fromTranscriptionResult,resolveCaptionPosition,resolveWordTiming
 } from "@/lib/captions";
 import { useEditorController,type EditorControllerProps } from "./useEditorController";
 
@@ -122,7 +131,7 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
     mediaState,
     mediaStateDetail,
     openExport,
-    pendingCaptionFocus,
+    pendingCaptionFocus: pendingCaptionFocusRef,
     pendingOldJob,
     pendingTranscriptionResult,
     performExport,
@@ -200,16 +209,17 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
     waveformState,
   } = useEditorController(props);
   useThumbnailCapture(videoRef, props.accountId, props.projectId, newUi);
+  const [sections, setSections] = useState<Record<string, string>>({});
+  const setSection = useCallback(
+    (tab: string, section: string) => setSections((current) => ({ ...current, [tab]: section })),
+    [],
+  );
+  const openFontSection = useCallback(() => setFontSectionOpened(true), [setFontSectionOpened]);
 
-  return (
-    <div className="cd-editor-root" data-font-status={fontStatus} data-transcription-lookup={transcriptionLookup}
-      onPointerDownCapture={event => persistence.coordinator?.beginPointer(event.pointerId)}
-      onPointerUp={event => persistence.coordinator?.endPointer(event.pointerId)}
-      onPointerCancel={event => persistence.coordinator?.endPointer(event.pointerId)}
-      onLostPointerCapture={event => persistence.coordinator?.endPointer(event.pointerId)}>
-      <SkipLink />
-      {newUi && <GeneratingCaptions transcriptionState={transcriptionState} alignmentInProgress={alignmentInProgress} />}
+  const topBar = (
+    <>
       <TopBar
+        backLabel={newUi ? "Projects" : undefined}
         sourceStatusRef={setSourceHeaderTarget}
         hasCaptions={captionState.present.cues.length > 0}
         unsavedProjectChanges={loadedProject ? persistence.state.unsaved : undefined}
@@ -238,16 +248,19 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
         exportProgressText={exportProgressText}
         userEmail={userEmail}
       />
-
+    </>
+  );
+  const notices = (
+    <>
       {!loadedProject && mediaReady && sourceHeaderTarget && createPortal(<SourceVideoMenu change={()=>{void handleChooseFile().then(handled=>{if(!handled)document.querySelector<HTMLInputElement>("input.cd-hidden-file-input")?.click();});}} remove={handleRemoveSource}/>,sourceHeaderTarget)}
-      {loadedProject && persistence.state.status !== "unavailable" && <SourceReconnect headerTarget={sourceHeaderTarget} onRemove={handleRemoveSource} coordinator={reconnect.coordinator} state={reconnect.state} saved={sourceSummary} savedIdentity={savedSourceIdentity} cues={captionDocument.cues} attached={mediaReady} unsaved={persistence.state.unsaved} outliers={mediaReady?timingOutliers:[]} jump={id=>{dispatchCaption({type:"selectCue",cueId:id});setActiveTab("captions");setIsInspectorOpen(true);requestAnimationFrame(()=>{const index=captionDocument.cues.findIndex(cue=>cue.id===id);document.querySelector<HTMLTextAreaElement>(`[aria-label="Caption ${index+1} text"]`)?.focus();});}} />}
+      {loadedProject && persistence.state.status !== "unavailable" && <SourceReconnect headerTarget={sourceHeaderTarget} onRemove={handleRemoveSource} coordinator={reconnect.coordinator} state={reconnect.state} saved={sourceSummary} savedIdentity={savedSourceIdentity} cues={captionDocument.cues} attached={mediaReady} unsaved={persistence.state.unsaved} outliers={mediaReady?timingOutliers:[]} jump={id=>{dispatchCaption({type:"selectCue",cueId:id});setActiveTab("captions");setSection("captions","list");setIsInspectorOpen(true);requestAnimationFrame(()=>{const index=captionDocument.cues.findIndex(cue=>cue.id===id);document.querySelector<HTMLTextAreaElement>(`[aria-label="Caption ${index+1} text"]`)?.focus();});}} />}
       {loadedProject && persistence.state.status === "conflict" && <ProjectConflictPanel document={captionDocument} title={projectTitle} reload={persistence.reloadLatest} />}
       {loadedProject && persistence.state.status === "unavailable" && <ProjectConflictPanel document={captionDocument} title={projectTitle} reload={persistence.reloadLatest} unavailable={persistence.unavailableReason} backToProjects={() => persistence.leaveUnavailable(() => router.push("/projects"))} />}
       {availableTranscription && <ReplaceTranscriptionNotice
         replace={() => {if(availableTranscription.status==="completed")setPendingOldJob(availableTranscription);}}
         dismiss={() => setAvailableTranscription(null)} />}
 
-      {exportNotice && (!exportNotice.textLimit || getCaptionExportBlock(captionDocument.cues).blocked) && (
+      {!newUi && exportNotice && (!exportNotice.textLimit || getCaptionExportBlock(captionDocument.cues).blocked) && (
         <div
           className={`cd-export-notice cd-export-${exportNotice.type}`}
           role={exportNotice.type === "error" ? "alert" : "status"}
@@ -296,9 +309,24 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
           </span>
         </div>
       )}
-
-      <div className="cd-editor-body">
-        <main className="cd-editor-stage-area" id="main-content" tabIndex={-1}>
+    </>
+  );
+  const [applyMode, setApplyMode] = useState<ApplyMode>("all");
+  const [applyIds, setApplyIds] = useState<readonly string[]>([]);
+  const applyTarget = resolveApplyTarget(captionDocument, applyMode, applyIds);
+  // The inspectors read "the selected caption" off the document. With several ticked
+  // captions that is the first of them, unless the current one is ticked too.
+  // Outside the new editor the mode stays "all", so this is the document itself.
+  const scopedDocument = applyTarget.primary && applyTarget.primary.id !== captionDocument.selectedCueId
+    ? { ...captionDocument, selectedCueId: applyTarget.primary.id }
+    : captionDocument;
+  const scopedDispatch: typeof dispatchCaption = (command) => {
+    // Nothing ticked means nothing to edit; without this the edit would land on all captions.
+    if (applyTarget.mode === "selected" && applyTarget.ids.length === 0) return;
+    dispatchCaption(commandForTarget(command, applyTarget));
+  };
+  const stageSlot = (
+    <>
           {alignmentInProgress && (
             <AlignmentBanner
               state={alignmentState}
@@ -353,14 +381,15 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
             videoRef={videoRef}
             captions={previewCaptions}
             captionStyle={style}
-            captionPosition={editablePosition}
-            positionScope={positionScope}
-            selectedCueId={captionDocument.selectedCueId}
-            onPositionCommit={(position) => dispatchCaption({
-              ...(positionScope === "selected" && captionDocument.selectedCueId
+            captionPosition={newUi ? resolveCaptionPosition(captionDocument, applyTarget.primary) : editablePosition}
+            positionScope={newUi ? applyTarget.scope : positionScope}
+            selectedCueId={scopedDocument.selectedCueId}
+            onPositionCommit={(position) => (newUi ? scopedDispatch : dispatchCaption)({
+              // A drag lands on the same captions as the Position panel.
+              ...((newUi ? applyTarget.scope : positionScope) === "selected" && scopedDocument.selectedCueId
                 ? {
                   type: "setCuePosition" as const,
-                  cueId: captionDocument.selectedCueId,
+                  cueId: scopedDocument.selectedCueId,
                   position,
                 }
                 : { type: "setPosition" as const, position }),
@@ -372,7 +401,6 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
             stageDetail={mediaStateDetail}
             reducedMotionPreview={reducedMotionPreview}
           />
-
           <Transport
             trailingControl={
             <label className="cd-safezone-toggle">
@@ -397,7 +425,10 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
             playbackRate={playbackRate}
             onPlaybackRateChange={setPlaybackRate}
           />
-
+    </>
+  );
+  const timelineSlot = (
+    <>
           {referencesImportedFonts&&importedFonts.notice&&<p role="status">{importedFonts.notice}</p>}
           <Timeline
             cues={captionDocument.cues}
@@ -526,35 +557,20 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
                 : null}
             />
           )}
-        </main>
-
-        {/* Non-modal Inspector Sidebar */}
-        <div className="cd-editor-sidebar">
-          <Tabs
-            items={[
-              { id: "captions", label: "Captions" },
-              { id: "styles", label: "Styles" },
-              { id: "display", label: "Display" },
-              { id: "transitions", label: "Transitions" },
-              { id: "position", label: "Position" },
-            ]}
-            activeId={activeTab}
-            onChange={(id) => {
-              setActiveTab(id);
-              setIsInspectorOpen(true);
-            }}
-          >
-            {({ activeItem, panelId, labelledBy }) => (
-              <InspectorPanel
-                id={panelId}
-                ariaLabelledBy={labelledBy}
-                isOpen={isInspectorOpen}
-                onClose={() => setIsInspectorOpen(false)}
-                title={activeItem.label}
-                closeOnSmallScreensOnly
-              >
-                {activeTab === "captions" && (
-                  <div className="cd-panel-section">
+    </>
+  );
+  const srtProps = {
+    durationMs: logicalDurationMs,
+    documentOnly: Boolean(loadedProject),
+    existingCueCount: captionDocument.cues.length,
+    disabled: !loadedProject && !mediaReady,
+    onConfirm: (cues: readonly CaptionCue[]) => {
+      if (loadedProject) dispatchCaption({ type: "setVideoDuration", durationMs: Math.max(logicalDurationMs, captionExtent(cues)) });
+      dispatchCaption({ type: "importSrt", cues });
+    },
+  };
+  const captionActions = (
+    <>
                     <div className="cd-caption-action-card">
                       <LegacyInputModeControl
                         enabled={legacyTypingEnabled}
@@ -599,7 +615,7 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
                             Math.round(currentTime * 1_000),
                           );
                           if (command.type === "addCue") {
-                            pendingCaptionFocus.current = command.cueId;
+                            pendingCaptionFocusRef.current = command.cueId;
                           }
                           dispatchCaption(command);
                         }}
@@ -607,6 +623,17 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
                         + Add Caption
                       </Button>
                       </div>
+                      {newUi && (
+                        <details className="cd-srt-inline">
+                          <summary>Import SRT</summary>
+                          <div className="cd-srt-inline-body">
+                            <SrtImportControl
+                              buttonLabel="Choose .srt file"
+                              {...srtProps}
+                            />
+                          </div>
+                        </details>
+                      )}
                       <div className="cd-caption-destructive-row">
                         <Button
                           size="sm"
@@ -618,6 +645,10 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
                         </Button>
                       </div>
                     </div>
+    </>
+  );
+  const srtImport = (
+    <>
                     <section className="cd-srt-import-card" aria-labelledby="srt-import-heading">
                       {isNarrow ? (
                         <h3 id="srt-import-heading">
@@ -641,16 +672,14 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
                         className="cd-srt-import-content"
                         hidden={isNarrow && !srtExpanded}
                       >
-                        <SrtImportControl
-                          durationMs={logicalDurationMs}
-                          documentOnly={Boolean(loadedProject)}
-                          existingCueCount={captionDocument.cues.length}
-                          disabled={!loadedProject && !mediaReady}
-                          onConfirm={(cues) => {if(loadedProject)dispatchCaption({type:"setVideoDuration",durationMs:Math.max(logicalDurationMs,captionExtent(cues))});dispatchCaption({type:"importSrt",cues});}}
-                        />
+                        <SrtImportControl {...srtProps} />
                       </div>
                     </section>
-                    {loadedProject && transcriptionLookup === "failed" && transcriptionState === "idle" && (
+    </>
+  );
+  const captionStatuses = (
+    <>
+                    {!newUi && loadedProject && transcriptionLookup === "failed" && transcriptionState === "idle" && (
                       <div className="cd-panel-desc" role="status">
                         {"Couldn't check transcription status."}{" "}
                         <button
@@ -663,7 +692,7 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
                       </div>
                     )}
                     {loadedProject && Boolean(availableTranscription || pendingOldJob || resumedOldJob) && <p className="cd-source-audio-notice">from previously submitted audio; source not verified</p>}
-                    {transcriptionState !== "idle" && (
+                    {!newUi && transcriptionState !== "idle" && (
                       <div
                         className="cd-panel-desc"
                         role={transcriptionState === "failed" ? "alert" : "status"}
@@ -693,17 +722,21 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
                         )}
                       </div>
                     )}
-                    {!alignmentDismissed && (
+                    {!newUi && !alignmentDismissed && (
                       <AlignmentStatus
                         state={alignmentState}
                         onDismiss={dismissAlignmentNotice}
                       />
                     )}
-                    {captionState.notice && (
+                    {!newUi && captionState.notice && (
                       <div className="cd-panel-desc" role="alert">
                         {captionState.notice.message}
                       </div>
                     )}
+    </>
+  );
+  const captionRows = (
+    <>
                     <div className="cd-caption-rows">
                       {captionDocument.cues.map((cue, i) => {
                         const textLimitFlag = findCaptionTextLimitFlags([cue])[0];
@@ -733,6 +766,7 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
                             </button>
                           </div>
                           <LegacyCaptionInput
+                            multiline={newUi}
                             onTypingChange={persistence.coordinator?.setComposing}
                             ariaLabel={`Caption ${i + 1} text`}
                             value={cue.text}
@@ -761,6 +795,155 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
                         );
                       })}
                     </div>
+    </>
+  );
+
+  const rootProps = {
+    className: newUi ? `cd-editor-root ${skin.skin}` : "cd-editor-root",
+    "data-font-status": fontStatus,
+    "data-transcription-lookup": transcriptionLookup,
+    onPointerDownCapture: (event: React.PointerEvent) => persistence.coordinator?.beginPointer(event.pointerId),
+    onPointerUp: (event: React.PointerEvent) => persistence.coordinator?.endPointer(event.pointerId),
+    onPointerCancel: (event: React.PointerEvent) => persistence.coordinator?.endPointer(event.pointerId),
+    onLostPointerCapture: (event: React.PointerEvent) => persistence.coordinator?.endPointer(event.pointerId),
+  };
+
+  const changeApplyMode = (mode: ApplyMode) => {
+    setApplyMode(mode);
+    setPositionScope(mode === "all" ? "global" : "selected");
+    if (mode === "one" && !captionDocument.cues.some((cue) => cue.id === captionDocument.selectedCueId)) {
+      const nowMs = currentTime * 1_000;
+      const cue = captionDocument.cues.find((item) => nowMs >= item.startMs && nowMs < item.endMs) ?? captionDocument.cues[0];
+      if (cue) selectCueAndSeek(cue.id);
+    }
+    if (mode === "selected" && applyTarget.mode !== "selected") {
+      const seed = rangeIds.length > 0 ? rangeIds : captionDocument.selectedCueId ? [captionDocument.selectedCueId] : [];
+      setApplyIds(seed);
+    }
+  };
+  const styleSection = (view: StyleInspectorView) => (
+    <StyleInspector
+      view={{ ...view, scope: applyTarget.scope }}
+      document={scopedDocument}
+      dispatch={scopedDispatch}
+      styleConfigurationOutcome={captionState.styleConfigurationOutcome}
+      importedFonts={importedFonts}
+      onFontsOpen={openFontSection}
+      legacyFontStatus={legacyFontStatus}
+      legacyWarningCharacters={legacyWarningCharacters}
+    />
+  );
+  const displaySection = (part: "highlight" | "grouping") => (
+    <DisplayInspector
+      part={part}
+      scope={part === "highlight" ? applyTarget.scope : undefined}
+      document={scopedDocument}
+      dispatch={scopedDispatch}
+      wordGrouping={captionDocument.wordGrouping}
+      onWordGroupingChange={handleRegroup}
+    />
+  );
+  const advancedTabs: RailTab[] = newUi ? [
+    { id: "captions", label: "Captions", icon: railIcons.captions, sections: [
+      { id: "list", label: "All captions", content: <div className="cd-panel-section">{captionActions}{captionStatuses}{captionRows}</div> },
+      { id: "sync", label: "Sync", content: <SyncPanel cues={captionDocument.cues} durationMs={logicalDurationMs || Math.max(0, ...captionDocument.cues.map((cue) => cue.endMs))} onPreview={updateRangePreview} onApply={applyTimingCommand} /> },
+      { id: "segmentation", label: "Segmentation", content: displaySection("grouping") },
+    ] },
+    { id: "styles", label: "Style", icon: railIcons.styles, sections: [
+      { id: "templates", label: "Templates", scoped: true, content: styleSection({ section: "templates" }) },
+      { id: "presets", label: "My presets", content: styleSection({ section: "presets" }) },
+      { id: "fonts", label: "Fonts", scoped: true, content: styleSection({ section: "fonts" }) },
+      { id: "text", label: "Size & spacing", scoped: true, content: styleSection({ section: "styles", groups: ["Text"] }) },
+      { id: "colours", label: "Colours", scoped: true, content: styleSection({ section: "styles", groups: ["Fill and color"] }) },
+      { id: "effects", label: "Outline & shadow", scoped: true, content: styleSection({ section: "styles", groups: ["Outline", "Shadow", "Glow"] }) },
+      { id: "background", label: "Background", scoped: true, content: styleSection({ section: "styles", groups: ["Background"] }) },
+    ] },
+    { id: "animation", label: "Animation", icon: railIcons.animation, sections: [
+      { id: "highlight", label: "Word highlight", scoped: true, content: displaySection("highlight") },
+      { id: "enter", label: "Entrance", scoped: true, content: <TransitionInspector scope={applyTarget.scope} document={scopedDocument} dispatch={scopedDispatch} reducedMotionPreview={reducedMotionPreview} onReducedMotionPreviewChange={setReducedMotionPreview} /> },
+    ] },
+  ] : [];
+  return (
+    <div {...rootProps}>
+      <SkipLink />
+      {newUi && <GeneratingCaptions transcriptionState={transcriptionState} alignmentInProgress={alignmentInProgress} />}
+      {topBar}
+      {notices}
+      {newUi && (
+        <EditorToasts
+          exportNotice={exportNotice && (!exportNotice.textLimit || getCaptionExportBlock(captionDocument.cues).blocked) ? exportNotice : null}
+          onDismissExport={() => setExportNotice(null)}
+          exportProgress={isExporting ? exportProgressText || "Exporting" : null}
+          transcriptionState={transcriptionState}
+          transcriptionError={transcriptionErrorMessage}
+          onRetryTranscription={retryJob && sourceBindingGeneration.current === 0 ? handleTranscriptionRetry : null}
+          lookupFailed={Boolean(loadedProject) && transcriptionLookup === "failed" && transcriptionState === "idle"}
+          onRetryLookup={() => setTranscriptionLookupAttempt((attempt) => attempt + 1)}
+          timingFailed={!alignmentDismissed && ["failed", "expired", "cancelled"].includes(alignmentState ?? "")}
+          onDismissTiming={dismissAlignmentNotice}
+          captionNotice={captionState.notice}
+          onDismissCaptionNotice={() => dispatchCaption({ type: "clearNotice" })}
+        />
+      )}
+      {newUi ? (
+        <AdvancedLayout
+          tabs={advancedTabs}
+          activeTab={activeTab}
+          onTabChange={setActiveTab}
+          sections={sections}
+          onSectionChange={setSection}
+          stage={stageSlot}
+          timeline={timelineSlot}
+          applyTo={<ApplyTo target={applyTarget} cues={captionDocument.cues} onModeChange={changeApplyMode} onTickedChange={setApplyIds} />}
+          applySummary={describeTarget(applyTarget, captionDocument.cues.length)}
+          applyLocked={applyTarget.mode === "selected" && applyTarget.ids.length === 0}
+          position={
+            <PositionInspector
+              anchorGrid
+              document={scopedDocument}
+              scope={applyTarget.scope}
+              onScopeChange={setPositionScope}
+              dispatch={scopedDispatch}
+            />
+          }
+        />
+      ) : (
+      <div className="cd-editor-body">
+        <main className="cd-editor-stage-area" id="main-content" tabIndex={-1}>
+          {stageSlot}
+          {timelineSlot}
+        </main>
+        {/* Non-modal Inspector Sidebar */}
+        <div className="cd-editor-sidebar">
+          <Tabs
+            items={[
+              { id: "captions", label: "Captions" },
+              { id: "styles", label: "Styles" },
+              { id: "display", label: "Display" },
+              { id: "transitions", label: "Transitions" },
+              { id: "position", label: "Position" },
+            ]}
+            activeId={activeTab}
+            onChange={(id) => {
+              setActiveTab(id);
+              setIsInspectorOpen(true);
+            }}
+          >
+            {({ activeItem, panelId, labelledBy }) => (
+              <InspectorPanel
+                id={panelId}
+                ariaLabelledBy={labelledBy}
+                isOpen={isInspectorOpen}
+                onClose={() => setIsInspectorOpen(false)}
+                title={activeItem.label}
+                closeOnSmallScreensOnly
+              >
+                {activeTab === "captions" && (
+                  <div className="cd-panel-section">
+                    {captionActions}
+                    {srtImport}
+                    {captionStatuses}
+                    {captionRows}
                   </div>
                 )}
 
@@ -807,6 +990,7 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
           </Tabs>
         </div>
       </div>
+      )}
       <ModalDialog
         isOpen={Boolean(longCaptionPreviewCueId)}
         onClose={() => setLongCaptionPreviewCueId(null)}

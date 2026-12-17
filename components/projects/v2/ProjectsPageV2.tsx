@@ -4,6 +4,7 @@ import { PROJECT_DELETE_ENABLED } from "@/lib/projects/projectDeleteFlag";
 import type { ProjectActivity } from "@/lib/projects/projectActivity";
 import { ProjectDialogs, DuplicateProjectDialog, DeleteProjectDialog } from "../ProjectDialogs";
 import { useProjectsController, type ProjectsViewProps } from "../useProjectsController";
+import { Toast } from "@/components/ui/Toast";
 import { AppShell } from "./AppShell";
 import { ProjectTile } from "./ProjectTile";
 import { useProjectActivity } from "./useProjectActivity";
@@ -16,7 +17,6 @@ const filters = [
   { value: "progress", label: "In progress", icon: <ClockIcon /> },
   { value: "ready", label: "Ready", icon: <CheckIcon /> },
 ] satisfies Array<{ value: Filter; label: string; icon: React.ReactNode }>;
-const NOTICE_MS = 4000;
 function matchesFilter(filter: Filter, activity: ProjectActivity | undefined) {
   if (filter === "all") return true;
   if (filter === "ready") return activity === "ready";
@@ -39,9 +39,9 @@ export function ProjectsPageV2(props: ProjectsViewProps) {
   // Search and filters run in the browser, so they need every page first.
   const narrowing = Boolean(needle) || activeFilter !== "all";
   const { hasMore, nextCursor } = visiblePage;
-  const actions = useRef({ load, refreshQuietly, clearCreatedMessage });
+  const actions = useRef({ load, refreshQuietly });
   useEffect(() => {
-    actions.current = { load, refreshQuietly, clearCreatedMessage };
+    actions.current = { load, refreshQuietly };
   });
   useEffect(() => {
     if (narrowing && hasMore && !busy && !error) void actions.current.load(true);
@@ -62,11 +62,6 @@ export function ProjectsPageV2(props: ProjectsViewProps) {
       document.removeEventListener("visibilitychange", refresh);
     };
   }, []);
-  useEffect(() => {
-    if (!createdMessage) return;
-    const timer = setTimeout(() => actions.current.clearCreatedMessage(), NOTICE_MS);
-    return () => clearTimeout(timer);
-  }, [createdMessage]);
   const loaded = visiblePage.projects;
   const shown = loaded.filter((project) =>
     matchesFilter(activeFilter, activity?.[project.id]) &&
@@ -86,17 +81,16 @@ export function ProjectsPageV2(props: ProjectsViewProps) {
           </label>
         </header>
         {createdMessage && account === userEmail && (
-          <p className={styles.notice} role="status" tabIndex={-1} ref={createdStatusRef}>
-            {createdMessage}
-          </p>
+          <Toast key={createdMessage} messageRef={createdStatusRef}
+            tone={createdMessage.startsWith("This project is no longer") ? "info" : "success"}
+            message={createdMessage.startsWith("Project deleted") ? "Project deleted" : createdMessage}
+            onDismiss={clearCreatedMessage} />
         )}
         <div aria-busy={busy}>
           {busy && <p role="status" className={styles.muted}>Loading projects...</p>}
           {error && (
-            <div role="alert" className={styles.error}>
-              <p>{error}</p>
-              <button type="button" className={styles.softButton} onClick={() => void load()}>Retry</button>
-            </div>
+            <Toast key={error} tone="error" message={error}
+              action={{ label: "Try again", onClick: () => void load() }} />
           )}
           {!loaded.length && !busy && !error && (
             <div className={styles.empty}>

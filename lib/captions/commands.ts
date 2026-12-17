@@ -295,6 +295,8 @@ export type CaptionCommand =
   | Readonly<{ type: "setPosition"; position: CaptionPosition }>
   | Readonly<{ type: "setCuePosition"; cueId: string; position: CaptionPosition }>
   | Readonly<{ type: "resetCuePosition"; cueId: string }>
+  /** Runs the same per-caption edit on several captions as one undoable edit. */
+  | Readonly<{ type: "batch"; commands: readonly CaptionCommand[] }>
   | Readonly<{ type: "setSafeZone"; safeZone: boolean }>
   | Readonly<{ type: "selectCue"; cueId: string | null }>
   | Readonly<{ type: "setTimelineZoom"; timelineZoom: number }>
@@ -302,6 +304,23 @@ export type CaptionCommand =
   | Readonly<{ type: "clearNotice" }>
   | Readonly<{ type: "undo" }>
   | Readonly<{ type: "redo" }>;
+
+/** Per-caption appearance commands that `batch` may repeat over several captions. */
+export const BATCHABLE_COMMANDS: ReadonlySet<CaptionCommand["type"]> = new Set([
+  "setCueStyleProperty",
+  "setCueStylePatch",
+  "resetCueStyleProperty",
+  "resetCueStyle",
+  "applyCueStyleConfiguration",
+  "setCueHighlight",
+  "resetCueHighlight",
+  "setCueWordTiming",
+  "resetCueWordTiming",
+  "setCueTransition",
+  "resetCueTransition",
+  "setCuePosition",
+  "resetCuePosition",
+]);
 
 const TIMING_ONLY_COMMANDS: ReadonlySet<CaptionCommand["type"]> = new Set([
   "moveCue",
@@ -893,6 +912,29 @@ export function captionEditorReducer(
   command: CaptionCommand,
 ): CaptionEditorState {
   switch (command.type) {
+    case "batch": {
+      let next = state;
+      for (const item of command.commands) {
+        if (!BATCHABLE_COMMANDS.has(item.type)) return state;
+        const before = next.present;
+        next = captionEditorReducer(next, item);
+        // All or nothing: one refused caption leaves the document untouched.
+        if (next.present === before && next.notice) {
+          return { ...state, notice: next.notice, styleConfigurationOutcome: next.styleConfigurationOutcome };
+        }
+      }
+      if (next.present === state.present) return next;
+      const first = command.commands[0];
+      const interactionId = first && "interactionId" in first ? first.interactionId : undefined;
+      // A slider drag sends one batch per tick; only its first tick opens a history entry.
+      const continuing = Boolean(interactionId) && [
+        state.lastStyleEdit,
+        state.lastHighlightEdit,
+        state.lastTransitionEdit,
+        state.lastWordTimingEdit,
+      ].some((marker) => marker?.interactionId === interactionId);
+      return { ...next, past: continuing ? state.past : pushPast(state.past, state.present) };
+    }
     case "loadTranscription":
     case "importSrt": {
       const cues = command.cues.map((cue) => ({

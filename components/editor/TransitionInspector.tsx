@@ -68,13 +68,17 @@ export function TransitionInspector({
   dispatch,
   reducedMotionPreview,
   onReducedMotionPreviewChange,
+  scope: controlledScope,
 }: Readonly<{
+  /** Set by the new editor, which owns one "Apply to" control for every panel. */
+  scope?: TransitionScope;
   document: ProjectDocument;
   dispatch: (command: CaptionCommand) => void;
   reducedMotionPreview: boolean;
   onReducedMotionPreviewChange: (value: boolean) => void;
 }>) {
-  const [scope, setScope] = useState<TransitionScope>("global");
+  const [ownScope, setScope] = useState<TransitionScope>("global");
+  const scope = controlledScope ?? ownScope;
   const canvasFilterSupported = useSyncExternalStore(
     subscribeCanvasFilterSupport,
     getCanvasFilterSupport,
@@ -119,7 +123,7 @@ export function TransitionInspector({
 
   return (
     <div className="cd-panel-section cd-transition-inspector">
-      <SegmentedControl
+      {!controlledScope && <SegmentedControl
         options={[
           { value: "global", label: "Global" },
           { value: "selected", label: "Selected cue" },
@@ -129,7 +133,7 @@ export function TransitionInspector({
         name="caption-transition-scope"
         size="sm"
         ariaLabel="Caption transition scope"
-      />
+      />}
       {!selectedCue && scope === "selected" && (
         <p className="cd-panel-desc" role="status">
           Select a caption to edit its transition override.
@@ -137,7 +141,7 @@ export function TransitionInspector({
       )}
 
       <fieldset className="cd-transition-effects">
-        <legend>Caption entrances</legend>
+        <legend className={controlledScope ? "cd-visually-hidden" : undefined}>Caption entrances</legend>
         {EFFECT_GROUPS.map((group) => (
           <section className="cd-transition-effect-group" aria-labelledby={`transition-group-${group.label.toLowerCase()}`} key={group.label}>
             <h3 id={`transition-group-${group.label.toLowerCase()}`}>{group.label}</h3>
@@ -208,7 +212,7 @@ export function TransitionInspector({
           ? { type: "resetCueTransition", cueId: selectedCue.id }
           : { type: "resetGlobalTransition" })}
       >
-        Reset {effectiveScope === "selected" ? "selected cue" : "Global"}
+        {controlledScope ? "Reset entrance" : `Reset ${effectiveScope === "selected" ? "selected cue" : "Global"}`}
       </Button>
     </div>
   );
@@ -318,7 +322,7 @@ function RangeControl({
   return (
     <div className="cd-control-group">
       <label className="cd-control-label" htmlFor={id}>
-        {label}: <output htmlFor={id}>{output}</output>
+        {label}<span className="cd-range-colon">: </span><output className="cd-range-value" htmlFor={id}>{output}</output>
       </label>
       <input
         id={id}

@@ -1,0 +1,789 @@
+/* Plan 2 look for every control inside the new editor, dialogs included.
+   Applied to the editor root only when NEW_UI_ENABLED is on, so the current editor is untouched.
+   Deleted-old-UI cleanup in Phase 4 can fold these into the base styles. */
+
+.skin {
+  --r-xs: 8px;
+  --r-sm: 11px;
+  --r-md: 15px;
+  --r-lg: 22px;
+  --r-full: 999px;
+  --focus: var(--focus-ring);
+  --fs-caption: 12px;
+  --field: color-mix(in srgb, var(--text-primary) 5%, transparent);
+  --field-hover: color-mix(in srgb, var(--text-primary) 9%, transparent);
+  --rail-line: color-mix(in srgb, var(--text-primary) 14%, transparent);
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+.skin * { scrollbar-width: thin; }
+
+/* ---------- Buttons ---------- */
+.skin :global(.cd-btn) {
+  border-radius: var(--r-full);
+  font-weight: 560;
+  transition:
+    background-color var(--motion-fast) var(--motion-ease-out),
+    border-color var(--motion-fast) var(--motion-ease-out),
+    color var(--motion-fast) var(--motion-ease-out),
+    opacity var(--motion-fast) var(--motion-ease-out),
+    transform var(--motion-press) var(--motion-ease-out);
+}
+.skin :global(.cd-btn):active:not(:disabled) { transform: scale(0.97); }
+.skin :global(.cd-btn-secondary) { background: var(--field); border-color: transparent; }
+.skin :global(.cd-btn-secondary):hover:not(:disabled) { background: var(--field-hover); border-color: transparent; }
+.skin :global(.cd-btn-danger) { border-color: transparent; }
+.skin :global(.cd-btn-primary):disabled { border-color: transparent; background: var(--field); }
+.skin :global(.cd-icon-btn) {
+  border-radius: var(--r-full);
+  border-color: transparent;
+  transition:
+    background-color var(--motion-fast) var(--motion-ease-out),
+    color var(--motion-fast) var(--motion-ease-out),
+    transform var(--motion-press) var(--motion-ease-out);
+}
+.skin :global(.cd-icon-btn):active:not(:disabled) { transform: scale(0.92); }
+.skin :global(.cd-icon-btn-secondary) { background: var(--field); }
+.skin :global(.cd-icon-btn-secondary):hover:not(:disabled) { background: var(--field-hover); border-color: transparent; }
+
+/* ---------- Top bar ---------- */
+.skin :global(.cd-topbar) { border-bottom-color: var(--border-soft); }
+.skin :global(.cd-topbar-history) { border-color: transparent; background: var(--field); }
+.skin :global(.cd-topbar-title) { border-radius: var(--r-sm); }
+.skin :global(.cd-account-menu-button) { border-color: transparent; background: var(--field); }
+.skin :global(.cd-account-menu-button):hover,
+.skin :global(.cd-account-menu-button)[aria-expanded="true"] { background: var(--accent-wash); border-color: var(--accent); }
+.skin :global(.cd-account-menu) { border-radius: 18px; border-color: var(--border); }
+.skin :global(.cd-account-menu-signout) { border-radius: var(--r-sm); border-top: 0; padding-top: var(--sp-2); }
+.skin :global(.cd-status) { border-radius: var(--r-full); border-color: transparent; padding: 5px 11px; }
+
+/* ---------- Segmented controls ---------- */
+.skin :global(.cd-seg-ctrl) {
+  height: auto;
+  min-height: 36px;
+  padding: 3px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--field);
+}
+.skin :global(.cd-seg-btn) {
+  flex: 1 1 auto;
+  min-height: 30px;
+  border-radius: 11px;
+  transition:
+    background-color var(--motion-base) var(--motion-ease-out),
+    color var(--motion-fast) var(--motion-ease-out),
+    transform var(--motion-press) var(--motion-ease-out);
+}
+.skin :global(.cd-seg-btn):active { transform: scale(0.97); }
+.skin :global(.cd-seg-selected) {
+  background: var(--accent);
+  color: var(--on-accent);
+  box-shadow: none;
+}
+
+/* ---------- Text fields and selects ---------- */
+.skin :global(.cd-control-input),
+.skin :global(.cd-input-field),
+.skin :global(.cd-control-select),
+.skin :global(.cd-speed-control) select,
+.skin :global(.cd-caption-timing-editor) input,
+.skin :global(.cd-range-controls) input,
+.skin textarea:global(.cd-caption-input),
+.skin :global(.cd-caption-input) {
+  border: 1px solid transparent;
+  border-radius: var(--r-sm);
+  background-color: var(--field);
+  color: var(--text-primary);
+  outline: none;
+  transition:
+    background-color var(--motion-fast) var(--motion-ease-out),
+    border-color var(--motion-fast) var(--motion-ease-out),
+    box-shadow var(--motion-fast) var(--motion-ease-out);
+}
+.skin :global(.cd-control-input):focus,
+.skin :global(.cd-input-field):focus,
+.skin :global(.cd-control-select):focus-visible,
+.skin :global(.cd-speed-control) select:focus-visible,
+.skin :global(.cd-caption-timing-editor) input:focus,
+.skin :global(.cd-range-controls) input:focus,
+.skin textarea:global(.cd-caption-input):focus,
+.skin :global(.cd-caption-input):focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-wash);
+  outline: none;
+}
+.skin select:global(.cd-control-select),
+.skin :global(.cd-speed-control) select {
+  appearance: none;
+  min-height: 38px;
+  padding: 0 34px 0 12px;
+  text-transform: capitalize;
+  cursor: pointer;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--text-secondary) 50%),
+    linear-gradient(135deg, var(--text-secondary) 50%, transparent 50%);
+  background-position: calc(100% - 17px) 50%, calc(100% - 12px) 50%;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+}
+.skin :global(.cd-speed-control) select {
+  min-height: 32px;
+  padding: 0 28px 0 12px;
+  border-radius: var(--r-full);
+  background-position: calc(100% - 15px) 50%, calc(100% - 10px) 50%;
+}
+.skin select option { background: var(--surface-3); color: var(--text-primary); }
+
+/* ---------- Checkboxes become switches ---------- */
+.skin input[type="checkbox"] {
+  appearance: none;
+  box-sizing: border-box;
+  position: relative;
+  flex: none;
+  width: 34px;
+  height: 20px;
+  margin: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--rail-line);
+  cursor: pointer;
+  transition: background-color var(--motion-base) var(--motion-ease-out);
+}
+.skin input[type="checkbox"]::before {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--text-secondary);
+  transition:
+    transform var(--motion-base) var(--motion-ease-out),
+    background-color var(--motion-base) var(--motion-ease-out);
+}
+.skin input[type="checkbox"]:checked { background: var(--accent); }
+.skin input[type="checkbox"]:checked::before { transform: translateX(14px); background: var(--on-accent); }
+.skin input[type="checkbox"]:disabled { opacity: 0.5; cursor: not-allowed; }
+.skin :global(.cd-checkbox-label) { gap: 10px; font-size: 13px; min-height: 30px; }
+.skin :global(.cd-position-toggle) { gap: 10px; align-items: center; }
+
+/* ---------- Radios ---------- */
+.skin input[type="radio"]:not(:global(.cd-seg-input)) {
+  appearance: none;
+  box-sizing: border-box;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  border: 2px solid var(--border-strong);
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+  transition:
+    border-color var(--motion-fast) var(--motion-ease-out),
+    border-width var(--motion-fast) var(--motion-ease-out);
+}
+.skin input[type="radio"]:not(:global(.cd-seg-input)):checked { border: 5px solid var(--accent); }
+.skin input[type="radio"]:not(:global(.cd-seg-input)):disabled { opacity: 0.4; cursor: not-allowed; }
+
+/* ---------- Sliders ---------- */
+.skin :global(.cd-panel-range)::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--rail-line);
+}
+.skin :global(.cd-panel-range)::-moz-range-track {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--rail-line);
+}
+.skin :global(.cd-panel-range)::-webkit-slider-thumb {
+  width: 18px;
+  height: 18px;
+  margin-top: -7px;
+  border: 4px solid var(--accent);
+  border-radius: 50%;
+  background: var(--text-primary);
+  box-shadow: var(--shadow-sm);
+  transition: transform var(--motion-fast) var(--motion-ease-out);
+}
+.skin :global(.cd-panel-range)::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border: 4px solid var(--accent);
+  border-radius: 50%;
+  background: var(--text-primary);
+  box-shadow: var(--shadow-sm);
+  transition: transform var(--motion-fast) var(--motion-ease-out);
+}
+.skin :global(.cd-panel-range):not(:disabled):active::-webkit-slider-thumb { transform: scale(1.18); }
+
+/* ---------- Colour pickers ---------- */
+.skin input[type="color"]:global(.cd-style-color) {
+  min-height: 38px;
+  height: 38px;
+  padding: 5px;
+  border: 1px solid transparent;
+  border-radius: var(--r-sm);
+  background: var(--field);
+  cursor: pointer;
+}
+.skin input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+.skin input[type="color"]::-webkit-color-swatch {
+  border: 1px solid var(--border-strong);
+  border-radius: 7px;
+}
+.skin input[type="color"]::-moz-color-swatch {
+  border: 1px solid var(--border-strong);
+  border-radius: 7px;
+}
+
+/* ---------- Grouped settings: flat, no box inside a box ---------- */
+.skin :global(.cd-style-control-section) {
+  border: 0;
+  border-radius: 18px;
+  background: var(--field);
+}
+.skin :global(.cd-style-control-section-toggle) {
+  min-height: 44px;
+  padding: 10px 14px;
+  font-size: 13px;
+  border-radius: 18px;
+}
+.skin :global(.cd-style-control-section-toggle):hover { background: var(--field); }
+.skin :global(.cd-style-control-section-toggle) span:last-child { color: var(--text-tertiary); }
+.skin :global(.cd-style-control-section-content) {
+  gap: 16px;
+  padding: 4px 14px 16px;
+  border-top: 0;
+}
+.skin :global(.cd-style-preview) {
+  border: 0;
+  border-radius: 16px;
+  background: var(--field);
+}
+
+/* ---------- Captions ---------- */
+.skin :global(.cd-caption-action-card),
+.skin :global(.cd-srt-import-card) {
+  gap: 10px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.skin :global(.cd-caption-destructive-row) { border-top: 0; padding-top: 0; }
+.skin :global(.cd-legacy-mode-control) { gap: 6px; }
+.skin :global(.cd-legacy-mode-control) button {
+  min-height: 44px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--field);
+  color: var(--text-secondary);
+  box-shadow: none;
+  font-size: 13px;
+  line-height: 1.25;
+  transition:
+    background-color var(--motion-base) var(--motion-ease-out),
+    color var(--motion-fast) var(--motion-ease-out),
+    transform var(--motion-press) var(--motion-ease-out);
+}
+.skin :global(.cd-legacy-mode-control) button:active { transform: scale(0.97); }
+.skin :global(.cd-legacy-mode-control) button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--on-accent);
+  box-shadow: none;
+}
+.skin :global(.cd-legacy-mode-control) button[aria-pressed="true"] small { color: var(--on-accent); }
+.skin :global(.cd-legacy-mode-control) > :global(.cd-panel-desc):last-child { font-size: 11px; }
+.skin :global(.cd-caption-rows) { gap: 8px; }
+.skin :global(.cd-caption-item) {
+  gap: 6px;
+  padding: 10px;
+  border: 1px solid transparent;
+  border-radius: 18px;
+  background: var(--field);
+}
+.skin :global(.cd-caption-item-selected),
+.skin :global(.cd-caption-item-range) {
+  background: var(--accent-wash);
+  border-color: var(--accent);
+  box-shadow: none;
+}
+.skin :global(.cd-caption-item) :global(.cd-caption-input) { background-color: var(--input); }
+.skin :global(.cd-del-btn) {
+  display: grid;
+  place-items: center;
+  min-width: 26px;
+  min-height: 26px;
+  border-radius: 50%;
+  transition:
+    background-color var(--motion-fast) var(--motion-ease-out),
+    color var(--motion-fast) var(--motion-ease-out);
+}
+.skin :global(.cd-del-btn):hover { background: var(--danger-wash); }
+
+/* ---------- SRT import ---------- */
+.skin :global(.cd-srt-import-toggle) {
+  min-height: 42px;
+  padding: 0 14px;
+  border-radius: var(--r-md);
+  background: var(--field);
+}
+.skin :global(.cd-srt-source-mode) {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  min-width: 0;
+}
+.skin :global(.cd-srt-source-mode) legend { margin-bottom: 8px; padding: 0; }
+.skin :global(.cd-srt-source-mode) label {
+  justify-content: flex-start;
+  gap: 10px;
+  min-height: 42px;
+  padding: 6px 12px;
+  border: 1px solid transparent;
+  border-radius: 13px;
+  background: var(--field);
+  cursor: pointer;
+}
+.skin :global(.cd-srt-source-mode) label:has(input:checked) {
+  border-color: var(--accent);
+  background: var(--accent-wash);
+}
+.skin :global(.cd-srt-source-mode) label span,
+.skin :global(.cd-srt-source-mode) label small { white-space: normal; }
+
+/* ---------- Fonts ---------- */
+.skin :global(.cd-font-picker) {
+  padding: 12px;
+  border: 0;
+  border-radius: 18px;
+  background: var(--field);
+}
+.skin :global(.cd-font-picker) legend {
+  float: left;
+  width: 100%;
+  margin-bottom: 10px;
+  padding: 0;
+  font-size: 13px;
+}
+.skin :global(.cd-font-picker) legend + * { clear: both; }
+.skin :global(.cd-font-picker-options) h4 {
+  background: color-mix(in srgb, var(--text-primary) 5%, var(--surface-1));
+}
+.skin :global(.cd-font-choice) {
+  min-height: 2.5rem;
+  border-radius: var(--r-sm);
+  border: 1px solid transparent;
+  transition:
+    background-color var(--motion-fast) var(--motion-ease-out),
+    border-color var(--motion-fast) var(--motion-ease-out);
+}
+.skin :global(.cd-font-choice):hover,
+.skin :global(.cd-font-choice):focus-within { background: var(--field); }
+.skin :global(.cd-font-choice):has(input:checked) {
+  background: var(--accent-wash);
+  border-color: var(--accent);
+  box-shadow: none;
+}
+
+/* ---------- Templates and presets ---------- */
+.skin :global(.cd-template-card),
+.skin :global(.cd-preset-card) {
+  padding: 10px;
+  border: 1px solid transparent;
+  border-radius: 20px;
+  background: var(--field);
+  transition:
+    background-color var(--motion-fast) var(--motion-ease-out),
+    border-color var(--motion-fast) var(--motion-ease-out);
+}
+.skin :global(.cd-template-card):has(:global(.cd-template-apply)[aria-pressed="true"]) {
+  border-color: var(--accent);
+  background: var(--accent-wash);
+  box-shadow: none;
+}
+.skin :global(.cd-template-proposed) { color: var(--text-tertiary); font-weight: 500; }
+.skin :global(.cd-template-variant) {
+  justify-self: center;
+  width: 30px;
+  height: 30px;
+  padding: 3px;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  background: transparent;
+  transition:
+    border-color var(--motion-fast) var(--motion-ease-out),
+    transform var(--motion-press) var(--motion-ease-out);
+}
+.skin :global(.cd-template-variant):active { transform: scale(0.9); }
+.skin :global(.cd-template-variant)[aria-pressed="true"] { border-color: var(--accent); }
+.skin :global(.cd-template-swatch) {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: transparent;
+}
+.skin :global(.cd-template-swatch)::-webkit-color-swatch { border-radius: 50%; }
+.skin :global(.cd-template-swatch)::-moz-color-swatch { border-radius: 50%; }
+.skin :global(.cd-template-color-editor) {
+  border: 0;
+  border-radius: 18px;
+  background: var(--field);
+}
+.skin :global(.cd-preset-state),
+.skin :global(.cd-preset-notice),
+.skin :global(.cd-position-review-note) {
+  border-left: 0;
+  border-radius: var(--r-md);
+  padding: 10px 12px;
+}
+
+/* ---------- Animation ---------- */
+.skin :global(.cd-highlight-mode) label { min-height: 28px; gap: 10px; }
+.skin :global(.cd-highlight-swatch) {
+  border: 1px solid transparent;
+  border-radius: 13px;
+  background: var(--field);
+  transition:
+    background-color var(--motion-fast) var(--motion-ease-out),
+    border-color var(--motion-fast) var(--motion-ease-out),
+    transform var(--motion-press) var(--motion-ease-out);
+}
+.skin :global(.cd-highlight-swatch):active { transform: scale(0.97); }
+.skin :global(.cd-highlight-swatch):hover { border-color: var(--border-strong); }
+.skin :global(.cd-highlight-swatch)[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-wash);
+  box-shadow: none;
+}
+.skin :global(.cd-transition-card) {
+  padding: 6px 6px 9px;
+  border: 1px solid transparent;
+  border-radius: 17px;
+  background: var(--field);
+  transition:
+    background-color var(--motion-fast) var(--motion-ease-out),
+    border-color var(--motion-fast) var(--motion-ease-out),
+    transform var(--motion-press) var(--motion-ease-out);
+}
+.skin :global(.cd-transition-card):active { transform: scale(0.97); }
+.skin :global(.cd-transition-card):hover { border-color: var(--border-strong); }
+.skin :global(.cd-transition-card)[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-wash);
+  box-shadow: none;
+}
+.skin :global(.cd-transition-card) canvas {
+  border: 0;
+  border-radius: 12px;
+  background: var(--input);
+}
+
+/* ---------- Position ---------- */
+.skin :global(.cd-position-preview) {
+  border-color: var(--border-soft);
+  border-radius: 20px;
+  box-shadow: none;
+}
+.skin :global(.cd-position-safe-preview) { border-radius: 8px; }
+.skin :global(.cd-position-preview-caption) { border-radius: 999px; }
+.skin :global(.cd-position-preset) { border-color: transparent; background: var(--field); border-radius: 13px; }
+
+/* ---------- Transport ---------- */
+.skin :global(.cd-transport) {
+  border-top-color: var(--border-soft);
+  min-height: 54px;
+  gap: 14px;
+}
+.skin :global(.cd-transport-controls) {
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--field);
+}
+.skin :global(.cd-scrubber-progress) { height: 4px; }
+.skin :global(.cd-scrubber-progress)::-webkit-progress-bar { background: var(--rail-line); }
+.skin :global(.cd-scrubber-slider)::-webkit-slider-runnable-track { height: 4px; }
+.skin :global(.cd-scrubber-slider)::-webkit-slider-thumb {
+  width: 16px;
+  height: 16px;
+  margin-top: -6px;
+  border: 4px solid var(--accent);
+  background: var(--text-primary);
+}
+.skin :global(.cd-safezone-toggle) { gap: 8px; }
+
+/* ---------- Timeline ---------- */
+.skin :global(.cd-timeline-shell) {
+  padding: 10px 12px 12px;
+  gap: 10px;
+  background: var(--surface-1);
+}
+.skin :global(.cd-timeline-toolbar) {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.skin :global(.cd-timeline-toolbar-actions) { flex: 1 1 auto; flex-wrap: wrap; }
+.skin :global(.cd-timeline-meta) { order: 2; }
+/* Editing actions first, zoom at the far end. */
+.skin :global(.cd-timeline-toolbar-actions) > [aria-label="Zoom out timeline"] { order: 10; margin-left: auto; }
+.skin :global(.cd-timeline-toolbar-actions) > :global(.cd-timeline-zoom) { order: 11; }
+.skin :global(.cd-timeline-toolbar-actions) > [aria-label="Zoom in timeline"] { order: 12; }
+.skin :global(.cd-timeline-toolbar-actions) { gap: 6px; }
+.skin :global(.cd-timeline-selection-actions) {
+  gap: 6px;
+  padding: 6px;
+  border: 0;
+  border-radius: 18px;
+  background: var(--field);
+}
+.skin :global(.cd-caption-timing-editor) { border: 0; }
+.skin :global(.cd-caption-timing-editor) input { border-radius: var(--r-full); padding: 6px 12px; }
+.skin :global(.cd-timeline-viewport) {
+  border: 0;
+  border-radius: 18px;
+  background: var(--input);
+  scrollbar-color: var(--rail-line) transparent;
+}
+.skin :global(.cd-timeline-viewport)::-webkit-scrollbar { height: 8px; }
+.skin :global(.cd-timeline-viewport)::-webkit-scrollbar-track { background: transparent; }
+.skin :global(.cd-timeline-viewport)::-webkit-scrollbar-thumb {
+  background: var(--rail-line);
+  border: 0;
+  border-radius: 999px;
+}
+.skin :global(.cd-timeline-ruler) { border-bottom-color: var(--border-soft); }
+.skin :global(.cd-timeline-tick) { border-left-color: var(--border); padding-left: 6px; }
+.skin :global(.cd-timeline-cue),
+.skin :global(.cd-timeline-cue-ghost) {
+  border-radius: 12px;
+}
+.skin :global(.cd-timeline-cue) {
+  background: color-mix(in srgb, var(--accent) 16%, var(--surface-2));
+  border-color: color-mix(in srgb, var(--accent) 30%, transparent);
+  transition:
+    background-color var(--motion-fast) var(--motion-ease-out),
+    border-color var(--motion-fast) var(--motion-ease-out),
+    box-shadow var(--motion-fast) var(--motion-ease-out);
+}
+.skin :global(.cd-timeline-cue):hover { border-color: var(--accent); }
+.skin :global(.cd-timeline-cue-selected),
+.skin :global(.cd-timeline-cue-range) {
+  background: color-mix(in srgb, var(--accent) 34%, var(--surface-2));
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-wash);
+}
+.skin :global(.cd-timeline-cue-blocked) { border-color: var(--danger); box-shadow: inset 0 0 0 1px var(--danger); }
+.skin :global(.cd-timeline-resize-handle) {
+  width: 8px;
+  border-inline: 0;
+  background: color-mix(in srgb, var(--accent) 70%, transparent);
+}
+.skin :global(.cd-timeline-playhead-handle) {
+  height: 12px;
+  border-radius: 999px;
+  clip-path: none;
+}
+.skin :global(.cd-word-strip) { background: transparent; border-top-color: var(--border-soft); }
+.skin :global(.cd-word-chip) { border-color: transparent; background: var(--field-hover); border-radius: 10px; }
+.skin :global(.cd-word-chip-selected) { border-color: var(--accent); background: var(--accent-wash); box-shadow: none; }
+.skin :global(.cd-word-chip-blocked) { border-color: var(--danger); background: var(--danger-wash); }
+
+/* Timing tools */
+.skin :global(.cd-range-timing-panel) {
+  border-color: var(--border);
+  border-radius: 20px;
+  background: var(--surface-2);
+}
+.skin :global(.cd-range-mode) button {
+  border: 1px solid transparent;
+  border-radius: var(--r-full);
+  background: var(--field);
+}
+.skin :global(.cd-range-mode) button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: transparent;
+  box-shadow: none;
+}
+
+/* ---------- Stage ---------- */
+.skin :global(.cd-video-canvas) { border-radius: 16px; }
+.skin :global(.cd-stage-empty) { border-radius: 0; }
+.skin :global(.cd-editor-state-icon) { border-color: transparent; background: var(--field-hover); }
+.skin :global(.cd-select-file-btn) {
+  border-radius: var(--r-full);
+  font-weight: 560;
+  padding: 0 22px;
+  transition:
+    background-color var(--motion-fast) var(--motion-ease-out),
+    transform var(--motion-press) var(--motion-ease-out);
+}
+.skin :global(.cd-select-file-btn):active { transform: scale(0.97); }
+.skin :global(.cd-alignment-banner) { border-radius: 16px; border-color: var(--border); }
+.skin :global(.cd-alignment-banner-skip) { border-radius: var(--r-full); }
+.skin :global(.cd-export-notice) { border-bottom-color: var(--border-soft); }
+
+/* ---------- Dialogs ---------- */
+.skin :global(.cd-dialog) {
+  border-color: var(--border);
+  border-radius: 26px;
+}
+.skin :global(.cd-dialog-header) { border-bottom: 0; }
+.skin :global(.cd-export-options-group) {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  min-width: 0;
+}
+.skin :global(.cd-export-options-group) legend { padding: 0; margin-bottom: 8px; }
+.skin :global(.cd-export-option) {
+  border: 1px solid transparent;
+  border-radius: 17px;
+  background: var(--field);
+  transition:
+    background-color var(--motion-fast) var(--motion-ease-out),
+    border-color var(--motion-fast) var(--motion-ease-out),
+    transform var(--motion-press) var(--motion-ease-out);
+}
+.skin :global(.cd-export-option):active { transform: scale(0.98); }
+.skin :global(.cd-export-option):has(input:checked) {
+  border-color: var(--accent);
+  background: var(--accent-wash);
+  box-shadow: none;
+}
+.skin :global(.cd-export-format) { border-radius: 17px; background: var(--field); }
+
+/* The new editor's own controls */
+.skin :global(.cd-position-anchors) button {
+  border-color: transparent;
+  border-radius: 13px;
+  background: var(--field);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skin *, .skin *::before {
+    transition-duration: 1ms !important;
+    transition-delay: 0ms !important;
+  }
+}
+
+/* Menus */
+.skin :global(.cd-editor-menu-items) {
+  padding: 6px;
+  border-radius: 20px;
+  background: var(--surface-3);
+}
+/* Timing tools sits at the left edge of the timeline, so its menu opens rightwards. */
+.skin :global(.cd-timeline-toolbar) :global(.cd-editor-menu) { align-self: flex-start; }
+.skin :global(.cd-timeline-toolbar) :global(.cd-editor-menu-items) { inset: auto auto auto 0; }
+
+/* Import SRT lives inside All captions, folded until wanted. */
+.skin :global(.cd-srt-inline) {
+  border-radius: 16px;
+  background: var(--field);
+}
+.skin :global(.cd-srt-inline summary) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 16px;
+  list-style: none;
+  cursor: pointer;
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+.skin :global(.cd-srt-inline summary::-webkit-details-marker) { display: none; }
+.skin :global(.cd-srt-inline summary::after) {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+  transition: transform 180ms ease;
+}
+.skin :global(.cd-srt-inline[open] summary::after) { transform: rotate(225deg); }
+.skin :global(.cd-srt-inline-body) {
+  display: grid;
+  gap: 10px;
+  padding: 2px 10px 12px;
+}
+
+/* Slider head: name on the left, current value in a chip on the right. */
+.skin :global(.cd-control-label:has(> .cd-range-value)) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.skin :global(.cd-range-colon) { display: none; }
+.skin :global(.cd-range-value) {
+  min-width: 52px;
+  padding: 4px 10px;
+  border-radius: var(--r-full);
+  background: var(--field);
+  color: var(--text);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+/* Player: scrubber across the top, round play button in the middle. */
+@container (min-width: 620px) {
+  .skin :global(.cd-transport) {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    row-gap: 6px;
+    min-height: 98px;
+    padding-block: 8px 10px;
+  }
+  .skin :global(.cd-transport-scrubber) { order: -1; flex: 1 1 100%; }
+  .skin :global(.cd-transport-controls) {
+    position: absolute;
+    left: 50%;
+    bottom: 10px;
+    transform: translateX(-50%);
+    gap: 6px;
+    padding: 0;
+    background: none;
+  }
+  .skin :global(.cd-transport-time) { min-height: 44px; display: flex; align-items: center; gap: 4px; }
+  .skin :global(.cd-speed-control) { margin-left: auto; }
+  .skin :global(.cd-speed-label) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+.skin :global(.cd-transport-controls) > :nth-child(2) {
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--text-primary);
+  color: var(--surface-1);
+}
+.skin :global(.cd-transport-controls) > :nth-child(2):hover:not(:disabled) {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+/* Export progress is a toast here; the header keeps only the Cancel button. */
+.skin :global(.cd-export-progress-text) { display: none; }

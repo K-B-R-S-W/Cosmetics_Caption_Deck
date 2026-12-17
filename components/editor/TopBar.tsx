@@ -12,6 +12,8 @@ import { signOut } from "@/app/auth/actions";
 import type { FlushResult } from "@/lib/projects/projectSaveCoordinator";
 
 export interface TopBarProps {
+  /** Replaces the logo with a labelled back link. */
+  backLabel?: string;
   sourceStatusRef?: React.Ref<HTMLDivElement>;
   projectTitle: string;
   hasCaptions: boolean;
@@ -37,6 +39,7 @@ export interface TopBarProps {
 }
 
 export function TopBar({
+  backLabel,
   sourceStatusRef,
   projectTitle,
   hasCaptions,
@@ -167,19 +170,26 @@ export function TopBar({
       <div className="cd-topbar-left">
         <Link
           href="/projects"
-          className="cd-topbar-brand"
+          className={backLabel ? "cd-topbar-back" : "cd-topbar-brand"}
           aria-label="Go to projects"
           onClick={handleProjectsClick}
         >
-          {/* A fixed local brand asset avoids next/image's CSP-incompatible inline style. */}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src="/brand/logo.png"
-            alt="Cosmetics.lk"
-            width={32}
-            height={32}
-            className="cd-topbar-logo"
-          />
+          {backLabel ? (
+            <>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+              <span>{backLabel}</span>
+            </>
+          ) : (
+            /* A fixed local brand asset avoids next/image's CSP-incompatible inline style. */
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src="/brand/logo.png"
+              alt="Cosmetics.lk"
+              width={32}
+              height={32}
+              className="cd-topbar-logo"
+            />
+          )}
         </Link>
 
         <div

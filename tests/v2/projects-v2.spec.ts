@@ -54,6 +54,13 @@ test("Duplicate shows a notice that goes away by itself", async ({ page }) => {
   await page.getByRole("dialog").getByRole("button", { name: "Duplicate", exact: true }).click();
   const notice = page.getByText(/^Created ".*\(copy\)"\.$/);
   await expect(notice).toBeVisible();
+  // Top centre of the window, floating above the page.
+  const toast = page.getByRole("status").filter({ has: notice });
+  await expect.poll(async () => {
+    const box = (await toast.boundingBox())!;
+    return Math.abs(box.x + box.width / 2 - page.viewportSize()!.width / 2);
+  }).toBeLessThan(12);
+  expect((await toast.boundingBox())!.y).toBeLessThan(40);
   await expect(notice).toHaveCount(0, { timeout: 8000 });
 });
 
