@@ -2,6 +2,7 @@ import type { SourceIdentity } from "@/lib/media/sourceIdentity";
 import type { ProjectDocument } from "@/lib/captions/document";
 import {
   DOCUMENT_KEYS,
+  V18_DOCUMENT_KEYS,
   canonicalEqual,
   persistedProjection,
 } from "./projectDocument";
@@ -54,7 +55,7 @@ export type SaveDependencies = {
   clearTimer?: (timer: ReturnType<typeof setTimeout>) => void;
   prepare?: (draft: SaveDraft) => SaveDraft;
 };
-const contentKeys = DOCUMENT_KEYS.filter(
+const contentKeys = [...DOCUMENT_KEYS, ...V18_DOCUMENT_KEYS].filter(
   (key) => key !== "selectedCueId" && key !== "timelineZoom",
 ) as Array<keyof ProjectDocument>;
 export function sameDraftReferences(a: SaveDraft, b: SaveDraft): boolean {
@@ -313,7 +314,7 @@ export class ProjectSaveCoordinator {
       input: Object.freeze({
         ...item.draft,
         expectedRevision: this.revision,
-        documentSchemaVersion: 17,
+        documentSchemaVersion: item.draft.document.version,
       }),
     };
     void this.send(this.flight);

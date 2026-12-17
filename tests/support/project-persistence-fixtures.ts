@@ -21,7 +21,7 @@ export async function setPersistenceFixture(
 ) {
   const document =
     mode === "unsupported"
-      ? { version: 18 }
+      ? { version: 19 }
       : mode === "invalid"
         ? { version: 17, cues: false }
         : mode === "empty"
@@ -34,7 +34,7 @@ export async function setPersistenceFixture(
         mode,
         document,
         documentSchemaVersion:
-          mode === "empty" ? null : mode === "unsupported" ? 18 : 17,
+          mode === "empty" ? null : mode === "unsupported" ? 19 : 17,
       },
     },
   );

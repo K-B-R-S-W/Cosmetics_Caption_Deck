@@ -222,7 +222,8 @@ export const DEFAULT_CAPTION_POSITION: CaptionPosition = {
 };
 
 export type ProjectDocument = {
-  version: typeof PROJECT_DOCUMENT_VERSION;
+  /** Persisted as 17 unless a v18 field is present; see persistedProjection. */
+  version: typeof PROJECT_DOCUMENT_VERSION | 18;
   cues: CaptionCue[];
   globalStyle: CaptionGlobalStyle;
   position: CaptionPosition;
@@ -233,6 +234,12 @@ export type ProjectDocument = {
   safeZone: boolean;
   selectedCueId: string | null;
   timelineZoom: number;
+  // v18 fields. Containers only until the feature that owns each one lands.
+  layers?: readonly Readonly<Record<string, unknown>>[];
+  grade?: Readonly<Record<string, unknown>>;
+  smartStyle?: Readonly<Record<string, unknown>>;
+  loopAnimation?: Readonly<Record<string, unknown>>;
+  exitAnimation?: Readonly<Record<string, unknown>>;
 };
 
 export const DEFAULT_GLOBAL_STYLE: CaptionGlobalStyle = {
@@ -389,7 +396,7 @@ export function migrateProjectDocument(
     LegacyProjectDocumentV12 | LegacyProjectDocumentV13 | LegacyProjectDocumentV14 |
     LegacyProjectDocumentV15 | LegacyProjectDocumentV16,
 ): ProjectDocument {
-  if (input.version === PROJECT_DOCUMENT_VERSION) return input;
+  if (input.version === PROJECT_DOCUMENT_VERSION || input.version === 18) return input;
   const legacyStyle = input.version === 1
     ? migrateLegacyStyle(input.globalStyle)
     : { sinhalaRendering: "unicode" as const, ...input.globalStyle };
