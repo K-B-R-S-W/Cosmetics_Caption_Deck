@@ -54,7 +54,11 @@ fromTranscriptionResult,resolveWordTiming
 } from "@/lib/captions";
 import { useEditorController,type EditorControllerProps } from "./useEditorController";
 
-export function EditorClient(props: EditorControllerProps) {
+import { GeneratingCaptions } from "./v2/GeneratingCaptions";
+import { useThumbnailCapture } from "./v2/useThumbnailCapture";
+
+export function EditorClient(props: EditorControllerProps & { newUi?: boolean }) {
+  const newUi = props.newUi === true;
   const {
   fontImportEnabled = false,
   projectId,
@@ -195,6 +199,7 @@ export function EditorClient(props: EditorControllerProps) {
     waveformProgress,
     waveformState,
   } = useEditorController(props);
+  useThumbnailCapture(videoRef, props.accountId, props.projectId, newUi);
 
   return (
     <div className="cd-editor-root" data-font-status={fontStatus} data-transcription-lookup={transcriptionLookup}
@@ -203,6 +208,7 @@ export function EditorClient(props: EditorControllerProps) {
       onPointerCancel={event => persistence.coordinator?.endPointer(event.pointerId)}
       onLostPointerCapture={event => persistence.coordinator?.endPointer(event.pointerId)}>
       <SkipLink />
+      {newUi && <GeneratingCaptions transcriptionState={transcriptionState} alignmentInProgress={alignmentInProgress} />}
       <TopBar
         sourceStatusRef={setSourceHeaderTarget}
         hasCaptions={captionState.present.cues.length > 0}

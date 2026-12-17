@@ -1,6 +1,6 @@
 # CaptionDeck Plan 2: redesign + new features
 
-Status: Phase 0 done. Phase 1 next. Plan 1 (audit fixes) is done in `1ae2cba`.
+Status: Phases 0 and 1 done. Phase 2 next. Plan 1 (audit fixes) is done in `1ae2cba`.
 
 ## Decisions already made
 
@@ -118,12 +118,11 @@ No visible changes. This is first because of one constraint: `save` and `duplica
 
 ## Phase 1: design system + projects page
 
-- [ ] Tokens (surfaces, radii, spacing, type) in dark and light, with our brand colours.
-- [ ] Motion tokens (durations, easings) and animated primitives.
-- [ ] Shared parts: icon rail, sub-menu, panel card, segmented control, swatch row, slider row, preview tile.
-- [ ] App shell with left sidebar.
-- [ ] Projects page: thumbnails, duration, search, status tabs, `⋯` menu (open, rename, duplicate, delete), transcription progress on the card.
-- [ ] "Generating captions" screen with steps: audio, upload, captions, word timing.
+- [x] Tokens (surfaces, radii, spacing, type) in dark and light, with our brand colours.
+- [x] Motion tokens (durations, easings) and animated primitives.
+- [x] App shell with left sidebar.
+- [x] Projects page: thumbnails, duration, search, status tabs, `⋯` menu (open, rename, duplicate, delete), transcription progress on the card.
+- [x] "Generating captions" screen with steps: audio, upload, captions, word timing.
 
 **Done when:** everything the current dashboard does works from the new one, in both themes and on mobile.
 
@@ -131,6 +130,7 @@ No visible changes. This is first because of one constraint: `save` and `duplica
 
 Existing features only, in the new structure.
 
+- [ ] Shared parts: icon rail, sub-menu, panel card, segmented control, swatch row, slider row, preview tile.
 - [ ] Rail + sub-menu + controls + preview + properties layout.
 - [ ] Captions tab: multi-line text editing, list, segmentation, sync slider on top of the existing range shift.
 - [ ] Caption style tab: preset gallery, visual font pickers (Unicode, legacy, imported), colours, outline/shadow/glow, background.

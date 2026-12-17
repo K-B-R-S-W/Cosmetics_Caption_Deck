@@ -11,6 +11,8 @@
     "test": "vitest run --reporter=verbose",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
+
+    "test:e2e:v2": "playwright test --config playwright.v2.config.ts",
     "test:auth:live": "playwright test --config=playwright.live-auth.config.ts",
     "test:executor:live": "vitest run tests/transcription-executor-live.test.ts --reporter=verbose",
     "test:executor:gate": "playwright test --config=playwright.executor-live.config.ts",

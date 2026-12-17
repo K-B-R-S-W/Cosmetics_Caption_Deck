@@ -508,6 +508,9 @@ async function pollJob(
   jobId: string,
   mode: "initial" | "retry",
   dependencies: TranscriptionClientDependencies,
+  // What the caller's UI already shows. null means nothing yet (a resumed job),
+  // so the first non-terminal status is always reported.
+  reportedProgress: TranscriptionProgress | null = "transcribing",
 ): Promise<TranscriptionResult> {
   const request = dependencies.fetch ?? fetch;
   const wait = dependencies.sleep ?? sleep;
@@ -517,7 +520,7 @@ async function pollJob(
   const startedAt = now();
   let loggedNetworkFailure = false;
   let nonTerminalResults = 0;
-  let previousProgress: TranscriptionProgress = "transcribing";
+  let previousProgress = reportedProgress;
 
   const waitForNextPoll = async () => {
     nonTerminalResults += 1;
@@ -552,8 +555,9 @@ async function pollJob(
       }
       dependencies.onJob?.(jobId);
       const progress = job.status === "waiting" ? "waiting" : job.status === "retrying" ? "retrying" : "transcribing";
-      if (progress !== previousProgress || progress === "retrying") dependencies.onProgress?.(progress, job.provider_attempt);
-      previousProgress = progress;
+      const terminal = ["cancelled", "expired", "completed", "failed", "timed_out"].includes(job.status);
+      if (!terminal && (progress !== previousProgress || progress === "retrying")) dependencies.onProgress?.(progress, job.provider_attempt);
+      if (!terminal) previousProgress = progress;
       if (job.status === "cancelled" || job.status === "expired") return { status: "cancelled", jobId, retryAvailable: false };
       if (job.status === "completed") {
         const captions = parseCaptions(job.result_document);
@@ -664,7 +668,7 @@ export async function resumeLatestTranscription(
   }
   if (job.status === "cancelled") return { status: "cancelled", jobId: job.id, retryAvailable: false };
   if (["reserved", "uploading", "queued", "processing", "waiting", "retrying"].includes(job.status)) {
-    return pollJob(job.id, "initial", dependencies);
+    return pollJob(job.id, "initial", dependencies, null);
   }
   logFailure(dependencies, "poll", "INVALID_RESPONSE");
   throw new TranscriptionClientError("STATUS_FAILED");

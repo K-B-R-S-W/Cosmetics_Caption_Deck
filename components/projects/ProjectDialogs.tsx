@@ -26,6 +26,7 @@ export function ProjectDialogs({
     [error, setError] = useState<string | null>(null);
   const busy = useRef(false),
     summary = useRef<HTMLDivElement>(null),
+    input = useRef<HTMLInputElement>(null),
     id = useId();
   useEffect(() => {
     if (error) summary.current?.focus();
@@ -61,6 +62,7 @@ export function ProjectDialogs({
       }}
       title={project ? "Rename project" : "New project"}
       className="cd-project-dialog"
+      initialFocusRef={input}
     >
       <form
         className="cd-project-form"
@@ -93,6 +95,8 @@ export function ProjectDialogs({
           </div>
         )}
         <Input
+          ref={input}
+          onFocus={(event) => event.currentTarget.select()}
           id={id}
           label="Project title"
           value={title}
