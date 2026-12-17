@@ -30,6 +30,7 @@ type SrtImportControlProps = Readonly<{
   existingCueCount: number;
   disabled?: boolean;
   documentOnly?: boolean;
+  buttonLabel?: string;
   onConfirm: (cues: readonly CaptionCue[]) => void;
 }>;
 
@@ -46,6 +47,7 @@ export function SrtImportControl({
   existingCueCount,
   disabled = false,
   documentOnly = false,
+  buttonLabel = "Import SRT",
   onConfirm,
 }: SrtImportControlProps) {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -153,7 +155,7 @@ export function SrtImportControl({
         disabled={disabled || durationMs <= 0}
         onClick={() => inputRef.current?.click()}
       >
-        Import SRT
+        {buttonLabel}
       </Button>
       {errorMessage && <p className="cd-panel-desc" role="alert">{errorMessage}</p>}
       <ModalDialog

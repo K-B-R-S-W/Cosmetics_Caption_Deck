@@ -1,0 +1,112 @@
+.region {
+  position: fixed;
+  z-index: 1000;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: min(460px, calc(100vw - 24px));
+  pointer-events: none;
+}
+.toast {
+  --tone: var(--accent);
+  pointer-events: auto;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 100%;
+  min-height: 48px;
+  padding: 8px 9px 8px 12px;
+  border-radius: 999px;
+  /* Inverted against the page, so it can't be missed in either theme. */
+  background: var(--text-primary);
+  color: var(--surface-1);
+  box-shadow: 0 10px 30px color-mix(in srgb, black 38%, transparent);
+  font-size: 0.875rem;
+  font-weight: 550;
+  line-height: 1.35;
+  transition:
+    opacity 220ms ease,
+    transform 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  @starting-style {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.97);
+  }
+}
+.toast[data-leaving="true"] {
+  opacity: 0;
+  transform: translateY(-6px) scale(0.98);
+  transition-duration: 180ms;
+}
+/* Deepened or lifted with the text colour so the icon reads on the inverted pill. */
+.toast[data-tone="success"] { --tone: color-mix(in srgb, var(--success) 62%, var(--surface-1)); }
+.toast[data-tone="error"] { --tone: color-mix(in srgb, var(--danger) 68%, var(--surface-1)); }
+.toast[data-tone="warning"] { --tone: color-mix(in srgb, var(--warning) 58%, var(--surface-1)); }
+.mark {
+  box-sizing: border-box;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--tone);
+  color: var(--text-primary);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+.toast[data-tone="working"] .mark {
+  width: 18px;
+  height: 18px;
+  margin: 3px;
+  background: none;
+  border: 2.5px solid color-mix(in srgb, var(--tone) 25%, transparent);
+  border-top-color: var(--tone);
+  animation: spin 800ms linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.message {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  outline: none;
+  font-variant-numeric: tabular-nums;
+}
+.toast[data-tone="working"] { padding-right: 16px; }
+.action {
+  flex: none;
+  min-height: 30px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.action:disabled { opacity: 0.5; cursor: default; }
+.close {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  transition: background-color 140ms ease;
+}
+.close:hover { background: color-mix(in srgb, var(--surface-1) 12%, transparent); }
+@media (prefers-reduced-motion: reduce) {
+  .toast, .toast[data-leaving="true"] { transform: none; transition-property: opacity; }
+  .toast { @starting-style { transform: none; } }
+  .toast[data-tone="working"] .mark { animation-duration: 2s; }
+}

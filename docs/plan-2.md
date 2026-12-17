@@ -1,6 +1,6 @@
 # CaptionDeck Plan 2: redesign + new features
 
-Status: Phases 0 and 1 done. Phase 2 next. Plan 1 (audit fixes) is done in `1ae2cba`.
+Status: Phases 0 and 1 done. Phase 2 built, waiting for review (timeline restyle still open). Plan 1 (audit fixes) is done in `1ae2cba`.
 
 ## Decisions already made
 
@@ -130,14 +130,15 @@ No visible changes. This is first because of one constraint: `save` and `duplica
 
 Existing features only, in the new structure.
 
-- [ ] Shared parts: icon rail, sub-menu, panel card, segmented control, swatch row, slider row, preview tile.
-- [ ] Rail + sub-menu + controls + preview + properties layout.
-- [ ] Captions tab: multi-line text editing, list, segmentation, sync slider on top of the existing range shift.
-- [ ] Caption style tab: preset gallery, visual font pickers (Unicode, legacy, imported), colours, outline/shadow/glow, background.
-- [ ] Animation tab: the 21 existing enter effects as a preview grid, active word and sweep.
-- [ ] Position tab + Transform panel with 3x3 anchor.
-- [ ] Timeline restyle with video, audio and text tracks. Standard and Focus view.
-- [ ] Carry over: undo/redo, autosave + conflict panel, source reconnect, SRT import, legacy FM typing, font import, export + recovery, alignment banner.
+- [x] Shared parts: icon rail, sub-menu, panel card, segmented control, swatch row, slider row, preview tile.
+- [x] Rail + sub-menu + controls + preview + properties layout.
+- [x] Captions tab: multi-line text editing, list, segmentation, sync slider on top of the existing range shift.
+- [x] Caption style tab: preset gallery, visual font pickers (Unicode, legacy, imported), colours, outline/shadow/glow, background.
+- [x] Animation tab: the 21 existing enter effects as a preview grid, active word and sweep.
+- [x] Position tab + Transform panel with 3x3 anchor.
+- [x] Standard and Focus view.
+- [ ] Timeline restyle with video, audio and text tracks (existing timeline carried over as is; the video track needs the Phase 6 filmstrip).
+- [x] Carry over: undo/redo, autosave + conflict panel, source reconnect, SRT import, legacy FM typing, font import, export + recovery, alignment banner.
 
 **Done when:** a checklist of every control in the old editor is ticked off in the new one. Nothing gets lost in the move.
 

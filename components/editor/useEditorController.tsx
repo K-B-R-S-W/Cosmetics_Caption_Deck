@@ -267,7 +267,7 @@ export function useEditorController({
       } catch {
         // jsdom has no layout to scroll.
       }
-      row.querySelector<HTMLInputElement>("input")?.focus();
+      row.querySelector<HTMLElement>("input, textarea")?.focus();
     };
     frame = requestAnimationFrame(focusRow);
     return () => cancelAnimationFrame(frame);

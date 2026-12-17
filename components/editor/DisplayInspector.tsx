@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/Button";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { Toast } from "@/components/ui/Toast";
 import {
   CAPTION_HIGHLIGHT_COLORS,
   DEFAULT_HIGHLIGHT_SETTINGS,
@@ -42,13 +43,20 @@ export function DisplayInspector({
   dispatch,
   wordGrouping,
   onWordGroupingChange,
+  part,
+  scope: controlledScope,
 }: Readonly<{
+  /** Set by the new editor, which owns one "Apply to" control for every panel. */
+  scope?: "global" | "selected";
+  /** Show only the highlight controls or only the word grouping. Both when omitted. */
+  part?: "highlight" | "grouping";
   document: ProjectDocument;
   dispatch: (command: CaptionCommand) => void;
   wordGrouping: RegroupMode | null;
   onWordGroupingChange: (mode: RegroupMode) => string | null;
 }>) {
-  const [scope, setScope] = useState<"global" | "selected">("global");
+  const [ownScope, setScope] = useState<"global" | "selected">("global");
+  const scope = controlledScope ?? ownScope;
   const [wordGroupingNotice, setWordGroupingNotice] = useState<string | null>(null);
   const interactionId = useRef<string | undefined>(undefined);
   const selectedCue = document.cues.find((cue) => cue.id === document.selectedCueId);
@@ -80,20 +88,34 @@ export function DisplayInspector({
     },
   };
 
+  const grouping = (
+    <>
+      <WordGroupingControl value={wordGrouping} disabled={document.cues.length === 0}
+        onChange={(mode) => setWordGroupingNotice(onWordGroupingChange(mode))} />
+      {wordGroupingNotice && (part
+        ? <Toast key={wordGroupingNotice} tone="info" message={wordGroupingNotice} onDismiss={() => setWordGroupingNotice(null)} />
+        : <p className="cd-panel-desc" role="alert">{wordGroupingNotice}</p>
+      )}
+    </>
+  );
+  if (part === "grouping") {
+    return <div className="cd-panel-section cd-display-inspector">{grouping}</div>;
+  }
+
   return (
     <div className="cd-panel-section cd-display-inspector">
-      <SegmentedControl
+      {!controlledScope && <SegmentedControl
         options={[{ value: "global", label: "Global" }, { value: "selected", label: "Selected cue" }]}
         value={effectiveScope}
         onChange={setScope}
         name="caption-highlight-scope"
         size="sm"
         ariaLabel="Caption highlight scope"
-      />
+      />}
       {!selectedCue && scope === "selected" && (
         <p className="cd-panel-desc" role="status">Select a caption to edit its caption overrides.</p>
       )}
-      {effectiveScope === "global" ? (
+      {controlledScope ? null : effectiveScope === "global" ? (
         <p className="cd-helper-text">Applies to all captions without an override. {overrideCount} cue{overrideCount === 1 ? "" : "s"} overridden.</p>
       ) : selectedCue?.highlightOverride ? (
         <p className="cd-helper-text" role="status">This cue uses a highlight override.</p>
@@ -116,7 +138,7 @@ export function DisplayInspector({
       </div>
       {highlight.mode === "active-word" ? (
         <div className="cd-highlight-settings" data-testid="active-word-settings">
-          <fieldset className="cd-highlight-mode">
+          {!controlledScope && <fieldset className="cd-highlight-mode">
             <legend className="cd-control-label">Highlight fill</legend>
             <label>
               <input type="radio" name="highlight-fill-mode" value="solid" checked readOnly />
@@ -126,7 +148,7 @@ export function DisplayInspector({
               <input type="radio" name="highlight-fill-mode" value="gradient" disabled />
               <span>Gradient — after export parity</span>
             </label>
-          </fieldset>
+          </fieldset>}
           <fieldset className="cd-highlight-swatches">
             <legend className="cd-control-label">Active-word text color</legend>
             {SWATCHES.map(([name, color]) => (
@@ -140,6 +162,7 @@ export function DisplayInspector({
               onChange={(event) => updateBox({ enabled: event.target.checked }, undefined)} />
             <span>Active-word box</span>
           </label>
+          {(!controlledScope || highlight.activeWordBox.enabled) && <>
           <ColorControl label="Box fill color" value={highlight.activeWordBox.fillColor}
             onChange={(fillColor) => updateBox({ fillColor }, undefined)} />
           <ColorControl label="Box text color" value={highlight.activeWordBox.textColor}
@@ -150,6 +173,7 @@ export function DisplayInspector({
             events={sliderEvents} onChange={(paddingEm) => updateBox({ paddingEm })} />
           <RangeControl label="Box corner radius" value={highlight.activeWordBox.radiusEm} min={0} max={1} step={0.05}
             events={sliderEvents} onChange={(radiusEm) => updateBox({ radiusEm })} />
+          </>}
         </div>
       ) : null}
 
@@ -206,11 +230,7 @@ export function DisplayInspector({
       </Button>
       <WordTimingControls document={document} selectedCue={selectedCue}
         scope={effectiveScope} highlightMode={highlight.mode} dispatch={dispatch} />
-      <WordGroupingControl value={wordGrouping} disabled={document.cues.length === 0}
-        onChange={(mode) => setWordGroupingNotice(onWordGroupingChange(mode))} />
-      {wordGroupingNotice && (
-        <p className="cd-panel-desc" role="alert">{wordGroupingNotice}</p>
-      )}
+      {part !== "highlight" && grouping}
     </div>
   );
 }
@@ -263,7 +283,7 @@ function RangeControl({ label, value, min, max, step, events, onChange }: Readon
 }>) {
   return (
     <label className="cd-control-group">
-      <span className="cd-control-label">{label}: {value}</span>
+      <span className="cd-control-label">{label}<span className="cd-range-colon">: </span><span className="cd-range-value">{value}</span></span>
       <input className="cd-panel-range" type="range" value={value} min={min} max={max} step={step}
         onChange={(event) => onChange(Number(event.target.value))} {...events} />
     </label>

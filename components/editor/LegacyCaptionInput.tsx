@@ -25,6 +25,8 @@ type LegacyCaptionInputProps = Readonly<{
   onFocus?: () => void;
   onCommit: (text: string) => void;
   onTypingChange?: (active: boolean) => void;
+  /** Wrap long text over several lines. Line breaks are still not allowed in a caption. */
+  multiline?: boolean;
 }>;
 
 const EMPTY_COMPOSITION = updateLegacyComposition("");
@@ -36,8 +38,10 @@ export function LegacyCaptionInput({
   onFocus,
   onCommit,
   onTypingChange,
+  multiline = false,
 }: LegacyCaptionInputProps) {
-  const inputRef = useRef<HTMLInputElement>(null);
+  const inputRef = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
+  const Field = multiline ? "textarea" : "input";
   const insertionRef = useRef({ start: 0, end: 0 });
   const previousModeRef = useRef(legacyMode);
   const typingRef = useRef(false);
@@ -92,9 +96,9 @@ export function LegacyCaptionInput({
 
   return (
     <div className="cd-legacy-caption-input">
-      <input
+      <Field
         ref={inputRef}
-        type="text"
+        {...(multiline ? { rows: 1 } : { type: "text" })}
         className="cd-caption-input"
         aria-label={ariaLabel}
         value={value}
@@ -102,12 +106,16 @@ export function LegacyCaptionInput({
         onCompositionStart={() => reportTyping(true)}
         onCompositionEnd={() => reportTyping(false)}
         onChange={(event) => {
-          if (!legacyMode) onCommit(event.target.value);
+          if (!legacyMode) onCommit(multiline ? event.target.value.replace(/[\r\n]+/gu, " ") : event.target.value);
         }}
         onBlur={() => {
           if (legacyMode) commitComposition();
         }}
         onKeyDown={(event) => {
+          if (multiline && event.key === "Enter" && !event.nativeEvent.isComposing) {
+            event.preventDefault();
+            if (!legacyMode) return;
+          }
           if (!legacyMode || event.ctrlKey || event.metaKey || event.altKey) return;
           if (event.key === "Backspace" && composition.buffer) {
             event.preventDefault();

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useSta
 import { Button } from "@/components/ui/Button";
 import { ModalDialog } from "@/components/ui/ModalDialog";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { Toast } from "@/components/ui/Toast";
 import {
   BUILTIN_CAPTION_TEMPLATES,
   CAPTION_TEMPLATE_SAMPLE,
@@ -58,6 +59,13 @@ import { paintFrame } from "@/lib/renderer/canvasRenderer";
 type Scope = "global" | "selected";
 type Section = "templates" | "styles" | "fonts" | "presets";
 type TemplateApplyScope = "all" | "selected";
+/** Lets a parent own the navigation and show one section (and some style groups) at a time. */
+export type StyleInspectorView = Readonly<{
+  section: Section;
+  groups?: readonly string[];
+  /** The parent owns the "Apply to" choice; the panes hide their own scope toggles. */
+  scope?: Scope;
+}>;
 type AppliedTemplate = Readonly<{
   id: string;
   scope: TemplateApplyScope;
@@ -209,8 +217,9 @@ export function StyleInspector({
   styleConfigurationOutcome,
   legacyFontStatus = "idle",
   legacyWarningCharacters = [],
-  importedFonts, onFontsOpen,
+  importedFonts, onFontsOpen, view,
 }: Readonly<{
+  view?: StyleInspectorView;
   document: ProjectDocument;
   importedFonts?:ReturnType<typeof useImportedFonts>;
   onFontsOpen?:()=>void;
@@ -219,9 +228,14 @@ export function StyleInspector({
   legacyFontStatus?: "idle" | "loading" | "loaded" | "error";
   legacyWarningCharacters?: readonly string[];
 }>) {
-  const [scope, setScope] = useState<Scope>("global");
-  const [section, setSection] = useState<Section>("templates");
-  const [templateApplyScope, setTemplateApplyScope] = useState<TemplateApplyScope>("all");
+  const [ownScope, setScope] = useState<Scope>("global");
+  const scope = view?.scope ?? ownScope;
+  const [ownSection, setSection] = useState<Section>("templates");
+  const section = view?.section ?? ownSection;
+  const [ownTemplateApplyScope, setTemplateApplyScope] = useState<TemplateApplyScope>("all");
+  const templateApplyScope: TemplateApplyScope = view?.scope
+    ? view.scope === "selected" ? "selected" : "all"
+    : ownTemplateApplyScope;
   const [clearOverrides, setClearOverrides] = useState(false);
   const [presets, setPresets] = useState<readonly CaptionPresetDto[] | null>(null);
   const [presetState, setPresetState] = useState<"idle" | "loading" | "ready" | "error">("idle");
@@ -299,6 +313,16 @@ export function StyleInspector({
       setPresetNotice(safeClientMessage(error));
     }
   }, []);
+
+  const controlledSection = view?.section;
+  useEffect(() => {
+    if (controlledSection === "fonts") onFontsOpen?.();
+  }, [controlledSection, onFontsOpen]);
+  useEffect(() => {
+    if (controlledSection !== "presets" || presetState !== "idle") return;
+    const timer = setTimeout(() => void loadPresets(), 0);
+    return () => clearTimeout(timer);
+  }, [controlledSection, presetState, loadPresets]);
 
   const setProperty = <K extends keyof CaptionGlobalStyle>(
     property: K,
@@ -423,7 +447,7 @@ export function StyleInspector({
 
   return (
     <div className="cd-panel-section">
-      <SegmentedControl
+      {!view && <SegmentedControl
         options={[
           { value: "templates", label: "Templates" },
           { value: "styles", label: "Styles" },
@@ -439,11 +463,12 @@ export function StyleInspector({
         name="caption-style-section"
         size="sm"
         ariaLabel="Caption style section"
-      />
+      />}
 
       {section === "templates" && (
         <TemplatesPane
           current={currentConfiguration}
+          embedded={Boolean(view)}
           selectedCue={selectedCue}
           sampleText={previewSample}
           clearOverrides={clearOverrides}
@@ -468,14 +493,14 @@ export function StyleInspector({
 
       {(section === "styles" || section === "fonts") && (
         <>
-          <SegmentedControl
+          {!view?.scope && <SegmentedControl
             options={[{ value: "global", label: "Global" }, { value: "selected", label: "Selected cue" }]}
             value={effectiveScope}
             onChange={setScope}
             name="caption-style-scope"
             size="sm"
             ariaLabel="Caption style scope"
-          />
+          />}
           {!selectedCue && scope === "selected" && (
             <p className="cd-panel-desc" role="status">Select a caption to edit its override.</p>
           )}
@@ -501,6 +526,7 @@ export function StyleInspector({
             {[style.fontFamily,style.sinhalaFontFamily].some(id=>isImportedFontId(id)&&!hasImportedFont(id))&&<p role="status">An imported font is missing or unavailable. Bundled fallback fonts are shown; the saved font choices are preserved.</p>}
             {importedFonts?.fonts.filter(font=>[style.fontFamily,style.sinhalaFontFamily].includes("user-font:"+font.sha256)).map(font=><FontCoverageWarnings key={font.sha256} font={font} fontName={font.displayName}/>)}
             <FontsPane
+              embedded={Boolean(view)}
               captionStyle={style}
               setProperty={setProperty}
               setStylePatch={setStylePatch}
@@ -510,6 +536,7 @@ export function StyleInspector({
             </>
           ) : (
             <StylesPane
+              groups={view?.groups}
               captionStyle={style}
               setProperty={setProperty}
               slider={slider}
@@ -526,7 +553,7 @@ export function StyleInspector({
           )}
           {effectiveScope === "selected" && selectedCue && (
             <Button size="sm" variant="secondary" onClick={() => dispatch({ type: "resetCueStyle", cueId: selectedCue.id })}>
-              Reset selected cue to Global
+              {view?.scope ? "Reset to the style of all captions" : "Reset selected cue to Global"}
             </Button>
           )}
         </>
@@ -534,6 +561,7 @@ export function StyleInspector({
 
       {section === "presets" && (
         <PresetsPane
+          embedded={Boolean(view)}
           presets={presets}
           state={presetState}
           name={presetName}
@@ -561,7 +589,11 @@ export function StyleInspector({
         />
       )}
 
-      <PresetNotice message={presetNotice} />
+      {view
+        ? presetNotice && presetState !== "error" && (
+          <Toast key={presetNotice} tone="info" message={presetNotice} onDismiss={() => setPresetNotice(null)} />
+        )
+        : <PresetNotice message={presetNotice} />}
       <ModalDialog
         isOpen={deleteTarget !== null}
         onClose={() => setDeleteTarget(null)}
@@ -585,6 +617,7 @@ function ClearOverrides({ checked, onChange }: Readonly<{
 }
 
 function TemplatesPane({
+  embedded = false,
   current,
   selectedCue,
   sampleText,
@@ -596,6 +629,7 @@ function TemplatesPane({
   onApply,
   onApplyColors,
 }: Readonly<{
+  embedded?: boolean;
   current: ProjectStyleConfiguration;
   selectedCue?: ProjectDocument["cues"][number];
   sampleText: string;
@@ -616,11 +650,11 @@ function TemplatesPane({
     onApplyColors(recolored.style, recolored.highlight);
   };
   return <section className="cd-template-section" aria-labelledby="caption-templates-heading">
-    <div>
-      <h3 id="caption-templates-heading" className="cd-panel-heading">CaptionDeck templates</h3>
-      <p className="cd-panel-desc">Proposed footage colors. Applying a template is one undoable edit.</p>
+    <div className={embedded ? "cd-visually-hidden" : undefined}>
+      <h3 id="caption-templates-heading" className="cd-panel-heading">{embedded ? "Templates" : "CaptionDeck templates"}</h3>
+      {!embedded && <p className="cd-panel-desc">Proposed footage colors. Applying a template is one undoable edit.</p>}
     </div>
-    <SegmentedControl
+    {!embedded && <SegmentedControl
       options={[
         { value: "all", label: "All captions" },
         { value: "selected", label: "Selected caption", disabled: !selectedCue },
@@ -630,9 +664,9 @@ function TemplatesPane({
       name="template-apply-scope"
       size="sm"
       ariaLabel="Apply template to"
-    />
+    />}
     {applyScope === "selected"
-      ? <p className="cd-panel-desc">Selected-caption apply changes only this caption&apos;s style, highlight, and transition.</p>
+      ? embedded ? null : <p className="cd-panel-desc">Selected-caption apply changes only this caption&apos;s style, highlight, and transition.</p>
       : <ClearOverrides checked={clearOverrides} onChange={onClearOverridesChange} />}
     <div className="cd-template-grid">
       {BUILTIN_CAPTION_TEMPLATES.map((template) => {
@@ -673,7 +707,7 @@ function TemplatesPane({
           <span className="cd-template-card-header"><strong>{template.name}</strong><span aria-hidden="true">{selected ? "✓" : ""}</span></span>
           <TemplatePreviewCanvas animateWords halfSweepPreview={template.highlight.mode === "sweep"} configuration={template} sampleText={sampleText} label={`${template.name} preview: ${sampleText}`} />
           <span className="cd-template-description">{template.description}</span>
-          <span className="cd-template-proposed">Proposed colors</span>
+          {!embedded && <span className="cd-template-proposed">Proposed colors</span>}
           {appliedState && <span className="cd-template-proposed">{appliedState}</span>}
           </button>
           <div className="cd-template-variants" role="group" aria-label={`${template.name} color variants`}>
@@ -692,7 +726,7 @@ function TemplatesPane({
         </article>;
       })}
     </div>
-    <fieldset className="cd-template-color-editor">
+    {!(embedded && applyScope === "selected") && <fieldset className="cd-template-color-editor">
       <legend>Template colors: {colorTemplate.name}</legend>
       <p className="cd-panel-desc">Recolor the current project without changing timing, layout, grouping, or transitions.</p>
       {(Object.keys(colorRoles) as Array<keyof TemplateColorRoles>).map((role) => <Color
@@ -702,11 +736,12 @@ function TemplatesPane({
         onChange={(value) => applyRoles({ ...colorRoles, [role]: value })}
       />)}
       <Button size="sm" variant="secondary" onClick={() => applyRoles(colorTemplate.colorRoles)}>Reset template colors</Button>
-    </fieldset>
+    </fieldset>}
   </section>;
 }
 
 function PresetsPane(props: Readonly<{
+  embedded?: boolean;
   presets: readonly CaptionPresetDto[] | null;
   state: "idle" | "loading" | "ready" | "error";
   name: string;
@@ -727,7 +762,7 @@ function PresetsPane(props: Readonly<{
 }>) {
   return <section className="cd-preset-section" aria-labelledby="caption-presets-heading">
     <div>
-      <h3 id="caption-presets-heading" className="cd-panel-heading">Your presets</h3>
+      <h3 id="caption-presets-heading" className={props.embedded ? "cd-visually-hidden" : "cd-panel-heading"}>Your presets</h3>
       <p className="cd-panel-desc">Save the current global style, display, position, grouping and transition settings.</p>
     </div>
     <div className="cd-preset-save-row">
@@ -766,12 +801,14 @@ function PresetsPane(props: Readonly<{
 }
 
 function FontsPane({
+  embedded = false,
   captionStyle,
   setProperty,
   setStylePatch,
   legacyFontStatus,
   legacyWarningCharacters,
 }: Readonly<{
+  embedded?: boolean;
   captionStyle: CaptionGlobalStyle;
   setProperty: <K extends keyof CaptionGlobalStyle>(property: K, value: CaptionGlobalStyle[K]) => void;
   setStylePatch: (patch: Partial<CaptionGlobalStyle>) => void;
@@ -831,12 +868,13 @@ function FontsPane({
           Sinhala: {sinhalaFont.name} (legacy keys), Latin and digits: {englishFont.name}, fallback: {fallbackSinhalaFont.name} for characters {sinhalaFont.name} cannot draw
         </p>
       </div>
-    ) : (
+    ) : embedded ? null : (
       <p className="cd-panel-desc">Choose separate bundled fonts for English and Unicode Sinhala text.</p>
     )}
     <div className="cd-font-picker-grid">
       <FontPicker
         label="English font"
+        embedded={embedded}
         fonts={[...ENGLISH_FONT_INVENTORY,...importedFontEntries("english")]}
         value={englishFontId}
         onChange={(font) => setStylePatch({
@@ -848,6 +886,7 @@ function FontsPane({
       />
       <FontPicker
         label="Sinhala font"
+        embedded={embedded}
         fonts={[...SINHALA_FONT_INVENTORY, ...LEGACY_FONT_INVENTORY,...importedFontEntries("sinhala")]}
         value={selectedSinhalaFontId}
         onChange={(font) => isLegacyFontId(font.id)
@@ -862,7 +901,7 @@ function FontsPane({
       />
     </div>
     <label className="cd-control-group"><span className="cd-control-label">{usesLegacySinhala ? "Latin and fallback weight" : "Verified weight"}</span><select className="cd-control-select" value={availableWeights.includes(captionStyle.fontWeight) ? captionStyle.fontWeight : availableWeights[0]} onChange={(event) => setProperty("fontWeight", Number(event.target.value) as 400 | 700)}>{availableWeights.map((weight) => <option key={weight} value={weight}>{weight === 400 ? "Regular 400" : "Bold 700"}</option>)}</select></label>
-    {!usesLegacySinhala && (
+    {!embedded && !usesLegacySinhala && (
       <p className="cd-panel-desc">
         {englishFont.name}: {englishFont.weights.join(" / ")}. {sinhalaFont.name}: {sinhalaFont.weights.join(" / ")}. The renderer uses the closest verified weight per script and never synthesizes a missing weight.
       </p>
@@ -873,16 +912,18 @@ function FontsPane({
       </p>
     )}
     <label className="cd-checkbox-label"><input type="checkbox" checked={false} disabled /><span>{usesLegacySinhala ? `Italic unavailable for ${sinhalaFont.name}, ${englishFont.name}, and Noto Sans Sinhala bundled files` : "Italic unavailable in the bundled files"}</span></label>
-    <p className="cd-panel-desc">All fonts are bundled locally. Remote fonts are not supported.</p>
+    {!embedded && <p className="cd-panel-desc">All fonts are bundled locally. Remote fonts are not supported.</p>}
   </>;
 }
 
 function FontPicker({
+  embedded,
   fonts,
   label,
   onChange,
   value,
 }: Readonly<{
+  embedded?: boolean;
   fonts: readonly FontInventoryEntry[];
   label: string;
   onChange: (font: FontInventoryEntry) => void;
@@ -900,13 +941,14 @@ function FontPicker({
   return <fieldset className="cd-font-picker">
     <legend>{label}</legend>
     <label className="cd-control-group">
-      <span className="cd-control-label">Search {label.toLocaleLowerCase()}</span>
+      <span className={embedded ? "cd-visually-hidden" : "cd-control-label"}>Search {label.toLocaleLowerCase()}</span>
       <span className="cd-font-search-wrap">
         <span className="cd-font-search-icon" aria-hidden="true">⌕</span>
         <input
           className="cd-control-input"
           type="search"
           aria-label={`Search ${label.toLocaleLowerCase()}`}
+          placeholder={embedded ? "Search fonts" : undefined}
           value={query}
           onChange={(event) => setQuery(event.target.value)}
         />
@@ -998,7 +1040,8 @@ function fontCategoryLabel(category: string): string {
   } as Record<string, string>)[category] ?? category;
 }
 
-function StylesPane({ captionStyle, setProperty, slider, nestedSlider, setBackground, sliderEvents, setStylePatch, patchSlider, scriptSizeScope, sinhalaSizeOverridden, latinSizeOverridden, onResetScriptSize }: Readonly<{
+function StylesPane({ groups, captionStyle, setProperty, slider, nestedSlider, setBackground, sliderEvents, setStylePatch, patchSlider, scriptSizeScope, sinhalaSizeOverridden, latinSizeOverridden, onResetScriptSize }: Readonly<{
+  groups?: readonly string[];
   captionStyle: CaptionGlobalStyle;
   setProperty: <K extends keyof CaptionGlobalStyle>(property: K, value: CaptionGlobalStyle[K], interaction?: string) => void;
   slider: (property: keyof CaptionGlobalStyle, value: number) => void;
@@ -1027,8 +1070,12 @@ function StylesPane({ captionStyle, setProperty, slider, nestedSlider, setBackgr
     captionStyle.background.opacity !== DEFAULT_GLOBAL_STYLE.background.opacity ||
     captionStyle.background.paddingEm !== DEFAULT_GLOBAL_STYLE.background.paddingEm ||
     captionStyle.background.radiusEm !== DEFAULT_GLOBAL_STYLE.background.radiusEm;
+  const shows = (title: string) => !groups || groups.includes(title);
+  const bare = groups?.length === 1;
+  // Inside a titled group, "Shadow blur" only needs to read "Blur".
+  const short = (text: string) => (groups ? text : undefined);
   return <>
-    <StyleControlSection title="Text" defaultOpen>
+    {shows("Text") && <StyleControlSection bare={bare} title="Text" defaultOpen>
       <Range label="Size" value={captionStyle.fontSize} min={0.025} max={0.12} step={0.005} onChange={(v) => slider("fontSize", v)} events={sliderEvents} />
       <ScriptSizeRange
         label="Sinhala size"
@@ -1054,8 +1101,8 @@ function StylesPane({ captionStyle, setProperty, slider, nestedSlider, setBackgr
       <Range label="Line height" value={captionStyle.lineHeight} min={0.9} max={2} step={0.05} onChange={(v) => slider("lineHeight", v)} events={sliderEvents} />
       <Range label="Maximum line width" value={captionStyle.maxLineWidth} min={0.4} max={0.95} step={0.05} onChange={(v) => slider("maxLineWidth", v)} events={sliderEvents} />
       <Select label="Alignment" value={captionStyle.alignment} values={["left", "center", "right"]} onChange={(v) => setProperty("alignment", v as CaptionGlobalStyle["alignment"])} />
-    </StyleControlSection>
-    <StyleControlSection title="Fill and color" defaultOpen>
+    </StyleControlSection>}
+    {shows("Fill and color") && <StyleControlSection bare={bare} title="Fill and color" defaultOpen>
       <Select label="Fill mode" value={captionStyle.textFill.mode} values={["solid", "linear-gradient"]} onChange={(mode) => setProperty("textFill", { ...captionStyle.textFill, mode: mode as CaptionGlobalStyle["textFill"]["mode"] })} />
       <Color label="Fill" value={captionStyle.fillColor} onChange={(v) => {
         setStylePatch({ fillColor: v, fc: v, textFill: { ...captionStyle.textFill, stops: captionStyle.textFill.stops.length === 3 ? [v, captionStyle.textFill.stops[1], captionStyle.textFill.stops[2]] : [v, captionStyle.textFill.stops[1]] } });
@@ -1069,41 +1116,48 @@ function StylesPane({ captionStyle, setProperty, slider, nestedSlider, setBackgr
       <OptionalColor label="Separate Sinhala color" value={captionStyle.sinhalaFillColor} fallback={captionStyle.fillColor} onChange={(v) => setProperty("sinhalaFillColor", v)} />
       <OptionalColor label="Separate English color" value={captionStyle.englishFillColor} fallback={captionStyle.fillColor} onChange={(v) => setProperty("englishFillColor", v)} />
       <OptionalColor label="First-word accent" value={captionStyle.firstWordAccentColor} fallback={captionStyle.fillColor} onChange={(v) => setProperty("firstWordAccentColor", v)} />
-    </StyleControlSection>
-    <StyleControlSection title="Outline" defaultOpen={outlineCustomized}>
-      <Color label="Outline" value={captionStyle.outlineColor} onChange={(v) => setProperty("outlineColor", v)} />
-      <Range label="Outline width" value={captionStyle.outlineWidthEm} min={0} max={0.3} step={0.01} onChange={(v) => slider("outlineWidthEm", v)} events={sliderEvents} />
-    </StyleControlSection>
-    <StyleControlSection title="Shadow" defaultOpen={shadowCustomized}>
-      <Select label="Shadow preset" value={captionStyle.shadowPreset} values={["none", "soft", "default", "strong", "darker", "wide-blur", "custom"]} onChange={(preset) => setStylePatch(preset === "custom" ? { shadowPreset: "custom" } : styleWithShadowPreset(captionStyle, preset as Exclude<CaptionGlobalStyle["shadowPreset"], "custom">))} />
-      <Color label="Shadow" value={captionStyle.shadowColor} onChange={(v) => setStylePatch({ shadowColor: v, shadowPreset: "custom" })} />
-      <Range label="Shadow blur" value={captionStyle.shadowBlurEm} min={0} max={0.5} step={0.01} onChange={(shadowBlurEm) => patchSlider({ shadowBlurEm, shadowPreset: "custom" }, "shadowBlurEm")} events={sliderEvents} />
-      <Range label="Shadow X offset" value={captionStyle.shadowOffsetXEm} min={-0.5} max={0.5} step={0.01} onChange={(shadowOffsetXEm) => patchSlider({ shadowOffsetXEm, shadowPreset: "custom" }, "shadowOffsetXEm")} events={sliderEvents} />
-      <Range label="Shadow Y offset" value={captionStyle.shadowOffsetYEm} min={-0.5} max={0.5} step={0.01} onChange={(shadowOffsetYEm) => patchSlider({ shadowOffsetYEm, shadowPreset: "custom" }, "shadowOffsetYEm")} events={sliderEvents} />
-    </StyleControlSection>
-    <StyleControlSection title="Glow" defaultOpen={glowCustomized}>
-      <Color label="Glow" value={captionStyle.glow.color} onChange={(color) => setProperty("glow", { ...captionStyle.glow, color })} />
-      <Range label="Glow blur" value={captionStyle.glow.blurEm} min={0} max={1} step={0.01} onChange={(blurEm) => nestedSlider("glow", { ...captionStyle.glow, blurEm })} events={sliderEvents} />
-      <Range label="Glow strength" value={captionStyle.glow.strength} min={0} max={1} step={0.05} onChange={(strength) => nestedSlider("glow", { ...captionStyle.glow, strength })} events={sliderEvents} />
-    </StyleControlSection>
-    <StyleControlSection title="Background" defaultOpen={backgroundCustomized}>
-      <Select label="Background" value={captionStyle.background.mode} values={["none", "box", "pill"]} onChange={(mode) => setProperty("background", { ...captionStyle.background, mode: mode as "none" | "box" | "pill" })} />
-      {captionStyle.background.mode === "none" && <p className="cd-style-section-helper">Choose Box or Pill to edit background color and spacing.</p>}
-      <Color disabled={captionStyle.background.mode === "none"} label="Background color" value={captionStyle.background.color} onChange={(color) => setProperty("background", { ...captionStyle.background, color })} />
-      <Range disabled={captionStyle.background.mode === "none"} label="Background opacity" value={captionStyle.background.opacity} min={0} max={1} step={0.05} onChange={(opacity) => setBackground({ ...captionStyle.background, opacity })} events={sliderEvents} />
-      <Range disabled={captionStyle.background.mode === "none"} label="Background padding" value={captionStyle.background.paddingEm} min={0} max={1} step={0.05} onChange={(paddingEm) => setBackground({ ...captionStyle.background, paddingEm })} events={sliderEvents} />
-      <Range disabled={captionStyle.background.mode === "none"} label="Background radius" value={captionStyle.background.radiusEm} min={0} max={1} step={0.05} onChange={(radiusEm) => setBackground({ ...captionStyle.background, radiusEm })} events={sliderEvents} />
-    </StyleControlSection>
+    </StyleControlSection>}
+    {shows("Outline") && <StyleControlSection title="Outline" defaultOpen={Boolean(groups) || outlineCustomized}>
+      <Color label="Outline" display={short("Color")} value={captionStyle.outlineColor} onChange={(v) => setProperty("outlineColor", v)} />
+      <Range label="Outline width" display={short("Width")} value={captionStyle.outlineWidthEm} min={0} max={0.3} step={0.01} onChange={(v) => slider("outlineWidthEm", v)} events={sliderEvents} />
+    </StyleControlSection>}
+    {shows("Shadow") && <StyleControlSection title="Shadow" defaultOpen={Boolean(groups) || shadowCustomized}>
+      <Select label="Shadow preset" display={short("Preset")} value={captionStyle.shadowPreset} values={["none", "soft", "default", "strong", "darker", "wide-blur", "custom"]} onChange={(preset) => setStylePatch(preset === "custom" ? { shadowPreset: "custom" } : styleWithShadowPreset(captionStyle, preset as Exclude<CaptionGlobalStyle["shadowPreset"], "custom">))} />
+      <Color label="Shadow" display={short("Color")} value={captionStyle.shadowColor} onChange={(v) => setStylePatch({ shadowColor: v, shadowPreset: "custom" })} />
+      <Range label="Shadow blur" display={short("Blur")} value={captionStyle.shadowBlurEm} min={0} max={0.5} step={0.01} onChange={(shadowBlurEm) => patchSlider({ shadowBlurEm, shadowPreset: "custom" }, "shadowBlurEm")} events={sliderEvents} />
+      <Range label="Shadow X offset" display={short("X offset")} value={captionStyle.shadowOffsetXEm} min={-0.5} max={0.5} step={0.01} onChange={(shadowOffsetXEm) => patchSlider({ shadowOffsetXEm, shadowPreset: "custom" }, "shadowOffsetXEm")} events={sliderEvents} />
+      <Range label="Shadow Y offset" display={short("Y offset")} value={captionStyle.shadowOffsetYEm} min={-0.5} max={0.5} step={0.01} onChange={(shadowOffsetYEm) => patchSlider({ shadowOffsetYEm, shadowPreset: "custom" }, "shadowOffsetYEm")} events={sliderEvents} />
+    </StyleControlSection>}
+    {shows("Glow") && <StyleControlSection title="Glow" defaultOpen={Boolean(groups) || glowCustomized}>
+      <Color label="Glow" display={short("Color")} value={captionStyle.glow.color} onChange={(color) => setProperty("glow", { ...captionStyle.glow, color })} />
+      <Range label="Glow blur" display={short("Blur")} value={captionStyle.glow.blurEm} min={0} max={1} step={0.01} onChange={(blurEm) => nestedSlider("glow", { ...captionStyle.glow, blurEm })} events={sliderEvents} />
+      <Range label="Glow strength" display={short("Strength")} value={captionStyle.glow.strength} min={0} max={1} step={0.05} onChange={(strength) => nestedSlider("glow", { ...captionStyle.glow, strength })} events={sliderEvents} />
+    </StyleControlSection>}
+    {shows("Background") && <StyleControlSection bare={bare} title="Background" defaultOpen={Boolean(groups) || backgroundCustomized}>
+      <Select label="Background" display={short("Shape")} value={captionStyle.background.mode} values={["none", "box", "pill"]} onChange={(mode) => setProperty("background", { ...captionStyle.background, mode: mode as "none" | "box" | "pill" })} />
+      {!groups && captionStyle.background.mode === "none" && <p className="cd-style-section-helper">Choose Box or Pill to edit background color and spacing.</p>}
+      {!(groups && captionStyle.background.mode === "none") && <>
+      <Color disabled={captionStyle.background.mode === "none"} label="Background color" display={short("Color")} value={captionStyle.background.color} onChange={(color) => setProperty("background", { ...captionStyle.background, color })} />
+      <Range disabled={captionStyle.background.mode === "none"} label="Background opacity" display={short("Opacity")} value={captionStyle.background.opacity} min={0} max={1} step={0.05} onChange={(opacity) => setBackground({ ...captionStyle.background, opacity })} events={sliderEvents} />
+      <Range disabled={captionStyle.background.mode === "none"} label="Background padding" display={short("Padding")} value={captionStyle.background.paddingEm} min={0} max={1} step={0.05} onChange={(paddingEm) => setBackground({ ...captionStyle.background, paddingEm })} events={sliderEvents} />
+      <Range disabled={captionStyle.background.mode === "none"} label="Background radius" display={short("Corner radius")} value={captionStyle.background.radiusEm} min={0} max={1} step={0.05} onChange={(radiusEm) => setBackground({ ...captionStyle.background, radiusEm })} events={sliderEvents} />
+      </>}
+    </StyleControlSection>}
   </>;
 }
 
-function StyleControlSection({ title, defaultOpen, children }: Readonly<{
+function StyleControlSection({ title, defaultOpen, bare = false, children }: Readonly<{
+  /** Drop the collapsible heading when this is the only group on screen. */
+  bare?: boolean;
   title: string;
   defaultOpen: boolean;
   children: React.ReactNode;
 }>) {
   const [open, setOpen] = useState(defaultOpen);
   const contentId = useId();
+  if (bare) return <section className="cd-style-control-section" aria-label={title}>
+    <div className="cd-style-control-section-content">{children}</div>
+  </section>;
   return <section className="cd-style-control-section" aria-labelledby={`${contentId}-heading`}>
     <h3 className="cd-style-control-section-heading" id={`${contentId}-heading`}>
       <button
@@ -1132,8 +1186,8 @@ function OptionalColor({ label, value, fallback, onChange }: Readonly<{
   return <div className="cd-control-group"><label className="cd-checkbox-label"><input type="checkbox" checked={value !== null} onChange={(event) => onChange(event.target.checked ? fallback : null)} /><span>{label}</span></label>{value !== null && <Color label={`${label} value`} value={value} onChange={onChange} />}</div>;
 }
 
-function Range({ label, value, min, max, step, onChange, events, disabled = false, format }: Readonly<{ label: string; value: number; min: number; max: number; step: number; onChange: (value: number) => void; events: { onPointerDown: () => void; onPointerUp: () => void }; disabled?: boolean; format?: (value: number) => string }>) {
-  return <label className="cd-control-group"><span className="cd-control-label">{label}: {format ? format(value) : value}</span><input className="cd-panel-range" type="range" value={value} min={min} max={max} step={step} disabled={disabled} onChange={(event) => onChange(Number(event.target.value))} {...events} /></label>;
+function Range({ label, display, value, min, max, step, onChange, events, disabled = false, format }: Readonly<{ label: string; display?: string; value: number; min: number; max: number; step: number; onChange: (value: number) => void; events: { onPointerDown: () => void; onPointerUp: () => void }; disabled?: boolean; format?: (value: number) => string }>) {
+  return <label className="cd-control-group"><span className="cd-control-label">{display ?? label}<span className="cd-range-colon">: </span><span className="cd-range-value">{format ? format(value) : value}</span></span><input className="cd-panel-range" type="range" aria-label={display ? label : undefined} value={value} min={min} max={max} step={step} disabled={disabled} onChange={(event) => onChange(Number(event.target.value))} {...events} /></label>;
 }
 
 function ScriptSizeRange({ label, property, value, scope, overridden, onChange, onReset, events }: Readonly<{
@@ -1176,11 +1230,11 @@ function ScriptSizeRange({ label, property, value, scope, overridden, onChange, 
   </div>;
 }
 
-function Color({ label, value, onChange, disabled = false }: Readonly<{ label: string; value: string; onChange: (value: string) => void; disabled?: boolean }>) {
+function Color({ label, display, value, onChange, disabled = false }: Readonly<{ label: string; display?: string; value: string; onChange: (value: string) => void; disabled?: boolean }>) {
   const safeValue = /^#[0-9a-f]{6}$/iu.test(value) ? value : ["#", "000000"].join("");
-  return <label className="cd-control-group"><span className="cd-control-label">{label}</span><input className="cd-style-color" type="color" value={safeValue} disabled={disabled} onChange={(event) => onChange(event.target.value)} /></label>;
+  return <label className="cd-control-group"><span className="cd-control-label">{display ?? label}</span><input className="cd-style-color" type="color" aria-label={display ? label : undefined} value={safeValue} disabled={disabled} onChange={(event) => onChange(event.target.value)} /></label>;
 }
 
-function Select({ label, value, values, onChange }: Readonly<{ label: string; value: string; values: readonly string[]; onChange: (value: string) => void }>) {
-  return <label className="cd-control-group"><span className="cd-control-label">{label}</span><select className="cd-control-select" value={value} onChange={(event) => onChange(event.target.value)}>{values.map((item) => <option key={item} value={item}>{item}</option>)}</select></label>;
+function Select({ label, display, value, values, onChange }: Readonly<{ label: string; display?: string; value: string; values: readonly string[]; onChange: (value: string) => void }>) {
+  return <label className="cd-control-group"><span className="cd-control-label">{display ?? label}</span><select className="cd-control-select" aria-label={display ? label : undefined} value={value} onChange={(event) => onChange(event.target.value)}>{values.map((item) => <option key={item} value={item}>{item}</option>)}</select></label>;
 }

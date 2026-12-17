@@ -340,13 +340,6 @@
 .softButton:disabled { opacity: 0.5; cursor: default; }
 .more { display: flex; justify-content: center; margin-top: 26px; }
 .muted { color: var(--text-tertiary); margin-top: 18px; }
-.notice {
-  margin: 18px 0 0;
-  padding: 11px 14px;
-  border-radius: 13px;
-  background: var(--success-wash);
-  color: var(--success);
-}
 .error {
   display: flex;
   align-items: center;
