@@ -1,8 +1,10 @@
 import {
+  fromTranscriptionResult,
   MINIMUM_CUE_DURATION_MS,
   type CaptionCue,
   type ProjectDocument,
   type TimedWord,
+  type TranscriptionCaption,
 } from "./document";
 
 export type AlignmentWordTime = Readonly<{
@@ -11,10 +13,35 @@ export type AlignmentWordTime = Readonly<{
   end: number;
 }>;
 
-type AppliedWord = Readonly<{
-  word: TimedWord;
-  changed: boolean;
-}>;
+/**
+ * Word ids are positional, so an SRT import or a newer transcription reuses
+ * the ids of an older job. Only words that are still exactly as that job
+ * produced them (id, text and timing) may receive its alignment times.
+ */
+function untouchedWordIds(
+  document: ProjectDocument,
+  source: readonly TranscriptionCaption[],
+): ReadonlySet<string> {
+  const produced = new Map<string, TimedWord>();
+  for (const cue of fromTranscriptionResult(source)) {
+    for (const word of cue.words) produced.set(word.id, word);
+  }
+  const ids = new Set<string>();
+  for (const cue of document.cues) {
+    for (const word of cue.words) {
+      const original = produced.get(word.id);
+      if (
+        original &&
+        original.text === word.text &&
+        Math.abs(original.startMs - word.startMs) < 1 &&
+        Math.abs(original.endMs - word.endMs) < 1
+      ) {
+        ids.add(word.id);
+      }
+    }
+  }
+  return ids;
+}
 
 function clamp(value: number, minimum: number, maximum: number): number {
   return Math.max(minimum, Math.min(maximum, value));
@@ -70,20 +97,25 @@ function boundsFor(words: readonly TimedWord[]): { startMs: number; endMs: numbe
 }
 
 /**
- * Apply validated alignment times by word id. Text is never compared or
- * changed; unknown, manual and already-aligned words are skipped. Cues that
+ * Apply validated alignment times by word id. `source` is the transcription
+ * the times were computed for; words that no longer match it are skipped, as
+ * are unknown, manual and already-aligned words. Text is never changed. Cues that
  * receive at least one aligned word take their first-word start and last-word
  * end, clamped so cues never overlap and never fall below the minimum duration.
  */
 export function applyAlignmentToDocument(
   document: ProjectDocument,
   times: readonly AlignmentWordTime[],
+  source: readonly TranscriptionCaption[],
   videoDurationMs?: number,
 ): ProjectDocument {
   if (times.length === 0 || document.cues.length === 0) return document;
+  const eligible = untouchedWordIds(document, source);
+  if (eligible.size === 0) return document;
   const byId = new Map<string, AlignmentWordTime>();
   for (const time of times) {
     if (
+      eligible.has(time.id) &&
       Number.isFinite(time.start) &&
       Number.isFinite(time.end) &&
       time.start >= 0 &&

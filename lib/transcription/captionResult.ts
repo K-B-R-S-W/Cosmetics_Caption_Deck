@@ -22,6 +22,11 @@ export type ValidatedWav = Readonly<{
 const MAX_CAPTIONS = 2_000;
 const MAX_CAPTION_TEXT_LENGTH = 4_000;
 const MIN_CUE_SECONDS = 0.3;
+// Model timestamps are slightly sloppy. Overlaps up to this are trimmed away;
+// anything larger means the timing cannot be trusted and the job fails.
+const MAX_REPAIRABLE_OVERLAP_SECONDS = 0.5;
+// A short cue with no free space around it joins a neighbour this close.
+const MAX_MERGE_GAP_SECONDS = 1;
 const WAV_HEADER_MINIMUM = 44;
 
 export const TRANSCRIPTION_VALIDATION_REASONS = [
@@ -202,6 +207,38 @@ function unwrapJson(text: string): unknown {
   }
 }
 
+type DraftCue = {
+  start: number;
+  end: number;
+  text: string;
+  words: unknown;
+  cueIndex: number;
+  rawStart: number;
+  rawEnd: number;
+};
+
+const TIME_EPSILON = 1e-9;
+
+function toMillis(seconds: number): number {
+  return Math.round(seconds * 1_000) / 1_000;
+}
+
+function longEnough(start: number, end: number): boolean {
+  return end - start >= MIN_CUE_SECONDS - TIME_EPSILON;
+}
+
+function mergeCues(left: DraftCue, right: DraftCue): DraftCue {
+  return {
+    ...left,
+    end: right.end,
+    rawEnd: right.rawEnd,
+    text: `${left.text} ${right.text}`,
+    words: Array.isArray(left.words) && Array.isArray(right.words)
+      ? [...left.words, ...right.words]
+      : undefined,
+  };
+}
+
 export function validateCaptionResult(
   text: string,
   audioDurationSeconds: number,
@@ -235,8 +272,20 @@ export function validateCaptionResult(
     );
   }
 
-  let previousEnd = 0;
-  const captions = candidate.map((item, cueIndex): CaptionCue => {
+  const timingDiagnostics = (
+    start: number,
+    end: number,
+    previousEnd: number,
+  ): TranscriptionTimingDiagnostics => ({
+    offendingStart: roundToTenth(start),
+    offendingEnd: roundToTenth(end),
+    previousEnd: roundToTenth(previousEnd),
+    audioDurationSeconds: roundToTenth(audioDurationSeconds),
+    ...summarizeCueTimings(candidate, audioDurationSeconds),
+  });
+
+  const cues: DraftCue[] = [];
+  candidate.forEach((item, cueIndex) => {
     if (!item || typeof item !== "object") {
       throw new TranscriptionValidationError(
         "RESULT_INVALID",
@@ -246,10 +295,12 @@ export function validateCaptionResult(
       );
     }
     const record = item as Record<string, unknown>;
-    const start = record.start ?? record.s;
+    const rawStart = record.start ?? record.s;
     const end = record.end ?? record.e;
     const rawText = record.text ?? record.t;
     const captionText = typeof rawText === "string" ? rawText.trim() : "";
+    const previous = cues.at(-1);
+    const previousEnd = previous?.end ?? 0;
     const invalidCue = (
       reason: TranscriptionValidationReason,
       includeTimingDiagnostics = false,
@@ -260,33 +311,36 @@ export function validateCaptionResult(
         cueIndex,
         candidate.length,
         includeTimingDiagnostics &&
-          typeof start === "number" &&
+          typeof rawStart === "number" &&
           typeof end === "number"
-          ? {
-              offendingStart: roundToTenth(start),
-              offendingEnd: roundToTenth(end),
-              previousEnd: roundToTenth(previousEnd),
-              audioDurationSeconds: roundToTenth(audioDurationSeconds),
-              ...summarizeCueTimings(candidate, audioDurationSeconds),
-            }
+          ? timingDiagnostics(rawStart, end, previousEnd)
           : undefined,
       );
     };
     if (
-      typeof start !== "number" ||
+      typeof rawStart !== "number" ||
       typeof end !== "number" ||
-      !Number.isFinite(start) ||
+      !Number.isFinite(rawStart) ||
       !Number.isFinite(end)
     ) {
       return invalidCue("TIMESTAMP_TYPE");
     }
-    if (start < 0) {
+    if (rawStart < 0) {
       return invalidCue("START_NEGATIVE");
     }
+    let start = rawStart;
     if (start < previousEnd) {
-      return invalidCue("OVERLAP", true);
+      if (
+        !previous ||
+        previousEnd - start > MAX_REPAIRABLE_OVERLAP_SECONDS + TIME_EPSILON ||
+        end <= previousEnd
+      ) {
+        return invalidCue("OVERLAP", true);
+      }
+      if (longEnough(previous.start, start)) previous.end = start;
+      else start = previousEnd;
     }
-    if (end - start < MIN_CUE_SECONDS) {
+    if (end <= start) {
       return invalidCue("CUE_TOO_SHORT", true);
     }
     if (end > audioDurationSeconds + 0.25) {
@@ -298,9 +352,61 @@ export function validateCaptionResult(
     if (captionText.length > MAX_CAPTION_TEXT_LENGTH) {
       return invalidCue("TEXT_TOO_LONG");
     }
-    previousEnd = end;
-    return { s: start, e: end, t: captionText, ...resolveTranscribedWords(captionText, start, end, record.words) };
+    cues.push({
+      start,
+      end,
+      text: captionText,
+      words: record.words,
+      cueIndex,
+      rawStart,
+      rawEnd: end,
+    });
   });
+
+  for (let index = 0; index < cues.length;) {
+    const cue = cues[index];
+    if (longEnough(cue.start, cue.end)) {
+      index += 1;
+      continue;
+    }
+    const previous = cues[index - 1];
+    const next = cues[index + 1];
+    const floor = previous?.end ?? 0;
+    const ceiling = next ? next.start : audioDurationSeconds;
+    const end = Math.max(cue.end, Math.min(toMillis(cue.start + MIN_CUE_SECONDS), ceiling));
+    const start = Math.min(cue.start, Math.max(toMillis(end - MIN_CUE_SECONDS), floor));
+    if (longEnough(start, end)) {
+      cue.start = start;
+      cue.end = end;
+      index += 1;
+      continue;
+    }
+
+    const fits = (left: DraftCue, right: DraftCue) =>
+      right.start - left.end <= MAX_MERGE_GAP_SECONDS &&
+      left.text.length + right.text.length + 1 <= MAX_CAPTION_TEXT_LENGTH;
+    if (previous && fits(previous, cue)) {
+      cues.splice(index - 1, 2, mergeCues(previous, cue));
+      index -= 1;
+    } else if (next && fits(cue, next)) {
+      cues.splice(index, 2, mergeCues(cue, next));
+    } else {
+      throw new TranscriptionValidationError(
+        "RESULT_INVALID",
+        "CUE_TOO_SHORT",
+        cue.cueIndex,
+        candidate.length,
+        timingDiagnostics(cue.rawStart, cue.rawEnd, floor),
+      );
+    }
+  }
+
+  const captions = cues.map((cue): CaptionCue => ({
+    s: cue.start,
+    e: cue.end,
+    t: cue.text,
+    ...resolveTranscribedWords(cue.text, cue.start, cue.end, cue.words),
+  }));
 
   return { version: 1, captions };
 }

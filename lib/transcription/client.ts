@@ -1,3 +1,4 @@
+import { resampleMono } from "./resample";
 import {
   ALL_FORMATS,
   AudioSampleSink,
@@ -441,24 +442,6 @@ function encodePcm16Wav(samples: Float32Array): Blob {
   return new Blob([buffer], { type: "audio/wav" });
 }
 
-function resampleMono(samples: Float32Array, sourceRate: number): Float32Array {
-  if (sourceRate === OUTPUT_SAMPLE_RATE) return samples;
-  const outputLength = Math.max(
-    1,
-    Math.round(samples.length * OUTPUT_SAMPLE_RATE / sourceRate),
-  );
-  const output = new Float32Array(outputLength);
-  const ratio = sourceRate / OUTPUT_SAMPLE_RATE;
-  for (let index = 0; index < outputLength; index += 1) {
-    const sourcePosition = index * ratio;
-    const left = Math.min(samples.length - 1, Math.floor(sourcePosition));
-    const right = Math.min(samples.length - 1, left + 1);
-    const fraction = sourcePosition - left;
-    output[index] = samples[left] + (samples[right] - samples[left]) * fraction;
-  }
-  return output;
-}
-
 function assertAudioWithinLimit(audio: Blob): void {
   if (audio.size > MAX_TRANSCRIPTION_AUDIO_BYTES) {
     throw new TranscriptionClientError("AUDIO_TOO_LARGE");
@@ -512,7 +495,7 @@ export async function extractPcmWav(video: File): Promise<Blob> {
     for (const chunk of chunks) {
       joined.set(chunk.samples, chunk.startFrame);
     }
-    const audio = encodePcm16Wav(resampleMono(joined, sourceRate));
+    const audio = encodePcm16Wav(resampleMono(joined, sourceRate, OUTPUT_SAMPLE_RATE));
     assertAudioWithinLimit(audio);
     return audio;
   } catch (error) {

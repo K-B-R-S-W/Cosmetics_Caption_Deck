@@ -57,6 +57,7 @@ describe("applyAlignmentToDocument", () => {
         ["c1w2", 0.3, 0.9],
         ["c1w3", 0.9, 1.8],
       ]),
+      captions,
       10_000,
     );
     expect(next.cues[0].words.map((word) => [word.startMs, word.endMs, word.timingSource])).toEqual([
@@ -80,6 +81,7 @@ describe("applyAlignmentToDocument", () => {
         ["c1w2", 1, 2],
         ["c1w3", 2, 3],
       ]),
+      captions,
       10_000,
     );
     expect(once.cues[0].words[0]).toMatchObject({ startMs: 200, endMs: 400, timingSource: "aligned" });
@@ -93,6 +95,7 @@ describe("applyAlignmentToDocument", () => {
         ["c1w2", 0.6, 0.7],
         ["c1w3", 0.7, 0.8],
       ]),
+      captions,
       10_000,
     );
     expect(twice).toBe(once);
@@ -107,6 +110,7 @@ describe("applyAlignmentToDocument", () => {
         ["c1w2", 2.4, 2.6],
         ["c1w3", 2.6, 3.5],
       ]),
+      captions,
       10_000,
     );
     expect(next.cues[0].endMs).toBeLessThanOrEqual(next.cues[1].startMs);
@@ -121,6 +125,7 @@ describe("applyAlignmentToDocument", () => {
         ["c2w1", 3.8, 4.4],
         ["c2w2", 4.4, 5.2],
       ]),
+      captions,
       4_000,
     );
     expect(next.cues[1].endMs).toBe(4_000);
@@ -135,6 +140,7 @@ describe("applyAlignmentToDocument", () => {
         ["c2w1", 3.0, 3.05],
         ["c2w2", 3.05, 3.1],
       ]),
+      captions,
       10_000,
     );
     expect(next.cues[1].endMs - next.cues[1].startMs).toBeGreaterThanOrEqual(300);
@@ -150,6 +156,7 @@ describe("applyAlignmentToDocument", () => {
         ["c2w1", 2.6, 3.1],
         ["c2w2", 3.1, 3.8],
       ]),
+      captions,
       10_000,
     );
     const result = regroupCues(aligned, "auto", { videoDurationMs: 10_000 });
@@ -183,6 +190,7 @@ describe("applyAlignmentToDocument", () => {
         ["c1w1", 0.1, 0.2],
         ["c2w1", 0, 1],
       ]),
+      captions,
       10_000,
     );
     expect(next.cues[0].words[0].timingSource).toBe("aligned");
@@ -192,6 +200,7 @@ describe("applyAlignmentToDocument", () => {
     const initial = stateWithDuration();
     const applied = reduce(initial, {
       type: "applyAlignment",
+      source: captions,
       words: times([["c1w1", 0.1, 0.3]]),
     });
     expect(applied.past).toHaveLength(1);
@@ -202,9 +211,49 @@ describe("applyAlignmentToDocument", () => {
     expect(redone.present.cues[0].words[0].timingSource).toBe("aligned");
   });
 
+  describe("captions that no longer come from the aligned transcription", () => {
+    const staleTimes = times([
+      ["c1w1", 1.0, 1.4],
+      ["c1w2", 1.4, 2.0],
+      ["c1w3", 2.0, 2.8],
+      ["c2w1", 5.0, 5.9],
+      ["c2w2", 5.9, 6.9],
+    ]);
+    const imported = (replacement: TranscriptionCaption[]) =>
+      createProjectDocument({ cues: fromTranscriptionResult(replacement) });
+
+    it("leaves an unrelated SRT import alone", () => {
+      const srt = imported([
+        { s: 10, e: 14, t: "completely different text" },
+        { s: 20, e: 24, t: "second line" },
+      ]);
+      expect(applyAlignmentToDocument(srt, staleTimes, captions, 30_000)).toBe(srt);
+    });
+
+    it("leaves an SRT with the same words but corrected timings alone", () => {
+      const srt = imported([
+        { s: 10, e: 14, t: "The Ordinary toner" },
+        { s: 20, e: 24, t: "Apply nightly" },
+      ]);
+      expect(applyAlignmentToDocument(srt, staleTimes, captions, 30_000)).toBe(srt);
+    });
+
+    it("does not retime a word whose text was changed", () => {
+      const base = document();
+      base.cues[0].words[2] = { ...base.cues[0].words[2], text: "serum" };
+      const next = applyAlignmentToDocument(
+        base,
+        times([["c1w3", 0.9, 1.8]]),
+        captions,
+        10_000,
+      );
+      expect(next).toBe(base);
+    });
+  });
+
   it("does not create history for an empty apply", () => {
     const initial = stateWithDuration();
-    const next = reduce(initial, { type: "applyAlignment", words: [] });
+    const next = reduce(initial, { type: "applyAlignment", source: captions, words: [] });
     expect(next.present).toBe(initial.present);
     expect(next.past).toHaveLength(0);
   });
@@ -225,7 +274,7 @@ describe("applyAlignmentToDocument", () => {
       }))
     );
     const started = performance.now();
-    const next = applyAlignmentToDocument(base, words, 30_000);
+    const next = applyAlignmentToDocument(base, words, many, 30_000);
     const elapsed = performance.now() - started;
     expect(next.cues[0].words[0].timingSource).toBe("aligned");
     expect(elapsed).toBeLessThan(100);

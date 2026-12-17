@@ -33,7 +33,14 @@ function AlignmentBannerTimer() {
 
 export function AlignmentBanner({
   state,
-}: Readonly<{ state: AlignmentState | null }>) {
+  exportUnlocked = false,
+  onExportWithoutTiming,
+}: Readonly<{
+  state: AlignmentState | null;
+  exportUnlocked?: boolean;
+  /** Omit when export is unavailable for another reason. */
+  onExportWithoutTiming?: () => void;
+}>) {
   const active = state === "queued" || state === "aligning";
   if (!active) return null;
 
@@ -51,9 +58,19 @@ export function AlignmentBanner({
         <span>Ready</span>
       </p>
       <p className="cd-alignment-banner-copy">
-        You can keep editing text and style. Export unlocks when timing is
-        ready.
+        {exportUnlocked
+          ? "You can export now. Word timing will still be applied if it finishes."
+          : "You can keep editing text and style. Export unlocks when timing is ready."}
       </p>
+      {!exportUnlocked && onExportWithoutTiming && (
+        <button
+          type="button"
+          className="cd-alignment-banner-skip"
+          onClick={onExportWithoutTiming}
+        >
+          Export without word timing
+        </button>
+      )}
       <AlignmentBannerTimer />
     </div>
   );

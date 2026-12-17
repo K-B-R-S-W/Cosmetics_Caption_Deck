@@ -21,7 +21,8 @@ export type ExpectedExport = Readonly<{
   durationSec: number;
   frames: readonly FrameTiming[];
   audioCodec: string | null;
-  audioPacketsCopied: number;
+  /** Null when the audio was re-encoded, so no source packet count applies. */
+  audioPacketsCopied: number | null;
 }>;
 
 function requireVerified(condition: boolean): asserts condition {
@@ -107,7 +108,7 @@ export async function verifyExport(blob: Blob, expected: ExpectedExport, signal?
       if (expected.audioCodec !== null) {
         requireVerified(await wait(() => audios[0].getCodec()) === expected.audioCodec);
         const audio = await wait(() => scan(audios[0], false));
-        requireVerified(audio.count === expected.audioPacketsCopied);
+        requireVerified(expected.audioPacketsCopied === null || audio.count === expected.audioPacketsCopied);
       }
       checkExportAbort(budget.signal);
       return { blob, verified: true };

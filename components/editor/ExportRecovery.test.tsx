@@ -35,7 +35,7 @@ vi.mock("@/lib/export/mediabunnyExporter", () => ({ exportCaptionedMp4: vi.fn() 
 const flights: Array<{ options: ExportOptions; resolve: (result: ExportResult) => void; reject: (error: unknown) => void }> = [];
 const result = (content = "verified export output"): ExportResult => ({
   verified: true,
-  blob: new Blob([content], { type: "video/mp4" }), audioPacketsCopied: 1, audioTrackFound: true,
+  blob: new Blob([content], { type: "video/mp4" }), audioPacketsCopied: 1, audioTrackFound: true, audioCodec: "aac", audioConverted: false,
   durationSec: 20, frameCount: 480, elapsedSec: 2, verifyMs: 12, speedMultiplier: 10, outputWidth: 1080,
   outputHeight: 1920, bitrate: 12_000_000, rotation: 0,
 });

@@ -189,6 +189,8 @@ const result = (): ExportResult => ({
   blob: new Blob(["export"], { type: "video/mp4" }),
   audioPacketsCopied: 1,
   audioTrackFound: true,
+  audioCodec: "aac",
+  audioConverted: false,
   durationSec: 20,
   frameCount: 480,
   elapsedSec: 2,
@@ -337,6 +339,25 @@ it.each(["completed", "failed", "expired", "cancelled", null] as const)(
     expect(screen.queryByText("Waiting for word timing")).not.toBeInTheDocument();
   },
 );
+
+it("exports while alignment is still running after choosing not to wait", async () => {
+  const view = await mountReady();
+  setAlignment("aligning", true);
+  view.rerender(<EditorClient />);
+  expect(screen.getByRole("button", { name: "Export MP4" })).toBeDisabled();
+
+  fireEvent.click(screen.getByRole("button", { name: "Export without word timing" }));
+  expect(screen.getByRole("dialog", { name: "Export MP4" })).toBeVisible();
+  expect(screen.getByTestId("alignment-banner")).toHaveTextContent(
+    "You can export now. Word timing will still be applied if it finishes.",
+  );
+  fireEvent.click(screen.getByRole("button", { name: /^Export$/ }));
+  expect(flights).toHaveLength(1);
+  await act(async () => {
+    flights[0].resolve(result());
+  });
+  expect(screen.getByRole("button", { name: "Export MP4" })).toBeEnabled();
+});
 
 it("blocks the ExportOptionsDialog confirm path when alignment starts", async () => {
   const view = await mountReady();
