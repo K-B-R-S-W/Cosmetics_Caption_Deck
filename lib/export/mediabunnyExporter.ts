@@ -3,12 +3,15 @@ import {
   ALL_FORMATS,
   BlobSource,
   VideoSampleSink,
+  AudioSampleSink,
+  AudioSampleSource,
   EncodedPacketSink,
   EncodedAudioPacketSource,
   Output,
   Mp4OutputFormat,
   BufferTarget,
   CanvasSource,
+  canEncodeAudio,
   canEncodeVideo,
   type AudioCodec,
   type Rotation,
@@ -40,6 +43,10 @@ export interface ExportResult extends VerifiedExport {
   audioPacketsCopied: number;
   audioTrackFound: boolean;
   audioWarning?: string;
+  /** Codec of the audio in the exported file. */
+  audioCodec: string | null;
+  /** True when non-AAC source audio was re-encoded to AAC. */
+  audioConverted: boolean;
   durationSec: number;
   frameCount: number;
   elapsedSec: number;
@@ -49,6 +56,24 @@ export interface ExportResult extends VerifiedExport {
   outputHeight: number;
   bitrate: number;
   rotation: Rotation;
+}
+
+const CONVERTED_AUDIO_BITRATE = 192_000;
+
+async function shouldConvertToAac(
+  track: NonNullable<Awaited<ReturnType<Input["getPrimaryAudioTrack"]>>>,
+): Promise<boolean> {
+  if (track.codec === "aac") return false;
+  try {
+    return await track.canDecode() && await canEncodeAudio("aac", {
+      numberOfChannels: await track.getNumberOfChannels(),
+      sampleRate: await track.getSampleRate(),
+      bitrate: CONVERTED_AUDIO_BITRATE,
+    });
+  } catch {
+    // Fall back to copying the source audio untouched.
+    return false;
+  }
 }
 
 export function assertSourceAudioPreserved(input: Readonly<{
@@ -86,7 +111,8 @@ export async function exportCaptionedMp4({
   let input: Input | undefined;
   let output: Output | undefined;
   let canvasSource: CanvasSource | undefined;
-  let audioSource: EncodedAudioPacketSource | undefined;
+  let audioSource: EncodedAudioPacketSource | AudioSampleSource | undefined;
+  let convertAudio = false;
   let audioClosed = false;
   let canvasClosed = false;
   let isFinalized = false;
@@ -151,9 +177,12 @@ export async function exportCaptionedMp4({
     if (audioTrack) {
       if (!audioTrack.codec) throw new ExportError("AUDIO_PRESERVATION_FAILED");
       try {
-        audioSource = new EncodedAudioPacketSource(audioTrack.codec as AudioCodec);
+        convertAudio = await wait(() => shouldConvertToAac(audioTrack));
+        audioSource = convertAudio
+          ? new AudioSampleSource({ codec: "aac", bitrate: CONVERTED_AUDIO_BITRATE })
+          : new EncodedAudioPacketSource(audioTrack.codec as AudioCodec);
         output.addAudioTrack(audioSource);
-        decoderConfig = await wait(() => audioTrack.getDecoderConfig());
+        if (!convertAudio) decoderConfig = await wait(() => audioTrack.getDecoderConfig());
       } catch (error) {
         const safe = safeExportError(error, signal);
         if (safe.code === "CANCELLED" || safe.code === "OUT_OF_MEMORY") throw safe;
@@ -163,12 +192,25 @@ export async function exportCaptionedMp4({
     await wait(() => output!.start());
     progress("Encoding", 0);
     let audioPacketsCopied = 0;
+    let audioSamplesConverted = 0;
     if (audioTrack && audioSource) {
       try {
-        for await (const packet of new EncodedPacketSink(audioTrack).packets()) {
-          checkExportAbort(signal);
-          await wait(() => audioSource!.add(packet, decoderConfig ? { decoderConfig } : undefined));
-          audioPacketsCopied++;
+        if (audioSource instanceof EncodedAudioPacketSource) {
+          const packetSource = audioSource;
+          for await (const packet of new EncodedPacketSink(audioTrack).packets()) {
+            checkExportAbort(signal);
+            await wait(() => packetSource.add(packet, decoderConfig ? { decoderConfig } : undefined));
+            audioPacketsCopied++;
+          }
+        } else {
+          const sampleSource = audioSource;
+          for await (const sample of new AudioSampleSink(audioTrack).samples()) {
+            try {
+              checkExportAbort(signal);
+              await wait(() => sampleSource.add(sample));
+              audioSamplesConverted++;
+            } finally { sample.close(); }
+          }
         }
         checkExportAbort(signal);
         audioClosed = true;
@@ -179,7 +221,11 @@ export async function exportCaptionedMp4({
         throw new ExportError("AUDIO_PRESERVATION_FAILED");
       }
     }
-    assertSourceAudioPreserved({ audioTrackFound: Boolean(audioTrack), audioPacketsCopied });
+    assertSourceAudioPreserved({
+      audioTrackFound: Boolean(audioTrack),
+      audioPacketsCopied: convertAudio ? audioSamplesConverted : audioPacketsCopied,
+    });
+    const outputAudioCodec = audioTrack ? (convertAudio ? "aac" : audioTrack.codec) : null;
     const frames: FrameTiming[] = [];
     for await (const sample of new VideoSampleSink(videoTrack).samples()) {
       try {
@@ -211,13 +257,16 @@ export async function exportCaptionedMp4({
     verificationStarted = verifyStarted;
     const verified = await wait(() => verifyExport(blob, {
       width, height, codedWidth: codedDimensions.width, codedHeight: codedDimensions.height,
-      rotation, durationSec, frames, audioCodec: audioTrack?.codec ?? null, audioPacketsCopied,
+      rotation, durationSec, frames, audioCodec: outputAudioCodec,
+      // Re-encoding changes the packet count; the verifier still requires audio packets.
+      audioPacketsCopied: convertAudio ? null : audioPacketsCopied,
     }, signal));
     const verifyMs = Math.max(0, performance.now() - verifyStarted);
     progress("Done", 100);
     const elapsedSec = Number(((performance.now() - t0) / 1000).toFixed(2));
     return {
-      ...verified, audioPacketsCopied, audioTrackFound: Boolean(audioTrack), durationSec, frameCount, elapsedSec, verifyMs,
+      ...verified, audioPacketsCopied, audioTrackFound: Boolean(audioTrack),
+      audioCodec: outputAudioCodec, audioConverted: convertAudio, durationSec, frameCount, elapsedSec, verifyMs,
       speedMultiplier: elapsedSec > 0 ? Number((durationSec / elapsedSec).toFixed(1)) : 1,
       outputWidth: width, outputHeight: height, bitrate, rotation,
     };

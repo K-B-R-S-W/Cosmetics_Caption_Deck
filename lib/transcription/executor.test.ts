@@ -551,7 +551,7 @@ describe("executeTranscriptionJob", () => {
   it("returns content-free validation diagnostics and measured failure timings", async () => {
     let clock = 0;
     const providerText =
-      '[{"start":"00:00","end":"00:00.1","text":"private transcript"}]';
+      '[{"start":"00:00","end":"00:00","text":"private transcript"}]';
     const deps = dependencies({
       now: () => {
         clock += 5;
@@ -571,10 +571,10 @@ describe("executeTranscriptionJob", () => {
       cueIndex: 0,
       cueCount: 1,
       offendingStart: 0,
-      offendingEnd: 0.1,
+      offendingEnd: 0,
       previousEnd: 0,
       audioDurationSeconds: 1,
-      maxEnd: 0.1,
+      maxEnd: 0,
       endPastDurationCount: 0,
       endsNonDecreasing: true,
       stats: {

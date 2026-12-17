@@ -1,5 +1,6 @@
 "use client";
 
+import type { TranscriptionCaption } from "@/lib/captions/document";
 import React, {
   useState,
   useRef,
@@ -234,6 +235,8 @@ export function EditorClient({
   const [exportNotice, setExportNotice] = useState<{
     type: "success" | "warning" | "error";
     message: string;
+    /** Shown only while some caption is still over the text limit. */
+    textLimit?: boolean;
   } | null>(null);
   const [transcriptionState, setTranscriptionState] =
     useState<TranscriptionUiState>("idle");
@@ -818,8 +821,9 @@ export function EditorClient({
     return () => window.removeEventListener("beforeunload", warnExportUnload);
   }, [isExporting]);
 
+  const alignmentSource = useRef<readonly TranscriptionCaption[]>([]);
   const applyAlignedWords = useCallback((words: readonly AlignedWordResult[]) => {
-    dispatchCaption({ type: "applyAlignment", words });
+    dispatchCaption({ type: "applyAlignment", words, source: alignmentSource.current });
   }, [dispatchCaption]);
   const {
     start: startAlignmentPolling,
@@ -830,6 +834,9 @@ export function EditorClient({
     completionSignal: alignmentCompletionSignal,
   } = useAlignmentProgress(applyAlignedWords, { resetKey: projectId });
   useReadyTitle(alignmentCompletionSignal, projectId);
+  // Word timing is an enhancement: the user can choose not to wait for it.
+  const [exportWithoutTiming, setExportWithoutTiming] = useState(false);
+  const exportWaitsForTiming = alignmentInProgress && !exportWithoutTiming;
   const lastAlignmentCompletionSignal = useRef(0);
   useEffect(() => {
     if (
@@ -841,14 +848,14 @@ export function EditorClient({
   }, [alignmentCompletionSignal]);
 
   const performExport = async (settings: ExportSettings) => {
-    if (alignmentInProgress) {
+    if (exportWaitsForTiming) {
       setExportNotice({ type: "warning", message: "Waiting for word timing" });
       return;
     }
     if (!videoFile || !mediaReady || timingOutliers.length) return;
     const textLimitBlock = getCaptionExportBlock(captionDocument.cues);
     if (textLimitBlock.blocked) {
-      setExportNotice({ type: "error", message: textLimitBlock.message });
+      setExportNotice({ type: "error", message: textLimitBlock.message, textLimit: true });
       return;
     }
     const attempt = exportSession.current.begin();
@@ -880,7 +887,17 @@ export function EditorClient({
       exportArtifact.current.requestDownload(attempt.signal);
 
       const speedInfo = `${result.elapsedSec}s (${result.speedMultiplier}x real-time)`;
-      if (result.audioTrackFound) {
+      if (result.audioTrackFound && result.audioConverted) {
+        setExportNotice({
+          type: "success",
+          message: `Export finished in ${speedInfo}! Download requested. Audio converted to AAC.`,
+        });
+      } else if (result.audioTrackFound && result.audioCodec !== "aac") {
+        setExportNotice({
+          type: "warning",
+          message: `Export finished in ${speedInfo}! Download requested. This browser can't convert the audio to AAC, so it was kept as ${String(result.audioCodec).toUpperCase()} and some apps may not play it.`,
+        });
+      } else if (result.audioTrackFound) {
         setExportNotice({
           type: "success",
           message: `Export finished in ${speedInfo}! Download requested. Audio: ${result.audioPacketsCopied} packets copied untouched.`,
@@ -907,16 +924,21 @@ export function EditorClient({
   };
 
   const handleExport = () => {
-    retryAfterLegacyConfirmation.current = false;
-    if (alignmentInProgress) {
+    if (exportWaitsForTiming) {
       setExportNotice({ type: "warning", message: "Waiting for word timing" });
       return;
     }
+    openExport();
+  };
+
+  const openExport = () => {
+    retryAfterLegacyConfirmation.current = false;
     const textLimitBlock = getCaptionExportBlock(captionDocument.cues);
     if (textLimitBlock.blocked) {
       setExportNotice({
         type: "error",
         message: textLimitBlock.message,
+        textLimit: true,
       });
       return;
     }
@@ -934,15 +956,27 @@ export function EditorClient({
     setExportNotice({ type: "warning", message: "Export canceled." });
   };
 
+  // Read through a ref: the resume effect must not restart when duration changes.
+  const projectDurationRef = useRef<number | null>(null);
+  useEffect(() => {
+    projectDurationRef.current = loadedProject ? logicalDurationMs : null;
+  }, [loadedProject, logicalDurationMs]);
   const commitCompletedTranscription = useCallback((
     result: Extract<TranscriptionResult, { status: "completed" }>,
   ) => {
-      dispatchCaption({
-        type: "loadTranscription",
-        cues: fromTranscriptionResult(result.captions),
-      });
+      const cues = fromTranscriptionResult(result.captions);
+      // A project reopened without its video has only a placeholder duration.
+      if (projectDurationRef.current !== null) {
+        dispatchCaption({
+          type: "setVideoDuration",
+          durationMs: Math.max(projectDurationRef.current, captionExtent(cues)),
+        });
+      }
+      dispatchCaption({ type: "loadTranscription", cues });
       setTranscriptionState("done");
       setRetryJob(null);
+      setExportWithoutTiming(false);
+      alignmentSource.current = result.captions;
       startAlignmentPolling(result.jobId);
   }, [startAlignmentPolling]);
 
@@ -994,6 +1028,7 @@ export function EditorClient({
         return;
       }
       if (result.status === "completed" && (loadedProject?.kind !== "empty" || !persistence.coordinator?.canResume() || resumedResultApplied.current || sourceBindingGeneration.current>0)) {
+        alignmentSource.current = result.captions;
         startAlignmentPolling(result.jobId);
         if (loadedProject?.kind && !offeredTranscriptions.current.has(result.jobId)) {
           offeredTranscriptions.current.add(result.jobId);
@@ -1124,9 +1159,9 @@ export function EditorClient({
           mediaReady && timingOutliers.length === 0 &&
           fontStatus === "loaded"
           && legacyFontStatus !== "loading"
-          && !alignmentInProgress
+          && !exportWaitsForTiming
         }
-        exportBlockedReason={alignmentInProgress ? "Waiting for word timing" : undefined}
+        exportBlockedReason={exportWaitsForTiming ? "Waiting for word timing" : undefined}
         exportProgressText={exportProgressText}
         userEmail={userEmail}
       />
@@ -1139,7 +1174,7 @@ export function EditorClient({
         replace={() => {if(availableTranscription.status==="completed")setPendingOldJob(availableTranscription);}}
         dismiss={() => setAvailableTranscription(null)} />}
 
-      {exportNotice && (
+      {exportNotice && (!exportNotice.textLimit || getCaptionExportBlock(captionDocument.cues).blocked) && (
         <div
           className={`cd-export-notice cd-export-${exportNotice.type}`}
           role={exportNotice.type === "error" ? "alert" : "status"}
@@ -1161,7 +1196,7 @@ export function EditorClient({
         hasArtifact={hasExportArtifact}
         resourceFailure={exportResourceFailure}
         busy={isExporting}
-        canRetry={mediaReady && !alignmentInProgress}
+        canRetry={mediaReady && !exportWaitsForTiming}
         onDownload={() => {
           try {
             if (exportArtifact.current.requestDownload()) setExportNotice({ type: "success", message: "Download requested again." });
@@ -1191,10 +1226,25 @@ export function EditorClient({
 
       <div className="cd-editor-body">
         <main className="cd-editor-stage-area" id="main-content" tabIndex={-1}>
-          {alignmentInProgress && <AlignmentBanner state={alignmentState} />}
+          {alignmentInProgress && (
+            <AlignmentBanner
+              state={alignmentState}
+              exportUnlocked={exportWithoutTiming}
+              onExportWithoutTiming={
+                mediaReady && timingOutliers.length === 0 && fontStatus === "loaded" && !isExporting
+                  ? () => {
+                      setExportWithoutTiming(true);
+                      setExportNotice(null);
+                      openExport();
+                    }
+                  : undefined
+              }
+            />
+          )}
           <video
             ref={videoRef}
             playsInline
+            preload="auto"
             className="cd-editor-video-source"
             onLoadedMetadata={() => {
               const nextDuration = sourceProbe?.duration ?? videoRef.current?.duration ?? 0;
@@ -1778,7 +1828,7 @@ export function EditorClient({
         onCancel={() => { retryAfterLegacyConfirmation.current = false; setLegacyExportConfirmOpen(false); }}
         onConfirm={() => {
           setLegacyExportConfirmOpen(false);
-          if (alignmentInProgress) {
+          if (exportWaitsForTiming) {
             retryAfterLegacyConfirmation.current = false;
             setExportNotice({ type: "warning", message: "Waiting for word timing" });
             return;

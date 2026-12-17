@@ -186,10 +186,16 @@ export function getCaptionExportBlock(
   Readonly<{ blocked: true; flags: readonly CaptionTextLimitFlag[]; message: string }> {
   const flags = findCaptionTextLimitFlags(cues);
   if (flags.length === 0) return { blocked: false, flags: [] };
+  const numbers = flags.map((flag) => cues.findIndex((cue) => cue.id === flag.cueId) + 1);
+  const listed = numbers.length === 1
+    ? `Caption ${numbers[0]} is`
+    : numbers.length <= 5
+      ? `Captions ${numbers.slice(0, -1).join(", ")} and ${numbers.at(-1)} are`
+      : `Captions ${numbers.slice(0, 5).join(", ")} and ${numbers.length - 5} more are`;
   return {
     blocked: true,
     flags,
-    message: `${flags.length} caption${flags.length === 1 ? " is" : "s are"} over the editor text limit. Shorten or split the flagged caption${flags.length === 1 ? "" : "s"} before export.`,
+    message: `${listed} over the text limit. Shorten or split ${flags.length === 1 ? "it" : "them"} before export.`,
   };
 }
 import type { CaptionCue } from "./document";

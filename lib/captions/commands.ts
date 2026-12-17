@@ -42,6 +42,7 @@ import {
 } from "./rangeTiming";
 import { affineTimeMapper, retimeCue } from "./wordTimeMapping";
 import { applyAlignmentToDocument, type AlignmentWordTime } from "./alignment";
+import type { TranscriptionCaption } from "./document";
 import {
   freezeWordTiming,
   planWordEdit,
@@ -181,7 +182,11 @@ export type CaptionCommand =
     }>
   | Readonly<{ type: "removeAllCues" }>
   | Readonly<{ type: "regroupCues"; mode: RegroupMode }>
-  | Readonly<{ type: "applyAlignment"; words: readonly AlignmentWordTime[] }>
+  | Readonly<{
+      type: "applyAlignment";
+      words: readonly AlignmentWordTime[];
+      source: readonly TranscriptionCaption[];
+    }>
   | Readonly<{ type: "setStyle"; style: CaptionGlobalStyle }>
   | Readonly<{
       type: "setGlobalStyleProperty";
@@ -1605,6 +1610,7 @@ export function captionEditorReducer(
       const next = applyAlignmentToDocument(
         state.present,
         command.words,
+        command.source,
         state.videoDurationMs ?? historyDuration(state, state.present),
       );
       return commit(state, next);

@@ -104,3 +104,16 @@ describe("long-caption split proposals", () => {
     expect(captionTextLimitWarning(flag)).toContain("115 characters");
   });
 });
+
+describe("getCaptionExportBlock message", () => {
+  const long = "a".repeat(130);
+  const cues = (texts: string[]) => texts.map((text, index) => ({ id: `cue-${index}`, text }));
+
+  it.each([
+    [["ok", "ok", long], "Caption 3 is over the text limit. Shorten or split it before export."],
+    [[long, "ok", long], "Captions 1 and 3 are over the text limit. Shorten or split them before export."],
+    [Array(7).fill(long), "Captions 1, 2, 3, 4, 5 and 2 more are over the text limit. Shorten or split them before export."],
+  ])("names the offending captions", (texts, message) => {
+    expect(getCaptionExportBlock(cues(texts as string[]))).toMatchObject({ message });
+  });
+});

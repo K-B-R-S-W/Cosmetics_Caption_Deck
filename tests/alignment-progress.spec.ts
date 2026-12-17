@@ -120,6 +120,58 @@ test("failed alignment releases the Export gate and keeps the fallback notice", 
   await expect(page).toHaveTitle("CaptionDeck — Cosmetics.lk");
 });
 
+test("Export without word timing unlocks Export while alignment is stuck", async ({
+  page,
+}) => {
+  await openResumedAlignment(page, () => "aligning");
+
+  const exportButton = page.getByRole("button", { name: "Export MP4" });
+  await page.locator("input.cd-hidden-file-input").setInputFiles(fixturePath);
+  await expect(exportButton).toBeDisabled();
+
+  await page.getByRole("button", { name: "Export without word timing" }).click();
+  const dialog = page.getByRole("dialog", { name: "Export MP4" });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+
+  await expect(exportButton).toBeEnabled();
+  await expect(page.getByTestId("alignment-banner")).toContainText(
+    "You can export now. Word timing will still be applied if it finishes.",
+  );
+});
+
+test("a transcription that finished while away loads without its video attached", async ({
+  page,
+  request,
+}) => {
+  await setPersistenceFixture(request, "empty");
+  await page.route(
+    `**/api/transcription/projects/${PERSISTENCE_ID}/latest-job`,
+    (route) =>
+      route.fulfill({
+        json: {
+          job: {
+            ...persistenceCompletedJob,
+            id: JOB_ID,
+            result_document: {
+              version: 1,
+              captions: [
+                { s: 0, e: 3, t: "first caption" },
+                { s: 40, e: 48, t: "much later caption" },
+              ],
+            },
+          },
+        },
+      }),
+  );
+  await page.route(`**/api/transcription/jobs/${JOB_ID}/alignment`, (route) =>
+    route.fulfill({ json: { state: "aligning" } }),
+  );
+  await signInForTest(page, PERSISTENCE_EDITOR);
+  await expect(page.getByLabel("Caption 2 text")).toHaveValue("much later caption");
+  await expect(page.getByText(/invalid caption timing/)).toBeHidden();
+});
+
 test("banner does not overflow at 320 px", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 800 });
   await openResumedAlignment(page, () => "aligning");

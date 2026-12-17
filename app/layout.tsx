@@ -53,8 +53,10 @@ export default async function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
+        {/* Browsers hide the nonce attribute from the DOM, so it never matches on hydration. */}
         <script
           nonce={nonce}
+          suppressHydrationWarning
           dangerouslySetInnerHTML={{
             __html: themePrePaintScript,
           }}

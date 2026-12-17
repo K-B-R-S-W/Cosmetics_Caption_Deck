@@ -428,6 +428,19 @@
   margin: 0;
   color: var(--text-secondary);
 }
+.cd-alignment-banner-skip {
+  grid-column: 1;
+  justify-self: start;
+  pointer-events: auto;
+  padding: var(--sp-1) var(--sp-2);
+  border: 1px solid var(--accent);
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
 .cd-alignment-banner-timer {
   grid-column: 2;
   grid-row: 1 / span 2;

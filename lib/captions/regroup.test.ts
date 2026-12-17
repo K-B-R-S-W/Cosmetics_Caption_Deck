@@ -387,6 +387,7 @@ describe("provenance and repeated switching", () => {
     };
     state = captionEditorReducer(state, {
       type: "applyAlignment",
+      source: captions,
       words: Array.from({ length: 8 }, (_, index) => ({
         id: `c1w${index + 1}`,
         start: index * 0.35,
