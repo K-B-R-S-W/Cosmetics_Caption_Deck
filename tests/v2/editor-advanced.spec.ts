@@ -9,6 +9,8 @@ test.describe.configure({ mode: "serial" });
 test.beforeEach(async ({ request, page }) => {
   await setPersistenceFixture(request, "current");
   await page.setViewportSize({ width: 1440, height: 900 });
+  // Basic is the default editor.
+  await page.addInitScript(() => localStorage.setItem("captiondeck:editor-mode", "advanced"));
   await openPersistenceProject(page);
 });
 
