@@ -1,6 +1,6 @@
 # CaptionDeck Plan 2: redesign + new features
 
-Status: Phases 0 and 1 done. Phase 2 built, waiting for review (timeline restyle still open). Plan 1 (audit fixes) is done in `1ae2cba`.
+Status: Phases 0, 1 and 2 done (timeline restyle still open, needs the Phase 6 filmstrip). Phase 3 done. Plan 1 (audit fixes) is done in `1ae2cba`.
 
 ## Decisions already made
 
@@ -144,12 +144,12 @@ Existing features only, in the new structure.
 
 ## Phase 3: Basic editor
 
-- [ ] Style: recommended presets + "All styles" gallery.
-- [ ] Customize: text colour, highlight colour, position, scale.
-- [ ] Correct: line-by-line text with per-line play.
-- [ ] Export: resolution, quality, subtitle files.
+- [x] Style: recommended presets + "All styles" gallery.
+- [x] Customize: text colour, highlight colour, position, scale.
+- [x] Correct: line-by-line text with per-line play.
+- [x] Export: resolution, quality, subtitle files.
 - [ ] (Key step is added in Phase 7, when the feature exists.)
-- [ ] Switch Basic <-> Advanced without losing edits. Remember the choice.
+- [x] Switch Basic <-> Advanced without losing edits. Remember the choice.
 
 **Done when:** someone can go from a finished transcription to an exported MP4 without opening Advanced.
 

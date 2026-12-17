@@ -1,9 +1,13 @@
 "use client";
 
-import React, { useCallback, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { AdvancedLayout, railIcons, type RailTab } from "./v2/AdvancedLayout";
 import { SyncPanel } from "./v2/SyncPanel";
 import { EditorToasts } from "./v2/EditorToasts";
+import { useEditorMode } from "./v2/editorMode";
+import { ModeSwitch } from "./v2/ModeSwitch";
+import { CustomizePanel, StylePanel } from "./v2/BasicPanels";
+import { SubtitleDownloads } from "./v2/SubtitleDownloads";
 import { ApplyTo, commandForTarget, describeTarget, resolveApplyTarget, type ApplyMode } from "./v2/ApplyTo";
 import type { CaptionCue } from "@/lib/captions";
 import skin from "./v2/skin.module.css";
@@ -209,6 +213,9 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
     waveformState,
   } = useEditorController(props);
   useThumbnailCapture(videoRef, props.accountId, props.projectId, newUi);
+  const editorMode = useEditorMode();
+  const basic = newUi && editorMode === "basic";
+  const [basicTab, setBasicTab] = useState<string | null>(null);
   const [sections, setSections] = useState<Record<string, string>>({});
   const setSection = useCallback(
     (tab: string, section: string) => setSections((current) => ({ ...current, [tab]: section })),
@@ -220,6 +227,7 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
     <>
       <TopBar
         backLabel={newUi ? "Projects" : undefined}
+        modeSwitch={newUi ? <ModeSwitch mode={editorMode} /> : undefined}
         sourceStatusRef={setSourceHeaderTarget}
         hasCaptions={captionState.present.cues.length > 0}
         unsavedProjectChanges={loadedProject ? persistence.state.unsaved : undefined}
@@ -253,7 +261,7 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
   const notices = (
     <>
       {!loadedProject && mediaReady && sourceHeaderTarget && createPortal(<SourceVideoMenu change={()=>{void handleChooseFile().then(handled=>{if(!handled)document.querySelector<HTMLInputElement>("input.cd-hidden-file-input")?.click();});}} remove={handleRemoveSource}/>,sourceHeaderTarget)}
-      {loadedProject && persistence.state.status !== "unavailable" && <SourceReconnect headerTarget={sourceHeaderTarget} onRemove={handleRemoveSource} coordinator={reconnect.coordinator} state={reconnect.state} saved={sourceSummary} savedIdentity={savedSourceIdentity} cues={captionDocument.cues} attached={mediaReady} unsaved={persistence.state.unsaved} outliers={mediaReady?timingOutliers:[]} jump={id=>{dispatchCaption({type:"selectCue",cueId:id});setActiveTab("captions");setSection("captions","list");setIsInspectorOpen(true);requestAnimationFrame(()=>{const index=captionDocument.cues.findIndex(cue=>cue.id===id);document.querySelector<HTMLTextAreaElement>(`[aria-label="Caption ${index+1} text"]`)?.focus();});}} />}
+      {loadedProject && persistence.state.status !== "unavailable" && <SourceReconnect headerTarget={sourceHeaderTarget} onRemove={handleRemoveSource} coordinator={reconnect.coordinator} state={reconnect.state} saved={sourceSummary} savedIdentity={savedSourceIdentity} cues={captionDocument.cues} attached={mediaReady} unsaved={persistence.state.unsaved} outliers={mediaReady?timingOutliers:[]} jump={id=>{dispatchCaption({type:"selectCue",cueId:id});setActiveTab("captions");setBasicTab("correct");setSection("captions","list");setIsInspectorOpen(true);requestAnimationFrame(()=>{const index=captionDocument.cues.findIndex(cue=>cue.id===id);document.querySelector<HTMLTextAreaElement>(`[aria-label="Caption ${index+1} text"]`)?.focus();});}} />}
       {loadedProject && persistence.state.status === "conflict" && <ProjectConflictPanel document={captionDocument} title={projectTitle} reload={persistence.reloadLatest} />}
       {loadedProject && persistence.state.status === "unavailable" && <ProjectConflictPanel document={captionDocument} title={projectTitle} reload={persistence.reloadLatest} unavailable={persistence.unavailableReason} backToProjects={() => persistence.leaveUnavailable(() => router.push("/projects"))} />}
       {availableTranscription && <ReplaceTranscriptionNotice
@@ -279,7 +287,7 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
       )}
 
       <ExportRecovery
-        hasArtifact={hasExportArtifact}
+        hasArtifact={!newUi && hasExportArtifact}
         resourceFailure={exportResourceFailure}
         busy={isExporting}
         canRetry={mediaReady && !exportWaitsForTiming}
@@ -311,9 +319,39 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
       )}
     </>
   );
+  // "Play this line" stops by itself at the end of the caption.
+  const stopLineRef = useRef<(() => void) | null>(null);
+  useEffect(() => () => stopLineRef.current?.(), []);
+  const playLine = (cue: CaptionCue) => {
+    const video = videoRef.current;
+    if (!video || !mediaReady) return;
+    stopLineRef.current?.();
+    selectCueAndSeek(cue.id);
+    let frame = 0;
+    const stop = () => {
+      cancelAnimationFrame(frame);
+      video.removeEventListener("pause", stop);
+      stopLineRef.current = null;
+    };
+    const tick = () => {
+      if (video.currentTime * 1_000 >= cue.endMs) {
+        video.pause();
+        setIsPlaying(false);
+        return;
+      }
+      frame = requestAnimationFrame(tick);
+    };
+    stopLineRef.current = stop;
+    void video.play().then(() => {
+      setIsPlaying(true);
+      video.addEventListener("pause", stop);
+      frame = requestAnimationFrame(tick);
+    }).catch(stop);
+  };
   const [applyMode, setApplyMode] = useState<ApplyMode>("all");
   const [applyIds, setApplyIds] = useState<readonly string[]>([]);
-  const applyTarget = resolveApplyTarget(captionDocument, applyMode, applyIds);
+  // Basic always edits every caption; the Advanced choice comes back with Advanced.
+  const applyTarget = resolveApplyTarget(captionDocument, basic ? "all" : applyMode, applyIds);
   // The inspectors read "the selected caption" off the document. With several ticked
   // captions that is the first of them, unless the current one is ticked too.
   // Outside the new editor the mode stays "all", so this is the document itself.
@@ -757,6 +795,20 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
                               {(cue.startMs / 1_000).toFixed(2)}s →{" "}
                               {(cue.endMs / 1_000).toFixed(2)}s
                             </span>
+                            {basic && (
+                              <button
+                                type="button"
+                                className="cd-caption-line-play"
+                                aria-label={`Play caption ${i + 1}`}
+                                disabled={!mediaReady}
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  playLine(cue);
+                                }}
+                              >
+                                <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
+                              </button>
+                            )}
                             <button
                               className="cd-del-btn"
                               aria-label={`Delete caption ${i + 1}`}
@@ -863,6 +915,26 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
       { id: "enter", label: "Entrance", scoped: true, content: <TransitionInspector scope={applyTarget.scope} document={scopedDocument} dispatch={scopedDispatch} reducedMotionPreview={reducedMotionPreview} onReducedMotionPreviewChange={setReducedMotionPreview} /> },
     ] },
   ] : [];
+  const basicTabs: RailTab[] = basic ? [
+    { id: "style", label: "Style", icon: railIcons.styles, sections: [
+      { id: "style", label: "Choose a style", content: <StylePanel document={captionDocument} dispatch={dispatchCaption} /> },
+    ] },
+    { id: "customize", label: "Customize", icon: railIcons.customize, sections: [
+      { id: "customize", label: "Customize", content: <CustomizePanel document={captionDocument} dispatch={dispatchCaption} /> },
+    ] },
+    { id: "correct", label: "Correct", icon: railIcons.correct, sections: [
+      { id: "correct", label: "Correct captions", content: captionDocument.cues.length === 0
+        ? <div className="cd-panel-section">{captionActions}{captionStatuses}</div>
+        : <div className="cd-panel-section">
+            {captionStatuses}
+            {captionRows}
+            <details className="cd-srt-inline">
+              <summary>More caption tools</summary>
+              <div className="cd-panel-section">{captionActions}</div>
+            </details>
+          </div> },
+    ] },
+  ] : [];
   return (
     <div {...rootProps}>
       <SkipLink />
@@ -887,9 +959,10 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
       )}
       {newUi ? (
         <AdvancedLayout
-          tabs={advancedTabs}
-          activeTab={activeTab}
-          onTabChange={setActiveTab}
+          basic={basic}
+          tabs={basic ? basicTabs : advancedTabs}
+          activeTab={basic ? basicTab ?? (captionDocument.cues.length > 0 ? "style" : "correct") : activeTab}
+          onTabChange={basic ? setBasicTab : setActiveTab}
           sections={sections}
           onSectionChange={setSection}
           stage={stageSlot}
@@ -1103,6 +1176,7 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
           sourceHeight={sourceProbe?.height ?? 0}
           durationSeconds={sourceProbe?.duration ?? duration}
           onClose={() => setExportOptionsOpen(false)}
+          extra={newUi ? <SubtitleDownloads cues={captionDocument.cues} title={projectTitle} /> : undefined}
           onExport={(settings) => {
             setExportOptionsOpen(false);
             void performExport(settings);

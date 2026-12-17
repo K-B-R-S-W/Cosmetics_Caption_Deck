@@ -39,7 +39,10 @@ export function ExportOptionsDialog({
   durationSeconds,
   onClose,
   onExport,
+  extra,
 }: Readonly<{
+  /** Extra ways to get the captions out, shown above the dialog buttons. */
+  extra?: React.ReactNode;
   isOpen: boolean;
   sourceWidth: number;
   sourceHeight: number;
@@ -159,6 +162,8 @@ export function ExportOptionsDialog({
         <span>MP4 (H.264, AAC)</span>
         <small>Works with TikTok, Reels and Shorts.</small>
       </div>
+
+      {extra}
 
       <div className="cd-dialog-actions">
         <Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>

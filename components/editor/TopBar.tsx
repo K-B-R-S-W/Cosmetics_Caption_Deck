@@ -13,6 +13,8 @@ import type { FlushResult } from "@/lib/projects/projectSaveCoordinator";
 
 export interface TopBarProps {
   /** Replaces the logo with a labelled back link. */
+  /** Rendered just before the Export button. */
+  modeSwitch?: React.ReactNode;
   backLabel?: string;
   sourceStatusRef?: React.Ref<HTMLDivElement>;
   projectTitle: string;
@@ -40,6 +42,7 @@ export interface TopBarProps {
 
 export function TopBar({
   backLabel,
+  modeSwitch,
   sourceStatusRef,
   projectTitle,
   hasCaptions,
@@ -302,6 +305,7 @@ export function TopBar({
             </Button>
           </div>
         </ModalDialog>
+        {modeSwitch}
         {isExporting ? (
           <div className="cd-export-status-wrap">
             {exportProgressText && (

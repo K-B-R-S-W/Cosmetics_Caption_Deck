@@ -787,3 +787,22 @@
 
 /* Export progress is a toast here; the header keeps only the Cancel button. */
 .skin :global(.cd-export-progress-text) { display: none; }
+
+.skin :global(.cd-export-subtitle-actions) { display: flex; flex-wrap: wrap; gap: 8px; }
+.skin :global(.cd-caption-line-play) {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+  cursor: pointer;
+  transition: transform var(--motion-press) var(--motion-ease-out);
+}
+.skin :global(.cd-caption-line-play):active { transform: scale(0.92); }
+.skin :global(.cd-caption-line-play):disabled { opacity: 0.35; cursor: default; }
+
+.skin :global(.cd-export-subtitles) { margin-top: 18px; }

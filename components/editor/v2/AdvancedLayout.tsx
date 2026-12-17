@@ -25,6 +25,8 @@ export const railIcons = {
   captions: <svg {...icon}><rect x="3" y="5" width="18" height="14" rx="3" /><path d="M10 10a2.5 2.500 0 1 0 0 4M17 10a2.5 2.500 0 1 0 0 4" /></svg>,
   styles: <svg {...icon}><path d="M4 19 10 5l6 14M6.2 14h7.600M17 9h4M19 9v10" /></svg>,
   animation: <svg {...icon}><path d="M12 3l9 9-9 9-9-9z" /><path d="M12 8.500 15.500 12 12 15.500 8.500 12z" /></svg>,
+  customize: <svg {...icon}><path d="M4 7h10M18 7h2M4 17h2M10 17h10" /><circle cx="16" cy="7" r="2" /><circle cx="8" cy="17" r="2" /></svg>,
+  correct: <svg {...icon}><path d="M4 20h4L19 9l-4-4L4 16zM13.500 6.500l4 4" /></svg>,
   position: <svg {...icon}><path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3" /></svg>,
 };
 
@@ -52,7 +54,13 @@ export function AdvancedLayout({
   onSectionChange,
   stage,
   timeline,
+  basic = false,
 }: Readonly<{
+  /**
+   * Basic keeps the same tree, so the preview's <video> survives switching modes.
+   * It drops the sub-menu, timeline and properties, and puts the panel on the right.
+   */
+  basic?: boolean;
   tabs: readonly RailTab[];
   position: React.ReactNode;
   applyTo: React.ReactNode;
@@ -69,16 +77,16 @@ export function AdvancedLayout({
   const narrow = useSyncExternalStore(subscribeNarrow, readNarrow, () => false);
   const [panelOpen, setPanelOpen] = useState(true);
   const [focus, setFocus] = useState(false);
-  const allTabs: readonly RailTab[] = narrow
+  const allTabs: readonly RailTab[] = narrow && !basic
     ? [...tabs, { id: "position", label: "Position", icon: railIcons.position, sections: [{ id: "position", label: "Position", content: position, scoped: true }] }]
     : tabs;
   const index = Math.max(0, allTabs.findIndex((tab) => tab.id === activeTab));
   const tab = allTabs[index];
   const section = tab.sections.find((item) => item.id === sections[tab.id]) ?? tab.sections[0];
-  const open = panelOpen && !focus;
+  const open = basic || (panelOpen && !focus);
 
   return (
-    <div className={styles.body} data-panel={open} data-focus={focus}>
+    <div className={styles.body} data-panel={open} data-focus={focus && !basic} data-basic={basic}>
       <nav className={styles.rail} aria-label="Editor tools" data-index={index}>
         <span className={styles.railThumb} data-visible={open} aria-hidden="true" />
         {allTabs.map((item) => {
@@ -88,7 +96,7 @@ export function AdvancedLayout({
               aria-pressed={current && open} aria-controls="cd-advanced-panel"
               onClick={() => {
                 // Clicking the open tool again slides its panel away.
-                setPanelOpen(!(current && open));
+                setPanelOpen(basic || !(current && open));
                 setFocus(false);
                 onTabChange(item.id);
               }}>
@@ -102,7 +110,7 @@ export function AdvancedLayout({
         <aside className={styles.panel} id="cd-advanced-panel" aria-label={tab.label}>
           <div className={styles.subMenu}>
             <h2 className={styles.subTitle}>{tab.label}</h2>
-            {tab.sections.length > 1 && tab.sections.map((item) => (
+            {!basic && tab.sections.length > 1 && tab.sections.map((item) => (
               <button key={item.id} type="button" className={styles.subButton}
                 aria-pressed={item.id === section.id}
                 onClick={() => onSectionChange(tab.id, item.id)}>
@@ -122,15 +130,15 @@ export function AdvancedLayout({
       <main className={styles.center} id="main-content" tabIndex={-1}>
         <div className={styles.stage}>
           {stage}
-          <div className={styles.viewToggle} role="group" aria-label="Editor view" data-focus={focus}>
+          {!basic && <div className={styles.viewToggle} role="group" aria-label="Editor view" data-focus={focus}>
             <span className={styles.viewThumb} aria-hidden="true" />
             <button type="button" aria-pressed={!focus} onClick={() => setFocus(false)}>Standard</button>
             <button type="button" aria-pressed={focus} onClick={() => setFocus(true)}>Focus</button>
-          </div>
+          </div>}
         </div>
-        <div className={styles.timeline}>{timeline}</div>
+        {!basic && <div className={styles.timeline}>{timeline}</div>}
       </main>
-      {!narrow && (
+      {!narrow && !basic && (
         <div className={styles.propertiesClip} inert={focus}>
           <aside className={styles.properties} aria-label="Position">
             <h2 className={styles.subTitle}>Position</h2>
