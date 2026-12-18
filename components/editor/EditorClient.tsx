@@ -70,6 +70,7 @@ import { useEditorController,type EditorControllerProps } from "./useEditorContr
 import { GeneratingCaptions } from "./v2/GeneratingCaptions";
 import { useThumbnailCapture } from "./v2/useThumbnailCapture";
 import { useStoredMedia } from "./useStoredMedia";
+import { FillerWordsDialog } from "./v2/FillerWordsDialog";
 
 export function EditorClient(props: EditorControllerProps & { newUi?: boolean }) {
   const newUi = props.newUi === true;
@@ -92,6 +93,9 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
     cancelTranscriptionLookup,
     captionDocument,
     captionState,
+    copiedCount,
+    copySelectedCaptions,
+    pasteCopiedCaptions,
     commitCompletedTranscription,
     currentTime,
     deleteCaption,
@@ -210,6 +214,7 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
     videoFile,
     videoRef,
     waveformPeaks,
+    filmstrip,
     waveformProgress,
     waveformState,
   } = useEditorController(props);
@@ -358,6 +363,7 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
   };
   const [applyMode, setApplyMode] = useState<ApplyMode>("all");
   const [applyIds, setApplyIds] = useState<readonly string[]>([]);
+  const [fillerOpen, setFillerOpen] = useState(false);
   // Basic always edits every caption; the Advanced choice comes back with Advanced.
   const applyTarget = resolveApplyTarget(captionDocument, basic ? "all" : applyMode, applyIds);
   // The inspectors read "the selected caption" off the document. With several ticked
@@ -553,6 +559,9 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
               type: "mergeWithNext",
               cueId,
             })}
+            onCopyCues={copySelectedCaptions}
+            onPasteCues={pasteCopiedCaptions}
+            canPaste={copiedCount > 0}
             onDuplicateCue={(cueId) => applyTimingCommand(
               createDuplicateCueCommand(cueId),
             )}
@@ -575,6 +584,7 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
             waveformStatus={waveformState}
             waveformProgress={waveformProgress}
             waveformPeaks={waveformPeaks}
+            filmstrip={filmstrip}
             silenceRegions={silenceRegions}
           />
           {rangeIds.length > 0 && (
@@ -681,6 +691,11 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
                         </details>
                       )}
                       <div className="cd-caption-destructive-row">
+                        {newUi && (
+                          <Button size="sm" variant="ghost" disabled={captionDocument.cues.length === 0} onClick={() => setFillerOpen(true)}>
+                            Remove filler words
+                          </Button>
+                        )}
                         <Button
                           size="sm"
                           variant="ghost"
@@ -1122,6 +1137,14 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
           </>
         )}
       </ModalDialog>
+      {newUi && (
+        <FillerWordsDialog
+          isOpen={fillerOpen}
+          onClose={() => setFillerOpen(false)}
+          cues={captionDocument.cues}
+          onApply={(edits, deleteCueIds) => dispatchCaption({ type: "applyTextEdits", edits, deleteCueIds })}
+        />
+      )}
       <ModalDialog
         isOpen={removeAllOpen}
         onClose={() => setRemoveAllOpen(false)}

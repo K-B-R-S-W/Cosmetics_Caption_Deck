@@ -1,5 +1,6 @@
 "use client";
 
+import { METALLIC_FILLS, activeMetallicFill } from "@/lib/captions/metallicFills";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/Button";
@@ -1055,6 +1056,7 @@ function StylesPane({ groups, captionStyle, setProperty, slider, nestedSlider, s
   latinSizeOverridden: boolean;
   onResetScriptSize: (property: "sinhalaSizeScale" | "latinSizeScale") => void;
 }>) {
+  const metalId = useId();
   const outlineCustomized = captionStyle.outlineColor !== DEFAULT_GLOBAL_STYLE.outlineColor ||
     captionStyle.outlineWidthEm !== DEFAULT_GLOBAL_STYLE.outlineWidthEm;
   const shadowCustomized = captionStyle.shadowPreset !== DEFAULT_GLOBAL_STYLE.shadowPreset ||
@@ -1101,8 +1103,26 @@ function StylesPane({ groups, captionStyle, setProperty, slider, nestedSlider, s
       <Range label="Line height" value={captionStyle.lineHeight} min={0.9} max={2} step={0.05} onChange={(v) => slider("lineHeight", v)} events={sliderEvents} />
       <Range label="Maximum line width" value={captionStyle.maxLineWidth} min={0.4} max={0.95} step={0.05} onChange={(v) => slider("maxLineWidth", v)} events={sliderEvents} />
       <Select label="Alignment" value={captionStyle.alignment} values={["left", "center", "right"]} onChange={(v) => setProperty("alignment", v as CaptionGlobalStyle["alignment"])} />
+      <Range label="Rotation" value={captionStyle.rotationDeg ?? 0} min={-90} max={90} step={1} onChange={(v) => slider("rotationDeg", v)} events={sliderEvents} />
+      <Range label="Opacity" value={captionStyle.opacity ?? 1} min={0.1} max={1} step={0.05} onChange={(v) => slider("opacity", v)} events={sliderEvents} />
     </StyleControlSection>}
     {shows("Fill and color") && <StyleControlSection bare={bare} title="Fill and color" defaultOpen>
+      <div className="cd-metal-fills" role="group" aria-label="Metallic fills">
+        {METALLIC_FILLS.map((preset) => (
+          <button key={preset.id} type="button" className="cd-metal-fill" aria-pressed={activeMetallicFill(captionStyle.textFill) === preset.id}
+            onClick={() => setStylePatch({ fillColor: preset.fill.stops[0], fc: preset.fill.stops[0], textFill: { ...preset.fill, stops: [...preset.fill.stops] as CaptionGlobalStyle["textFill"]["stops"] } })}>
+            <svg className="cd-metal-swatch" viewBox="0 0 22 22" aria-hidden="true">
+              <defs>
+                <linearGradient id={`${metalId}-${preset.id}`} x1="0" y1="0" x2="0" y2="1" gradientTransform={`rotate(${preset.fill.angleDeg - 90} 0.5 0.5)`}>
+                  {preset.fill.stops.map((stop, index) => <stop key={stop} offset={index / (preset.fill.stops.length - 1)} stopColor={stop} />)}
+                </linearGradient>
+              </defs>
+              <circle cx="11" cy="11" r="10.5" fill={`url(#${metalId}-${preset.id})`} />
+            </svg>
+            {preset.label}
+          </button>
+        ))}
+      </div>
       <Select label="Fill mode" value={captionStyle.textFill.mode} values={["solid", "linear-gradient"]} onChange={(mode) => setProperty("textFill", { ...captionStyle.textFill, mode: mode as CaptionGlobalStyle["textFill"]["mode"] })} />
       <Color label="Fill" value={captionStyle.fillColor} onChange={(v) => {
         setStylePatch({ fillColor: v, fc: v, textFill: { ...captionStyle.textFill, stops: captionStyle.textFill.stops.length === 3 ? [v, captionStyle.textFill.stops[1], captionStyle.textFill.stops[2]] : [v, captionStyle.textFill.stops[1]] } });

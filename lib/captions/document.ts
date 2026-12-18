@@ -149,6 +149,8 @@ export type CaptionGlobalStyle = Omit<RenderStyle, "yPosition" | "placement"> & 
   maxLineWidth: number;
   sinhalaSizeScale?: number;
   latinSizeScale?: number;
+  rotationDeg?: number;
+  opacity?: number;
 }>;
 
 export type CaptionPosition = {
@@ -791,6 +793,16 @@ export function isValidScriptSizeScale(value: unknown): boolean {
     (typeof value === "number" && Number.isFinite(value) && value >= 0.6 && value <= 1.6);
 }
 
+export function isValidCaptionRotation(value: unknown): boolean {
+  return value === undefined ||
+    (typeof value === "number" && Number.isFinite(value) && value >= -180 && value <= 180);
+}
+
+export function isValidCaptionOpacity(value: unknown): boolean {
+  return value === undefined ||
+    (typeof value === "number" && Number.isFinite(value) && value >= 0.1 && value <= 1);
+}
+
 function isValidStyleEngine(style: CaptionGlobalStyle): boolean {
   const colors = [
     ...style.textFill.stops,
@@ -810,7 +822,9 @@ function isValidStyleEngine(style: CaptionGlobalStyle): boolean {
     Number.isFinite(style.glow.blurEm) && style.glow.blurEm >= 0 && style.glow.blurEm <= 1 &&
     Number.isFinite(style.glow.strength) && style.glow.strength >= 0 && style.glow.strength <= 1 &&
     isValidScriptSizeScale(style.sinhalaSizeScale) &&
-    isValidScriptSizeScale(style.latinSizeScale);
+    isValidScriptSizeScale(style.latinSizeScale) &&
+    isValidCaptionRotation(style.rotationDeg) &&
+    isValidCaptionOpacity(style.opacity);
 }
 
 function isValidCaptionHighlight(highlight: CaptionHighlightSettings): boolean {

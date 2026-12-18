@@ -329,7 +329,7 @@ export function srtCuesToCaptionCues(
   ).map((cue) => legacyImportSource ? { ...cue, legacyImportSource } : cue);
 }
 
-function formatSrtTimestamp(milliseconds: number): string {
+export function formatSrtTimestamp(milliseconds: number): string {
   const hours = Math.floor(milliseconds / 3_600_000);
   const minutes = Math.floor((milliseconds % 3_600_000) / 60_000);
   const seconds = Math.floor((milliseconds % 60_000) / 1_000);

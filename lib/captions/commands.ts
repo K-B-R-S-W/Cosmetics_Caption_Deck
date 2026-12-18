@@ -180,6 +180,20 @@ export type CaptionCommand =
       newCueId: string;
       newWordIdPrefix: string;
     }>
+  | Readonly<{
+      type: "pasteCues";
+      /** Copied captions, in time order. Their own ids and times are ignored. */
+      cues: readonly CaptionCue[];
+      targetMs: number;
+      cueIds: readonly string[];
+      newWordIdPrefix: string;
+    }>
+  | Readonly<{
+      type: "applyTextEdits";
+      edits: readonly Readonly<{ cueId: string; text: string }>[];
+      /** Captions with nothing left after the edit. */
+      deleteCueIds: readonly string[];
+    }>
   | Readonly<{ type: "removeAllCues" }>
   | Readonly<{ type: "regroupCues"; mode: RegroupMode }>
   | Readonly<{
@@ -380,6 +394,20 @@ export function createDuplicateCueCommand(cueId: string): CaptionCommand {
     type: "duplicateCue",
     cueId,
     newCueId: createCaptionId("cue"),
+    newWordIdPrefix: createCaptionId("word"),
+  };
+}
+
+export const MAX_PASTE_CUES = 200;
+export function createPasteCuesCommand(
+  copied: readonly CaptionCue[],
+  targetMs: number,
+): CaptionCommand {
+  return {
+    type: "pasteCues",
+    cues: copied,
+    targetMs,
+    cueIds: copied.map(() => createCaptionId("cue")),
     newWordIdPrefix: createCaptionId("word"),
   };
 }
@@ -864,6 +892,61 @@ function duplicateCue(
   });
 }
 
+function pasteCues(
+  state: CaptionEditorState,
+  command: Extract<CaptionCommand, { type: "pasteCues" }>,
+): CaptionEditorState {
+  const copied = [...command.cues].sort((a, b) => a.startMs - b.startMs);
+  if (
+    copied.length === 0 ||
+    copied.length > MAX_PASTE_CUES ||
+    command.cueIds.length !== command.cues.length ||
+    !Number.isFinite(command.targetMs)
+  ) return reject(state, "CUE_NOT_FOUND");
+  const firstStart = copied[0].startMs;
+  const spanMs = Math.max(...copied.map((cue) => cue.endMs)) - firstStart;
+  const durationMs = state.videoDurationMs ?? historyDuration(state, state.present);
+  const target = Math.max(0, command.targetMs);
+  // The block keeps the gaps between the copied captions, so it needs one free stretch the whole length.
+  const gap = findGaps(state.present.cues, durationMs)
+    .filter((candidate) => candidate.endMs - candidate.startMs >= spanMs)
+    .sort((left, right) => distanceToGap(target, left) - distanceToGap(target, right))[0];
+  if (!gap) return reject(state, "NO_AVAILABLE_GAP");
+  const startMs = Math.max(gap.startMs, Math.min(target, gap.endMs - spanMs));
+  const shift = startMs - firstStart;
+  let wordSequence = 0;
+  const pasted = copied.map((source, index) => {
+    const base = {
+      ...source,
+      id: command.cueIds[index],
+      startMs: source.startMs + shift,
+      endMs: source.endMs + shift,
+      originalTiming: undefined,
+      sourceSentenceId: undefined,
+      highlightOverride: source.highlightOverride ? cloneHighlight(source.highlightOverride) : undefined,
+      wordTimingOverride: source.wordTimingOverride ? cloneWordTiming(source.wordTimingOverride) : undefined,
+      styleOverride: source.styleOverride ? { ...source.styleOverride } : undefined,
+      positionOverride: source.positionOverride ? { ...source.positionOverride } : undefined,
+    };
+    return source.words.some((word) => word.timingSource === "manual")
+      ? {
+        ...base,
+        words: source.words.map((word) => ({
+          ...word,
+          id: `${command.newWordIdPrefix}-${++wordSequence}`,
+          startMs: word.startMs + shift,
+          endMs: word.endMs + shift,
+        })),
+      }
+      : recalculateApproximateWords({ ...base, words: [] }, {}, () => `${command.newWordIdPrefix}-${++wordSequence}`);
+  });
+  return commit(state, {
+    ...state.present,
+    cues: [...state.present.cues, ...pasted].sort((left, right) => left.startMs - right.startMs),
+    selectedCueId: pasted[0].id,
+  });
+}
+
 function distanceToGap(playheadMs: number, gap: Gap): number {
   if (playheadMs < gap.startMs) return gap.startMs - playheadMs;
   if (playheadMs > gap.endMs) return playheadMs - gap.endMs;
@@ -1136,6 +1219,31 @@ export function captionEditorReducer(
     }
     case "duplicateCue":
       return duplicateCue(state, command);
+    case "pasteCues":
+      return pasteCues(state, command);
+    case "applyTextEdits": {
+      const edits = new Map(command.edits.map((edit) => [edit.cueId, edit.text]));
+      const removed = new Set(command.deleteCueIds);
+      if (edits.size === 0 && removed.size === 0) return reject(state, "CUE_NOT_FOUND");
+      const known = new Set(state.present.cues.map((cue) => cue.id));
+      if ([...edits.keys(), ...removed].some((id) => !known.has(id))) return reject(state, "CUE_NOT_FOUND");
+      if ([...edits.values()].some((text) => !validateCaptionTextLimit(text).valid)) {
+        return reject(state, "CAPTION_TEXT_TOO_LONG");
+      }
+      const cues = state.present.cues
+        .filter((cue) => !removed.has(cue.id))
+        .map((cue) => {
+          const text = edits.get(cue.id);
+          return text === undefined ? cue : updateCueTextPreservingManualTiming(cue, text).cue;
+        });
+      return commit(state, {
+        ...state.present,
+        cues,
+        selectedCueId: state.present.selectedCueId && removed.has(state.present.selectedCueId)
+          ? null
+          : state.present.selectedCueId,
+      });
+    }
     case "autoSplitLongCue":
       return autoSplitLongCue(state, command);
     case "removeAllCues":
@@ -1260,6 +1368,13 @@ export function captionEditorReducer(
             : {}),
           ...(state.present.globalStyle.latinSizeScale !== undefined
             ? { latinSizeScale: state.present.globalStyle.latinSizeScale }
+            : {}),
+          // Tilt and see-through are the user's own, not part of a template look.
+          ...(state.present.globalStyle.rotationDeg !== undefined
+            ? { rotationDeg: state.present.globalStyle.rotationDeg }
+            : {}),
+          ...(state.present.globalStyle.opacity !== undefined
+            ? { opacity: state.present.globalStyle.opacity }
             : {}),
         },
         highlight: structuredClone(command.highlight),
@@ -1566,7 +1681,7 @@ export function captionEditorReducer(
           if (cue.id !== command.cueId) return cue;
           const styleOverride = structuredClone(command.configuration.style);
           if (command.source === "template") {
-            for (const key of ["sinhalaSizeScale", "latinSizeScale"] as const) {
+            for (const key of ["sinhalaSizeScale", "latinSizeScale", "rotationDeg", "opacity"] as const) {
               const current = cue.styleOverride?.[key];
               if (current === undefined) delete styleOverride[key];
               else styleOverride[key] = current;

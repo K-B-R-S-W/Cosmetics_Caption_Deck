@@ -41,16 +41,32 @@ describe("source compatibility probe", () => {
     expect(result).toMatchObject({ ok: false, code: "SOURCE_UNREADABLE" });
   });
 
-  it("rejects HEVC with explicit H.264/AAC conversion guidance", () => {
+  it("accepts HEVC (iPhone video) when this browser can decode it", () => {
     const result = assessSourceMetadata(
-      metadata({ container: "video/quicktime", videoCodec: "hevc" }),
+      metadata({ container: "video/quicktime", videoCodec: "hevc", videoDecodable: true }),
+      MP4_AUDIO_CODECS,
+    );
+    expect(result.ok).toBe(true);
+  });
+
+  it("explains HEVC clearly when this browser cannot play it", () => {
+    const result = assessSourceMetadata(
+      metadata({ container: "video/quicktime", videoCodec: "hevc", videoDecodable: false }),
       MP4_AUDIO_CODECS,
     );
     expect(result).toMatchObject({ ok: false, code: "VIDEO_CODEC_UNSUPPORTED" });
     if (!result.ok) {
       expect(result.message).toContain("HEVC");
-      expect(result.message).toContain("H.264/AAC MP4");
+      expect(result.message).toContain("iPhone");
+      expect(result.message).toContain("Safari");
+      expect(result.message).toContain("H.264");
     }
+  });
+
+  it("still rejects other codecs with conversion guidance", () => {
+    const result = assessSourceMetadata(metadata({ videoCodec: "vp9" }), MP4_AUDIO_CODECS);
+    expect(result).toMatchObject({ ok: false, code: "VIDEO_CODEC_UNSUPPORTED" });
+    if (!result.ok) expect(result.message).toContain("H.264/AAC MP4");
   });
 
   it("rejects a video track the browser cannot decode", () => {

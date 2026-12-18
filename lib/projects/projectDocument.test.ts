@@ -185,6 +185,22 @@ const cases: ProducerCase[] = [
       newWordIdPrefix: "copy-word",
     },
   ],
+  [
+    "pasteCues",
+    [],
+    {
+      type: "pasteCues",
+      cues: [base().present.cues[0]],
+      targetMs: 0,
+      cueIds: ["pasted"],
+      newWordIdPrefix: "pasted-word",
+    },
+  ],
+  [
+    "applyTextEdits",
+    [],
+    { type: "applyTextEdits", edits: [{ cueId, text: "Edited" }], deleteCueIds: [] },
+  ],
   ["removeAllCues", [], { type: "removeAllCues" }],
   ["regroupCues", [], { type: "regroupCues", mode: 3 }],
   ["setStyle", [], { type: "setStyle", style: config.style }],

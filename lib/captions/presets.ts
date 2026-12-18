@@ -107,7 +107,7 @@ const TOP_LEVEL_KEYS = [
   "transition",
 ] as const;
 const STYLE_KEYS = Object.keys(DEFAULT_GLOBAL_STYLE).sort();
-const OPTIONAL_STYLE_KEYS = ["sinhalaSizeScale", "latinSizeScale"] as const;
+const OPTIONAL_STYLE_KEYS = ["sinhalaSizeScale", "latinSizeScale", "rotationDeg", "opacity"] as const;
 const STYLE_KEYS_V3 = STYLE_KEYS.filter((key) => key !== "sinhalaFontFamily");
 const STYLE_ENGINE_KEYS = [
   "textFill", "sinhalaFillColor", "englishFillColor", "firstWordAccentColor",
@@ -311,6 +311,8 @@ function normalizeStyle(
     !finiteBetween(style.maxLineWidth, 0.05, 1) ||
     !optionalScale(style.sinhalaSizeScale) ||
     !optionalScale(style.latinSizeScale) ||
+    !(style.rotationDeg === undefined || finiteBetween(style.rotationDeg, -180, 180)) ||
+    !(style.opacity === undefined || finiteBetween(style.opacity, 0.1, 1)) ||
     !["solid", "linear-gradient"].includes(String(textFill.mode)) ||
     !Array.isArray(textFill.stops) ||
     ![2, 3].includes(textFill.stops.length) ||

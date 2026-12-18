@@ -228,6 +228,8 @@ const sizeScale: Check = (v) =>
 const optionalScaleFields: Record<string, Check> = {
   sinhalaSizeScale: sizeScale,
   latinSizeScale: sizeScale,
+  rotationDeg: (v) => number(v) && (v as number) >= -180 && (v as number) <= 180,
+  opacity: (v) => number(v) && (v as number) >= 0.1 && (v as number) <= 1,
 };
 export const STYLE_KEYS = Object.keys(styleFields);
 export const OPTIONAL_STYLE_KEYS = Object.keys(optionalScaleFields);
@@ -314,14 +316,19 @@ export function decodeDocument(
 function withoutDefaultSizeScales<T extends Partial<ProjectDocument["globalStyle"]>>(
   style: T,
 ): T {
-  const { sinhalaSizeScale, latinSizeScale, ...rest } = style;
-  if (sinhalaSizeScale === undefined && latinSizeScale === undefined) return style;
+  const { sinhalaSizeScale, latinSizeScale, rotationDeg, opacity, ...rest } = style;
+  if (
+    sinhalaSizeScale === undefined && latinSizeScale === undefined &&
+    rotationDeg === undefined && opacity === undefined
+  ) return style;
   return {
     ...rest,
     ...(sinhalaSizeScale !== undefined && sinhalaSizeScale !== 1
       ? { sinhalaSizeScale } : {}),
     ...(latinSizeScale !== undefined && latinSizeScale !== 1
       ? { latinSizeScale } : {}),
+    ...(rotationDeg !== undefined && rotationDeg !== 0 ? { rotationDeg } : {}),
+    ...(opacity !== undefined && opacity !== 1 ? { opacity } : {}),
   } as T;
 }
 export function persistedProjection(
