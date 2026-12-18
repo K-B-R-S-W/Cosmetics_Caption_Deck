@@ -83,9 +83,12 @@ function place(target: HTMLElement, via: "direct" | "rail"): Placed {
   let top: number;
   let from: { x: number; y: number };
   let to: { x: number; y: number };
-  if (vw - r.right > CARD_W + GAP + 16) {
+  // A button inside the side panel gets its card beyond the panel, so no panel control is covered.
+  const panelRight = target.closest("#cd-advanced-panel")?.getBoundingClientRect().right ?? 0;
+  const cardLeft = Math.max(r.right + GAP, panelRight + 28);
+  if (vw - cardLeft > CARD_W + 16) {
     // Card to the right, a little below, so the arrow sweeps down to the button.
-    left = r.right + GAP;
+    left = cardLeft;
     top = Math.min(vh - CARD_H - 16, Math.max(16, cy + 28));
     from = { x: left - 6, y: top + 30 };
     to = { x: r.right + 10, y: cy + 4 };

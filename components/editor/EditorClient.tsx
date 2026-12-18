@@ -512,6 +512,7 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
             onChooseFile={handleChooseFile}
             stageState={stageState}
             stageDetail={mediaStateDetail}
+            loadingSavedProgress={newUi && storedMedia.expecting ? (storedMedia.status.phase === "restoring" ? storedMedia.status.progress : 0) : null}
             reducedMotionPreview={reducedMotionPreview}
             effects={renderEffects}
           />
@@ -1037,7 +1038,7 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
     ] },
   ] : [];
   const startHintStep: StartHintStep | null =
-    newUi && !startHintDone && captionDocument.cues.length === 0 && transcriptionState === "idle"
+    newUi && !startHintDone && !storedMedia.expecting && captionDocument.cues.length === 0 && transcriptionState === "idle"
       ? stageState === "empty" ? "video" : videoFile && mediaState === "ready" ? "transcribe" : null
       : null;
   useEffect(() => {

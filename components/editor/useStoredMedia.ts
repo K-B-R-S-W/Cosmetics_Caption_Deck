@@ -44,6 +44,7 @@ export function useStoredMedia({ projectId, videoFile, sourcePhase, pick, enable
   const [remote, setRemote] = useState<(RemoteMedia & { projectId: string }) | null>(null);
   const [reload, bumpReload] = useReducer((n: number) => n + 1, 0);
   const [status, setStatus] = useState<StoredMediaStatus>({ phase: "idle" });
+  const [gaveUp, setGaveUp] = useState<string | null>(null);
   const restored = useRef(new Set<string>());
   const uploaded = useRef(new WeakSet<File>());
   const fromStorage = useRef(new WeakSet<File>());
@@ -83,7 +84,9 @@ export function useStoredMedia({ projectId, videoFile, sourcePhase, pick, enable
           latest.current.pick(file);
         })
         .catch(() => {
-          if (!controller.signal.aborted) setStatus({ phase: "error", message: "Couldn't load the saved video. Choose the video file instead." });
+          if (controller.signal.aborted) return;
+          setGaveUp(projectId);
+          setStatus({ phase: "error", message: "Couldn't load the saved video. Choose the video file instead." });
         });
     }, RESTORE_SETTLE_MS);
     return () => {
@@ -121,5 +124,9 @@ export function useStoredMedia({ projectId, videoFile, sourcePhase, pick, enable
   );
 
   const dismiss = useCallback(() => setStatus({ phase: "idle" }), []);
-  return { status, dismiss, sendThumbnail: current ? sendThumbnail : undefined };
+  /** A stored video is on its way back: nothing is attached yet, and the download has not failed. */
+  const expecting = Boolean(
+    useStoredWhenPermissionNeeded && projectId && stored && !videoFile && (nothingAttached(sourcePhase, true) || sourcePhase === "checking") && gaveUp !== projectId,
+  );
+  return { status, dismiss, expecting, sendThumbnail: current ? sendThumbnail : undefined };
 }

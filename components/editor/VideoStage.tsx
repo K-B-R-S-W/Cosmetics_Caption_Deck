@@ -18,6 +18,7 @@ import {
   EditorStateMessage,
   type EditorShellState,
 } from "./EditorStateMessage";
+import { SavedVideoLoading } from "./v2/SavedVideoLoading";
 
 export interface VideoStageProps {
   videoFile: File | null;
@@ -34,6 +35,8 @@ export interface VideoStageProps {
   onChooseFile?: () => Promise<boolean>;
   stageState?: EditorShellState | "ready";
   stageDetail?: string;
+  /** The project's saved video is coming back (0 to 1); shows a loading card instead of "Choose Video". */
+  loadingSavedProgress?: number | null;
   reducedMotionPreview?: boolean;
   effects?: RenderEffects;
 }
@@ -53,6 +56,7 @@ export function VideoStage({
   onChooseFile,
   stageState = videoFile ? "ready" : "empty",
   stageDetail,
+  loadingSavedProgress = null,
   reducedMotionPreview = false,
   effects,
 }: VideoStageProps) {
@@ -313,7 +317,7 @@ export function VideoStage({
 
         {stageState !== "ready" && (
           <div className="cd-stage-empty">
-            <EditorStateMessage state={stageState} detail={stageDetail}>
+            {stageState === "empty" && loadingSavedProgress !== null ? <SavedVideoLoading progress={loadingSavedProgress} /> : <EditorStateMessage state={stageState} detail={stageDetail}>
               {(stageState === "empty" ||
                 stageState === "video-unsupported" ||
                 stageState === "video-error") && (
@@ -328,7 +332,7 @@ export function VideoStage({
                   {stageState === "empty" ? "Choose Video" : "Choose Another Video"}
                 </button>
               )}
-            </EditorStateMessage>
+            </EditorStateMessage>}
           </div>
         )}
         <input
