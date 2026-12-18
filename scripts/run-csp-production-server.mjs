@@ -3,7 +3,11 @@ import { startSupabaseAuthStub } from "../tests/support/supabase-auth-stub.mjs";
 import { productionTestEnvironment } from "./test-server-environment.mjs";
 
 const authServer = await startSupabaseAuthStub();
-const environment = productionTestEnvironment();
+// NEW_UI_ENABLED=false in the launching environment serves the classic UI (see playwright.production.classic.config.ts).
+const environment = productionTestEnvironment(process.env, {
+  newUi: !["false", "0"].includes((process.env.NEW_UI_ENABLED ?? "").trim().toLowerCase()),
+  stubServiceKey: true,
+});
 
 const build = spawnSync(process.execPath, ["node_modules/next/dist/bin/next", "build"], {
   env: environment,

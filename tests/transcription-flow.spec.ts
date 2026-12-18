@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import path from "node:path";
 
 import { signInForTest } from "./helpers/auth";
+import { appMessage } from "./helpers/ui";
 import { PERSISTENCE_ID, setPersistenceFixture } from "./support/project-persistence-fixtures";
 
 const PROJECT_ID = PERSISTENCE_ID;
@@ -25,11 +26,11 @@ test("resumed transcription shows waiting and retrying progress and can be cance
     return route.fulfill({ json: { job: { id: JOB_ID, status } } });
   });
   await signInForTest(page, `/editor?project=${PROJECT_ID}`);
-  await expect(page.getByText("Waiting for a transcription slot. Your job will start automatically.")).toBeVisible();
+  await expect(appMessage(page, "Waiting for a transcription slot. Your job will start automatically.", /Waiting for a transcription slot/)).toBeVisible();
   status = "retrying";
-  await expect(page.getByText("Transcription is taking another attempt (2). Please keep this page open.")).toBeVisible({ timeout: 15_000 });
+  await expect(appMessage(page, "Transcription is taking another attempt (2). Please keep this page open.", /Transcription is taking another attempt/)).toBeVisible({ timeout: 15_000 });
   await page.getByRole("button", { name: "Cancel transcription", exact: true }).click();
-  await expect(page.getByText("Transcription cancelled. You can start a new job.")).toBeVisible();
+  await expect(appMessage(page, "Transcription cancelled. You can start a new job.", /Transcription cancelled/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Cancel transcription", exact: true })).toHaveCount(0);
 });
 
@@ -112,8 +113,11 @@ test("Transcribe decodes stereo audio to 16 kHz mono WAV and completes through m
   await expect(page.getByRole("button", { name: "Transcribe Video" })).toBeEnabled();
 
   await page.getByRole("button", { name: "Transcribe Video" }).click();
-  await expect(page.getByText("Transcription complete. This is a draft, so please review and correct the captions before exporting."))
-    .toBeVisible({ timeout: 30_000 });
+  await expect(appMessage(
+    page,
+    "Transcription complete. This is a draft, so please review and correct the captions before exporting.",
+    /Captions ready/,
+  )).toBeVisible({ timeout: 30_000 });
   await expect(page.locator(".cd-caption-input")).toHaveValue("Mocked transcription");
   expect(statusPolls).toBe(2);
 

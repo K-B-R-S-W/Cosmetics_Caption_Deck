@@ -806,3 +806,16 @@
 .skin :global(.cd-caption-line-play):disabled { opacity: 0.35; cursor: default; }
 
 .skin :global(.cd-export-subtitles) { margin-top: 18px; }
+
+/* The account button is not the right-most item in the phone header, so the menu spans the screen
+   with a margin instead of hanging off the button. */
+@media (max-width: 600px) {
+  .skin :global(.cd-account-menu) {
+    position: fixed;
+    top: auto;
+    right: 16px;
+    left: 16px;
+    width: auto;
+    margin-top: var(--sp-2);
+  }
+}

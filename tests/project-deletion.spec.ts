@@ -2,6 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import fs from "node:fs/promises";
 import { PROJECT_DELETE_ENABLED } from "../lib/projects/projectDeleteFlag";
 import { signInForTest } from "./helpers/auth";
+import { NEW_UI, deletedMessage, openDeleteDialog, projectCards } from "./helpers/ui";
 import { setProjectsFixture, setSourceReconnectFixture, installSourceHandleFixture, PROJECT_FIXTURE_ID } from "./support/projects-fixtures";
 import { setPersistenceFixture, openPersistenceProject } from "./support/project-persistence-fixtures";
 
@@ -18,6 +19,7 @@ test.describe("enabled mocked deletion",()=>{
   test.skip(!enabled,"Deletion is disabled by the production constant");
   test.beforeEach(async({request})=>{await setProjectsFixture(request);});
   test("Cancel, Escape, default focus and Enter in the title never delete",async({page,request})=>{
+  test.skip(NEW_UI, "Classic Projects dialog. The same checks for the new page are in tests/v2/projects-v2.spec.ts");
     await signInForTest(page,"/projects");const trigger=button(page);await trigger.click();
     const dialog=page.getByRole("dialog");await expect(dialog.getByRole("button",{name:"Cancel",exact:true})).toBeFocused();
     await dialog.locator(".cd-project-delete-title").click();await page.keyboard.press("Enter");expect((await (await request.get("http://127.0.0.1:54329/__test/deletion")).json()).calls).toBe(0);
@@ -30,27 +32,28 @@ test.describe("enabled mocked deletion",()=>{
     const media=await setSourceReconnectFixture(request,"exact");await installSourceHandleFixture(page,media,{stored:true,legacy:false});
     await signInForTest(page,"/projects");
     await page.evaluate(()=>{const key="captiondeck-test-source-records";const rows=JSON.parse(sessionStorage.getItem(key)!);rows["v2:00000000-0000-4000-8000-000000000001:another-project"]={name:"another.mp4"};sessionStorage.setItem(key,JSON.stringify(rows));});
-    await button(page).click();
+    await openDeleteDialog(page);
     let release!:()=>void;const gate=new Promise<void>(done=>{release=done;});await page.route("**/api/projects/*",async route=>{if(route.request().method()==="DELETE")await gate;await route.continue();});
     await confirm(page).evaluate((node:HTMLButtonElement)=>{node.click();node.click();});await expect(page.getByRole("button",{name:"Deleting..."})).toBeDisabled();release();
-    await expect(page.getByText("Project deleted. Cleanup continues in the background.")).toBeVisible();await expect(page.locator(".cd-project-card")).toHaveCount(0);
+    await expect(deletedMessage(page)).toBeVisible();await expect(projectCards(page)).toHaveCount(0);
     await expect.poll(async()=>Object.keys(await page.evaluate(()=>JSON.parse(sessionStorage.getItem("captiondeck-test-source-records")!)))).toEqual(["v2:other-account:other-project","v2:00000000-0000-4000-8000-000000000001:another-project"]);
     expect((await(await request.get("http://127.0.0.1:54329/__test/deletion")).json()).calls).toBe(1);
   });
   for(const [mode,copy] of [["conflict","This project changed elsewhere. Refresh and try again."],["unavailable","Couldn't connect. Check your connection and try again."],["drift","Couldn't delete this project. Please try again later or contact an admin."]] as const)
     test(`${mode} retains the card and dialog`,async({page,request})=>{
-      await request.post("http://127.0.0.1:54329/__test/deletion",{data:{mode}});await signInForTest(page,"/projects");await button(page).click();await confirm(page).click();
-      await expect(page.getByRole("dialog").getByRole("alert")).toHaveText(copy);await expect(page.locator(".cd-project-card")).toHaveCount(2);await expect(confirm(page)).toBeEnabled();
-      if(mode==="unavailable"){await request.post("http://127.0.0.1:54329/__test/deletion",{data:{mode:"success"}});await confirm(page).click();await expect(page.getByText("Project deleted. Cleanup continues in the background.")).toBeVisible();}
+      await request.post("http://127.0.0.1:54329/__test/deletion",{data:{mode}});await signInForTest(page,"/projects");await openDeleteDialog(page);await confirm(page).click();
+      await expect(page.getByRole("dialog").getByRole("alert")).toHaveText(copy);await expect(projectCards(page)).toHaveCount(2);await expect(confirm(page)).toBeEnabled();
+      if(mode==="unavailable"){await request.post("http://127.0.0.1:54329/__test/deletion",{data:{mode:"success"}});await confirm(page).click();await expect(deletedMessage(page)).toBeVisible();}
     });
   test("404 removes the already-gone card with a neutral message",async({page,request})=>{
-    await request.post("http://127.0.0.1:54329/__test/deletion",{data:{mode:"not-found"}});await signInForTest(page,"/projects");await button(page).click();await confirm(page).click();await expect(page.getByText("This project is no longer available.")).toBeVisible();await expect(page.locator(".cd-project-card")).toHaveCount(1);
+    await request.post("http://127.0.0.1:54329/__test/deletion",{data:{mode:"not-found"}});await signInForTest(page,"/projects");await openDeleteDialog(page);await confirm(page).click();await expect(page.getByText("This project is no longer available.")).toBeVisible();await expect(projectCards(page)).toHaveCount(1);
   });
   test("offline deletion can be retried without closing the dialog",async({page,context})=>{
-    await signInForTest(page,"/projects");await button(page).click();await context.setOffline(true);await confirm(page).click();await expect(page.getByRole("dialog").getByRole("alert")).toContainText("Check your connection");await context.setOffline(false);await confirm(page).click();await expect(page.getByText("Project deleted. Cleanup continues in the background.")).toBeVisible();
+    await signInForTest(page,"/projects");await openDeleteDialog(page);await context.setOffline(true);await confirm(page).click();await expect(page.getByRole("dialog").getByRole("alert")).toContainText("Check your connection");await context.setOffline(false);await confirm(page).click();await expect(deletedMessage(page)).toBeVisible();
   });
   test("mobile keyboard-only permanent confirmation",async({page})=>{
-    await page.setViewportSize({width:390,height:844});await signInForTest(page,"/projects");await button(page).focus();await page.keyboard.press("Enter");await expect(page.getByRole("button",{name:"Cancel",exact:true})).toBeFocused();await page.keyboard.press("Tab");await expect(confirm(page)).toBeFocused();await page.keyboard.press("Enter");await expect(page.getByText("Project deleted. Cleanup continues in the background.")).toBeVisible();
+    test.skip(NEW_UI,"Focuses the classic Delete button; the new page opens it from a menu");
+    await page.setViewportSize({width:390,height:844});await signInForTest(page,"/projects");await button(page).focus();await page.keyboard.press("Enter");await expect(page.getByRole("button",{name:"Cancel",exact:true})).toBeFocused();await page.keyboard.press("Tab");await expect(confirm(page)).toBeFocused();await page.keyboard.press("Enter");await expect(deletedMessage(page)).toBeVisible();
   });
 });
 test("open editor observes deletion, retains Copy/Download draft and stops all autosave/retry",async({page,request,context})=>{

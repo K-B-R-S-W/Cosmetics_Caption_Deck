@@ -1,5 +1,6 @@
 import { test, expect, type Page, type APIRequestContext } from "@playwright/test";
 import { signInForTest } from "./helpers/auth";
+import { NEW_UI } from "./helpers/ui";
 import { installSourceHandleFixture, setSourceReconnectFixture, PROJECT_FIXTURE_ID, type SourceFixtureMode } from "./support/projects-fixtures";
 import { persistenceCompletedJob } from "./support/project-persistence-fixtures";
 const editor=`/editor?project=${PROJECT_FIXTURE_ID}`;
@@ -50,7 +51,7 @@ test("denied permission offers a file-input fallback without File System Access"
 test("unavailable source keeps editing and SRT available while gating media and keyboard playback",async({page,request})=>{
   await setup(page,request,"legacy");await expect(page.getByText(/Your captions are saved. Reconnect/)).toBeVisible();
   await expect(page.getByLabel("Caption 1 text")).toHaveValue("Retained source captions");await expect(page.getByRole("button",{name:"Play",exact:true})).toBeDisabled();await expect(page.getByRole("button",{name:"Export MP4"})).toBeDisabled();
-  await expect(page.getByRole("button",{name:"Import SRT",exact:true})).toBeEnabled();await page.locator("body").press("Space");expect(await page.locator("video.cd-editor-video-source").evaluate((v:HTMLVideoElement)=>v.paused)).toBe(true);
+  if(NEW_UI){await page.locator(".cd-srt-inline summary").click();await expect(page.locator(".cd-srt-inline input[type=file]")).toBeEnabled();}else await expect(page.getByRole("button",{name:"Import SRT",exact:true})).toBeEnabled();await page.locator("body").press("Space");expect(await page.locator("video.cd-editor-video-source").evaluate((v:HTMLVideoElement)=>v.paused)).toBe(true);
 });
 test("shorter video keeps every cue, blocks export, jumps to text and clears after retiming",async({page,request})=>{
   const media=await setup(page,request,"shorter");await pickFirst(page);await expect(page.getByRole("dialog",{name:"Review caption timing"})).toBeVisible();await page.getByRole("button",{name:"Keep all captions and review timing"}).click();await attached(page);

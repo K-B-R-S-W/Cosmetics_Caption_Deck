@@ -10,6 +10,13 @@ test.describe.configure({ mode: "serial" });
 test.beforeEach(async ({ request, page }) => {
   await setPersistenceFixture(request, "current");
   await page.setViewportSize({ width: 1440, height: 900 });
+  // The shared config opens Advanced; this file is about Basic. Seed once per tab, so a
+  // switch to Advanced followed by a reload is not undone.
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem("basic-seeded")) return;
+    sessionStorage.setItem("basic-seeded", "1");
+    localStorage.setItem("captiondeck:editor-mode", "basic");
+  });
   await openPersistenceProject(page);
 });
 
@@ -23,7 +30,7 @@ const attachVideo = async (page: Page) => {
   await page.locator("input.cd-hidden-file-input").setInputFiles("tests/fixtures/sample.mp4");
 };
 
-test("Basic is the default: three tools, styles first, no timeline", async ({ page }) => {
+test("Basic: three tools, styles first, no timeline", async ({ page }) => {
   await expect(rail(page).getByRole("button")).toHaveText(["Style", "Customize", "Correct"]);
   await expect(page.getByRole("heading", { name: "Choose a style" })).toBeVisible();
   await expect(page.locator(".cd-timeline-cue")).toHaveCount(0);

@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import path from "node:path";
 
 import { signInForTest } from "./helpers/auth";
+import { NEW_UI, appMessage } from "./helpers/ui";
 import {
   PERSISTENCE_EDITOR,
   PERSISTENCE_ID,
@@ -86,15 +87,15 @@ test("banner survives tabs and reload, gates Export, and releases on completion"
   await caption.fill("Edited while alignment runs");
   await expect(caption).toHaveValue("Edited while alignment runs");
 
-  await page.getByRole("tab", { name: "Styles", exact: true }).click();
+  // Switching tools must not hide the banner.
+  if (NEW_UI) await page.getByRole("navigation", { name: "Editor tools" }).getByRole("button", { name: "Style", exact: true }).click();
+  else await page.getByRole("tab", { name: "Styles", exact: true }).click();
   await expect(banner).toBeVisible();
 
   state = "completed";
   await expect(banner).toBeHidden({ timeout: 15_000 });
   await expect(exportButton).toBeEnabled();
-  await expect(page.locator(".cd-export-notice")).toContainText(
-    "Word timing ready",
-  );
+  await expect(appMessage(page, "Word timing ready", /Word timing ready/)).toBeVisible();
   await expect(page).toHaveTitle(/✓ Ready — /);
 
   await page.keyboard.press("Shift");
@@ -116,7 +117,7 @@ test("failed alignment releases the Export gate and keeps the fallback notice", 
     timeout: 15_000,
   });
   await expect(exportButton).toBeEnabled();
-  await expect(page.getByText("Using the original timing.")).toBeVisible();
+  await expect(appMessage(page, "Using the original timing.", /Using the original timing/)).toBeVisible();
   await expect(page).toHaveTitle("CaptionDeck — Cosmetics.lk");
 });
 

@@ -1,5 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { signInForTest } from "./helpers/auth";
+import { NEW_UI } from "./helpers/ui";
+
+test.skip(NEW_UI, "Classic sidebar order. In the new editor Import SRT is inside All captions, which tests/v2 checks");
 
 const EDITOR_URL = "http://localhost:3000/editor";
 

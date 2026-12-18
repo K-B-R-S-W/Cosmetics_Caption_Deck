@@ -5,6 +5,7 @@ import path from "node:path";
 import { ALL_FORMATS, BufferSource, Input } from "mediabunny";
 
 import { signInForTest } from "./helpers/auth";
+import { NEW_UI, appMessage } from "./helpers/ui";
 
 const FIXTURE = path.resolve(process.cwd(), "tests/fixtures/sample.mp4");
 const OUTPUT_DIRECTORY = path.resolve(process.cwd(), "scratch/export-options");
@@ -44,7 +45,7 @@ test("export choices are keyboard operable, prevent upscaling, and are remembere
   await exportButton.focus();
   await page.keyboard.press("Enter");
   await page.getByRole("button", { name: "Cancel export" }).click();
-  await expect(page.locator(".cd-export-notice")).toContainText("Export canceled");
+  await expect(appMessage(page, "Export canceled", /Export canceled/)).toBeVisible();
 
   await openOptions(page);
   await expect(dialog.getByRole("radio", { name: /^720p/u })).toBeChecked();
@@ -60,7 +61,7 @@ for (const theme of ["light", "dark"] as const) {
     await openLoadedEditor(page);
     await openOptions(page);
     await expect(page.getByRole("dialog", { name: "Export MP4" })).toHaveScreenshot(
-      `export-options-${theme}.png`,
+      `export-options-${theme}${NEW_UI ? "-new" : ""}.png`,
       { animations: "disabled", caret: "hide", maxDiffPixelRatio: 0.002 },
     );
   });
@@ -96,8 +97,9 @@ test("golden MP4 fixture exports every resolution and quality with video and aud
         OUTPUT_DIRECTORY,
         `${resolution.toLowerCase()}-${quality.toLowerCase()}.mp4`,
       );
+      // The new UI's message is a popup that goes away on its own, so look before the slow part.
+      await expect(appMessage(page, "Export finished", /Video exported/)).toBeVisible();
       await download.saveAs(outputPath);
-      await expect(page.locator(".cd-export-notice")).toContainText("Export finished");
 
       const bytes = fs.readFileSync(outputPath);
       const outputInput = new Input({ source: new BufferSource(bytes), formats: ALL_FORMATS });

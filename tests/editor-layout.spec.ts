@@ -10,6 +10,7 @@ import {
 import { test, expect } from "@playwright/test";
 import fs from "node:fs";
 import { signInForTest } from "./helpers/auth";
+import { NEW_UI } from "./helpers/ui";
 import {
   setPersistenceFixture,
   PERSISTENCE_EDITOR,
@@ -25,6 +26,7 @@ for (const viewport of viewports)
     test.use({ viewport: { width: viewport.width, height: viewport.height } });
     for (const theme of ["light", "dark"])
       test(`portrait frame contained ${theme}`, async ({ page, request }) => {
+  test.skip(NEW_UI, "Minimum frame sizes are for the classic layout; the new editor puts panels beside the preview and has a Focus view");
         await setPersistenceFixture(request, "empty");
         await page.addInitScript(
           (theme) => localStorage.setItem("captiondeck-theme", theme),
@@ -136,6 +138,7 @@ test("selected-caption toolbar keeps every timing action and a large contained f
   page,
   request,
 }) => {
+  test.skip(NEW_UI, "Minimum frame sizes are for the classic layout; the new editor puts panels beside the preview and has a Focus view");
   await page.setViewportSize({ width: 1920, height: 930 });
   const media = await setSourceReconnectFixture(request, "exact");
   let sequence = 0;

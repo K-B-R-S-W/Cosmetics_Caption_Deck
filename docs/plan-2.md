@@ -1,6 +1,6 @@
 # CaptionDeck Plan 2: redesign + new features
 
-Status: Phases 0, 1 and 2 done (timeline restyle still open, needs the Phase 6 filmstrip). Phase 3 done. Plan 1 (audit fixes) is done in `1ae2cba`.
+Status: Phases 0 to 3 done. Phase 4 (cutover) built, waiting for review. The old UI is kept, not deleted. Plan 1 (audit fixes) is done in `1ae2cba`.
 
 ## Decisions already made
 
@@ -155,10 +155,18 @@ Existing features only, in the new structure.
 
 ## Phase 4: cutover
 
-- [ ] Port e2e tests to the new UI. Regenerate visual baselines.
-- [ ] Turn the flag on for the team, keep the old UI reachable for a short period.
+The owner wants the old UI **kept**, so this phase turns the new UI on and leaves the old one reachable. Nothing is deleted.
+
+- [x] The new UI is the default. `NEW_UI_ENABLED=false` brings the classic UI back, with no code change.
+- [x] `npm run test:e2e` tests the new UI. `npm run test:e2e:classic` tests the classic UI with its original screenshots.
+- [x] Production-build checks (enforced CSP and screenshots) for both: `playwright.production.config.ts` (new) and `playwright.production.classic.config.ts` (classic).
+- [x] Specs that exist for both UIs share small helpers in `tests/helpers/ui.ts`. Specs that only describe the old layout are marked `test.skip(NEW_UI, "...")` with the reason.
+- [x] New screenshot baselines for the new UI (`...-production-csp-new-...`, `...-production-csp-basic-...`, `export-options-*-new-*`).
+- [ ] Port the layout-specific specs that are still classic-only: `editor-shell` (panel keyboard and screenshot checks), `editor-script-size`, `transitions`, `editor-captions-srt-order`, parts of `editor-layout`, and the classic Projects page flows in `projects.spec` and `project-deletion-candidates`.
 - [ ] Fix what the team reports.
-- [ ] Delete the old UI and the flag.
+- [ ] Delete the old UI and the flag. **Not planned**: the owner wants the old code kept.
+
+**Known, older than this phase:** 12 classic screenshots in `source-reconnect-visual` (the three states that show a video frame, light and dark, desktop and mobile) fail on this machine. They fail the same way on the code from before Plan 2 (identical pixel counts), so the baselines are stale, not the UI.
 
 ## Phase 5: Tigris storage
 
