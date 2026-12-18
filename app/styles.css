@@ -1302,6 +1302,7 @@
 .cd-legacy-mode-control > .cd-panel-desc {
   grid-column: 1 / -1;
 }
+.cd-legacy-mode-control[data-options="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .cd-legacy-mode-control > .cd-panel-desc:last-child {
   justify-self: end;
   max-width: 100%;

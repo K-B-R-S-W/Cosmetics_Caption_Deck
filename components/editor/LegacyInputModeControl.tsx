@@ -30,14 +30,16 @@ export function LegacyInputModeControl({ enabled, onChange, singlish = false, on
   }, [bindings, enabled, onChange, onSinglishChange, singlish]);
 
   return (
-    <div className="cd-legacy-mode-control" role="group" aria-label="Caption typing mode">
+    <div className="cd-legacy-mode-control" data-options={onSinglishChange ? 3 : 2} role="group" aria-label="Caption typing mode">
       <span className="cd-panel-desc">Source layout</span>
       <button
         type="button"
         aria-pressed={!enabled && !singlish}
+        aria-label="Unicode / English"
         onClick={() => { onChange(false); onSinglishChange?.(false); }}
       >
-        Unicode / English
+        <span>Unicode</span>
+        <small>English</small>
       </button>
       <button
         type="button"
@@ -48,9 +50,9 @@ export function LegacyInputModeControl({ enabled, onChange, singlish = false, on
         <small>FM Abhaya</small>
       </button>
       {onSinglishChange && (
-        <button type="button" aria-pressed={singlish} onClick={() => onSinglishChange(true)}>
+        <button type="button" aria-pressed={singlish} title="Type ayubowan and press space to get ආයුබෝවන්" onClick={() => onSinglishChange(true)}>
           <span>Singlish</span>
-          <small>ayubowan → ආයුබෝවන්</small>
+          <small>ayubowan</small>
         </button>
       )}
       <span className="cd-panel-desc">

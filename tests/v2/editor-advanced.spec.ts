@@ -40,7 +40,7 @@ test.describe("every control from the old editor is still reachable", () => {
     await open(page, "Captions", "All captions");
     for (const name of ["Transcribe Video", "+ Add Caption", "Remove All Captions", "Delete caption 1"])
       await expect(page.getByRole("button", { name, exact: true })).toBeVisible();
-    await expect(page.getByText("Unicode / English")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Unicode / English" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Legacy FM FM Abhaya" })).toBeVisible();
     await expect(caption(page)).toBeVisible();
     await open(page, "Captions", "Segmentation");

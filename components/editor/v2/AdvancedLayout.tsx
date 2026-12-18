@@ -108,7 +108,7 @@ export function AdvancedLayout({
         })}
       </nav>
       <div className={styles.panelClip} inert={!open}>
-        <aside className={styles.panel} id="cd-advanced-panel" aria-label={tab.label}>
+        <aside className={styles.panel} id="cd-advanced-panel" aria-label={tab.label} data-single={!basic && tab.sections.length === 1}>
           <div className={styles.subMenu}>
             <h2 className={styles.subTitle}>{tab.label}</h2>
             {!basic && tab.sections.length > 1 && tab.sections.map((item) => (

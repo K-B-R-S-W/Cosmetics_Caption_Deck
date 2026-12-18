@@ -90,6 +90,8 @@
   background: var(--surface-1);
   border-right: 1px solid var(--border-soft);
 }
+.panel[data-single="true"] { grid-template-columns: minmax(0, 1fr); }
+.panel[data-single="true"] .subMenu { display: none; }
 .subMenu {
   display: flex;
   flex-direction: column;

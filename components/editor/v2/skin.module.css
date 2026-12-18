@@ -713,7 +713,7 @@
   transform: rotate(45deg);
   transition: transform 180ms ease;
 }
-.skin :global(.cd-srt-inline[open] summary::after) { transform: rotate(225deg); }
+.skin :global(.cd-srt-inline[open] > summary::after) { transform: rotate(225deg); }
 .skin :global(.cd-srt-inline-body) {
   display: grid;
   gap: 10px;
