@@ -219,6 +219,15 @@ The owner wants the old UI **kept**, so this phase turns the new UI on and leave
 ## Phase 8: the big ones
 
 - [ ] **Layers**: up to 5 caption layers; hide, rename, reorder, flatten. Touches timeline, renderer, export and alignment.
+**Layers design (decided before coding):**
+- `layers` (v18) is a list of `{ id, name, hidden }`, in drawing order (first is at the back). Maximum 5. A project with no `layers` key behaves exactly as today: one implicit base layer, no migration.
+- A cue joins a layer through an optional `layerId`. A cue with no `layerId` belongs to the base layer, so old projects and old UI keep working untouched.
+- Hidden layers are skipped by preview and export alike, by one shared filter in the renderer input, so they cannot drift apart.
+- Timeline: one row per layer, with the layer name on the row. Rename, hide, reorder (move up and down) and flatten live in a Layers section of the Captions tab. Flatten merges everything into the base layer and removes the extra layers.
+- Alignment and word timing run on the cues exactly as now; the layer only changes where a cue is drawn and which row shows it.
+- Deleting a layer asks first when it holds captions, then moves them to the base layer instead of deleting them.
+- Every change is a command, so each is one undo step.
+
 - [ ] **Smart Styles**: Gemini marks the important words and lines; a style pack renders them bigger or differently. Few / Some / Many. Always editable and undoable.
 
 ---
