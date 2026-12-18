@@ -194,3 +194,18 @@ describe("CaptionDeck CSP", () => {
     );
   });
 });
+
+describe("stored video bucket", () => {
+  const origins = ["https://t3.storage.dev", "https://captiondeck.t3.storage.dev"];
+  it("is allowed for uploads, downloads and thumbnails only", () => {
+    const policy = buildContentSecurityPolicy({ nonce: "n", nodeEnv: "production", storageOrigins: origins });
+    expect(directive(policy, "connect-src")).toEqual(expect.arrayContaining(origins));
+    expect(directive(policy, "img-src")).toEqual(expect.arrayContaining(origins));
+    expect(directive(policy, "media-src")).toEqual(["'self'", "blob:"]);
+    expect(directive(policy, "script-src")).not.toEqual(expect.arrayContaining(origins));
+  });
+  it("adds nothing when storage is not configured", () => {
+    const policy = buildContentSecurityPolicy({ nonce: "n", nodeEnv: "production" });
+    expect(policy).not.toContain("storage.dev");
+  });
+});

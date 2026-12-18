@@ -12,6 +12,8 @@ export function useThumbnailCapture(
   accountId: string | undefined,
   projectId: string | undefined,
   enabled: boolean,
+  /** Also keeps a copy with the stored video, when there is one. */
+  onCapture?: (image: Blob) => void,
 ) {
   useEffect(() => {
     if (!enabled || !accountId || !projectId) return;
@@ -20,7 +22,10 @@ export function useThumbnailCapture(
       const video = videoRef.current;
       if (!video || event.target !== video) return;
       void captureFrame(video).then((image) => {
-        if (image && !disposed) void writeThumbnail(accountId, projectId, image);
+        if (image && !disposed) {
+          void writeThumbnail(accountId, projectId, image);
+          onCapture?.(image);
+        }
       });
     };
     const events = ["loadeddata", "seeked", "pause"];
@@ -29,5 +34,5 @@ export function useThumbnailCapture(
       disposed = true;
       for (const name of events) document.removeEventListener(name, onFrame, true);
     };
-  }, [videoRef, accountId, projectId, enabled]);
+  }, [videoRef, accountId, projectId, enabled, onCapture]);
 }

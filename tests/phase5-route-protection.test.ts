@@ -125,7 +125,7 @@ describe("current API boundary contracts", () => {
       }
     };
     walk("app/api");
-    expect(routes).toHaveLength(23);
+    expect(routes).toHaveLength(26);
     expect(routes.map(file=>file.replaceAll("\\","/"))).toEqual(expect.arrayContaining(["app/api/user-fonts/route.ts","app/api/user-fonts/[hash]/route.ts"]));
     expect(routes.map((file) => file.replaceAll("\\", "/"))).toContain("app/api/settings/provider-key/route.ts");
     expect(routes.map((file) => file.replaceAll("\\", "/"))).toContain(
@@ -140,6 +140,18 @@ describe("current API boundary contracts", () => {
         expect(source, file).toContain("alignerConfig");
         expect(source, file).toMatch(/export const POST = create\w+Post\(\)/);
         expect(source, file).not.toContain("withVerifiedUser");
+        continue;
+      }
+      if (file.replaceAll("\\", "/").includes("/api/internal/cleanup/")) {
+        // Called by the scheduler with a shared secret, not by a signed-in person.
+        expect(source, file).toContain("authorized(request.headers.get(\"authorization\"), secret())");
+        expect(source, file).toContain("process.env.CRON_SECRET");
+        expect(source, file).toContain("timingSafeEqual");
+        expect(source, file).toMatch(/export const GET = create\w+Get\(\)/);
+        expect(source, file).not.toMatch(/export const (POST|PUT|PATCH|DELETE)/);
+        expect(source, file).not.toContain("withVerifiedUser");
+        // Nothing runs before the secret is checked.
+        expect(source.indexOf("authorized(")).toBeLessThan(source.indexOf("await run()"));
         continue;
       }
       if (file.replaceAll("\\", "/").endsWith("/document/route.ts")) {

@@ -147,7 +147,7 @@ export function DeleteProjectDialog({ project, onClose, onConfirm }: {
     <div aria-busy={pending}>
       <p className="cd-project-delete-title">{project.title}</p>
       <p>The captions, title and saved settings will be permanently deleted and cannot be restored.</p>
-      <p>Any running transcription for this project will be cancelled. The video file on your device is not touched.</p>
+      <p>Any running transcription for this project will be cancelled. Any saved online copy of the video is deleted too. The video file on your device is not touched.</p>
       <p>Temporary cloud audio cleanup finishes in the background and may take a few hours.</p>
       <p>Duplicate the project or export your captions first if you need to keep them.</p>
       {error && <p className="cd-project-error" role="alert">{deleteMessages[error]}</p>}
@@ -194,8 +194,7 @@ export function DuplicateProjectDialog({
       className="cd-project-dialog"
     >
       <p>
-        Creates a copy with the same captions. Source video and transcription
-        jobs are not copied.
+        Creates a copy with the same captions and its own copy of the saved video. Transcription jobs are not copied.
       </p>
       {error && (
         <p className="cd-project-error" role="status">

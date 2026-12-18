@@ -1,6 +1,6 @@
 # CaptionDeck Plan 2: redesign + new features
 
-Status: Phases 0 to 3 done. Phase 4 (cutover) built, waiting for review. The old UI is kept, not deleted. Plan 1 (audit fixes) is done in `1ae2cba`.
+Status: Phases 0 to 4 done and committed. Phase 5 (Tigris storage) built and checked live; warning and auto delete still to prove before turning auto delete on. Plan 1 (audit fixes) is done in `1ae2cba`.
 
 ## Decisions already made
 
@@ -170,18 +170,23 @@ The owner wants the old UI **kept**, so this phase turns the new UI on and leave
 
 ## Phase 5: Tigris storage
 
-- [ ] Private bucket. Server routes issue short-lived signed upload and playback URLs after an ownership check. Browser uploads directly.
-- [ ] CSP: allow the Tigris origin in `connect-src`, `media-src`, `img-src`.
-- [ ] Projects store `media_key`, size and `last_opened_at`. Opening a project resets the timer.
-- [ ] Reopen on any device with the video already there. Local reconnect stays as the fallback.
-- [ ] Thumbnails come from stored media.
-- [ ] Daily cleanup job: warning badge from day 11, deletion at day 14 through the existing project deletion flow. Never delete a project with a running job.
-- [ ] Manual delete removes the object. Duplicate copies it.
-- [ ] Existing projects start their 14 days on launch day.
-- [ ] Update the "video stays on your device" copy, which will no longer be true.
+- [x] Private bucket. Server routes issue short-lived signed upload and playback links after an ownership check. Browser uploads directly. (`/api/projects/[id]/media`; the link only accepts the exact size and type it was signed for)
+- [x] CSP: the bucket origins are allowed in `connect-src` and `img-src` (not `media-src`: playback uses a downloaded blob, so it is not needed).
+- [x] Projects store the video key, size, name and date; `project_storage.last_opened_at` is reset whenever a project is opened. Migration `20261218100000` is applied to the database and verified.
+- [x] Reopen on any device with the video already there (downloaded and attached like a picked file). Local reconnect stays first on a device that has the file.
+- [x] Thumbnails come from the stored copy on other devices.
+- [x] Daily cleanup job (`/api/internal/cleanup/projects`, Vercel Cron, needs `CRON_SECRET`). Never deletes a project with a running job. **Dry run by default**: it only reports until `PROJECT_AUTODELETE=on`.
+- [x] Warning badge from day 11 (shown only when automatic deletion is on). Deletion at day 14 goes through the existing guarded project deletion.
+- [x] Manual delete removes the object; duplicate copies it; a sweep removes orphans and abandoned uploads.
+- [x] Existing projects start their 14 days on launch day (backfilled by the migration).
+- [x] "Video stays on your device" copy updated.
+- [ ] **Not yet verified**: `expire_inactive_project` against the real database (a rolled-back test was blocked). Do this before switching `PROJECT_AUTODELETE` on.
+- [x] Live in Chrome against the real bucket: upload from the editor, reopen on a device with no local copy (restored automatically), thumbnail served from the bucket, duplicate copies the video and thumbnail, deleting either project removes only its own objects, bucket empty afterwards.
+- [ ] **Not yet verified**: the day 11 warning and the day 14 auto delete with a shortened timer, and enforced (production) CSP with the bucket origins in a real browser. The development server only reports CSP, it does not enforce it.
+- [ ] Set `S3_*` and `CRON_SECRET` in Vercel.
 
 **Done when:** tested against the real bucket with a shortened timer: upload, reopen on a second browser, warning, auto delete, and no orphaned objects.
-**Needs from owner:** a Tigris bucket and access keys, set as env vars.
+**Needs from owner:** a Tigris bucket and access keys, set as env vars. Done locally.
 
 ## Phase 6: quick wins
 

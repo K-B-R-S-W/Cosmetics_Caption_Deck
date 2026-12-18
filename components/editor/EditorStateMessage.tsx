@@ -13,7 +13,7 @@ export const EDITOR_SHELL_STATE_COPY = {
   },
   empty: {
     title: "Select a video to edit",
-    detail: "H.264/AAC MP4 (max 4 minutes). Original stays on your device.",
+    detail: "H.264/AAC MP4 (max 4 minutes). Your original stays on your device, and a copy is saved online for 14 days after you last open the project.",
     tone: "empty",
   },
   "video-loading": {

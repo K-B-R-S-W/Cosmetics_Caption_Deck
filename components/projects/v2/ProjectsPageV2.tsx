@@ -8,6 +8,7 @@ import { Toast } from "@/components/ui/Toast";
 import { AppShell } from "./AppShell";
 import { ProjectTile } from "./ProjectTile";
 import { useProjectActivity } from "./useProjectActivity";
+import { useProjectStorage } from "./useProjectStorage";
 import { CheckIcon, ClockIcon, FolderIcon, SearchIcon } from "./icons";
 import styles from "./projects.module.css";
 
@@ -32,6 +33,7 @@ export function ProjectsPageV2(props: ProjectsViewProps) {
     openCreate, openRename, closeDialog, openDuplicate, openDelete,
   } = useProjectsController(props);
   const activity = useProjectActivity(visiblePage);
+  const storage = useProjectStorage(visiblePage);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const activeFilter = activity ? filter : "all";
@@ -109,6 +111,7 @@ export function ProjectsPageV2(props: ProjectsViewProps) {
             {shown.map((project) => (
               <ProjectTile key={project.id} project={project} accountId={accountId}
                 activity={activity?.[project.id]}
+                storage={storage[project.id]}
                 deleteEnabled={deleteEnabled && Boolean(accountId)}
                 duplicatePending={duplicatePending === project.id}
                 onRename={openRename} onDuplicate={openDuplicate} onDelete={openDelete} />
