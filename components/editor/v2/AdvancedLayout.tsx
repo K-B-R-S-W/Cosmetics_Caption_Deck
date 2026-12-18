@@ -27,6 +27,7 @@ export const railIcons = {
   animation: <svg {...icon}><path d="M12 3l9 9-9 9-9-9z" /><path d="M12 8.500 15.500 12 12 15.500 8.500 12z" /></svg>,
   customize: <svg {...icon}><path d="M4 7h10M18 7h2M4 17h2M10 17h10" /><circle cx="16" cy="7" r="2" /><circle cx="8" cy="17" r="2" /></svg>,
   correct: <svg {...icon}><path d="M4 20h4L19 9l-4-4L4 16zM13.500 6.500l4 4" /></svg>,
+  grade: <svg {...icon}><circle cx="12" cy="12" r="8.500" /><path d="M12 3.500v17" /><path d="M12 3.500a8.500 8.500 0 0 1 0 17z" fill="currentColor" fillOpacity=".35" /></svg>,
   position: <svg {...icon}><path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3" /></svg>,
 };
 
@@ -107,7 +108,7 @@ export function AdvancedLayout({
         })}
       </nav>
       <div className={styles.panelClip} inert={!open}>
-        <aside className={styles.panel} id="cd-advanced-panel" aria-label={tab.label}>
+        <aside className={styles.panel} id="cd-advanced-panel" aria-label={tab.label} data-single={!basic && tab.sections.length === 1}>
           <div className={styles.subMenu}>
             <h2 className={styles.subTitle}>{tab.label}</h2>
             {!basic && tab.sections.length > 1 && tab.sections.map((item) => (

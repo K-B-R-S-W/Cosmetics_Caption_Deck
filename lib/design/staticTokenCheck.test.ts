@@ -85,6 +85,26 @@ describe("Static Token Check", () => {
         continue;
       }
 
+      if (relPath.endsWith(path.join("lib", "export", "exportOptions.ts"))) {
+        exemptionsApplied.push({
+          file: relPath,
+          reason:
+            "Green screen and blue screen key colours written into exported files: export colors, not UI chrome",
+          count: 1,
+        });
+        continue;
+      }
+
+      if (relPath.endsWith(path.join("lib", "captions", "grade.ts"))) {
+        exemptionsApplied.push({
+          file: relPath,
+          reason:
+            "Warm and cool tint washes drawn over the video picture: export colors, not UI chrome",
+          count: 1,
+        });
+        continue;
+      }
+
       if (relPath.endsWith(path.join("lib", "captions", "metallicFills.ts"))) {
         exemptionsApplied.push({
           file: relPath,

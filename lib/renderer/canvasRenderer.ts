@@ -6,6 +6,8 @@ import {
   type CaptionTransitionProgress,
   type CaptionTransition,
 } from "@/lib/captions/transitions";
+import { DEFAULT_EXIT, DEFAULT_LOOP, getCaptionMotion, type ExitSettings, type LoopSettings } from "@/lib/captions/motion";
+import { gradeFilter, gradeTint, isNeutralGrade, type GradeSettings } from "@/lib/captions/grade";
 import {
   prepareLegacyRenderRuns,
 } from "@/lib/legacyFonts/rendering";
@@ -182,9 +184,63 @@ export type PaintFrameResult = Readonly<{
   captionPlacement: CaptionPlacementResult | null;
 }>;
 
+export type PaintBackdrop =
+  | Readonly<{ kind: "video" }>
+  /** Captions only, on one flat colour. For chroma key. */
+  | Readonly<{ kind: "key"; color: string }>
+  /** Captions only, on nothing at all. For video with alpha. */
+  | Readonly<{ kind: "transparent" }>;
+
 export type PaintFrameOptions = Readonly<{
   reducedMotion?: boolean;
+  /** Exit and loop animations for the whole project. */
+  motion?: Readonly<{ exit: ExitSettings; loop: LoopSettings }>;
+  /** Colour grade and vignette for the video picture. */
+  grade?: GradeSettings;
+  backdrop?: PaintBackdrop;
 }>;
+
+function drawGradedVideo(
+  ctx: CanvasRenderingContext2D,
+  source: CanvasImageSource,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  grade: GradeSettings | undefined,
+): void {
+  if (!grade || isNeutralGrade(grade)) {
+    ctx.drawImage(source, x, y, width, height);
+    return;
+  }
+  const filter = gradeFilter(grade);
+  const filterOk = filter !== "" && isCanvasFilterSupported(ctx);
+  if (filterOk) ctx.filter = filter;
+  ctx.drawImage(source, x, y, width, height);
+  if (filterOk) ctx.filter = "none";
+  const tint = gradeTint(grade);
+  if (tint) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x, y, width, height);
+    ctx.clip();
+    ctx.globalCompositeOperation = "soft-light";
+    ctx.globalAlpha = tint.alpha;
+    ctx.fillStyle = tint.color;
+    ctx.fillRect(x, y, width, height);
+    ctx.restore();
+  }
+  if (grade.vignette > 0) {
+    const radius = Math.hypot(width, height) / 2;
+    const gradient = ctx.createRadialGradient(x + width / 2, y + height / 2, radius * 0.35, x + width / 2, y + height / 2, radius);
+    gradient.addColorStop(0, "rgba(0,0,0,0)");
+    gradient.addColorStop(1, `rgba(0,0,0,${(grade.vignette * 0.75).toFixed(3)})`);
+    ctx.save();
+    ctx.fillStyle = gradient;
+    ctx.fillRect(x, y, width, height);
+    ctx.restore();
+  }
+}
 
 const layoutCache = new Map<string, PreparedCaptionLayout>();
 let fontReadinessEpoch = 0;
@@ -762,8 +818,13 @@ export function paintFrame(
   sourceH: number,
   options: PaintFrameOptions = {},
 ): PaintFrameResult {
-  ctx.fillStyle = "black";
-  ctx.fillRect(0, 0, canvasW, canvasH);
+  const backdrop = options.backdrop ?? { kind: "video" as const };
+  if (backdrop.kind === "transparent") {
+    ctx.clearRect(0, 0, canvasW, canvasH);
+  } else {
+    ctx.fillStyle = backdrop.kind === "key" ? backdrop.color : "black";
+    ctx.fillRect(0, 0, canvasW, canvasH);
+  }
   const activeCaption = captions.find((caption) =>
     currentTimeSec >= caption.s && currentTimeSec < caption.e
   );
@@ -777,7 +838,7 @@ export function paintFrame(
   const videoY = styleInput.lay === "above"
     ? barHeight
     : styleInput.lay === "bar" ? 0 : (canvasH - dh) / 2;
-  ctx.drawImage(videoSrc, (canvasW - dw) / 2, videoY, dw, dh);
+  if (backdrop.kind === "video") drawGradedVideo(ctx, videoSrc, (canvasW - dw) / 2, videoY, dw, dh, options.grade);
   if (!activeCaption?.t) return { captionPlacement: null };
 
   const style = resolved(styleInput);
@@ -862,6 +923,16 @@ export function paintFrame(
       blurSupported: false,
     });
   }
+  const motion = getCaptionMotion({
+    cueStartMs: transitionInput.cueStartMs,
+    cueEndMs: activeCaption.e * 1_000,
+    currentTimeMs: transitionInput.currentTimeMs,
+    exit: options.motion?.exit ?? DEFAULT_EXIT,
+    loop: options.motion?.loop ?? DEFAULT_LOOP,
+    reducedMotion: options.reducedMotion,
+  });
+  const wantedBlurEm = Math.max(transition.blurEm, motion.blurEm);
+  const blurEm = wantedBlurEm > 0 && isCanvasFilterSupported(ctx) ? wantedBlurEm : 0;
   const revealStates = captionRevealStates(
     layout,
     transition.reveal,
@@ -873,9 +944,9 @@ export function paintFrame(
   // The video frame has already been drawn. This saved transform wraps only
   // caption graphics: background, outline, shadow, text, and active highlight.
   ctx.save();
-  ctx.globalAlpha = transition.opacity * style.captionOpacity;
-  if (transition.blurEm > 0) {
-    ctx.filter = `blur(${transition.blurEm * maxRunFontSizePx}px)`;
+  ctx.globalAlpha = transition.opacity * style.captionOpacity * motion.opacity;
+  if (blurEm > 0) {
+    ctx.filter = `blur(${blurEm * maxRunFontSizePx}px)`;
   }
   if (style.rotationDeg !== 0) {
     // Tilt the whole block first, so the entrance animation plays inside the tilted frame.
@@ -884,16 +955,16 @@ export function paintFrame(
     ctx.translate(-placement.centerX, -placement.centerY);
   }
   ctx.translate(
-    transition.translation.xEm * maxRunFontSizePx,
-    transition.translation.yEm * maxRunFontSizePx,
+    (transition.translation.xEm + motion.xEm) * maxRunFontSizePx,
+    (transition.translation.yEm + motion.yEm) * maxRunFontSizePx,
   );
   const transitionPivotX = placement.centerX;
   const transitionPivotY = transition.pivot === "top-center"
     ? placement.bounds.top
     : placement.centerY;
   ctx.translate(transitionPivotX, transitionPivotY);
-  if (transition.rotationRad !== 0) ctx.rotate(transition.rotationRad);
-  ctx.scale(transition.scale, transition.scale);
+  if (transition.rotationRad + motion.rotationRad !== 0) ctx.rotate(transition.rotationRad + motion.rotationRad);
+  ctx.scale(transition.scale * motion.scale, transition.scale * motion.scale);
   ctx.translate(-transitionPivotX, -transitionPivotY);
 
   if (style.background.mode !== "none") {

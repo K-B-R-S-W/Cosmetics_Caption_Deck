@@ -12,6 +12,8 @@ import {
   type ProjectDocument,
   type RegroupMode,
 } from "./document";
+import { isNeutralGrade, resolveGrade, type GradeSettings } from "./grade";
+import { isDefaultExit, isDefaultLoop, resolveExit, resolveLoop, type ExitSettings, type LoopSettings } from "./motion";
 import {
   DEFAULT_WORD_TIMING,
   normalizeWordTiming,
@@ -89,10 +91,11 @@ type TextEditMarker = Readonly<{
   cueId: string;
   at: number;
 }>;
+export type ProjectEffectKey = "grade" | "loopAnimation" | "exitAnimation";
 type StyleEditMarker = Readonly<{
   scope: "global" | "cue";
   cueId?: string;
-  property: keyof CaptionGlobalStyle;
+  property: keyof CaptionGlobalStyle | ProjectEffectKey;
   interactionId: string;
 }>;
 type HighlightEditMarker = Readonly<{
@@ -193,6 +196,13 @@ export type CaptionCommand =
       edits: readonly Readonly<{ cueId: string; text: string }>[];
       /** Captions with nothing left after the edit. */
       deleteCueIds: readonly string[];
+    }>
+  | Readonly<{
+      type: "setProjectEffect";
+      key: ProjectEffectKey;
+      /** Null puts the setting back to its default. */
+      value: Readonly<Record<string, unknown>> | null;
+      interactionId?: string;
     }>
   | Readonly<{ type: "removeAllCues" }>
   | Readonly<{ type: "regroupCues"; mode: RegroupMode }>
@@ -1221,6 +1231,34 @@ export function captionEditorReducer(
       return duplicateCue(state, command);
     case "pasteCues":
       return pasteCues(state, command);
+    case "setProjectEffect": {
+      const normalized = command.value === null ? null
+        : command.key === "grade" ? resolveGrade(command.value)
+        : command.key === "exitAnimation" ? resolveExit(command.value)
+        : resolveLoop(command.value);
+      const isDefault = normalized === null || (command.key === "grade"
+        ? isNeutralGrade(normalized as GradeSettings)
+        : command.key === "exitAnimation"
+          ? isDefaultExit(normalized as ExitSettings)
+          : isDefaultLoop(normalized as LoopSettings));
+      const next = { ...state.present };
+      if (isDefault) delete next[command.key];
+      else next[command.key] = { ...normalized } as Readonly<Record<string, unknown>>;
+      const styleEdit = command.interactionId
+        ? { scope: "global" as const, property: command.key, interactionId: command.interactionId }
+        : undefined;
+      const coalesce = Boolean(
+        styleEdit && state.lastStyleEdit &&
+        state.lastStyleEdit.scope === "global" &&
+        state.lastStyleEdit.property === command.key &&
+        state.lastStyleEdit.interactionId === command.interactionId,
+      );
+      // A document with the same content is not a change, so it adds no undo step.
+      if (JSON.stringify(next[command.key] ?? null) === JSON.stringify(state.present[command.key] ?? null)) {
+        return { ...state, notice: null };
+      }
+      return commit(state, next, { validate: false, coalesce, styleEdit });
+    }
     case "applyTextEdits": {
       const edits = new Map(command.edits.map((edit) => [edit.cueId, edit.text]));
       const removed = new Set(command.deleteCueIds);

@@ -9,6 +9,7 @@ import {
   EncodedAudioPacketSource,
   Output,
   Mp4OutputFormat,
+  WebMOutputFormat,
   BufferTarget,
   CanvasSource,
   canEncodeAudio,
@@ -16,6 +17,7 @@ import {
   type AudioCodec,
   type Rotation,
 } from "mediabunny";
+import type { RenderEffects } from "@/lib/captions/renderEffects";
 import { paintFrame, RenderCaption, RenderStyle } from "../renderer/canvasRenderer";
 import { ensureFontsLoaded, ensureRenderingFontsLoaded } from "../fonts/fontLoader";
 import {
@@ -56,6 +58,8 @@ export interface ExportResult extends VerifiedExport {
   outputHeight: number;
   bitrate: number;
   rotation: Rotation;
+  /** File type of the result. */
+  container?: "mp4" | "webm";
 }
 
 const CONVERTED_AUDIO_BITRATE = 192_000;
@@ -72,6 +76,20 @@ async function shouldConvertToAac(
     });
   } catch {
     // Fall back to copying the source audio untouched.
+    return false;
+  }
+}
+
+async function canConvertToOpus(
+  track: NonNullable<Awaited<ReturnType<Input["getPrimaryAudioTrack"]>>>,
+): Promise<boolean> {
+  try {
+    return await track.canDecode() && await canEncodeAudio("opus", {
+      numberOfChannels: await track.getNumberOfChannels(),
+      sampleRate: await track.getSampleRate(),
+      bitrate: CONVERTED_AUDIO_BITRATE,
+    });
+  } catch {
     return false;
   }
 }
@@ -95,6 +113,13 @@ export interface ExportOptions {
   style: RenderStyle;
   resolution?: ExportResolution;
   quality?: ExportQuality;
+  /** Grade, exit and loop, drawn by the same renderer as the preview. */
+  effects?: RenderEffects;
+  /**
+   * Captions on a flat colour (for chroma key) or on nothing (WebM with alpha), instead of on the video.
+   * The video is not drawn. Sound is kept only when withSound is true.
+   */
+  captionsOnly?: Readonly<{ backdrop: "key"; color: string; withSound: boolean } | { backdrop: "transparent"; withSound: boolean }>;
   signal?: AbortSignal;
   onProgress?: (progress: ExportProgress) => void;
 }
@@ -105,6 +130,8 @@ export async function exportCaptionedMp4({
   style,
   resolution = "original",
   quality = "high",
+  effects,
+  captionsOnly,
   signal,
   onProgress,
 }: ExportOptions): Promise<ExportResult> {
@@ -137,16 +164,19 @@ export async function exportCaptionedMp4({
     signal?.addEventListener("abort", disposeInput, { once: true });
     const videoTrack = await wait(() => input!.getPrimaryVideoTrack());
     if (!videoTrack) throw new ExportError("MISSING_TRACK");
-    const audioTrack = await wait(() => input!.getPrimaryAudioTrack());
+    const transparent = captionsOnly?.backdrop === "transparent";
+    const audioTrack = captionsOnly && !captionsOnly.withSound ? null : await wait(() => input!.getPrimaryAudioTrack());
     const durationSec = await wait(() => input!.computeDuration());
     const sourceWidth = await wait(() => videoTrack.getDisplayWidth());
     const sourceHeight = await wait(() => videoTrack.getDisplayHeight());
-    const rotation = await wait(() => videoTrack.getRotation());
+    // With no video picture there is nothing to turn, so captions-only files are written upright.
+    const rotation: Rotation = captionsOnly ? 0 : await wait(() => videoTrack.getRotation());
     const { width, height } = computeExportDimensions(sourceWidth, sourceHeight, resolution);
     const codedDimensions = encodedDimensionsForRotation(width, height, rotation);
     const bitrate = bitrateForExport(width, height, quality);
     if (!await wait(() => videoTrack.canDecode())) throw new ExportError("UNSUPPORTED_DECODER");
-    if (!await wait(() => canEncodeVideo("avc", { ...codedDimensions, bitrate }))) {
+    const videoCodec = transparent ? "vp9" : "avc";
+    if (!await wait(() => canEncodeVideo(videoCodec, { ...codedDimensions, bitrate, ...(transparent ? { alpha: "keep" as const } : {}) }))) {
       throw new ExportError("UNSUPPORTED_ENCODER");
     }
     await wait(() => ensureFontsLoaded());
@@ -170,16 +200,18 @@ export async function exportCaptionedMp4({
     const { canvas: displayCanvas, context: displayContext } = makeCanvas(width, height);
     const { canvas: offscreenCanvas, context: ctx } = makeCanvas(codedDimensions.width, codedDimensions.height);
     const target = new BufferTarget();
-    output = new Output({ format: new Mp4OutputFormat(), target });
-    canvasSource = new CanvasSource(offscreenCanvas, { codec: "avc", bitrate });
+    output = new Output({ format: transparent ? new WebMOutputFormat() : new Mp4OutputFormat(), target });
+    canvasSource = new CanvasSource(offscreenCanvas, { codec: videoCodec, bitrate, ...(transparent ? { alpha: "keep" as const } : {}) });
     output.addVideoTrack(canvasSource, { rotation });
     let decoderConfig: Awaited<ReturnType<NonNullable<typeof audioTrack>["getDecoderConfig"]>> = null;
     if (audioTrack) {
       if (!audioTrack.codec) throw new ExportError("AUDIO_PRESERVATION_FAILED");
       try {
-        convertAudio = await wait(() => shouldConvertToAac(audioTrack));
+        // WebM cannot hold AAC, so the sound is always re-encoded as Opus there.
+        convertAudio = transparent ? await wait(() => canConvertToOpus(audioTrack)) : await wait(() => shouldConvertToAac(audioTrack));
+        if (transparent && !convertAudio) throw new ExportError("AUDIO_PRESERVATION_FAILED");
         audioSource = convertAudio
-          ? new AudioSampleSource({ codec: "aac", bitrate: CONVERTED_AUDIO_BITRATE })
+          ? new AudioSampleSource({ codec: transparent ? "opus" : "aac", bitrate: CONVERTED_AUDIO_BITRATE })
           : new EncodedAudioPacketSource(audioTrack.codec as AudioCodec);
         output.addAudioTrack(audioSource);
         if (!convertAudio) decoderConfig = await wait(() => audioTrack.getDecoderConfig());
@@ -225,14 +257,18 @@ export async function exportCaptionedMp4({
       audioTrackFound: Boolean(audioTrack),
       audioPacketsCopied: convertAudio ? audioSamplesConverted : audioPacketsCopied,
     });
-    const outputAudioCodec = audioTrack ? (convertAudio ? "aac" : audioTrack.codec) : null;
+    const outputAudioCodec = audioTrack ? (convertAudio ? (transparent ? "opus" : "aac") : audioTrack.codec) : null;
     const frames: FrameTiming[] = [];
     for await (const sample of new VideoSampleSink(videoTrack).samples()) {
       try {
         checkExportAbort(signal);
         const timestampSec = sample.timestamp;
-        sample.drawWithFit(frameContext, { fit: "fill" });
-        paintFrame(displayContext, frameCanvas, width, height, timestampSec, captions, style, width, height);
+        if (!captionsOnly) sample.drawWithFit(frameContext, { fit: "fill" });
+        paintFrame(displayContext, frameCanvas, width, height, timestampSec, captions, style, width, height, {
+          motion: effects?.motion,
+          grade: effects?.grade,
+          backdrop: !captionsOnly ? undefined : captionsOnly.backdrop === "key" ? { kind: "key", color: captionsOnly.color } : { kind: "transparent" },
+        });
         copyDisplayCanvasForRotation(ctx, displayCanvas, rotation);
         await wait(() => canvasSource!.add(sample.timestamp, sample.duration));
         if (frames.length >= MAX_VERIFICATION_FRAMES) throw new ExportError("VERIFICATION_FAILED");
@@ -250,7 +286,7 @@ export async function exportCaptionedMp4({
     await wait(async () => { await output!.finalize(); isFinalized = true; });
     const buffer = target.buffer;
     if (!buffer || buffer.byteLength === 0) throw new ExportError("EMPTY_OUTPUT");
-    const blob = new Blob([buffer], { type: "video/mp4" });
+    const blob = new Blob([buffer], { type: transparent ? "video/webm" : "video/mp4" });
     checkExportAbort(signal);
     progress("Verifying", 99);
     const verifyStarted = performance.now();
@@ -258,6 +294,7 @@ export async function exportCaptionedMp4({
     const verified = await wait(() => verifyExport(blob, {
       width, height, codedWidth: codedDimensions.width, codedHeight: codedDimensions.height,
       rotation, durationSec, frames, audioCodec: outputAudioCodec,
+      ...(transparent ? { container: "webm" as const, videoCodec: "vp9" as const } : {}),
       // Re-encoding changes the packet count; the verifier still requires audio packets.
       audioPacketsCopied: convertAudio ? null : audioPacketsCopied,
     }, signal));
@@ -268,7 +305,7 @@ export async function exportCaptionedMp4({
       ...verified, audioPacketsCopied, audioTrackFound: Boolean(audioTrack),
       audioCodec: outputAudioCodec, audioConverted: convertAudio, durationSec, frameCount, elapsedSec, verifyMs,
       speedMultiplier: elapsedSec > 0 ? Number((durationSec / elapsedSec).toFixed(1)) : 1,
-      outputWidth: width, outputHeight: height, bitrate, rotation,
+      outputWidth: width, outputHeight: height, bitrate, rotation, container: transparent ? "webm" : "mp4",
     };
   } catch (error) {
     const safe = safeExportError(error, signal);

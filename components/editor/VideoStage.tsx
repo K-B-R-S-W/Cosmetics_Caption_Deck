@@ -1,5 +1,6 @@
 "use client";
 
+import type { RenderEffects } from "@/lib/captions/renderEffects";
 import React, { useEffect, useRef, useState, useCallback } from "react";
 import type { CaptionPosition } from "@/lib/captions/document";
 import {
@@ -34,6 +35,7 @@ export interface VideoStageProps {
   stageState?: EditorShellState | "ready";
   stageDetail?: string;
   reducedMotionPreview?: boolean;
+  effects?: RenderEffects;
 }
 
 export function VideoStage({
@@ -52,6 +54,7 @@ export function VideoStage({
   stageState = videoFile ? "ready" : "empty",
   stageDetail,
   reducedMotionPreview = false,
+  effects,
 }: VideoStageProps) {
   const canvasContainerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -147,7 +150,7 @@ export function VideoStage({
         },
         videoElement.videoWidth,
         videoElement.videoHeight,
-        { reducedMotion: reducedMotionPreview },
+        { reducedMotion: reducedMotionPreview, motion: effects?.motion, grade: effects?.grade },
       );
       const warning = result.captionPlacement?.outsideSafeZone
         ? `Caption extends outside the ${result.captionPlacement.safeZone.label}.`
@@ -172,7 +175,7 @@ export function VideoStage({
       ctx.fillStyle = "black";
       ctx.fillRect(0, 0, canvas.width, canvas.height);
     }
-  }, [videoRef, captions, captionStyle, captionPosition, dragPosition, positionScope, selectedCueId, showSafeZone, reducedMotionPreview, updateCenteredAxes]);
+  }, [videoRef, captions, captionStyle, captionPosition, dragPosition, positionScope, selectedCueId, showSafeZone, reducedMotionPreview, effects, updateCenteredAxes]);
 
   useEffect(() => {
     let animId: number;

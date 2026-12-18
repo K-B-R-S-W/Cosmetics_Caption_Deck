@@ -204,12 +204,17 @@ The owner wants the old UI **kept**, so this phase turns the new UI on and leave
 
 ## Phase 7: creator features
 
-- [ ] Singlish typing (`ayubowan` + space -> `ආයුබෝවන්`), in Basic and Advanced
-- [ ] Loop and exit animations
-- [ ] Colour grade (looks, exposure, contrast, saturation, warmth) and vignette, burned into export
-- [ ] Key colour export: green, blue, custom, with optional sound
-- [ ] Transparent export as WebM with alpha. Verify which editors the team uses can import it, and say so in the export dialog.
-- [ ] Keyboard shortcuts page: see all, remap, reset
+- [x] Singlish typing (`ayubowan` + space -> `ආයුබෝවන්`), in Basic and Advanced (third button next to Unicode and Legacy FM; Alt+Shift+S)
+- [x] Loop and exit animations (Advanced, Animation tab: Loop and Exit sections; saved in the project, shown in preview and export)
+- [x] Colour grade (looks, exposure, contrast, saturation, warmth) and vignette, burned into export (Advanced, Colour grade tab)
+- [x] Key colour export: green, blue, custom, with optional sound
+- [x] Transparent export as WebM with alpha (VP9 + Opus). The export dialog says not every editor reads the transparent part, so test in yours first.
+- [x] Keyboard shortcuts page: see all, remap, reset (keyboard icon in the top bar, or press ?)
+
+**Deviation:** key colour and transparent output are choices in the export dialog ("What to export"), not a rail tab. They are an output choice, not a setting of the project.
+
+**Checks:** typecheck, lint and all unit tests pass. Playwright (isolated copy): new `export-captions-only` spec downloads a real green screen MP4 (green corner pixel, no audio), a custom colour MP4 with sound, a transparent WebM (VP9, corner alpha near 0) and a Black & white graded export (low colour spread, against 27 for Natural). Live check in Chrome: Singlish typing, shortcuts dialog, Loop and Colour grade panels, no console errors.
+**Not verified:** whether the team's editors import the alpha WebM (needs a person with those editors); loop and exit motion seen in a played export; Safari and other browsers without canvas filter support skip the exposure, contrast and saturation part of the grade; export speed on a 4-minute video.
 
 ## Phase 8: the big ones
 

@@ -19,14 +19,14 @@ async function openLoadedEditor(page: Page): Promise<void> {
 
 async function openOptions(page: Page): Promise<void> {
   await page.getByRole("button", { name: "Export MP4" }).click();
-  await expect(page.getByRole("dialog", { name: "Export MP4" })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: /^Export( MP4)?$/ })).toBeVisible();
 }
 
 test("export choices are keyboard operable, prevent upscaling, and are remembered", async ({ page }) => {
   await openLoadedEditor(page);
   await openOptions(page);
 
-  const dialog = page.getByRole("dialog", { name: "Export MP4" });
+  const dialog = page.getByRole("dialog", { name: /^Export( MP4)?$/ });
   await expect(dialog.getByRole("radio", { name: /^Original/u })).toBeChecked();
   await expect(dialog.getByRole("radio", { name: /^1080p/u })).toBeEnabled();
   await expect(dialog.getByRole("radio", { name: /^720p/u })).toBeEnabled();
@@ -60,7 +60,7 @@ for (const theme of ["light", "dark"] as const) {
     }, theme);
     await openLoadedEditor(page);
     await openOptions(page);
-    await expect(page.getByRole("dialog", { name: "Export MP4" })).toHaveScreenshot(
+    await expect(page.getByRole("dialog", { name: /^Export( MP4)?$/ })).toHaveScreenshot(
       `export-options-${theme}${NEW_UI ? "-new" : ""}.png`,
       { animations: "disabled", caret: "hide", maxDiffPixelRatio: 0.002 },
     );
@@ -85,7 +85,7 @@ test("golden MP4 fixture exports every resolution and quality with video and aud
   for (const resolution of ["Original", "1080p", "720p"] as const) {
     for (const quality of ["High", "Medium", "Low"] as const) {
       await openOptions(page);
-      const dialog = page.getByRole("dialog", { name: "Export MP4" });
+      const dialog = page.getByRole("dialog", { name: /^Export( MP4)?$/ });
       await dialog.getByRole("radio", { name: new RegExp(`^${resolution}`, "u") }).click();
       await dialog.getByRole("radio", { name: new RegExp(`^${quality}`, "u") }).click();
 

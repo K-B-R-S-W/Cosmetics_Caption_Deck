@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/Button";
 import { ModalDialog } from "@/components/ui/ModalDialog";
+import { applySinglishTyping, convertTrailingSinglish } from "@/lib/captions/singlish";
 import { validateCaptionTextLimit } from "@/lib/captions/textLimits";
 import {
   LEGACY_INPUT_LAYOUT,
@@ -27,6 +28,8 @@ type LegacyCaptionInputProps = Readonly<{
   onTypingChange?: (active: boolean) => void;
   /** Wrap long text over several lines. Line breaks are still not allowed in a caption. */
   multiline?: boolean;
+  /** Type Sinhala with English letters; a finished word is converted. */
+  singlish?: boolean;
 }>;
 
 const EMPTY_COMPOSITION = updateLegacyComposition("");
@@ -39,6 +42,7 @@ export function LegacyCaptionInput({
   onCommit,
   onTypingChange,
   multiline = false,
+  singlish = false,
 }: LegacyCaptionInputProps) {
   const inputRef = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
   const Field = multiline ? "textarea" : "input";
@@ -106,10 +110,21 @@ export function LegacyCaptionInput({
         onCompositionStart={() => reportTyping(true)}
         onCompositionEnd={() => reportTyping(false)}
         onChange={(event) => {
-          if (!legacyMode) onCommit(multiline ? event.target.value.replace(/[\r\n]+/gu, " ") : event.target.value);
+          if (legacyMode) return;
+          const typed = multiline ? event.target.value.replace(/[\r\n]+/gu, " ") : event.target.value;
+          const converted = singlish
+            ? applySinglishTyping(value, typed, event.target.selectionStart ?? typed.length)
+            : null;
+          if (!converted) { onCommit(typed); return; }
+          onCommit(converted.text);
+          queueMicrotask(() => inputRef.current?.setSelectionRange(converted.caret, converted.caret));
         }}
         onBlur={() => {
           if (legacyMode) commitComposition();
+          else if (singlish) {
+            const text = convertTrailingSinglish(value);
+            if (text !== value) onCommit(text);
+          }
         }}
         onKeyDown={(event) => {
           if (multiline && event.key === "Enter" && !event.nativeEvent.isComposing) {

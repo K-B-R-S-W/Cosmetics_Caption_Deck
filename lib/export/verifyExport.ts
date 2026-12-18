@@ -1,4 +1,4 @@
-import { BlobSource, EncodedPacketSink, Input, MP4, type EncodedPacket, type InputTrack, type Rotation } from "mediabunny";
+import { BlobSource, EncodedPacketSink, Input, MP4, WEBM, type EncodedPacket, type InputTrack, type Rotation } from "mediabunny";
 import { checkExportAbort, exportAwait, ExportError, safeExportError } from "./exportErrors";
 
 // Numeric timing records only; never keep decoded frames or a second full file buffer.
@@ -23,6 +23,9 @@ export type ExpectedExport = Readonly<{
   audioCodec: string | null;
   /** Null when the audio was re-encoded, so no source packet count applies. */
   audioPacketsCopied: number | null;
+  /** Defaults to the normal MP4 with H.264. */
+  container?: "mp4" | "webm";
+  videoCodec?: "avc" | "vp9";
 }>;
 
 function requireVerified(condition: boolean): asserts condition {
@@ -54,16 +57,16 @@ export async function verifyExport(blob: Blob, expected: ExpectedExport, signal?
   try {
     requireVerified(blob.size > 0 && expected.frames.length > 0 && expected.frames.length <= MAX_VERIFICATION_FRAMES);
     requireVerified(Number.isFinite(expected.durationSec) && expected.durationSec > 0);
-    input = new Input({ source: new BlobSource(blob, { maxCacheSize: 2 * 1024 * 1024, useStreamReader: false }), formats: [MP4] });
+    input = new Input({ source: new BlobSource(blob, { maxCacheSize: 2 * 1024 * 1024, useStreamReader: false }), formats: [expected.container === "webm" ? WEBM : MP4] });
     timer = setTimeout(() => { timedOut = true; cancel(); }, verificationTimeoutMs(expected.durationSec));
     const inspect = async (): Promise<VerifiedExport> => {
       requireVerified(await wait(() => input!.canRead()));
-      requireVerified(await wait(() => input!.getFormat()) === MP4);
+      requireVerified(await wait(() => input!.getFormat()) === (expected.container === "webm" ? WEBM : MP4));
       const videos = await wait(() => input!.getVideoTracks());
       const audios = await wait(() => input!.getAudioTracks());
       requireVerified(videos.length === 1 && audios.length === (expected.audioCodec === null ? 0 : 1));
       const video = videos[0];
-      requireVerified(await wait(() => video.getCodec()) === "avc");
+      requireVerified(await wait(() => video.getCodec()) === (expected.videoCodec ?? "avc"));
       requireVerified(await wait(() => video.getCodedWidth()) === expected.codedWidth);
       requireVerified(await wait(() => video.getCodedHeight()) === expected.codedHeight);
       requireVerified(await wait(() => video.getDisplayWidth()) === expected.width);
