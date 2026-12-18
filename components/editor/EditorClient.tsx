@@ -1,11 +1,14 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import { ExitPanel, GradePanel, LoopPanel } from "./v2/EffectPanels";
+import { renderEffectsOf } from "@/lib/captions/renderEffects";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AdvancedLayout, railIcons, type RailTab } from "./v2/AdvancedLayout";
 import { SyncPanel } from "./v2/SyncPanel";
 import { EditorToasts } from "./v2/EditorToasts";
 import { useEditorMode } from "./v2/editorMode";
 import { ModeSwitch } from "./v2/ModeSwitch";
+import { ShortcutsButton } from "./v2/ShortcutsDialog";
 import { CustomizePanel, StylePanel } from "./v2/BasicPanels";
 import { SubtitleDownloads } from "./v2/SubtitleDownloads";
 import { ApplyTo, commandForTarget, describeTarget, resolveApplyTarget, type ApplyMode } from "./v2/ApplyTo";
@@ -131,6 +134,8 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
     legacyExportConfirmOpen,
     legacyFontStatus,
     legacyTypingEnabled,
+    singlishEnabled,
+    setSinglishEnabled,
     legacyWarningCharacters,
     logicalDurationMs,
     longCaptionPreviewCue,
@@ -240,7 +245,7 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
     <>
       <TopBar
         backLabel={newUi ? "Projects" : undefined}
-        modeSwitch={newUi ? <ModeSwitch mode={editorMode} /> : undefined}
+        modeSwitch={newUi ? <><ShortcutsButton /><ModeSwitch mode={editorMode} /></> : undefined}
         sourceStatusRef={setSourceHeaderTarget}
         hasCaptions={captionState.present.cues.length > 0}
         unsavedProjectChanges={loadedProject ? persistence.state.unsaved : undefined}
@@ -362,6 +367,10 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
     }).catch(stop);
   };
   const [applyMode, setApplyMode] = useState<ApplyMode>("all");
+  const renderEffects = useMemo(
+    () => renderEffectsOf(captionDocument),
+    [captionDocument],
+  );
   const [applyIds, setApplyIds] = useState<readonly string[]>([]);
   const [fillerOpen, setFillerOpen] = useState(false);
   // Basic always edits every caption; the Advanced choice comes back with Advanced.
@@ -452,6 +461,7 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
             stageState={stageState}
             stageDetail={mediaStateDetail}
             reducedMotionPreview={reducedMotionPreview}
+            effects={renderEffects}
           />
           <Transport
             trailingControl={
@@ -631,6 +641,8 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
                       <LegacyInputModeControl
                         enabled={legacyTypingEnabled}
                         onChange={setLegacyTypingEnabled}
+                        singlish={singlishEnabled}
+                        onSinglishChange={setSinglishEnabled}
                       />
                       <div className="cd-caption-primary-actions">
                       <Button
@@ -846,6 +858,7 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
                             ariaLabel={`Caption ${i + 1} text`}
                             value={cue.text}
                             legacyMode={legacyTypingEnabled}
+                            singlish={singlishEnabled}
                             onFocus={() => selectCueAndSeek(cue.id)}
                             onCommit={(text) => dispatchCaption({
                               type: "updateCueText",
@@ -936,6 +949,11 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
     { id: "animation", label: "Animation", icon: railIcons.animation, sections: [
       { id: "highlight", label: "Word highlight", scoped: true, content: displaySection("highlight") },
       { id: "enter", label: "Entrance", scoped: true, content: <TransitionInspector scope={applyTarget.scope} document={scopedDocument} dispatch={scopedDispatch} reducedMotionPreview={reducedMotionPreview} onReducedMotionPreviewChange={setReducedMotionPreview} /> },
+      { id: "loop", label: "Loop", content: <LoopPanel document={captionDocument} dispatch={dispatchCaption} /> },
+      { id: "exit", label: "Exit", content: <ExitPanel document={captionDocument} dispatch={dispatchCaption} /> },
+    ] },
+    { id: "grade", label: "Colour grade", icon: railIcons.grade, sections: [
+      { id: "grade", label: "Colour grade", content: <GradePanel document={captionDocument} dispatch={dispatchCaption} /> },
     ] },
   ] : [];
   const basicTabs: RailTab[] = basic ? [
@@ -1209,6 +1227,7 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
           sourceHeight={sourceProbe?.height ?? 0}
           durationSeconds={sourceProbe?.duration ?? duration}
           onClose={() => setExportOptionsOpen(false)}
+          captionsOnlyOptions={newUi}
           extra={newUi ? <SubtitleDownloads cues={captionDocument.cues} title={projectTitle} /> : undefined}
           onExport={(settings) => {
             setExportOptionsOpen(false);

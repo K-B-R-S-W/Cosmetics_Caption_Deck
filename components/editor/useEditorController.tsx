@@ -1,5 +1,8 @@
 "use client";
 
+import { renderEffectsOf } from "@/lib/captions/renderEffects";
+import { useShortcutBindings } from "./useShortcutBindings";
+import { comboFromEvent, matchShortcut } from "@/lib/editor/shortcuts";
 import { useFilmstrip } from "./useFilmstrip";
 import { copiedCaptions, copyCaptions, subscribeCopiedCaptions } from "@/lib/captions/clipboard";
 import type { TranscriptionCaption } from "@/lib/captions/document";
@@ -33,7 +36,7 @@ import { ExportSession } from "@/lib/export/exportSession";
 import { ExportArtifact } from "@/lib/export/exportArtifact";
 import { safeExportError } from "@/lib/export/exportErrors";
 import { reportClient } from "@/lib/monitoring/client";
-import type { ExportSettings } from "@/lib/export/exportOptions";
+import { exportExtension, exportKeyColor, type ExportSettings } from "@/lib/export/exportOptions";
 import { useImportedFonts } from "@/lib/userFonts/useImportedFonts";
 import { isImportedFontId } from "@/lib/userFonts/types";
 import { ensureFontsLoaded,ensureRenderingFontsLoaded } from "@/lib/fonts/fontLoader";
@@ -181,7 +184,24 @@ export function useEditorController({
   const [longCaptionPreviewCueId, setLongCaptionPreviewCueId] = useState<string | null>(null);
   const [legacyExportConfirmOpen, setLegacyExportConfirmOpen] = useState(false);
   const [exportOptionsOpen, setExportOptionsOpen] = useState(false);
-  const [legacyTypingEnabled, setLegacyTypingEnabled] = useState(false);
+  const [legacyTypingEnabled, setLegacyTypingEnabledRaw] = useState(false);
+  const [singlishEnabled, setSinglishEnabledRaw] = useState(false);
+  // Read after hydration so the server and first browser render agree.
+  useEffect(() => {
+    queueMicrotask(() => {
+      try { if (localStorage.getItem("captiondeck:singlish") === "1") setSinglishEnabledRaw(true); } catch { /* private mode */ }
+    });
+  }, []);
+  // Legacy FM and Singlish both take over typing, so only one can be on.
+  const setLegacyTypingEnabled = useCallback((enabled: boolean) => {
+    setLegacyTypingEnabledRaw(enabled);
+    if (enabled) setSinglishEnabledRaw(false);
+  }, []);
+  const setSinglishEnabled = useCallback((enabled: boolean) => {
+    setSinglishEnabledRaw(enabled);
+    if (enabled) setLegacyTypingEnabledRaw(false);
+    try { localStorage.setItem("captiondeck:singlish", enabled ? "1" : "0"); } catch { /* private mode */ }
+  }, []);
   const [rangeSelection, setRangeSelection] = useState<Readonly<{
     anchorId: string;
     focusId: string;
@@ -732,18 +752,18 @@ export function useEditorController({
     return true;
   }, [applyTimingCommand, currentTime]);
 
+  const { bindings: shortcutBindings } = useShortcutBindings();
   // Keyboard shortcuts: playback plus document history outside native fields.
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       const target = e.target instanceof HTMLElement ? e.target : null;
-      const historyShortcut = getHistoryShortcut({
-        key: e.key,
-        ctrlKey: e.ctrlKey,
-        metaKey: e.metaKey,
-        shiftKey: e.shiftKey,
-        targetTagName: target?.tagName,
-        targetIsContentEditable: target?.isContentEditable,
-      });
+      const action = matchShortcut(shortcutBindings, e);
+      const inNativeField = ["INPUT", "TEXTAREA", "SELECT"].includes(target?.tagName ?? "") || Boolean(target?.isContentEditable);
+      // Mod+Y always redoes, whatever redo is set to.
+      const historyShortcut = inNativeField ? null
+        : action === "undo" ? "undo"
+        : action === "redo" || comboFromEvent(e) === "Mod+Y" ? "redo"
+        : null;
       if (historyShortcut) {
         e.preventDefault();
         dispatchCaption({ type: historyShortcut });
@@ -760,10 +780,10 @@ export function useEditorController({
         return;
       }
       const inField = ["INPUT", "TEXTAREA", "SELECT"].includes(target?.tagName ?? "") || Boolean(target?.isContentEditable);
-      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && !inField && !hasOpenEditorOverlay(document)
-        && (e.key === "c" || e.key === "v") && !window.getSelection()?.toString()) {
+      if ((action === "copyCaptions" || action === "pasteCaptions") && !inField && !hasOpenEditorOverlay(document)
+        && !window.getSelection()?.toString()) {
         // Nothing to copy or paste means the browser keeps its own behaviour.
-        if (e.key === "c" ? copySelectedCaptions() : pasteCopiedCaptions()) {
+        if (action === "copyCaptions" ? copySelectedCaptions() : pasteCopiedCaptions()) {
           e.preventDefault();
           return;
         }
@@ -776,7 +796,7 @@ export function useEditorController({
         return;
       }
       if (
-        e.code === "Space" &&
+        action === "playPause" &&
         !target?.closest("[data-space-activates]") &&
         !["INPUT", "TEXTAREA", "SELECT"].includes(
           target?.tagName ?? "",
@@ -788,7 +808,7 @@ export function useEditorController({
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [captionDocument.selectedCueId, copySelectedCaptions, deleteCaption, deletionBlocked, handlePlayPause, pasteCopiedCaptions, rangeIds.length, updateRangePreview]);
+  }, [captionDocument.selectedCueId, copySelectedCaptions, deleteCaption, deletionBlocked, handlePlayPause, pasteCopiedCaptions, rangeIds.length, shortcutBindings, updateRangePreview]);
 
   const exportSession = useRef(new ExportSession());
   const exportArtifact = useRef(new ExportArtifact());
@@ -857,6 +877,10 @@ export function useEditorController({
     setExportProgressText("Preparing · Keep this tab open");
     let failureStage = "Preparing";
 
+    const keyColor = exportKeyColor(settings);
+    const captionsOnly = settings.kind === "transparent"
+      ? { backdrop: "transparent" as const, withSound: settings.withSound === true }
+      : keyColor ? { backdrop: "key" as const, color: keyColor, withSound: settings.withSound === true } : undefined;
     try {
       const result = await exportCaptionedMp4({
         videoFile,
@@ -864,6 +888,8 @@ export function useEditorController({
         style,
         resolution: settings.resolution,
         quality: settings.quality,
+        effects: renderEffectsOf(captionDocument),
+        captionsOnly,
         signal: attempt.signal,
         onProgress: (p) => {
           if (!attempt.isCurrent()) return;
@@ -872,12 +898,20 @@ export function useEditorController({
         },
       });
       if (!attempt.isCurrent()) return;
-      exportArtifact.current.retain(result, projectTitle || "captioned", attempt.signal);
+      exportArtifact.current.retain(result, projectTitle || "captioned", attempt.signal, {
+        extension: exportExtension(settings),
+        suffix: settings.kind === "transparent" ? "-transparent" : captionsOnly ? `-${settings.kind}screen` : "",
+      });
       setHasExportArtifact(true);
       exportArtifact.current.requestDownload(attempt.signal);
 
       const speedInfo = `${result.elapsedSec}s (${result.speedMultiplier}x real-time)`;
-      if (result.audioTrackFound && result.audioConverted) {
+      if (captionsOnly) {
+        setExportNotice({
+          type: "success",
+          message: `Export finished in ${speedInfo}! Download requested. Captions only${settings.kind === "transparent" ? ", on a transparent background" : ` on ${settings.kind === "custom" ? "your key colour" : `a ${settings.kind} screen`}`}${result.audioTrackFound ? ", with the original sound." : ", without sound."}`,
+        });
+      } else if (result.audioTrackFound && result.audioConverted) {
         setExportNotice({
           type: "success",
           message: `Export finished in ${speedInfo}! Download requested. Audio converted to AAC.`,
@@ -1166,6 +1200,8 @@ export function useEditorController({
     legacyExportConfirmOpen,
     legacyFontStatus,
     legacyTypingEnabled,
+    singlishEnabled,
+    setSinglishEnabled,
     legacyWarningCharacters,
     logicalDurationMs,
     longCaptionPreviewCue,

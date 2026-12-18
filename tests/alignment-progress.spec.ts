@@ -131,7 +131,7 @@ test("Export without word timing unlocks Export while alignment is stuck", async
   await expect(exportButton).toBeDisabled();
 
   await page.getByRole("button", { name: "Export without word timing" }).click();
-  const dialog = page.getByRole("dialog", { name: "Export MP4" });
+  const dialog = page.getByRole("dialog", { name: /^Export( MP4)?$/ });
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: "Cancel" }).click();
 

@@ -363,6 +363,8 @@ describe("real producer compatibility (coarse SQL assertions are text expectatio
         "importSrt",
         "autoSplitLongCue",
         "applyAlignment",
+        // Writes v18 containers; round trip is covered in projectEffects.test.ts.
+        "setProjectEffect",
       ].sort(),
     ).toEqual(names.sort());
   });

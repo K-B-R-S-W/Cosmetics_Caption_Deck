@@ -148,7 +148,7 @@ test("the attached video is not reloaded by switching modes", async ({ page }) =
 test("subtitle files download from the export dialog", async ({ page }) => {
   await attachVideo(page);
   await page.getByRole("button", { name: "Export MP4" }).click();
-  const dialog = page.getByRole("dialog", { name: "Export MP4" });
+  const dialog = page.getByRole("dialog", { name: /^Export( MP4)?$/ });
   for (const extension of ["srt", "txt"]) {
     const pending = page.waitForEvent("download");
     await dialog.getByRole("button", { name: `Download .${extension}` }).click();
@@ -168,7 +168,7 @@ test("video to finished MP4 without opening Advanced", async ({ page }) => {
   await caption(page).fill("Exported from Basic");
   await caption(page).blur();
   await page.getByRole("button", { name: "Export MP4" }).click();
-  await page.getByRole("dialog", { name: "Export MP4" }).getByRole("button", { name: "Export", exact: true }).click();
+  await page.getByRole("dialog", { name: /^Export( MP4)?$/ }).getByRole("button", { name: "Export", exact: true }).click();
   await expect(page.getByText(/Video exported|Export complete|exported/i).first()).toBeVisible({ timeout: 150_000 });
   // The toast is the only thing that announces a finished export.
   await expect(page.getByText(/Reloading discards this download/)).toHaveCount(0);

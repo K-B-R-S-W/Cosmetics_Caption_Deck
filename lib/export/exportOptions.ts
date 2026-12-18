@@ -4,10 +4,37 @@ export type ExportResolution = typeof EXPORT_RESOLUTIONS[number];
 export const EXPORT_QUALITIES = ["high", "medium", "low"] as const;
 export type ExportQuality = typeof EXPORT_QUALITIES[number];
 
+/** What the file contains. "video" is the normal captioned video; the others are captions only. */
+export const EXPORT_KINDS = ["video", "green", "blue", "custom", "transparent"] as const;
+export type ExportKind = typeof EXPORT_KINDS[number];
+
+export const KEY_COLORS = { green: "#00B140", blue: "#0047BB" } as const;
+export const DEFAULT_CUSTOM_KEY_COLOR = "#FF00FF";
+
 export type ExportSettings = Readonly<{
   resolution: ExportResolution;
   quality: ExportQuality;
+  /** Missing in settings saved before this existed, which means a normal video. */
+  kind?: ExportKind;
+  /** Used when kind is "custom". */
+  keyColor?: string;
+  /** For the captions-only kinds: keep the original sound. */
+  withSound?: boolean;
 }>;
+
+export function exportKeyColor(settings: ExportSettings): string | null {
+  switch (settings.kind) {
+    case "green": return KEY_COLORS.green;
+    case "blue": return KEY_COLORS.blue;
+    case "custom": return /^#[0-9a-f]{6}$/iu.test(settings.keyColor ?? "") ? settings.keyColor! : DEFAULT_CUSTOM_KEY_COLOR;
+    default: return null;
+  }
+}
+
+/** Transparent video is WebM (VP9 with alpha); everything else is MP4. */
+export function exportExtension(settings: ExportSettings): "mp4" | "webm" {
+  return settings.kind === "transparent" ? "webm" : "mp4";
+}
 
 export type ExportDimensions = Readonly<{
   width: number;
@@ -100,7 +127,14 @@ export function parseStoredExportSettings(value: string | null): ExportSettings 
       EXPORT_RESOLUTIONS.includes(parsed.resolution as ExportResolution) &&
       EXPORT_QUALITIES.includes(parsed.quality as ExportQuality)
     ) {
-      return { resolution: parsed.resolution!, quality: parsed.quality! };
+      const kind = EXPORT_KINDS.includes(parsed.kind as ExportKind) ? parsed.kind : undefined;
+      return {
+        resolution: parsed.resolution!,
+        quality: parsed.quality!,
+        ...(kind && kind !== "video" ? { kind } : {}),
+        ...(typeof parsed.keyColor === "string" && /^#[0-9a-f]{6}$/iu.test(parsed.keyColor) ? { keyColor: parsed.keyColor } : {}),
+        ...(parsed.withSound === true ? { withSound: true } : {}),
+      };
     }
   } catch {
     // Storage is optional; malformed or blocked values use safe defaults.

@@ -5,6 +5,7 @@ import { useId, useMemo, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { ModalDialog } from "@/components/ui/ModalDialog";
 import {
+  DEFAULT_CUSTOM_KEY_COLOR,
   DEFAULT_EXPORT_SETTINGS,
   EXPORT_QUALITIES,
   EXPORT_RESOLUTIONS,
@@ -12,9 +13,11 @@ import {
   bitrateForExport,
   computeExportDimensions,
   estimateExportBytes,
+  exportKeyColor,
   exportResolutionAvailable,
   formatEstimatedBytes,
   parseStoredExportSettings,
+  type ExportKind,
   type ExportQuality,
   type ExportResolution,
   type ExportSettings,
@@ -25,6 +28,14 @@ const RESOLUTION_LABELS: Readonly<Record<ExportResolution, string>> = {
   "1080p": "1080p",
   "720p": "720p",
 };
+
+const KIND_OPTIONS: ReadonlyArray<Readonly<{ kind: ExportKind; label: string; help: string }>> = [
+  { kind: "video", label: "Video with captions", help: "The normal export." },
+  { kind: "green", label: "Green screen", help: "Captions on green, to key out." },
+  { kind: "blue", label: "Blue screen", help: "Captions on blue, to key out." },
+  { kind: "custom", label: "Custom colour", help: "Pick a colour that is not in your captions." },
+  { kind: "transparent", label: "Transparent", help: "WebM with a see-through background." },
+];
 
 const QUALITY_LABELS: Readonly<Record<ExportQuality, string>> = {
   high: "High",
@@ -40,9 +51,12 @@ export function ExportOptionsDialog({
   onClose,
   onExport,
   extra,
+  captionsOnlyOptions = false,
 }: Readonly<{
   /** Extra ways to get the captions out, shown above the dialog buttons. */
   extra?: React.ReactNode;
+  /** Offer green screen, blue screen, custom colour and transparent exports. */
+  captionsOnlyOptions?: boolean;
   isOpen: boolean;
   sourceWidth: number;
   sourceHeight: number;
@@ -62,6 +76,7 @@ export function ExportOptionsDialog({
     ? settings
     : { ...settings, resolution: "original" as const };
 
+  const kind = effectiveSettings.kind ?? "video";
   const dimensions = useMemo(
     () => computeExportDimensions(sourceWidth, sourceHeight, effectiveSettings.resolution),
     [effectiveSettings.resolution, sourceHeight, sourceWidth],
@@ -91,13 +106,50 @@ export function ExportOptionsDialog({
     <ModalDialog
       isOpen={isOpen}
       onClose={onClose}
-      title="Export MP4"
+      title={captionsOnlyOptions ? "Export" : "Export MP4"}
       ariaDescribedBy={descriptionId}
       className="cd-export-options-dialog"
     >
       <p id={descriptionId} className="cd-export-options-intro">
         Choose output size and quality. Captions and source audio stay synchronized.
       </p>
+
+      {captionsOnlyOptions && (
+        <fieldset className="cd-export-options-group">
+          <legend>What to export</legend>
+          <div className="cd-export-options-grid">
+            {KIND_OPTIONS.map((option) => (
+              <label key={option.kind} className="cd-export-option">
+                <input type="radio" name="export-kind" value={option.kind} checked={kind === option.kind}
+                  onChange={() => setSettings((current) => ({ ...current, kind: option.kind === "video" ? undefined : option.kind }))} />
+                <span className="cd-export-option-copy">
+                  <strong>{option.label}</strong>
+                  <small>{option.help}</small>
+                </span>
+              </label>
+            ))}
+          </div>
+          {kind === "custom" && (
+            <label className="cd-export-key-color">
+              <span>Key colour</span>
+              <input type="color" value={exportKeyColor(effectiveSettings) ?? DEFAULT_CUSTOM_KEY_COLOR}
+                onChange={(event) => setSettings((current) => ({ ...current, keyColor: event.target.value }))} />
+            </label>
+          )}
+          {kind !== "video" && (
+            <label className="cd-export-sound">
+              <input type="checkbox" checked={effectiveSettings.withSound === true}
+                onChange={(event) => setSettings((current) => ({ ...current, withSound: event.target.checked }))} />
+              <span>Keep the original sound</span>
+            </label>
+          )}
+          {kind === "transparent" && (
+            <p className="cd-export-options-helper" role="note">
+              WebM with transparency. Not every editor reads the transparent part of a WebM file, so test it in yours first. Green screen works everywhere.
+            </p>
+          )}
+        </fieldset>
+      )}
 
       <fieldset className="cd-export-options-group">
         <legend>Resolution</legend>
@@ -159,8 +211,9 @@ export function ExportOptionsDialog({
 
       <div className="cd-export-format">
         <strong>Format</strong>
-        <span>MP4 (H.264, AAC)</span>
-        <small>Works with TikTok, Reels and Shorts.</small>
+        {kind === "transparent"
+          ? <><span>WebM (VP9 with transparency, Opus)</span><small>Captions only, no video picture.</small></>
+          : <><span>MP4 (H.264, AAC)</span><small>{kind === "video" ? "Works with TikTok, Reels and Shorts." : "Captions only. Remove the colour in your editor."}</small></>}
       </div>
 
       {extra}

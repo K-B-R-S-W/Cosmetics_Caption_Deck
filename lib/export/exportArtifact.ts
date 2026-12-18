@@ -1,12 +1,12 @@
 import { checkExportAbort, ExportError } from "./exportErrors";
 import type { VerifiedExport } from "./verifyExport";
 
-export function safeExportFilename(title: string): string {
+export function safeExportFilename(title: string, extension: "mp4" | "webm" = "mp4", suffix = ""): string {
   let name = Array.from(title.normalize("NFC").replace(/[\p{Cc}<>:"/\\|?*]/gu, "_").trim())
-    .slice(0, 100).join("").replace(/\.mp4$/i, "").replace(/[. ]+$/g, "");
+    .slice(0, 100).join("").replace(/\.(mp4|webm)$/i, "").replace(/[. ]+$/g, "");
   if (!name) name = "captioned";
   if (/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(name)) name = `export-${name}`;
-  return `${name}.mp4`;
+  return `${name}${suffix}.${extension}`;
 }
 
 type RetainedArtifact = Readonly<VerifiedExport & { url: string; filename: string }>;
@@ -34,10 +34,10 @@ export class ExportArtifact {
 
   get artifact(): RetainedArtifact | null { return this.current; }
 
-  retain(result: VerifiedExport, title: string, signal?: AbortSignal): void {
+  retain(result: VerifiedExport, title: string, signal?: AbortSignal, file: Readonly<{ extension: "mp4" | "webm"; suffix?: string }> = { extension: "mp4" }): void {
     checkExportAbort(signal);
     if (result.verified !== true) throw new ExportError("VERIFICATION_FAILED");
-    const filename = safeExportFilename(title);
+    const filename = safeExportFilename(title, file.extension, file.suffix);
     this.clear();
     const url = this.dependencies.createURL(result.blob);
     try {

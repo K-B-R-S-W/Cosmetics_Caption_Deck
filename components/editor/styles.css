@@ -845,3 +845,35 @@
 .cd-filler-before { color: var(--text-muted); text-decoration: line-through; text-decoration-color: var(--accent); }
 .cd-filler-after { color: var(--text); font-weight: 500; }
 @media (prefers-reduced-motion: reduce) { .cd-filler-list li { transition: none; } }
+
+/* Keyboard shortcuts */
+.cd-shortcuts-button { display: inline-grid; place-items: center; width: 36px; height: 36px; border: 1px solid transparent; border-radius: 999px; background: transparent; color: var(--text-muted); cursor: pointer; transition: color 120ms ease-out, background 120ms ease-out, transform 120ms ease-out; }
+.cd-shortcuts-button:hover { color: var(--text); background: var(--field); }
+.cd-shortcuts-button:active { transform: scale(0.94); }
+.cd-shortcuts-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.cd-shortcuts-group h3 { margin: var(--sp-3) 0 var(--sp-1); font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-muted); }
+.cd-shortcuts-group ul { list-style: none; margin: 0; padding: 0; }
+.cd-shortcuts-group li { display: flex; justify-content: space-between; align-items: center; gap: var(--sp-3); padding: var(--sp-1) 0; border-bottom: 1px solid var(--border); }
+.cd-shortcuts-keys { display: inline-flex; align-items: center; gap: var(--sp-2); flex-shrink: 0; }
+.cd-shortcuts-key { min-width: 64px; padding: var(--sp-1) var(--sp-3); border: 1px solid var(--border); border-radius: var(--radius-md, 8px); background: var(--field); color: var(--text); font: inherit; font-size: 13px; cursor: pointer; transition: border-color 120ms ease-out, background 120ms ease-out; }
+button.cd-shortcuts-key:hover { border-color: var(--accent); }
+.cd-shortcuts-key[data-recording] { border-color: var(--accent); background: var(--accent-wash); }
+.cd-shortcuts-key[data-fixed] { cursor: default; color: var(--text-muted); background: transparent; }
+.cd-shortcuts-reset { border: 0; background: transparent; color: var(--accent); font: inherit; font-size: 12px; cursor: pointer; }
+.cd-shortcuts-problem { margin: var(--sp-2) 0 0; color: var(--warning); font-size: 13px; }
+.cd-shortcuts-hint { margin: var(--sp-3) 0; color: var(--text-muted); font-size: 12px; }
+@media (prefers-reduced-motion: reduce) { .cd-shortcuts-button, .cd-shortcuts-key { transition: none; } .cd-shortcuts-button:active { transform: none; } }
+
+/* Effect panels: chips for choosing one of a few options */
+.cd-chip-row { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin: var(--sp-2) 0; }
+.cd-chip { padding: var(--sp-1) var(--sp-3); border: 1px solid var(--border); border-radius: 999px; background: var(--field); color: var(--text); font: inherit; font-size: 13px; cursor: pointer; transition: transform 120ms ease-out, border-color 120ms ease-out, background 120ms ease-out; }
+.cd-chip:hover:not(:disabled) { border-color: var(--accent); }
+.cd-chip:active:not(:disabled) { transform: scale(0.97); }
+.cd-chip[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-wash); }
+.cd-chip:disabled { opacity: 0.45; cursor: default; }
+.cd-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.cd-chip-reset { margin-top: var(--sp-3); }
+@media (prefers-reduced-motion: reduce) { .cd-chip { transition: none; } .cd-chip:active:not(:disabled) { transform: none; } }
+
+.cd-export-key-color, .cd-export-sound { display: flex; align-items: center; gap: var(--sp-2); margin-top: var(--sp-2); cursor: pointer; }
+.cd-export-key-color input[type="color"] { width: 40px; height: 28px; padding: 0; border: 1px solid var(--border); border-radius: var(--radius-md, 8px); background: transparent; cursor: pointer; }
