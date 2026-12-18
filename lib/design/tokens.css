@@ -42,6 +42,7 @@
 
   /* Stage & Shadows */
   --stage-black: #000000;
+  --preview-neutral: #8A8178;  /* calm mid-grey behind style previews, readable for light and dark text */
   --stage-empty-overlay: rgba(20, 17, 14, 0.88);
   --stage-text-primary: #F4EDE4;
   --stage-text-secondary: #C9BDAE;
