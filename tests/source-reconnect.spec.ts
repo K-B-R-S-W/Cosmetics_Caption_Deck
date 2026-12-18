@@ -3,6 +3,9 @@ import { signInForTest } from "./helpers/auth";
 import { NEW_UI } from "./helpers/ui";
 import { installSourceHandleFixture, setSourceReconnectFixture, PROJECT_FIXTURE_ID, type SourceFixtureMode } from "./support/projects-fixtures";
 import { persistenceCompletedJob } from "./support/project-persistence-fixtures";
+// These drive the Video attached pill and the "Video not connected" bar, which the new UI no longer has
+// (the video is restored from storage). The classic run still covers this logic.
+test.skip(NEW_UI, "local video reconnect UI is classic-only");
 const editor=`/editor?project=${PROJECT_FIXTURE_ID}`;
 const sample="tests/fixtures/sample.mp4";
 async function setup(page:Page,request:APIRequestContext,mode:SourceFixtureMode="unavailable",options:Parameters<typeof installSourceHandleFixture>[2]={}) {

@@ -6,6 +6,7 @@ import { ExitPanel, GradePanel, LoopPanel } from "./v2/EffectPanels";
 import { renderEffectsOf } from "@/lib/captions/renderEffects";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AdvancedLayout, railIcons, type RailTab } from "./v2/AdvancedLayout";
+import { StartHint, markStartHintSeen, useStartHintSeen, type StartHintStep } from "./v2/StartHint";
 import { SyncPanel } from "./v2/SyncPanel";
 import { EditorToasts } from "./v2/EditorToasts";
 import { useEditorMode } from "./v2/editorMode";
@@ -235,10 +236,16 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
     sourcePhase: reconnect.state.phase,
     pick: (file) => void reconnect.coordinator.pick(file),
     enabled: Boolean(loadedProject) && Boolean(props.projectId),
+    useStoredWhenPermissionNeeded: newUi,
   });
   useThumbnailCapture(videoRef, props.accountId, props.projectId, newUi, storedMedia.sendThumbnail);
   const editorMode = useEditorMode();
   const basic = newUi && editorMode === "basic";
+  const [accountTarget, setAccountTarget] = useState<HTMLElement | null>(null);
+  // First-visit tip: where to choose a video and where to transcribe it. Shown once per person.
+  const startHintDone = useStartHintSeen();
+  const startHintShown = useRef(false);
+  const finishStartHint = useCallback(() => markStartHintSeen(), []);
   const mergedTransport = newUi && editorMode === "advanced";
   const transportNode = (
     <Transport
@@ -289,7 +296,9 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
       <TopBar
         backLabel={newUi ? "Projects" : undefined}
         modeSwitch={newUi ? <><ShortcutsButton /><ModeSwitch mode={editorMode} /></> : undefined}
-        sourceStatusRef={setSourceHeaderTarget}
+        sourceStatusRef={newUi ? undefined : setSourceHeaderTarget}
+        accountTarget={newUi ? accountTarget : undefined}
+        accountElsewhere={newUi}
         hasCaptions={captionState.present.cues.length > 0}
         unsavedProjectChanges={loadedProject ? persistence.state.unsaved : undefined}
         saveStatus={loadedProject ? <ProjectSaveStatus state={persistence.state} retry={() => persistence.coordinator?.retry()} /> : undefined}
@@ -511,7 +520,7 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
   );
   const timelineSlot = (
     <>
-          {referencesImportedFonts&&importedFonts.notice&&<p role="status">{importedFonts.notice}</p>}
+          {referencesImportedFonts&&importedFonts.notice&&<p role="status" className="cd-font-hint">{importedFonts.notice}</p>}
           <Timeline
             compact={newUi}
             transport={mergedTransport ? transportNode : undefined}
@@ -688,6 +697,7 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
                       <Button
                         size="sm"
                         variant="primary"
+                        data-start-hint="transcribe"
                         disabled={
                           !videoFile ||
                           mediaState !== "ready" ||
@@ -1026,6 +1036,16 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
           </div> },
     ] },
   ] : [];
+  const startHintStep: StartHintStep | null =
+    newUi && !startHintDone && captionDocument.cues.length === 0 && transcriptionState === "idle"
+      ? stageState === "empty" ? "video" : videoFile && mediaState === "ready" ? "transcribe" : null
+      : null;
+  useEffect(() => {
+    if (startHintStep) { startHintShown.current = true; return; }
+    // The tip was on screen and the person moved on (transcribing, or adding captions themselves): done for good.
+    if (!startHintDone && startHintShown.current && newUi && (transcriptionBusy || captionDocument.cues.length > 0)) finishStartHint();
+  }, [startHintStep, startHintDone, newUi, transcriptionBusy, captionDocument.cues.length, finishStartHint]);
+
   return (
     <div {...rootProps}>
       <SkipLink />
@@ -1060,6 +1080,7 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
           onSectionChange={setSection}
           stage={stageSlot}
           timeline={timelineSlot}
+          railFooter={newUi ? <div className="cd-rail-account" ref={setAccountTarget} /> : undefined}
           applyTo={<ApplyTo target={applyTarget} cues={captionDocument.cues} onModeChange={changeApplyMode} onTickedChange={setApplyIds} />}
           applySummary={describeTarget(applyTarget, captionDocument.cues.length)}
           applyLocked={applyTarget.mode === "selected" && applyTarget.ids.length === 0}
@@ -1285,6 +1306,7 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
           }}
         />
       )}
+      {newUi && <StartHint step={startHintStep} onDone={finishStartHint} />}
     </div>
   );
 }

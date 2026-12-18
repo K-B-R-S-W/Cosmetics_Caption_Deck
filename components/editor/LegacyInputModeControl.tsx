@@ -55,7 +55,7 @@ export function LegacyInputModeControl({ enabled, onChange, singlish = false, on
           <small>ayubowan</small>
         </button>
       )}
-      <span className="cd-panel-desc">
+      <span className="cd-panel-desc cd-font-hint">
         Shortcut: {prettyCombo(bindings.toggleLegacyTyping)}{onSinglishChange ? `, ${prettyCombo(bindings.toggleSinglish)}` : ""}
       </span>
     </div>

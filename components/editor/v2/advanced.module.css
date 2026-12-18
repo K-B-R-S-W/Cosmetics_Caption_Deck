@@ -157,7 +157,7 @@
 .stage {
   position: relative;
   flex: 1;
-  min-height: 220px;
+  min-height: 140px;
   display: flex;
   flex-direction: column;
   container-type: inline-size;
@@ -201,7 +201,7 @@
 .viewToggle button[aria-pressed="true"] { color: var(--stage-black); }
 .timeline {
   flex: 0 1 auto;
-  max-height: 48%;
+  max-height: none;
   min-height: 0;
   overflow-y: auto;
   background: var(--surface-1);
@@ -512,3 +512,16 @@
 }
 .body[data-basic="true"] .subMenu { display: none; }
 .body[data-basic="true"] .controls { border-right: 0; }
+
+.railFooter { margin-top: auto; display: grid; place-items: center; padding-bottom: 4px; }
+.railFooter :global(.cd-account-menu) { top: auto; bottom: 0; left: calc(100% + 10px); right: auto; width: min(22rem, 70vw); transform-origin: bottom left; animation: accountIn 140ms ease-out; }
+@keyframes accountIn { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .railFooter :global(.cd-account-menu) { animation: none; } }
+
+/* Focus keeps only the player controls under the video; the timeline folds away. */
+.body[data-focus="true"] .timeline :global(.cd-timeline-body),
+.body[data-focus="true"] .timeline :global(.cd-timeline-toolbar-actions),
+.body[data-focus="true"] .timeline :global(.cd-timeline-meta) { display: none; }
+.body[data-focus="true"] .timeline :global(.cd-timeline-toolbar[data-merged] .cd-timeline-toolbar-actions) { display: none; }
+
+@media (max-width: 900px) { .railFooter { display: none; } }

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { signInForTest } from "./helpers/auth";
+import { NEW_UI } from "./helpers/ui";
 
 const EDITOR_URL = "http://localhost:3000/editor";
 
@@ -11,14 +12,17 @@ async function editorWithVideo(page: Page) {
   await page.goto(EDITOR_URL);
   await page.waitForSelector('.cd-editor-root[data-font-status="loaded"]');
   await page.locator("input.cd-hidden-file-input").setInputFiles("tests/fixtures/sample.mp4");
-  await expect(page.locator(".cd-scrubber-slider")).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Play", exact: true })).toBeEnabled();
   return {
     play: page.getByRole("button", { name: "Play", exact: true }),
     pause: page.getByRole("button", { name: "Pause", exact: true }),
   };
 }
 
+// The new UI has no caption button row (those actions are keys and the right-click menu),
+// so the three button-focus cases below only apply to the classic UI.
 test("Space with +30 ms focused toggles playback without nudging again", async ({ page }) => {
+  test.skip(NEW_UI, "no caption button row in the new UI");
   const { play, pause } = await editorWithVideo(page);
   await page.getByRole("button", { name: /Caption 1:/ }).click();
   const nudge = page.getByRole("button", { name: "+30 ms", exact: true });
@@ -37,6 +41,7 @@ test("Space with +30 ms focused toggles playback without nudging again", async (
 });
 
 test("Space with Split focused toggles playback without splitting again", async ({ page }) => {
+  test.skip(NEW_UI, "no caption button row in the new UI");
   const { play, pause } = await editorWithVideo(page);
   await page.getByRole("button", { name: /Caption 2:/ }).click();
   await page.locator(".cd-scrubber-slider").fill("3.5");
@@ -59,6 +64,7 @@ test("Space with Split focused toggles playback without splitting again", async 
 });
 
 test("Space after Delete toggles playback without deleting another caption", async ({ page }) => {
+  test.skip(NEW_UI, "no caption button row in the new UI");
   const { play, pause } = await editorWithVideo(page);
   await page.getByRole("button", { name: /Caption 1:/ }).click();
   const before = await page.locator(".cd-caption-item").count();

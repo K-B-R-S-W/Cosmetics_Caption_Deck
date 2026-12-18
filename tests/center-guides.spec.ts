@@ -2,6 +2,7 @@ import fs from "node:fs";
 import { expect, test } from "@playwright/test";
 
 import { signInForTest } from "./helpers/auth";
+import { NEW_UI } from "./helpers/ui";
 import {
   installSourceHandleFixture,
   PROJECT_FIXTURE_ID,
@@ -15,7 +16,8 @@ test("caption drag guides follow the canvas and activate from the placed centre"
     route.fulfill({ json: { job: null } }));
   await signInForTest(page, `/editor?project=${PROJECT_FIXTURE_ID}`);
   await expect(page.locator('.cd-editor-root[data-font-status="loaded"]')).toBeVisible();
-  await expect(page.locator("header").getByRole("button", { name: "Video attached" })).toBeVisible();
+  // The new UI has no Video attached pill.
+  if (!NEW_UI) await expect(page.locator("header").getByRole("button", { name: "Video attached" })).toBeVisible();
   await expect(page.locator(".cd-video-canvas")).toBeVisible();
 
   fs.mkdirSync("scratch/ui-center-guides", { recursive: true });

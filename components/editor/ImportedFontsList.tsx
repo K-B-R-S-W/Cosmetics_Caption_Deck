@@ -12,7 +12,7 @@ export function ImportedFontsList({fonts,busy,onImport,onDelete}: {fonts:readonl
    <div className={styles.heading}><h3>Imported fonts</h3><span className={styles.count}>{fonts.length} of {FONT_LIMITS.perAccount}</span></div>
    <Button size="sm" variant="primary" className={styles.importButton} onClick={onImport} icon={<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M4 15v6h16v-6"/></svg>}>Import font</Button>
   </div>
-  {fonts.length===0?<p className={styles.empty}>Add your own Sinhala or English fonts. They stay private to your account.</p>:<ul className={styles.list} aria-label="Imported font cards">{fonts.map(font=>{
+  {fonts.length===0?<p className={`${styles.empty} cd-font-hint`}>Add your own Sinhala or English fonts. They stay private to your account.</p>:<ul className={styles.list} aria-label="Imported font cards">{fonts.map(font=>{
    const {sinhalaPartial,latinPartial}=fontCoverageFlags(font);
    const partial=sinhalaPartial||latinPartial;
    return <li className={styles.card} key={font.sha256}>

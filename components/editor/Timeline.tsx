@@ -82,7 +82,9 @@ export function timelineTicks(durationMs: number, zoom: number): number[] {
   const intervalMs = timelineTickIntervalSeconds(zoom) * 1_000;
   const ticks: number[] = [];
   for (let time = 0; time <= durationMs; time += intervalMs) ticks.push(time);
-  if (ticks.at(-1) !== durationMs) ticks.push(durationMs);
+  // Close the ruler with the end time, unless it sits so near the last tick that the two labels would overlap.
+  const last = ticks.at(-1) ?? 0;
+  if (last !== durationMs && durationMs - last >= intervalMs * 0.6) ticks.push(durationMs);
   return ticks;
 }
 
@@ -204,6 +206,16 @@ export type TimelineLayers = Readonly<{
 }>;
 
 const LAYER_LANE_PX = 40;
+
+function EyeIcon({ off }: Readonly<{ off: boolean }>) {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" />
+      <circle cx="12" cy="12" r="3" />
+      {off && <path d="M4 20 20 4" />}
+    </svg>
+  );
+}
 
 /** Right-click menu for a caption. Everything the old button row did lives here or on a key. */
 function CueContextMenu(props: Readonly<{
@@ -922,12 +934,13 @@ export function Timeline({
       <div className="cd-timeline-body" data-layers={multi ? laneRows.length : undefined}>
       {multi && layers && (
         <div className="cd-timeline-gutter" role="group" aria-label="Layers">
+          <div className="cd-timeline-gutter-media" aria-hidden="true">Video</div>
           {laneRows.map((row, lane) => (
             <div key={row.id} className="cd-timeline-gutter-row" data-active={row.id === layers.activeId} data-lane={lane}>
               <button type="button" className="cd-layer-eye" aria-pressed={!row.hidden}
                 aria-label={row.hidden ? `Show ${row.name}` : `Hide ${row.name}`}
                 onClick={() => layers.onToggleHidden(row.id, !row.hidden)}>
-                {row.hidden ? "◌" : "●"}
+                <EyeIcon off={row.hidden} />
               </button>
               {renaming === row.id
                 ? (

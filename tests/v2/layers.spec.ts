@@ -10,7 +10,9 @@ test.beforeEach(async ({ request, page }) => {
 });
 
 const timeline = (page: Page) => page.getByRole("region", { name: "Caption timeline" });
-const caption1 = (page: Page) => page.getByLabel("Caption 1 text", { exact: true });
+// All captions lists every layer's captions in time order, each with a badge naming its layer.
+const captionOn = (page: Page, layer: string) =>
+  page.locator(".cd-caption-item").filter({ has: page.locator(".cd-layer-badge", { hasText: layer }) }).getByRole("textbox");
 async function withVideo(page: Page) {
   await page.locator("input.cd-hidden-file-input").setInputFiles("tests/fixtures/sample.mp4");
   await expect(page.getByRole("button", { name: "Export MP4" })).toBeEnabled({ timeout: 20000 });
@@ -19,7 +21,6 @@ async function withVideo(page: Page) {
 test("a project with one layer has no layer rows, only a way to add one", async ({ page }) => {
   await expect(timeline(page).getByRole("group", { name: "Layers" })).toHaveCount(0);
   await expect(timeline(page).getByRole("button", { name: "+ Layer" })).toBeVisible();
-  await expect(timeline(page).getByText("1/5 layers")).toBeVisible();
 });
 
 test("layers show as rows, keep their own captions, and survive a reload", async ({ page }) => {
@@ -32,11 +33,8 @@ test("layers show as rows, keep their own captions, and survive a reload", async
   const tool = page.getByRole("navigation", { name: "Editor tools" }).getByRole("button", { name: "Captions", exact: true });
   if ((await tool.getAttribute("aria-pressed")) !== "true") await tool.click();
   await page.getByRole("button", { name: "+ Add Caption", exact: true }).click();
-  await expect(caption1(page)).toHaveValue("New caption");
-
-  // Clicking the base layer's name goes back to its own caption.
-  await rows.getByRole("button", { name: "Captions", exact: true }).click();
-  await expect(caption1(page)).toHaveValue("Saved caption from fixture.");
+  await expect(captionOn(page, "Layer 2")).toHaveValue("New caption");
+  await expect(captionOn(page, "Captions")).toHaveValue("Saved caption from fixture.");
 
   await expect(page.locator(".cd-owned-save")).toHaveText("Saved", { timeout: 15000 });
   await page.reload();
@@ -49,12 +47,13 @@ test("moving a caption up and down a layer, hiding, and undo", async ({ page }) 
   await timeline(page).getByRole("button", { name: "+ Layer" }).click();
   const rows = timeline(page).getByRole("group", { name: "Layers" });
   await rows.getByRole("button", { name: "Captions", exact: true }).click();
-  await timeline(page).getByRole("button", { name: /Caption 1:/ }).click();
-  await timeline(page).getByRole("button", { name: "Layer up" }).click();
+  await timeline(page).getByRole("button", { name: /Caption 1:/ }).click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Move to layer above" }).click();
   // The saved caption now sits on Layer 2, which is the one being edited.
   await expect(rows.getByRole("button", { name: "Layer 2", exact: true })).toHaveAttribute("aria-pressed", "true");
-  await expect(timeline(page).getByRole("button", { name: "Layer down" })).toBeEnabled();
-  await timeline(page).getByRole("button", { name: "Layer down" }).click();
+  // And back down with the keyboard.
+  await timeline(page).getByRole("button", { name: /Caption 1:/ }).focus();
+  await page.keyboard.press("Alt+Shift+ArrowDown");
   await expect(rows.getByRole("button", { name: "Captions", exact: true })).toHaveAttribute("aria-pressed", "true");
 
   await rows.getByRole("button", { name: "Hide Layer 2" }).click();
@@ -76,7 +75,8 @@ test("rename and delete come from the layer's menu, with a confirm step", async 
   await page.getByRole("menuitem", { name: "Delete layer" }).click();
   await expect(page.getByRole("menuitem", { name: /Delete empty layer/ })).toBeVisible();
   await page.getByRole("menuitem", { name: /Delete empty layer/ }).click();
-  await expect(timeline(page).getByText("1/5 layers")).toBeVisible();
+  await expect(timeline(page).getByRole("group", { name: "Layers" })).toHaveCount(0);
+  await expect(timeline(page).getByRole("button", { name: "+ Layer" })).toBeVisible();
 });
 
 test("dragging a caption onto another row moves it to that layer", async ({ page }) => {
@@ -92,5 +92,5 @@ test("dragging a caption onto another row moves it to that layer", async ({ page
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 - 42, { steps: 4 });
   await page.mouse.up();
   await expect(rows.getByRole("button", { name: "Layer 2", exact: true })).toHaveAttribute("aria-pressed", "true");
-  await expect(caption1(page)).toHaveValue("Saved caption from fixture.");
+  await expect(captionOn(page, "Layer 2")).toHaveValue("Saved caption from fixture.");
 });

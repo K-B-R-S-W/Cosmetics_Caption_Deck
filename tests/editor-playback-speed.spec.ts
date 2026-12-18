@@ -1,5 +1,12 @@
 import { expect, test } from "@playwright/test";
 import { signInForTest } from "./helpers/auth";
+import { NEW_UI } from "./helpers/ui";
+
+if (NEW_UI) {
+  // The Advanced editor has no seek bar; Basic keeps it.
+  test.use({ storageState: { cookies: [], origins: [{ origin: "http://localhost:3000", localStorage: [{ name: "captiondeck:editor-mode", value: "basic" }, { name: "captiondeck:start-hint", value: "done" }] }] } });
+}
+
 
 const EDITOR_URL = "http://localhost:3000/editor";
 

@@ -56,7 +56,10 @@ export function AdvancedLayout({
   stage,
   timeline,
   basic = false,
+  railFooter,
 }: Readonly<{
+  /** Sits at the bottom of the tool rail (the account menu). */
+  railFooter?: React.ReactNode;
   /**
    * Basic keeps the same tree, so the preview's <video> survives switching modes.
    * It drops the sub-menu, timeline and properties, and puts the panel on the right.
@@ -106,6 +109,7 @@ export function AdvancedLayout({
             </button>
           );
         })}
+        {railFooter && <div className={styles.railFooter}>{railFooter}</div>}
       </nav>
       <div className={styles.panelClip} inert={!open}>
         <aside className={styles.panel} id="cd-advanced-panel" aria-label={tab.label} data-single={!basic && tab.sections.length === 1} data-preview-frame="neutral">

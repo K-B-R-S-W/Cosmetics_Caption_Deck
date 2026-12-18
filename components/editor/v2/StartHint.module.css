@@ -1,0 +1,71 @@
+.layer { position: fixed; inset: 0; z-index: 60; pointer-events: none; }
+
+.ring {
+  position: fixed;
+  left: var(--hint-left); top: var(--hint-top); width: var(--hint-width); height: var(--hint-height);
+  border-radius: 999px;
+  border: 2px solid var(--accent-text);
+  box-shadow: 0 0 0 4px var(--accent-wash);
+  transition: left 260ms var(--motion-ease-out), top 260ms var(--motion-ease-out), width 260ms var(--motion-ease-out), height 260ms var(--motion-ease-out);
+  animation: ringIn 420ms var(--motion-ease-out) both, ringPulse 2.2s 420ms ease-out infinite;
+}
+@keyframes ringIn { from { opacity: 0; transform: scale(1.25); } to { opacity: 1; transform: scale(1); } }
+@keyframes ringPulse {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 55%, transparent); }
+  70%, 100% { box-shadow: 0 0 0 14px transparent; }
+}
+
+.arrow { position: fixed; inset: 0; overflow: visible; }
+.trail, .march, .head path { fill: none; stroke: var(--accent-text); stroke-linecap: round; stroke-linejoin: round; }
+/* The curve draws itself in, then the dots keep drifting toward the button. */
+.trail { stroke-width: 0; }
+.march {
+  stroke-width: 2.5;
+  stroke-dasharray: 0.1 8;
+  opacity: 0;
+  animation: marchIn 500ms 260ms var(--motion-ease-out) forwards, march 1.1s linear infinite;
+}
+.head path { stroke-width: 2.5; }
+.head { opacity: 0; animation: fadeIn 240ms 620ms var(--motion-ease-out) forwards; }
+@keyframes marchIn { to { opacity: 1; } }
+@keyframes march { to { stroke-dashoffset: -16; } }
+@keyframes fadeIn { to { opacity: 1; } }
+
+.card {
+  position: fixed;
+  left: var(--hint-left); top: var(--hint-top); width: 248px;
+  display: grid;
+  gap: 3px;
+  padding: 14px 40px 14px 16px;
+  border-radius: var(--r-lg);
+  border: 1px solid color-mix(in srgb, var(--accent) 55%, var(--border-strong));
+  background: color-mix(in srgb, var(--surface-2) 94%, var(--accent) 6%);
+  box-shadow: var(--shadow-lg);
+  pointer-events: auto;
+  transition: left 320ms var(--motion-ease-out), top 320ms var(--motion-ease-out);
+  animation: cardIn 380ms 120ms var(--motion-ease-out) both;
+}
+@keyframes cardIn { from { opacity: 0; transform: translateY(8px) scale(0.96); } to { opacity: 1; transform: none; } }
+.eyebrow { color: var(--accent-text); font-size: 11px; font-weight: 650; letter-spacing: 0.08em; text-transform: uppercase; }
+.title { color: var(--text-primary); font-size: 15px; font-weight: 650; }
+.body { color: var(--text-secondary); font-size: 13px; line-height: 1.4; }
+.close {
+  position: absolute; top: 8px; right: 8px;
+  display: grid; place-items: center;
+  width: 26px; height: 26px; padding: 0;
+  border: 0; border-radius: 999px; background: transparent;
+  color: var(--text-secondary); cursor: pointer;
+  transition: background-color var(--motion-fast) var(--motion-ease-out), color var(--motion-fast) var(--motion-ease-out), transform 120ms var(--motion-ease-out);
+}
+.close svg path { stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; fill: none; }
+.close:hover { background: var(--accent-wash); color: var(--text-primary); }
+.close:active { transform: scale(0.9); }
+.close:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ring { animation: none; }
+  .march { animation: none; opacity: 1; }
+  .head { animation: none; opacity: 1; }
+  .card { animation: none; transition: none; }
+  .ring { transition: none; }
+}

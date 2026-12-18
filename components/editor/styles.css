@@ -946,3 +946,6 @@ button.cd-shortcuts-key:hover { border-color: var(--accent); }
 .cd-timeline-gutter { width: 168px; }
 .cd-timeline-gutter-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); padding: var(--sp-3) var(--sp-1) 0; }
 .cd-timeline-gutter-actions .cd-timeline-layers-count { flex-basis: 100%; margin-left: 0; }
+
+.cd-timeline-gutter { padding-top: 0; }
+.cd-timeline-gutter-media { height: 76px; box-sizing: border-box; display: flex; align-items: flex-end; padding: 0 var(--sp-3) 18px; color: var(--text-tertiary); font-size: var(--fs-caption); }
