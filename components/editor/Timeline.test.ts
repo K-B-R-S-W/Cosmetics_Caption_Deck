@@ -65,6 +65,9 @@ describe("timeline layout", () => {
     expect(timelineTickIntervalSeconds(0.5)).toBe(5);
     expect(timelineTickIntervalSeconds(4)).toBe(1);
     expect(timelineTicks(7_500, 1)).toEqual([0, 2_000, 4_000, 6_000, 7_500]);
+    // An end time a hair past the last tick would print two labels on top of each other.
+    expect(timelineTicks(60_400, 1).at(-1)).toBe(60_000);
+    expect(timelineTicks(60_400, 1).filter((tick) => tick >= 60_000)).toEqual([60_000]);
   });
 
   it("yields auto-scroll until the manual-scroll idle expires", () => {

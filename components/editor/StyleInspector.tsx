@@ -528,7 +528,7 @@ export function StyleInspector({
           {section === "fonts" ? (
             <>
             {importedFonts?.enabled&&<FontImportDialog fonts={importedFonts.fonts} refresh={importedFonts.refresh}/>}
-            {importedFonts?.notice&&<p role="status">{importedFonts.notice}</p>}
+            {importedFonts?.notice&&<p role="status" className="cd-font-hint">{importedFonts.notice}</p>}
             {[style.fontFamily,style.sinhalaFontFamily].some(id=>isImportedFontId(id)&&!hasImportedFont(id))&&<p role="status">An imported font is missing or unavailable. Bundled fallback fonts are shown; the saved font choices are preserved.</p>}
             {importedFonts?.fonts.filter(font=>[style.fontFamily,style.sinhalaFontFamily].includes("user-font:"+font.sha256)).map(font=><FontCoverageWarnings key={font.sha256} font={font} fontName={font.displayName}/>)}
             <FontsPane
@@ -845,10 +845,10 @@ function FontsPane({
     .sort();
   return <>
     <label className="cd-control-group"><span className="cd-control-label">Sinhala rendering</span><select className="cd-control-select" value={captionStyle.sinhalaRendering} onChange={(event) => setProperty("sinhalaRendering", event.target.value as CaptionGlobalStyle["sinhalaRendering"])}><option value="unicode">Unicode fonts</option><option value="fm-abhaya">Legacy FM-key fonts</option></select></label>
-    <p className="cd-panel-desc">Legacy fonts are for matching FM-key layouts. Caption text remains Unicode.</p>
+    <p className="cd-panel-desc cd-font-hint">Legacy fonts are for matching FM-key layouts. Caption text remains Unicode.</p>
     {fontSelectionWarning && <p className="cd-preset-notice" role="alert">{fontSelectionWarning}</p>}
     {captionStyle.sinhalaRendering === "fm-abhaya" && (
-      <p className="cd-panel-desc" role="status" aria-live="polite">
+      <p className={`cd-panel-desc${legacyFontStatus === "loaded" ? " cd-font-hint" : ""}`} role="status" aria-live="polite">
         {legacyFontStatus === "loading" && `Loading ${sinhalaFont.name}…`}
         {legacyFontStatus === "loaded" && `${sinhalaFont.name} loaded from its bundled local file.`}
         {legacyFontStatus === "error" && `${sinhalaFont.name} could not load. This project is using Unicode Noto Sans Sinhala instead.`}
@@ -868,7 +868,7 @@ function FontsPane({
       </p>
     )}
     {usesLegacySinhala ? (
-      <div className="cd-control-group" role="group" aria-label="Effective font families">
+      <div className="cd-control-group cd-font-hint" role="group" aria-label="Effective font families">
         <span className="cd-control-label">Effective fonts</span>
         <p className="cd-panel-desc">
           Sinhala: {sinhalaFont.name} (legacy keys), Latin and digits: {englishFont.name}, fallback: {fallbackSinhalaFont.name} for characters {sinhalaFont.name} cannot draw
@@ -917,7 +917,7 @@ function FontsPane({
         {sinhalaFont.name} is available only at Regular 400. The selected weight applies to {englishFont.name} and the Noto Sans Sinhala fallback.
       </p>
     )}
-    <label className="cd-checkbox-label"><input type="checkbox" checked={false} disabled /><span>{usesLegacySinhala ? `Italic unavailable for ${sinhalaFont.name}, ${englishFont.name}, and Noto Sans Sinhala bundled files` : "Italic unavailable in the bundled files"}</span></label>
+    <label className="cd-checkbox-label cd-font-hint"><input type="checkbox" checked={false} disabled /><span>{usesLegacySinhala ? `Italic unavailable for ${sinhalaFont.name}, ${englishFont.name}, and Noto Sans Sinhala bundled files` : "Italic unavailable in the bundled files"}</span></label>
     {!embedded && <p className="cd-panel-desc">All fonts are bundled locally. Remote fonts are not supported.</p>}
   </>;
 }
@@ -949,7 +949,7 @@ function FontPicker({
     <label className="cd-control-group">
       <span className={embedded ? "cd-visually-hidden" : "cd-control-label"}>Search {label.toLocaleLowerCase()}</span>
       <span className="cd-font-search-wrap">
-        <span className="cd-font-search-icon" aria-hidden="true">⌕</span>
+        <svg className="cd-font-search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
         <input
           className="cd-control-input"
           type="search"
@@ -1000,7 +1000,8 @@ function FontChoice({ checked, font, name, onChange }: Readonly<{
   const labelRef = useRef<HTMLSpanElement>(null);
   const load = useCallback(() => {
     void loadCaptionFont(font.id).then(() => {
-      if (labelRef.current) labelRef.current.style.fontFamily = `"${font.family}"`;
+      // A legacy FM font maps Latin letters to Sinhala glyphs, so its own name would render as gibberish.
+      if (font.encoding !== "fm" && labelRef.current) labelRef.current.style.fontFamily = `"${font.family}"`;
     }).catch(() => undefined);
   }, [font]);
   useEffect(() => {

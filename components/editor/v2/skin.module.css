@@ -840,3 +840,78 @@
 .skin :global(.cd-transport[data-inline] .cd-transport-controls) { position: static; transform: none; }
 .skin :global(.cd-transport[data-inline] .cd-speed-control) { margin-left: 0; }
 .skin :global(.cd-transport[data-inline] .cd-transport-time) { order: -1; }
+
+/* Project name: only as wide as the name, up to a limit, then an ellipsis. */
+@media (min-width: 901px) {
+  .skin :global(.cd-owned-topbar .cd-owned-title) { max-width: min(46vw, 420px); flex-wrap: nowrap; }
+  .skin :global(.cd-owned-title .cd-topbar-title) { flex: 0 1 auto; width: auto; field-sizing: content; min-width: 120px; max-width: min(30vw, 260px); text-overflow: ellipsis; }
+  .skin :global(.cd-owned-title .cd-owned-title-error) { flex-basis: auto; }
+}
+
+/* Font search: the magnifier sits in the field's left padding, not on top of the placeholder. */
+.skin :global(.cd-font-search-wrap .cd-control-input) { padding-inline-start: 40px; }
+.skin :global(.cd-font-search-icon) { left: 14px; }
+
+/* Explanatory text under the font controls is gone in the new UI. */
+.skin :global(.cd-font-hint) { display: none; }
+
+/* The desktop editor is a fixed-size app. Nothing inside it may scroll the whole page
+   (a focused font radio used to push the top bar out of view). The root is also the containing block for
+   visually-hidden labels, which otherwise sit below the fold and make the whole document scroll. */
+@media (min-width: 901px) {
+  .skin:global(.cd-editor-root) { position: relative; overflow: hidden; overflow: clip; }
+}
+
+.skin :global(.cd-account-narrow) { display: none; }
+@media (max-width: 900px) { .skin :global(.cd-account-narrow) { display: contents; } }
+
+/* Narrow screens: the player controls take their own full-width row above the timeline tools. */
+@media (max-width: 900px) {
+  .skin :global(.cd-timeline-toolbar[data-merged]) { flex-wrap: wrap; }
+  .skin :global(.cd-timeline-toolbar[data-merged] .cd-transport) { flex: 1 1 100%; order: -1; }
+  .skin :global(.cd-transport[data-inline]) { flex-wrap: wrap; justify-content: center; row-gap: 8px; }
+}
+
+/* Remove filler words / Remove All Captions: two equal, clearly marked buttons. */
+.skin :global(.cd-caption-destructive-row) { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; justify-content: stretch; }
+.skin :global(.cd-caption-destructive-row .cd-btn) {
+  justify-content: center;
+  min-height: 38px;
+  border: 1px solid color-mix(in srgb, var(--danger) 40%, transparent);
+  background: color-mix(in srgb, var(--danger) 8%, transparent);
+  color: var(--danger);
+  font-weight: 550;
+  transition: background-color var(--motion-fast) var(--motion-ease-out), border-color var(--motion-fast) var(--motion-ease-out), transform var(--motion-press) var(--motion-ease-out);
+}
+.skin :global(.cd-caption-destructive-row .cd-btn:hover:not(:disabled)) {
+  background: color-mix(in srgb, var(--danger) 16%, transparent);
+  border-color: color-mix(in srgb, var(--danger) 65%, transparent);
+}
+.skin :global(.cd-caption-destructive-row .cd-btn:active:not(:disabled)) { transform: scale(0.97); }
+.skin :global(.cd-caption-destructive-row .cd-btn:disabled) { opacity: 0.45; }
+
+/* "Project deleted / changed elsewhere": one calm row with a marker, the message and compact actions. */
+.skin :global(.cd-project-conflict) {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px;
+  padding: 12px 20px;
+  background: color-mix(in srgb, var(--danger) 9%, var(--surface-1));
+  border-bottom: 1px solid color-mix(in srgb, var(--danger) 35%, transparent);
+  animation: conflictIn 260ms var(--motion-ease-out) both;
+}
+@keyframes conflictIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+.skin :global(.cd-project-conflict > p:first-child) {
+  display: flex; align-items: center; gap: 12px;
+  flex: 1 1 340px; margin: 0;
+  font-size: 14px; line-height: 1.4; color: var(--text-primary);
+}
+.skin :global(.cd-project-conflict > p:first-child)::before {
+  content: "!";
+  flex: none; display: grid; place-items: center;
+  width: 24px; height: 24px; border-radius: 999px;
+  background: var(--danger); color: var(--surface-1);
+  font-size: 14px; font-weight: 700;
+}
+.skin :global(.cd-project-conflict .cd-project-recovery-actions) { display: flex; flex-wrap: wrap; gap: 8px; }
+.skin :global(.cd-project-conflict .cd-btn) { min-height: 34px; padding-block: 0; font-size: 13px; }
+.skin :global(.cd-project-conflict > p[role="status"]) { margin: 0; flex-basis: 100%; font-size: 13px; color: var(--text-secondary); }
+@media (prefers-reduced-motion: reduce) { .skin :global(.cd-project-conflict) { animation: none; } }

@@ -23,7 +23,8 @@ export default defineConfig({
       cookies: [],
       origins: [{
         origin: "http://localhost:3000",
-        localStorage: [{ name: "captiondeck:editor-mode", value: "advanced" }],
+        // The first-visit tip is covered by tests/v2/start-hint.spec.ts; everywhere else it is already seen.
+        localStorage: [{ name: "captiondeck:editor-mode", value: "advanced" }, { name: "captiondeck:start-hint", value: "done" }],
       }],
     },
   },

@@ -3,6 +3,7 @@ import { isRedirectError } from "next/dist/client/components/redirect-error";
 
 import React, { useId, useRef, useState } from "react";
 import Link from "next/link";
+import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { AccountMenu } from "../auth/AccountMenu";
 import { ModalDialog } from "../ui/ModalDialog";
@@ -38,6 +39,9 @@ export interface TopBarProps {
   exportBlockedReason?: string;
   exportProgressText?: string;
   userEmail?: string;
+  /** The account menu lives elsewhere (the editor's tool rail). */
+  accountElsewhere?: boolean;
+  accountTarget?: HTMLElement | null;
 }
 
 export function TopBar({
@@ -65,6 +69,8 @@ export function TopBar({
   exportBlockedReason,
   exportProgressText,
   userEmail = "Signed-in account",
+  accountElsewhere = false,
+  accountTarget,
 }: TopBarProps) {
   const router = useRouter();
   const [leaving, setLeaving] = useState(false);
@@ -269,7 +275,15 @@ export function TopBar({
 
       <div className="cd-topbar-right">
         {sourceStatusRef && <div className="cd-source-header-slot" ref={sourceStatusRef} />}
-        <AccountMenu userEmail={userEmail} signOutAction={requestSignOut} />
+        {accountElsewhere
+          ? (
+            <>
+              {/* Desktop: the account button lives in the tool rail. Narrow screens have no rail column, so it stays here. */}
+              {accountTarget && createPortal(<AccountMenu userEmail={userEmail} signOutAction={requestSignOut} />, accountTarget)}
+              <span className="cd-account-narrow"><AccountMenu userEmail={userEmail} signOutAction={requestSignOut} /></span>
+            </>
+          )
+          : <AccountMenu userEmail={userEmail} signOutAction={requestSignOut} />}
         <ModalDialog
           isOpen={leaving}
           onClose={stay}

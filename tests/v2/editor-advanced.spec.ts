@@ -32,8 +32,10 @@ test.describe("every control from the old editor is still reachable", () => {
     await expect(header.getByRole("link", { name: "Go to projects" })).toHaveText("Projects");
     await expect(header.getByLabel("Project title")).toBeVisible();
     await expect(page.locator(".cd-owned-save")).toBeVisible();
-    for (const name of ["Undo", "Redo", "Account menu", "Export MP4"])
+    for (const name of ["Undo", "Redo", "Export MP4"])
       await expect(header.getByRole("button", { name, exact: true })).toBeVisible();
+    // The account button sits at the bottom of the tool rail.
+    await expect(page.getByRole("navigation", { name: "Editor tools" }).getByRole("button", { name: "Account menu", exact: true })).toBeVisible();
   });
 
   test("captions", async ({ page }) => {
@@ -100,15 +102,16 @@ test.describe("every control from the old editor is still reachable", () => {
   });
 
   test("playback and timeline", async ({ page }) => {
-    await expect(page.getByText("Safe Zone")).toBeVisible();
+    await expect(page.getByText("Safe Zone")).toHaveCount(0);
     await expect(page.getByLabel("Playback speed")).toBeVisible();
     for (const name of ["Zoom out timeline", "Zoom in timeline", "Add"])
       await expect(page.getByRole("button", { name, exact: true })).toBeVisible();
-    await expect(page.getByText("Timing tools")).toBeVisible();
-    await page.locator(".cd-timeline-cue").first().focus();
-    await page.keyboard.press("Enter");
-    for (const name of ["−30 ms", "+30 ms", "Split", "Merge next", "Duplicate", "Delete"])
-      await expect(page.locator(".cd-timeline-selection-actions").getByRole("button", { name, exact: true })).toBeVisible();
+    // No row of caption buttons: the actions are keys and a right-click menu.
+    await expect(page.getByRole("button", { name: "Timeline keyboard shortcuts" })).toBeVisible();
+    await expect(page.locator(".cd-timeline-selection-actions")).toHaveCount(0);
+    await page.locator(".cd-timeline-cue").first().click({ button: "right" });
+    for (const name of ["Split at playhead", "Merge with next", "Duplicate", "Copy", "Set exact time…", "Delete"])
+      await expect(page.getByRole("menuitem", { name, exact: true })).toBeVisible();
   });
 });
 
@@ -242,14 +245,16 @@ test("on a phone everything stacks with no sideways scroll", async ({ page }) =>
   expect(tools.y).toBeGreaterThan(preview.y);
 });
 
-test("the Timing tools menu opens fully inside the timeline", async ({ page }) => {
-  await page.locator(".cd-timeline-cue").first().focus();
-  await page.keyboard.press("Enter");
-  await page.getByText("Timing tools").click();
-  const menu = (await page.locator(".cd-timeline-toolbar .cd-editor-menu-items").boundingBox())!;
-  const main = (await page.locator("#main-content").boundingBox())!;
-  expect(menu.x).toBeGreaterThanOrEqual(main.x);
-  expect(menu.x + menu.width).toBeLessThanOrEqual(main.x + main.width);
+test("the caption right-click menu opens fully inside the window", async ({ page }) => {
+  const cue = page.locator(".cd-timeline-cue").first();
+  const box = (await cue.boundingBox())!;
+  await cue.click({ button: "right", position: { x: Math.min(10, box.width / 2), y: box.height / 2 } });
+  const menu = (await page.getByRole("menu", { name: "Caption actions" }).boundingBox())!;
+  const view = page.viewportSize()!;
+  expect(menu.x).toBeGreaterThanOrEqual(0);
+  expect(menu.y).toBeGreaterThanOrEqual(0);
+  expect(menu.x + menu.width).toBeLessThanOrEqual(view.width);
+  expect(menu.y + menu.height).toBeLessThanOrEqual(view.height);
 });
 
 

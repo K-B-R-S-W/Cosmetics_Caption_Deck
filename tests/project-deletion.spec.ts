@@ -59,7 +59,7 @@ test.describe("enabled mocked deletion",()=>{
 test("open editor observes deletion, retains Copy/Download draft and stops all autosave/retry",async({page,request,context})=>{
   const media=await setSourceReconnectFixture(request,"exact");await installSourceHandleFixture(page,media,{stored:true,legacy:false});
   await context.grantPermissions(["clipboard-read","clipboard-write"]);await openPersistenceProject(page);
-  await expect(page.getByRole("button",{name:"Video attached",exact:true})).toBeVisible();
+  if(!NEW_UI)await expect(page.getByRole("button",{name:"Video attached",exact:true})).toBeVisible();
   await request.post("http://127.0.0.1:54329/__test/deletion",{data:{deleteElsewhere:true,projectId:PROJECT_FIXTURE_ID}});
   await page.getByLabel("Caption 1 text",{exact:true}).fill("Retained deleted project draft");
   const panel=page.getByRole("region",{name:"Unavailable project"});await expect(panel).toContainText("This project was deleted");await expect(page.locator(".cd-owned-save")).toContainText("not saved");

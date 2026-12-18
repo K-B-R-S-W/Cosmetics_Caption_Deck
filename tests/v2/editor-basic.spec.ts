@@ -31,7 +31,7 @@ const attachVideo = async (page: Page) => {
 };
 
 test("Basic: three tools, styles first, no timeline", async ({ page }) => {
-  await expect(rail(page).getByRole("button")).toHaveText(["Style", "Customize", "Correct"]);
+  await expect(rail(page).getByRole("button", { name: /^(Style|Customize|Correct)$/ })).toHaveText(["Style", "Customize", "Correct"]);
   await expect(page.getByRole("heading", { name: "Choose a style" })).toBeVisible();
   await expect(page.locator(".cd-timeline-cue")).toHaveCount(0);
   await expect(page.getByRole("group", { name: "Editor view" })).toHaveCount(0);
