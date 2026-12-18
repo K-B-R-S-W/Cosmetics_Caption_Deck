@@ -18,7 +18,7 @@ const local = new File([new Uint8Array(10)], "clip.mp4", { type: "video/mp4", la
 const other = new File([new Uint8Array(20)], "other.mp4", { type: "video/mp4", lastModified: 2000 });
 const remote = (media: typeof stored | null, thumbnailUrl: string | null = null) => ({ enabled: true, media, thumbnailUrl });
 
-type Props = { videoFile: File | null; sourcePhase: string; enabled?: boolean };
+type Props = { videoFile: File | null; sourcePhase: string; enabled?: boolean; useStoredWhenPermissionNeeded?: boolean };
 function mount(initial: Props) {
   const pick = vi.fn();
   const hook = renderHook((props: Props) => useStoredMedia({ projectId: "p1", pick, enabled: true, ...props }), { initialProps: initial });
@@ -73,6 +73,14 @@ describe("on a device with no local copy", () => {
     mount({ videoFile: null, sourcePhase: "permission-needed" });
     await settle();
     expect(m.downloadVideo).not.toHaveBeenCalled();
+  });
+
+  it("the new editor uses the stored copy when a remembered local file only needs permission", async () => {
+    m.fetchMediaState.mockResolvedValue(remote(stored));
+    const { pick } = mount({ videoFile: null, sourcePhase: "permission-needed", useStoredWhenPermissionNeeded: true });
+    await settle();
+    expect(m.downloadVideo).toHaveBeenCalledTimes(1);
+    expect(pick).toHaveBeenCalledTimes(1);
   });
 
   it("says so and does not retry in a loop when the download fails", async () => {

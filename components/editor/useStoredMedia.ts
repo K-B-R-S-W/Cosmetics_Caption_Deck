@@ -23,15 +23,24 @@ type Args = {
   sourcePhase: string;
   pick: (file: File) => void;
   enabled: boolean;
+  /** Use the stored copy when a remembered local file only needs permission (the new editor). */
+  useStoredWhenPermissionNeeded?: boolean;
 };
 
 const RESTORE_SETTLE_MS = 1500;
+/**
+ * Nothing is attached. With `useStoredWhenPermissionNeeded`, "permission-needed" counts too: this
+ * browser remembers a local file it cannot read until the person clicks, but the stored copy needs
+ * no click. The new editor has no reconnect bar to click, so it uses the stored copy.
+ */
+const nothingAttached = (phase: string, orPermission: boolean) =>
+  phase === "unavailable" || (orPermission && phase === "permission-needed");
 
 /**
  * Keeps a project's source video in the bucket. On a device with no local copy it downloads the
  * stored one and attaches it like a picked file; once a local video is attached it uploads it.
  */
-export function useStoredMedia({ projectId, videoFile, sourcePhase, pick, enabled }: Args) {
+export function useStoredMedia({ projectId, videoFile, sourcePhase, pick, enabled, useStoredWhenPermissionNeeded = false }: Args) {
   const [remote, setRemote] = useState<(RemoteMedia & { projectId: string }) | null>(null);
   const [reload, bumpReload] = useReducer((n: number) => n + 1, 0);
   const [status, setStatus] = useState<StoredMediaStatus>({ phase: "idle" });
@@ -59,11 +68,11 @@ export function useStoredMedia({ projectId, videoFile, sourcePhase, pick, enable
 
   // A new device: nothing attached and no local handle, so use the stored copy.
   useEffect(() => {
-    if (!projectId || !stored || videoFile || sourcePhase !== "unavailable" || restored.current.has(projectId)) return;
+    if (!projectId || !stored || videoFile || !nothingAttached(sourcePhase, useStoredWhenPermissionNeeded) || restored.current.has(projectId)) return;
     const controller = new AbortController();
     // Wait for the local reconnect check to finish; a local copy wins when there is one.
     const timer = setTimeout(() => {
-      if (latest.current.videoFile || latest.current.sourcePhase !== "unavailable") return;
+      if (latest.current.videoFile || !nothingAttached(latest.current.sourcePhase, useStoredWhenPermissionNeeded)) return;
       restored.current.add(projectId);
       setStatus({ phase: "restoring", progress: 0 });
       downloadVideo(stored, (progress) => setStatus({ phase: "restoring", progress }), controller.signal)
@@ -81,7 +90,7 @@ export function useStoredMedia({ projectId, videoFile, sourcePhase, pick, enable
       clearTimeout(timer);
       controller.abort();
     };
-  }, [projectId, stored, videoFile, sourcePhase]);
+  }, [projectId, stored, videoFile, sourcePhase, useStoredWhenPermissionNeeded]);
 
   // A local video is attached: keep a copy in the bucket.
   useEffect(() => {

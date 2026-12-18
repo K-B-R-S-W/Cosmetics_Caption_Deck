@@ -236,6 +236,7 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
     sourcePhase: reconnect.state.phase,
     pick: (file) => void reconnect.coordinator.pick(file),
     enabled: Boolean(loadedProject) && Boolean(props.projectId),
+    useStoredWhenPermissionNeeded: newUi,
   });
   useThumbnailCapture(videoRef, props.accountId, props.projectId, newUi, storedMedia.sendThumbnail);
   const editorMode = useEditorMode();
