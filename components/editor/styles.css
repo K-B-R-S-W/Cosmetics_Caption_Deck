@@ -877,3 +877,14 @@ button.cd-shortcuts-key:hover { border-color: var(--accent); }
 
 .cd-export-key-color, .cd-export-sound { display: flex; align-items: center; gap: var(--sp-2); margin-top: var(--sp-2); cursor: pointer; }
 .cd-export-key-color input[type="color"] { width: 40px; height: 28px; padding: 0; border: 1px solid var(--border); border-radius: var(--radius-md, 8px); background: transparent; cursor: pointer; }
+
+/* Export dialog: the long list scrolls, the buttons stay in view. */
+.cd-export-options-dialog:has(input[name="export-kind"]) { scrollbar-width: thin; scrollbar-color: var(--border-strong, var(--border)) transparent; }
+.cd-export-options-dialog:has(input[name="export-kind"]) .cd-dialog-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  margin-top: var(--sp-3);
+  padding-block: var(--sp-3);
+  background: linear-gradient(to bottom, transparent, var(--surface-3) 28%);
+}

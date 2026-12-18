@@ -72,7 +72,7 @@ type AppliedTemplate = Readonly<{
   scope: TemplateApplyScope;
   cueId?: string;
 }>;
-export type TemplatePreviewFrame = "bright" | "dark" | "skin-tone" | "product-shelf";
+export type TemplatePreviewFrame = "bright" | "dark" | "skin-tone" | "product-shelf" | "neutral";
 
 function token(name: string, fallback: string): string {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
@@ -91,8 +91,11 @@ function paintPreviewSource(
     shelf: token("--surface-2", "gray"),
     product: token("--accent", "brown"),
     label: token("--surface-3", "white"),
+    neutral: token("--preview-neutral", "gray"),
   };
-  context.fillStyle = frame === "bright"
+  context.fillStyle = frame === "neutral"
+    ? colors.neutral
+    : frame === "bright"
     ? colors.bright
     : frame === "dark"
       ? colors.dark
@@ -138,7 +141,9 @@ export function TemplatePreviewCanvas({
     source.height = canvas.height;
     const sourceContext = source.getContext("2d");
     if (!sourceContext) return;
-    paintPreviewSource(sourceContext, source.width, source.height, frame);
+    // The new editor asks for one calm backdrop so the style is the only thing to look at.
+    const requested = canvas.closest<HTMLElement>("[data-preview-frame]")?.dataset.previewFrame;
+    paintPreviewSource(sourceContext, source.width, source.height, requested === "neutral" && frame === "product-shelf" ? "neutral" : frame);
     const cueDurationSeconds = 3;
     const loopPauseMs = 900;
     const words = sampleText.split(/\s+/u);
