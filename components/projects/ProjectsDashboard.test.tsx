@@ -283,7 +283,7 @@ describe("dashboard Duplicate", () => {
     });
     fireEvent.click(opener);
     expect(screen.getByRole("dialog")).toHaveTextContent(
-      "Creates a copy with the same captions. Source video and transcription jobs are not copied.",
+      "Creates a copy with the same captions and its own copy of the saved video. Transcription jobs are not copied.",
     );
     const cancel = screen.getByRole("button", { name: "Cancel" });
     expect(cancel.parentElement).toHaveClass("cd-dialog-actions");

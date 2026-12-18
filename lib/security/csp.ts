@@ -6,6 +6,8 @@ export type CspBuildOptions = {
   vercelEnv?: string;
   supabaseUrl?: string;
   sentryDsn?: string;
+  /** Bucket origins for stored videos: uploads and downloads (connect-src) and thumbnails (img-src). */
+  storageOrigins?: string[];
 };
 
 export type CspHeaderOptions = {
@@ -50,6 +52,7 @@ export function buildContentSecurityPolicy({
   nodeEnv,
   supabaseUrl,
   sentryDsn,
+  storageOrigins = [],
 }: CspBuildOptions): string {
   const isDevelopment = nodeEnv === "development";
 
@@ -68,6 +71,7 @@ export function buildContentSecurityPolicy({
     "'self'",
     ...getSupabaseConnectSources(supabaseUrl),
     ...sentryConnectSources(sentryDsn),
+    ...storageOrigins,
     // Next.js development HMR uses a same-host WebSocket.
     ...(isDevelopment ? ["ws:"] : []),
   ];
@@ -76,6 +80,7 @@ export function buildContentSecurityPolicy({
     // Local previews and canvas inputs may use object/data URLs.
     "blob:",
     "data:",
+    ...storageOrigins,
   ];
 
   const directives = [

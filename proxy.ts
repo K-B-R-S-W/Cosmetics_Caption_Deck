@@ -7,6 +7,7 @@ import {
   CSP_REPORT_ONLY_HEADER,
   selectCspHeaderName,
 } from "@/lib/security/csp";
+import { storageOrigins } from "@/lib/storage/config";
 import { withSupabaseSession } from "@/lib/supabase/proxy";
 
 type ProxyContinuation = (
@@ -36,6 +37,7 @@ export async function withContentSecurityPolicy(
     vercelEnv: process.env.VERCEL_ENV,
     supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL,
     sentryDsn: process.env.NEXT_PUBLIC_SENTRY_DSN,
+    storageOrigins: storageOrigins(),
   });
   const headerName = selectCspHeaderName({
     nodeEnv: process.env.NODE_ENV,

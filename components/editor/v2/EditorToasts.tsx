@@ -2,6 +2,7 @@
 import React from "react";
 import { Toast, type ToastTone } from "@/components/ui/Toast";
 import type { CaptionCommandNotice } from "@/lib/captions/commands";
+import type { StoredMediaStatus } from "../useStoredMedia";
 
 const WORKING: Readonly<Record<string, string>> = {
   uploading: "Preparing and uploading audio",
@@ -39,6 +40,8 @@ export function EditorToasts(props: Readonly<{
   onDismissTiming: () => void;
   captionNotice: CaptionCommandNotice | null;
   onDismissCaptionNotice: () => void;
+  storedMedia: StoredMediaStatus;
+  onDismissStoredMedia: () => void;
 }>) {
   const { exportNotice, transcriptionState: state, captionNotice } = props;
   return (
@@ -62,6 +65,18 @@ export function EditorToasts(props: Readonly<{
       )}
       {props.timingFailed && (
         <Toast key="timing-failed" tone="info" message="Using the original timing" onDismiss={props.onDismissTiming} />
+      )}
+      {props.storedMedia.phase === "saving" && (
+        <Toast key="media-saving" tone="working" message={`Saving your video ${Math.round(props.storedMedia.progress * 100)}%`} />
+      )}
+      {props.storedMedia.phase === "restoring" && (
+        <Toast key="media-restoring" tone="working" message={`Loading your saved video ${Math.round(props.storedMedia.progress * 100)}%`} />
+      )}
+      {props.storedMedia.phase === "saved" && (
+        <Toast key="media-saved" tone="success" message="Video saved for 14 days" onDismiss={props.onDismissStoredMedia} />
+      )}
+      {props.storedMedia.phase === "error" && (
+        <Toast key="media-error" tone="error" message={props.storedMedia.message} onDismiss={props.onDismissStoredMedia} />
       )}
       {captionNotice && (
         <Toast key={`caption:${captionNotice.code}`} tone={INFO_NOTICES.has(captionNotice.code) ? "info" : "error"}

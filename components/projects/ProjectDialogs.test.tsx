@@ -130,7 +130,7 @@ it("Duplicate confirm has its exact explanation and action row, disables pending
   expect(screen.getByRole("dialog")).toHaveAccessibleName("Duplicate project?");
   expect(
     screen.getByText(
-      "Creates a copy with the same captions. Source video and transcription jobs are not copied.",
+      "Creates a copy with the same captions and its own copy of the saved video. Transcription jobs are not copied.",
     ),
   ).toBeVisible();
   const button = screen.getByRole("button", { name: "Duplicate" });

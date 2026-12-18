@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import type { ProjectActivity } from "@/lib/projects/projectActivity";
 import { readThumbnail } from "@/lib/projects/projectThumbnails";
 import type { ProjectSummary } from "@/lib/projects/projectState";
+import type { ProjectStorageInfo } from "@/lib/projects/projectStorageInfo";
 import { ActionMenu } from "./ActionMenu";
 import { CaptionIcon } from "./icons";
 import styles from "./projects.module.css";
@@ -40,11 +41,12 @@ const badges: Record<ProjectActivity, string> = {
 };
 
 export function ProjectTile({
-  project, accountId, activity, deleteEnabled, duplicatePending, onRename, onDuplicate, onDelete,
+  project, accountId, activity, storage, deleteEnabled, duplicatePending, onRename, onDuplicate, onDelete,
 }: {
   project: ProjectSummary;
   accountId?: string;
   activity?: ProjectActivity;
+  storage?: ProjectStorageInfo;
   deleteEnabled: boolean;
   duplicatePending: boolean;
   onRename: (project: ProjectSummary) => void;
@@ -52,18 +54,24 @@ export function ProjectTile({
   onDelete: (project: ProjectSummary, opener: HTMLElement | null) => void;
 }) {
   const router = useRouter();
-  const thumbnail = useThumbnail(accountId, project.id);
+  // This browser's own frame first; the stored one is what other devices show.
+  const thumbnail = useThumbnail(accountId, project.id) ?? storage?.thumbnailUrl ?? null;
   const duration = formatDuration(project.source.duration);
   const href = `/editor?project=${encodeURIComponent(project.id)}`;
   return (
     <li className={styles.tile}>
       <div className={styles.thumb}>
         {thumbnail
-          // eslint-disable-next-line @next/next/no-img-element -- local blob URL, nothing to optimise
+          // eslint-disable-next-line @next/next/no-img-element -- a blob or signed bucket URL, nothing to optimise
           ? <img src={thumbnail} alt="" className={styles.thumbImage} />
           : <span className={styles.thumbEmpty} aria-hidden="true"><CaptionIcon /></span>}
         {activity && <span className={styles.badge} data-state={activity}>{badges[activity]}</span>}
         {duration && <span className={styles.duration}>{duration}</span>}
+        {storage?.warning && (
+          <span className={styles.expiry}>
+            {storage.daysLeft <= 1 ? "Deletes tomorrow unless opened" : `Deletes in ${storage.daysLeft} days unless opened`}
+          </span>
+        )}
         {activity === "generating" && <span className={styles.progress} aria-hidden="true" />}
       </div>
       <div className={styles.tileBody}>

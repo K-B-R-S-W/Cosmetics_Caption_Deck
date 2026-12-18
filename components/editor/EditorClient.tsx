@@ -69,6 +69,7 @@ import { useEditorController,type EditorControllerProps } from "./useEditorContr
 
 import { GeneratingCaptions } from "./v2/GeneratingCaptions";
 import { useThumbnailCapture } from "./v2/useThumbnailCapture";
+import { useStoredMedia } from "./useStoredMedia";
 
 export function EditorClient(props: EditorControllerProps & { newUi?: boolean }) {
   const newUi = props.newUi === true;
@@ -212,7 +213,14 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
     waveformProgress,
     waveformState,
   } = useEditorController(props);
-  useThumbnailCapture(videoRef, props.accountId, props.projectId, newUi);
+  const storedMedia = useStoredMedia({
+    projectId: props.projectId,
+    videoFile,
+    sourcePhase: reconnect.state.phase,
+    pick: (file) => void reconnect.coordinator.pick(file),
+    enabled: Boolean(loadedProject) && Boolean(props.projectId),
+  });
+  useThumbnailCapture(videoRef, props.accountId, props.projectId, newUi, storedMedia.sendThumbnail);
   const editorMode = useEditorMode();
   const basic = newUi && editorMode === "basic";
   const [basicTab, setBasicTab] = useState<string | null>(null);
@@ -955,6 +963,8 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
           onDismissTiming={dismissAlignmentNotice}
           captionNotice={captionState.notice}
           onDismissCaptionNotice={() => dispatchCaption({ type: "clearNotice" })}
+          storedMedia={storedMedia.status}
+          onDismissStoredMedia={storedMedia.dismiss}
         />
       )}
       {newUi ? (
