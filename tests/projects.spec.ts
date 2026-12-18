@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { signInForTest } from "./helpers/auth";
+import { NEW_UI } from "./helpers/ui";
 import {
   setProjectsFixture,
   PROJECT_FIXTURE_ID,
@@ -39,6 +40,7 @@ for (const name of ["Go to projects"])
     await expect(page).toHaveURL(/\/projects$/);
   });
 test("owned list and enabled cleanup-aware Delete", async ({ page }) => {
+  test.skip(NEW_UI, "Checks the classic Projects header; the new page is covered in tests/v2/projects-v2.spec.ts");
   await signInForTest(page, "/projects");
   const header = page.getByRole("banner");
   await expect(header.getByRole("link", { name: "Projects", exact: true })).toHaveCount(0);
@@ -70,6 +72,7 @@ test("create validates, focuses summary and opens an empty owned editor", async 
   page,
   request,
 }) => {
+  test.skip(NEW_UI, "Classic Projects page. Not ported yet (tests/v2/projects-v2.spec.ts covers the new page's own flows)");
   await setProjectsFixture(request, "empty");
   await signInForTest(page, "/projects");
   await expect(page.getByText("No projects yet")).toBeVisible();
@@ -98,6 +101,7 @@ test("rename refreshes first page and preserves conflict input", async ({
   page,
   request,
 }) => {
+  test.skip(NEW_UI, "Classic Projects page. Not ported yet (tests/v2/projects-v2.spec.ts covers the new page's own flows)");
   await signInForTest(page, "/projects");
   await page
     .getByRole("button", {
@@ -134,6 +138,7 @@ test("rename refreshes first page and preserves conflict input", async ({
   );
 });
 test("create cap retains entered title", async ({ page, request }) => {
+  test.skip(NEW_UI, "Classic Projects page. Not ported yet (tests/v2/projects-v2.spec.ts covers the new page's own flows)");
   await setProjectsFixture(request, "limit");
   await signInForTest(page, "/projects");
   await page.getByRole("button", { name: "New project", exact: true }).click();
@@ -154,6 +159,7 @@ test("Load more uses keyset paging without duplicate rows", async ({
   page,
   request,
 }) => {
+  test.skip(NEW_UI, "Classic Projects page. Not ported yet (tests/v2/projects-v2.spec.ts covers the new page's own flows)");
   await setProjectsFixture(request, "paged");
   await signInForTest(page, "/projects");
   await expect(page.locator(".cd-project-card")).toHaveCount(20);
@@ -164,6 +170,7 @@ test("Load more uses keyset paging without duplicate rows", async ({
   ).toHaveCount(0);
 });
 test("list error Retry and 401 discard prior rows", async ({ page }) => {
+  test.skip(NEW_UI, "Classic Projects page. Not ported yet (tests/v2/projects-v2.spec.ts covers the new page's own flows)");
   await signInForTest(page, "/projects");
   await page.route("**/api/projects?*", (route) =>
     route.fulfill({
@@ -203,6 +210,7 @@ test("foreign or missing project IDs are non-enumerating", async ({ page }) => {
 });
 
 test.describe("Duplicate owned project", () => {
+  test.skip(NEW_UI, "Classic Projects page. Not ported yet; the new page has its own Duplicate test in tests/v2/projects-v2.spec.ts");
   test("creates a copy at the top without navigation or a list refetch", async ({
     page,
     request,

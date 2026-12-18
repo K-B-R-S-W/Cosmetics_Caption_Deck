@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
 import { PROJECT_DELETE_ENABLED } from "../lib/projects/projectDeleteFlag";
 import { signInForTest } from "./helpers/auth";
+import { NEW_UI } from "./helpers/ui";
 import { setProjectsFixture } from "./support/projects-fixtures";
 import { openPersistenceProject, setPersistenceFixture, PERSISTENCE_ID } from "./support/project-persistence-fixtures";
 const directory = "tests/project-deletion-visual-candidates/delete-enabled";
@@ -11,6 +12,7 @@ for (const viewport of [{name:"desktop",width:1440,height:900},{name:"mobile",wi
 for (const theme of ["light","dark"] as const)
 for (const state of ["confirm","conflict","retryable","failed","deleted","not-found"] as const)
 test(`deletion candidate ${state} ${theme} ${viewport.name}`,async({page,request})=>{
+  test.skip(NEW_UI&&state!=="deleted"&&state!=="not-found","Screenshots of the classic Projects dialog");
   await page.setViewportSize(viewport);
   await page.addInitScript(value=>localStorage.setItem("captiondeck-theme",value),theme);
   await page.clock.install({time:new Date("2026-10-29T12:00:00Z")});

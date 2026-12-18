@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { signInForTest } from "./helpers/auth";
+import { NEW_UI, projectAction } from "./helpers/ui";
 import {
   setProjectsFixture,
   PROJECT_FIXTURE_TITLE,
@@ -21,6 +22,7 @@ for (const viewport of [
     for (const theme of ["light", "dark"] as const)
       for (const state of states)
         test(`projects ${state} ${theme}`, async ({ page, request }) => {
+          test.skip(NEW_UI && state === "error", "The classic page has a Refresh button to trigger this state; the new page refreshes on its own");
           if (state === "duplicate-confirm") {
             await page.clock.install({
               time: new Date("2026-10-28T12:00:00Z"),
@@ -48,23 +50,16 @@ for (const viewport of [
             ).toHaveCount(0);
           }
           if (state === "duplicate-confirm")
-            await page
-              .getByRole("button", {
-                name: `Duplicate ${PROJECT_FIXTURE_TITLE}`,
-                exact: true,
-              })
-              .click();
+            await projectAction(page, "Duplicate", PROJECT_FIXTURE_TITLE);
+          // On a phone the new page keeps New project inside the menu drawer.
+          if (NEW_UI && viewport.name === "mobile" && state === "create")
+            await page.getByRole("button", { name: "Open menu", exact: true }).click();
           if (state === "create")
             await page
               .getByRole("button", { name: "New project", exact: true })
               .click();
           if (state === "rename")
-            await page
-              .getByRole("button", {
-                name: `Rename ${PROJECT_FIXTURE_TITLE}`,
-                exact: true,
-              })
-              .click();
+            await projectAction(page, "Rename", PROJECT_FIXTURE_TITLE);
           if (state === "error") {
             await page.route("**/api/projects?*", (route) =>
               route.fulfill({

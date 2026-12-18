@@ -3,6 +3,7 @@ import path from "path";
 import fs from "fs";
 import { Input, ALL_FORMATS, BufferSource } from "mediabunny";
 import { signInForTest } from "./helpers/auth";
+import { NEW_UI, appMessage } from "./helpers/ui";
 
 test.setTimeout(120000);
 
@@ -57,7 +58,7 @@ test("canceling mid-export triggers cleanup, leaves no download, and allows a se
   await cancelBtn.click();
 
   // 4. Assert cancellation notice is displayed and no download was triggered
-  const notice = page.locator(".cd-export-notice");
+  const notice = appMessage(page, "Export canceled", /Export canceled/);
   await expect(notice).toBeVisible({ timeout: 10000 });
   await expect(notice).toContainText("Export canceled");
   expect(downloadFired).toBe(false);
@@ -195,11 +196,11 @@ test("exports MP4 with app font verification, container inspection, and comparat
   await download.saveAs(downloadPath);
 
   // 6. Check UI notification banner
-  const notice = page.locator(".cd-export-notice");
+  // The new UI says "Video exported" and leaves the audio details to the file checks below.
+  const notice = appMessage(page, "Export finished", /Video exported/);
   await expect(notice).toBeVisible();
-  const noticeText = await notice.textContent();
-  console.log("Export UI notice:", noticeText);
-  expect(noticeText).toContain("Audio: 399 packets copied untouched");
+  // One retrying assertion: the new UI's message disappears on its own.
+  if (!NEW_UI) await expect(notice).toContainText("Audio: 399 packets copied untouched");
 
   // 7. Deep Bitstream & Codec Assertions (using mediabunny probe)
   const fileBuffer = fs.readFileSync(downloadPath);

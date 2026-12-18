@@ -5,6 +5,7 @@ import { expect, test } from "@playwright/test";
 import legacyCatalog from "../data/fonts/legacy-font-bundled-inventory.json";
 import { LEGACY_GOLDEN_SENTENCES } from "../lib/legacyFonts/goldenSentences";
 import { signInForTest } from "./helpers/auth";
+import { openFontList } from "./helpers/ui";
 
 const EDITOR_URL = "http://localhost:3000/editor";
 const EVIDENCE_PATH = path.join(
@@ -21,9 +22,7 @@ test("startup requests no legacy font until the user selects one", async ({ page
   await signInForTest(page);
   await page.goto(EDITOR_URL);
   await page.waitForSelector('.cd-editor-root[data-font-status="loaded"]');
-  await page.getByRole("tab", { name: "Styles" }).click();
-  await page.getByRole("radiogroup", { name: "Caption style section" })
-    .getByText("Fonts", { exact: true }).click();
+  await openFontList(page);
   expect(legacyRequests).toEqual([]);
 
   const selected = legacyCatalog.enabled.find((font) => font.category === "legacy-4u")!;

@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import fs from "node:fs";
 import path from "node:path";
 import { TEST_AUTH_EMAIL, TEST_AUTH_PASSWORD } from "./helpers/auth";
+import { NEW_UI, appMessage } from "./helpers/ui";
 
 type CspViolation = {
   route: string;
@@ -233,14 +234,28 @@ test("enforced production policy has no violations across core routes, 404, logi
     input.dispatchEvent(new Event("change", { bubbles: true }));
   });
 
-  for (const tab of [
-    "Styles",
-    "Display",
-    "Transitions",
-    "Position",
-    "Captions",
-  ]) {
-    await page.getByRole("tab", { name: tab }).click();
+  if (NEW_UI) {
+    // Basic is what people see first; Advanced has the rest. Visit every panel in both.
+    const rail = page.getByRole("navigation", { name: "Editor tools" });
+    const mode = page.getByRole("group", { name: "Editor mode" });
+    await mode.getByRole("button", { name: "Basic", exact: true }).click();
+    await rail.getByRole("button", { name: "Style", exact: true }).click();
+    await page.getByRole("button", { name: /^All styles/ }).click();
+    for (const tool of ["Customize", "Correct"])
+      await rail.getByRole("button", { name: tool, exact: true }).click();
+    await mode.getByRole("button", { name: "Advanced", exact: true }).click();
+    for (const tool of ["Captions", "Style", "Animation"])
+      await rail.getByRole("button", { name: tool, exact: true }).click();
+  } else {
+    for (const tab of [
+      "Styles",
+      "Display",
+      "Transitions",
+      "Position",
+      "Captions",
+    ]) {
+      await page.getByRole("tab", { name: tab }).click();
+    }
   }
 
   await page.getByRole("button", { name: "Account menu" }).click();
@@ -266,9 +281,7 @@ test("enforced production policy has no violations across core routes, 404, logi
   await page.getByRole("button", { name: "Export", exact: true }).click();
   const download = await downloadPromise;
   await download.delete();
-  await expect(page.locator(".cd-export-notice")).toContainText(
-    "Export finished",
-  );
+  await expect(appMessage(page, "Export finished", /Video exported/)).toBeVisible();
 
   await drainViolations(page, "/editor", violations);
 

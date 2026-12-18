@@ -1,5 +1,8 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { signInForTest } from "./helpers/auth";
+import { NEW_UI } from "./helpers/ui";
+
+test.skip(NEW_UI, "Classic Styles tab. Not ported yet");
 
 const EDITOR_URL = "http://localhost:3000/editor";
 

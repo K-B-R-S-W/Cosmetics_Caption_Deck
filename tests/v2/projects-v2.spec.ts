@@ -11,7 +11,8 @@ test.beforeEach(async ({ request }) => {
 const tiles = (page: Page) => page.locator("main ul > li");
 const openProjects = async (page: Page) => {
   await signInForTest(page, "/projects");
-  await expect(page.getByRole("navigation", { name: "Filter projects" })).toBeVisible();
+  // The filters appear once each project's progress has loaded, which compiles a route on first use in dev.
+  await expect(page.getByRole("navigation", { name: "Filter projects" })).toBeVisible({ timeout: 30_000 });
 };
 const cardAction = async (page: Page, title: string, action: string) => {
   await page.getByRole("button", { name: `Actions for ${title}`, exact: true }).click();
@@ -73,6 +74,22 @@ test("Delete asks first; Cancel keeps the project and confirm removes it", async
   await cardAction(page, PROJECT_FIXTURE_TITLE, "Delete");
   await page.getByRole("dialog").getByRole("button", { name: "Delete permanently", exact: true }).click();
   await expect(link).toHaveCount(0);
+});
+
+test("Delete defaults to Cancel, and Escape or Enter in the title never delete", async ({ page, request }) => {
+  await openProjects(page);
+  const link = page.getByRole("link", { name: PROJECT_FIXTURE_TITLE, exact: true });
+  const deleteCalls = async () => (await (await request.get("http://127.0.0.1:54329/__test/deletion")).json()).calls;
+  await cardAction(page, PROJECT_FIXTURE_TITLE, "Delete");
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("button", { name: "Cancel", exact: true })).toBeFocused();
+  await dialog.locator(".cd-project-delete-title").click();
+  await page.keyboard.press("Enter");
+  expect(await deleteCalls()).toBe(0);
+  await page.keyboard.press("Escape");
+  await expect(dialog).not.toBeVisible();
+  await expect(link).toBeVisible();
+  expect(await deleteCalls()).toBe(0);
 });
 
 test("search finds a project that is not on the first page", async ({ page, request }) => {

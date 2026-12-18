@@ -1,6 +1,9 @@
 import { expect, test } from "@playwright/test";
 
 import { signInForTest } from "./helpers/auth";
+import { NEW_UI } from "./helpers/ui";
+
+test.skip(NEW_UI, "Classic Animation tab. Not ported yet (tests/v2 only checks the new panel is reachable)");
 
 test.beforeEach(async ({ page }) => {
   await signInForTest(page);
