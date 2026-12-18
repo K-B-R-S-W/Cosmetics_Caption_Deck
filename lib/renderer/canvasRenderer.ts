@@ -138,6 +138,10 @@ export interface RenderStyle {
   maxLineWidth?: number;
   sinhalaSizeScale?: number;
   latinSizeScale?: number;
+  /** Tilt of the whole caption block in degrees, about its centre. */
+  rotationDeg?: number;
+  /** How solid the whole caption is, 0.1 to 1. */
+  opacity?: number;
 }
 
 export type PreparedRun = Readonly<{
@@ -211,6 +215,16 @@ function isSinhala(value: string): boolean {
 // baseline. Used only when a line mixes run sizes so every run shares it.
 const SCRIPT_BASELINE_OFFSET_EM = 0.35;
 
+export function clampCaptionRotation(value: number | undefined): number {
+  if (value === undefined || !Number.isFinite(value)) return 0;
+  return Math.min(180, Math.max(-180, value));
+}
+
+export function clampCaptionOpacity(value: number | undefined): number {
+  if (value === undefined || !Number.isFinite(value)) return 1;
+  return Math.min(1, Math.max(0.1, value));
+}
+
 export function clampScriptSizeScale(value: number | undefined): number {
   if (value === undefined || !Number.isFinite(value)) return 1;
   return Math.min(1.6, Math.max(0.6, value));
@@ -271,6 +285,8 @@ function resolved(style: RenderStyle) {
     maxLineWidth: style.maxLineWidth ?? 0.9,
     sinhalaSizeScale: clampScriptSizeScale(style.sinhalaSizeScale),
     latinSizeScale: clampScriptSizeScale(style.latinSizeScale),
+    rotationDeg: clampCaptionRotation(style.rotationDeg),
+    captionOpacity: clampCaptionOpacity(style.opacity),
   };
 }
 
@@ -857,9 +873,15 @@ export function paintFrame(
   // The video frame has already been drawn. This saved transform wraps only
   // caption graphics: background, outline, shadow, text, and active highlight.
   ctx.save();
-  ctx.globalAlpha = transition.opacity;
+  ctx.globalAlpha = transition.opacity * style.captionOpacity;
   if (transition.blurEm > 0) {
     ctx.filter = `blur(${transition.blurEm * maxRunFontSizePx}px)`;
+  }
+  if (style.rotationDeg !== 0) {
+    // Tilt the whole block first, so the entrance animation plays inside the tilted frame.
+    ctx.translate(placement.centerX, placement.centerY);
+    ctx.rotate((style.rotationDeg * Math.PI) / 180);
+    ctx.translate(-placement.centerX, -placement.centerY);
   }
   ctx.translate(
     transition.translation.xEm * maxRunFontSizePx,

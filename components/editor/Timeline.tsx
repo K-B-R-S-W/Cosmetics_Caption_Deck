@@ -20,6 +20,8 @@ import {
   type WordTimingEdit,
 } from "@/lib/captions";
 import type { SilenceRegion, WaveformPeaks } from "@/lib/media/waveform";
+import type { Filmstrip } from "@/lib/media/filmstrip";
+import { FilmstripCanvas } from "./FilmstripCanvas";
 import { silenceEdges } from "@/lib/media/waveform";
 import { WaveformCanvas } from "./WaveformCanvas";
 import { EditorMenu } from "./EditorMenu";
@@ -158,6 +160,9 @@ type TimelineProps = Readonly<{
   onSplitCue: (cueId: string) => void;
   onMergeCue: (cueId: string) => void;
   onDuplicateCue: (cueId: string) => void;
+  onCopyCues?: () => void;
+  onPasteCues?: () => void;
+  canPaste?: boolean;
   wordTiming?: CaptionWordTiming;
   onPreviewWordTiming?: (cueId: string, words: readonly TimedWord[] | null) => void;
   onSetWordTiming?: (
@@ -170,6 +175,7 @@ type TimelineProps = Readonly<{
   waveformStatus?: "idle" | "loading" | "ready" | "error";
   waveformProgress?: number;
   waveformPeaks?: WaveformPeaks | null;
+  filmstrip?: Filmstrip | null;
   silenceRegions?: readonly SilenceRegion[];
 }>;
 
@@ -328,6 +334,9 @@ export function Timeline({
   onSplitCue,
   onMergeCue,
   onDuplicateCue,
+  onCopyCues,
+  onPasteCues,
+  canPaste = false,
   wordTiming = DEFAULT_WORD_TIMING,
   onPreviewWordTiming = () => undefined,
   onSetWordTiming = () => null,
@@ -335,6 +344,7 @@ export function Timeline({
   waveformStatus = "idle",
   waveformProgress = 0,
   waveformPeaks = null,
+  filmstrip = null,
   silenceRegions = [],
 }: TimelineProps) {
   const [captionZoom, setCaptionZoom] = useState<number | null>(null);
@@ -679,6 +689,16 @@ export function Timeline({
               <Button size="sm" variant="secondary" onClick={() => onDuplicateCue(selectedCueId)}>
                 Duplicate
               </Button>
+              {onCopyCues && (
+                <Button size="sm" variant="secondary" onClick={onCopyCues}>
+                  Copy
+                </Button>
+              )}
+              {onPasteCues && (
+                <Button size="sm" variant="secondary" disabled={!canPaste} onClick={onPasteCues}>
+                  Paste here
+                </Button>
+              )}
               <Button size="sm" variant="danger" onClick={onDelete}>
                 Delete
               </Button>
@@ -771,6 +791,14 @@ export function Timeline({
             <div className="cd-waveform-status" role="status">
               Waveform unavailable. Caption editing still works.
             </div>
+          )}
+          {filmstrip && (
+            <FilmstripCanvas
+              strip={filmstrip}
+              scrollLeftPx={viewportState.scrollLeft}
+              viewportWidthPx={viewportState.width}
+              pixelsPerMs={pixelsPerMs}
+            />
           )}
           {waveformStatus === "ready" && waveformPeaks && (
             <WaveformCanvas

@@ -789,6 +789,7 @@
 .skin :global(.cd-export-progress-text) { display: none; }
 
 .skin :global(.cd-export-subtitle-actions) { display: flex; flex-wrap: wrap; gap: 8px; }
+.skin :global(.cd-export-subtitle-note) { margin: var(--sp-2) 0 0; font-size: 12px; line-height: 1.4; color: var(--warning); }
 .skin :global(.cd-caption-line-play) {
   display: grid;
   place-items: center;

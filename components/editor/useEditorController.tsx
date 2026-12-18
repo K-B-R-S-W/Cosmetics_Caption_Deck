@@ -1,5 +1,7 @@
 "use client";
 
+import { useFilmstrip } from "./useFilmstrip";
+import { copiedCaptions, copyCaptions, subscribeCopiedCaptions } from "@/lib/captions/clipboard";
 import type { TranscriptionCaption } from "@/lib/captions/document";
 import {
 useState,
@@ -85,7 +87,7 @@ type CaptionCommand,
 type CaptionCommandNotice,
 type RegroupMode,
 type TimedWord
-} from "@/lib/captions";
+, createPasteCuesCommand } from "@/lib/captions";
 
 type TranscriptionUiState = "idle" | "uploading" | "transcribing" | "waiting" | "retrying" | "cancelled" | "done" | "failed";
 type TranscriptionLookupState = "idle" | "checking" | "failed";
@@ -423,6 +425,8 @@ export function useEditorController({
     [waveformPeaks],
   );
 
+  const filmstrip = useFilmstrip(videoFile, sourceProbe ? Math.round(sourceProbe.duration * 1000) : null, sourceFingerprint?.sampleSha256 ?? null);
+
   useEffect(() => {
     if (!videoFile || !sourceFingerprint) return;
     const controller = new AbortController();
@@ -712,6 +716,22 @@ export function useEditorController({
     dispatchCaption({ type: "deleteCue", cueId: targetCueId });
   }, [captionDocument.selectedCueId]);
 
+  const copiedCount = useSyncExternalStore(subscribeCopiedCaptions, () => copiedCaptions().length, () => 0);
+  const copySelectedCaptions = useCallback(() => {
+    const ids = rangeIds.length ? rangeIds : captionDocument.selectedCueId ? [captionDocument.selectedCueId] : [];
+    const cues = captionDocument.cues.filter((cue) => ids.includes(cue.id));
+    if (cues.length === 0) return false;
+    // The system clipboard gets the plain text; the styled captions stay in memory for paste.
+    void navigator.clipboard?.writeText(copyCaptions(cues)).catch(() => {});
+    return true;
+  }, [captionDocument.cues, captionDocument.selectedCueId, rangeIds]);
+  const pasteCopiedCaptions = useCallback(() => {
+    const copied = copiedCaptions();
+    if (copied.length === 0) return false;
+    applyTimingCommand(createPasteCuesCommand(copied, Math.round(currentTime * 1000)));
+    return true;
+  }, [applyTimingCommand, currentTime]);
+
   // Keyboard shortcuts: playback plus document history outside native fields.
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -739,6 +759,15 @@ export function useEditorController({
         deleteCaption();
         return;
       }
+      const inField = ["INPUT", "TEXTAREA", "SELECT"].includes(target?.tagName ?? "") || Boolean(target?.isContentEditable);
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && !inField && !hasOpenEditorOverlay(document)
+        && (e.key === "c" || e.key === "v") && !window.getSelection()?.toString()) {
+        // Nothing to copy or paste means the browser keeps its own behaviour.
+        if (e.key === "c" ? copySelectedCaptions() : pasteCopiedCaptions()) {
+          e.preventDefault();
+          return;
+        }
+      }
       if (e.key === "Escape" && rangeIds.length > 0) {
         e.preventDefault();
         setRangeSelection(null);
@@ -759,7 +788,7 @@ export function useEditorController({
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [captionDocument.selectedCueId, deleteCaption, deletionBlocked, handlePlayPause, rangeIds.length, updateRangePreview]);
+  }, [captionDocument.selectedCueId, copySelectedCaptions, deleteCaption, deletionBlocked, handlePlayPause, pasteCopiedCaptions, rangeIds.length, updateRangePreview]);
 
   const exportSession = useRef(new ExportSession());
   const exportArtifact = useRef(new ExportArtifact());
@@ -1159,6 +1188,9 @@ export function useEditorController({
     rangeIds,
     rangePreview,
     reconnect,
+    copySelectedCaptions,
+    pasteCopiedCaptions,
+    copiedCount,
     reducedMotionPreview,
     referencesImportedFonts,
     removeAllOpen,
@@ -1220,6 +1252,7 @@ export function useEditorController({
     videoFile,
     videoRef,
     waveformPeaks,
+    filmstrip,
     waveformProgress,
     waveformState,
   };

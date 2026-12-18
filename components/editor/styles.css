@@ -806,3 +806,42 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* One-tap metallic fills in the Fill and color group. */
+.cd-metal-fills { display: flex; gap: var(--sp-2); flex-wrap: wrap; }
+.cd-metal-fill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-1) var(--sp-3) var(--sp-1) var(--sp-1);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--field);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-sm, 13px);
+  cursor: pointer;
+  transition: transform var(--dur-fast, 120ms) var(--ease-out, ease-out), border-color var(--dur-fast, 120ms) var(--ease-out, ease-out), background var(--dur-fast, 120ms) var(--ease-out, ease-out);
+}
+.cd-metal-fill:hover { border-color: var(--accent); }
+.cd-metal-fill:active { transform: scale(0.97); }
+.cd-metal-fill[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-wash); }
+.cd-metal-fill:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.cd-metal-swatch { width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--border); }
+@media (prefers-reduced-motion: reduce) { .cd-metal-fill { transition: none; } .cd-metal-fill:active { transform: none; } }
+
+/* Remove filler words dialog */
+.cd-filler-kinds { display: flex; flex-wrap: wrap; gap: var(--sp-3); border: 0; padding: 0; margin: 0 0 var(--sp-3); }
+.cd-filler-kinds legend { padding: 0; margin-bottom: var(--sp-2); font-weight: 600; }
+.cd-filler-kinds label { display: inline-flex; align-items: center; gap: var(--sp-2); cursor: pointer; }
+.cd-filler-kinds small { color: var(--text-muted); }
+.cd-filler-count, .cd-filler-empty { margin: 0 0 var(--sp-2); color: var(--text-muted); }
+.cd-filler-list { list-style: none; margin: 0 0 var(--sp-3); padding: 0; max-height: 40vh; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius-md, 8px); }
+.cd-filler-list li { border-bottom: 1px solid var(--border); transition: opacity 120ms ease-out; }
+.cd-filler-list li:last-child { border-bottom: 0; }
+.cd-filler-list li[data-skipped] { opacity: 0.5; }
+.cd-filler-list label { display: grid; grid-template-columns: auto 1fr; column-gap: var(--sp-2); padding: var(--sp-2) var(--sp-3); cursor: pointer; }
+.cd-filler-list input { grid-row: span 2; align-self: center; }
+.cd-filler-before { color: var(--text-muted); text-decoration: line-through; text-decoration-color: var(--accent); }
+.cd-filler-after { color: var(--text); font-weight: 500; }
+@media (prefers-reduced-motion: reduce) { .cd-filler-list li { transition: none; } }

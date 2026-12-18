@@ -43,6 +43,18 @@ export type SourceProbeOutcome =
 const CONVERT_INSTRUCTION =
   "Convert unsupported video to H.264/AAC MP4 before editing.";
 
+export const HEVC_UNSUPPORTED_MESSAGE =
+  "This video uses HEVC (the iPhone default), which this browser cannot play. Open CaptionDeck in Safari or in a recent Chrome or Edge on a computer with HEVC support, or save the video as H.264 (\"Most Compatible\" on iPhone) and choose it again.";
+
+/** The editor also plays the video in a <video> element, so HEVC must be playable there, not just decodable. */
+function canPlayHevcInElement(): boolean {
+  if (typeof document === "undefined") return true;
+  const video = document.createElement("video");
+  return ["hvc1.1.6.L93.B0", "hev1.1.6.L93.B0"].some(
+    (codec) => video.canPlayType(`video/mp4; codecs="${codec}"`) !== "",
+  );
+}
+
 function failure(
   code: SourceProbeFailureCode,
   message: string,
@@ -66,13 +78,14 @@ export function assessSourceMetadata(
       `No supported video track was found. ${CONVERT_INSTRUCTION}`,
     );
   }
-  if (metadata.videoCodec !== "avc") {
-    const reason = metadata.videoCodec === "hevc"
-      ? "HEVC video is not supported."
-      : "This video codec is not supported.";
+  // iPhones record HEVC by default. It is fine when this browser can decode it (the export still comes out as H.264).
+  if (metadata.videoCodec === "hevc" && !metadata.videoDecodable) {
+    return failure("VIDEO_CODEC_UNSUPPORTED", HEVC_UNSUPPORTED_MESSAGE);
+  }
+  if (metadata.videoCodec !== "avc" && metadata.videoCodec !== "hevc") {
     return failure(
       "VIDEO_CODEC_UNSUPPORTED",
-      `${reason} ${CONVERT_INSTRUCTION}`,
+      `This video codec is not supported. ${CONVERT_INSTRUCTION}`,
     );
   }
   if (!metadata.videoDecodable) {
@@ -161,7 +174,7 @@ async function inspectInput(input: Input): Promise<SourceProbeOutcome> {
         height,
         rotation,
         duration,
-        videoDecodable,
+        videoDecodable: videoCodec === "hevc" ? videoDecodable && canPlayHevcInElement() : videoDecodable,
         audioDecodable,
       },
       new Mp4OutputFormat().getSupportedAudioCodecs(),

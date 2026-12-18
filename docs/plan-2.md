@@ -190,14 +190,17 @@ The owner wants the old UI **kept**, so this phase turns the new UI on and leave
 
 ## Phase 6: quick wins
 
-- [ ] Apply to Selected (multi-select captions)
-- [ ] Gold / Silver / Chrome fills
-- [ ] Download SRT, FM Abhaya SRT, TXT
-- [ ] Video filmstrip on the timeline
-- [ ] Caption rotation and transparency
-- [ ] Copy / paste captions
-- [ ] Strip filler words (with preview before applying)
-- [ ] iPhone HEVC input where the browser can decode it, clear message where it can't
+- [x] Apply to Selected (multi-select captions). Built in Phase 2 (Apply to: All / This one / Selected, with ticks).
+- [x] Gold / Silver / Chrome fills. Three chips at the top of Colours. They use the existing gradient fill, so preview and export match with no renderer change (`lib/captions/metallicFills.ts`).
+- [x] Download SRT, FM Abhaya SRT, TXT. The FM file is the exact inverse of the FM importer (windows-1252 bytes, round trip tested). Captions with English letters are listed in a note, because an FM file cannot tell English letters from Sinhala keystrokes.
+- [x] Video filmstrip on the timeline. Frames are read with a hidden player (works for any playable video), drawn behind the waveform so the timeline layout does not move.
+- [x] Caption rotation and transparency. Optional `rotationDeg` (-180 to 180, slider -90 to 90) and `opacity` (0.1 to 1) in the style, like the script size scales: absent means unchanged, not saved when at the default, kept when a template is applied, can be set for one caption. The renderer tilts the whole block about its centre and multiplies the transition opacity.
+- [x] Copy / paste captions. Ctrl/Cmd+C and V (not while typing) plus Copy and Paste here buttons. Paste lands at the playhead, keeps style, word timing and the gaps between several captions, and moves to the nearest free stretch (or says there is no room). One undo step.
+- [x] Strip filler words (with preview before applying). "Remove filler words" under the caption tools: choose kinds, untick captions, see before and after. Captions left empty are deleted and the preview says so. One undo step.
+- [x] iPhone HEVC input where the browser can decode it, clear message where it can't. Accepted only when WebCodecs can decode it and a video element can play it.
+
+**Checks:** typecheck, lint and unit tests pass. New-UI Playwright passes except 2 legacy-font specs (copy artifact, the isolated copy has no `Test` folder). The export dialog is 42 px taller because of the new button, so its 2 baselines were replaced. Live check in Chrome on the dev server: SRT import, filler preview and apply, filmstrip, copy and paste, Gold chip, rotation and opacity, FM button and its note. No console errors.
+**Not verified:** export speed and playback on a 4-minute video (no such file on hand); HEVC with a real iPhone clip; the rotated and faded caption in an exported MP4 (preview and export share one renderer and the test checks the canvas calls).
 
 ## Phase 7: creator features
 
