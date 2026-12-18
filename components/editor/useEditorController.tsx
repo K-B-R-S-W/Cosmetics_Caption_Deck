@@ -1,5 +1,7 @@
 "use client";
 
+import { BASE_LAYER_ID, layersOf, setLayerCues } from "@/lib/captions/layers";
+import { renderCaptionsOf } from "@/lib/captions/layers";
 import { renderEffectsOf } from "@/lib/captions/renderEffects";
 import { useShortcutBindings } from "./useShortcutBindings";
 import { comboFromEvent, matchShortcut } from "@/lib/editor/shortcuts";
@@ -256,17 +258,31 @@ export function useEditorController({
   const [legacyFontStatus, setLegacyFontStatus] = useState<
     "idle" | "loading" | "loaded" | "error"
   >("idle");
-  const [captionState, dispatchCaption] = useReducer(
+  const [captionState, dispatchRaw] = useReducer(
     captionEditorReducer,
     loadedProject?.document ?? (projectId ? createProjectDocument() : INITIAL_CAPTION_DOCUMENT),
     createCaptionEditorState,
   );
-  const captionDocument = captionState.present;
+  const fullDocument = captionState.present;
+  // The caption editor works on one layer at a time. Everything below sees that layer's
+  // captions as the document's captions; saving, drawing and export use the whole project.
+  const [chosenLayerId, setChosenLayerId] = useState(BASE_LAYER_ID);
+  const layerStack = useMemo(() => layersOf(fullDocument), [fullDocument]);
+  const activeLayerId = layerStack.some((layer) => layer.id === chosenLayerId) ? chosenLayerId : BASE_LAYER_ID;
+  const captionDocument = useMemo(() => {
+    if (activeLayerId === BASE_LAYER_ID) return fullDocument;
+    const layer = layerStack.find((item) => item.id === activeLayerId);
+    const owns = layer?.cues.some((cue) => cue.id === fullDocument.selectedCueId) ?? false;
+    return { ...fullDocument, cues: [...(layer?.cues ?? [])], selectedCueId: owns ? fullDocument.selectedCueId : null };
+  }, [activeLayerId, fullDocument, layerStack]);
+  const dispatchCaption = useCallback((command: CaptionCommand) => {
+    dispatchRaw(activeLayerId === BASE_LAYER_ID ? command : { type: "onLayer", layerId: activeLayerId, command });
+  }, [activeLayerId]);
   const [fontSectionOpened,setFontSectionOpened]=useState(false);
   const referencesImportedFonts=[captionDocument.globalStyle,...captionDocument.cues.map(cue=>resolveCaptionStyle(captionDocument,cue))].some(style=>isImportedFontId(style.fontFamily)||isImportedFontId(style.sinhalaFontFamily));
   const importedFonts=useImportedFonts(referencesImportedFonts||fontSectionOpened,fontImportEnabled);
 
-  const persistence = useProjectPersistence(loadedProject, accountId, { document: captionDocument, title: projectTitle, sourceMetadata: sourceSummary, sourceFingerprint:savedSourceIdentity });
+  const persistence = useProjectPersistence(loadedProject, accountId, { document: fullDocument, title: projectTitle, sourceMetadata: sourceSummary, sourceFingerprint:savedSourceIdentity });
   const captionDocumentRef = useRef(captionDocument);
   const pendingCaptionFocus = useRef<string | null>(null);
   useEffect(() => {
@@ -334,25 +350,24 @@ export function useEditorController({
   }, [captionDocument, usesLegacyRendering]);
   const forceUnicodeRendering = legacyFontStatus === "error";
   const captions = useMemo(
-    () => toRenderCaptions(captionDocument, { forceUnicodeRendering }),
-    [captionDocument, forceUnicodeRendering],
+    () => renderCaptionsOf(fullDocument, { forceUnicodeRendering }),
+    [fullDocument, forceUnicodeRendering],
   );
   const previewCaptions = useMemo(
     () => {
-      const rangeDocument = rangePreview && rangePreview.plan.errors.length === 0
-        ? { ...captionDocument, cues: [...rangePreview.plan.cues] }
-        : captionDocument;
-      const previewDocument = wordPreview
-        ? {
-          ...rangeDocument,
-          cues: rangeDocument.cues.map((cue) => cue.id === wordPreview.cueId
-            ? { ...cue, words: [...wordPreview.words] }
-            : cue),
-        }
-        : rangeDocument;
-      return toRenderCaptions(previewDocument, { forceUnicodeRendering });
+      // Range and word previews edit the active layer, so they replace only that layer's cues.
+      const activeCues = rangePreview && rangePreview.plan.errors.length === 0
+        ? [...rangePreview.plan.cues]
+        : captionDocument.cues;
+      const previewCues = wordPreview
+        ? activeCues.map((cue) => cue.id === wordPreview.cueId ? { ...cue, words: [...wordPreview.words] } : cue)
+        : activeCues;
+      const previewDocument = previewCues === captionDocument.cues ? fullDocument
+        : activeLayerId === BASE_LAYER_ID ? { ...fullDocument, cues: previewCues }
+        : setLayerCues(fullDocument, activeLayerId, previewCues);
+      return renderCaptionsOf(previewDocument, { forceUnicodeRendering });
     },
-    [captionDocument, rangePreview, wordPreview, forceUnicodeRendering],
+    [activeLayerId, captionDocument.cues, fullDocument, rangePreview, wordPreview, forceUnicodeRendering],
   );
   const style = useMemo<RenderStyle>(() => ({
     ...captionDocument.globalStyle,
@@ -548,7 +563,7 @@ export function useEditorController({
       v.currentTime = 0;
       v.load();
     }
-  }, [loadedProject]);
+  }, [loadedProject, dispatchCaption]);
 
   const releaseOwnedSource=useCallback(()=>{
     sourceSelectionRef.current++;
@@ -575,7 +590,7 @@ export function useEditorController({
   const logicalDurationMs=loadedProject?Math.max(captionExtent(captionDocument.cues),Math.round(duration*1000),captionDocument.cues.length?0:2000):Math.round(duration*1000);
   const timingOutliers=videoFile?sourceOutliers(captionDocument.cues,Math.round(duration*1000)):[];
   const mediaReady=Boolean(videoFile)&&mediaState==="ready"&&reconnect.state.phase!=="session-ended";
-  useEffect(()=>{if(loadedProject)dispatchCaption({type:"setVideoDuration",durationMs:logicalDurationMs});},[loadedProject,logicalDurationMs]);
+  useEffect(()=>{if(loadedProject)dispatchCaption({type:"setVideoDuration",durationMs:logicalDurationMs});},[loadedProject,logicalDurationMs, dispatchCaption]);
   const handleFileSelect=useCallback((file:File,handle?:SourceFileHandle)=>{
     if(loadedProject)void reconnect.coordinator.pick(file,handle);else void handleLocalFileSelect(file,handle);
   },[loadedProject,reconnect.coordinator,handleLocalFileSelect]);
@@ -678,7 +693,7 @@ export function useEditorController({
     }
     dispatchCaption({ type: "selectCue", cueId });
     if (seek) handleSeek(cue.startMs / 1_000);
-  }, [captionDocument.cues, captionDocument.selectedCueId, handleSeek, isPickingRangeEnd, rangeSelection, updateRangePreview]);
+  }, [captionDocument.cues, captionDocument.selectedCueId, handleSeek, isPickingRangeEnd, rangeSelection, updateRangePreview, dispatchCaption]);
 
   const applyTimingCommand = useCallback((command: CaptionCommand): CaptionCommandNotice | null => {
     const nextState = captionEditorReducer(captionState, command);
@@ -694,14 +709,14 @@ export function useEditorController({
       : null;
     if (selected) handleSeek(selected.startMs / 1_000);
     return null;
-  }, [captionState, handleSeek]);
+  }, [captionState, handleSeek, dispatchCaption]);
 
   const handleRegroup = useCallback((mode: RegroupMode) => {
     const command = { type: "regroupCues", mode } as const;
     const nextState = captionEditorReducer(captionState, command);
     dispatchCaption(command);
     return nextState.notice?.message ?? null;
-  }, [captionState]);
+  }, [captionState, dispatchCaption]);
 
   const seekAdjacentCue = useCallback((direction: -1 | 1) => {
     if (captionDocument.cues.length === 0) return;
@@ -734,7 +749,7 @@ export function useEditorController({
     const targetCueId = typeof cueId === "string" ? cueId : captionDocument.selectedCueId;
     if (!targetCueId) return;
     dispatchCaption({ type: "deleteCue", cueId: targetCueId });
-  }, [captionDocument.selectedCueId]);
+  }, [captionDocument.selectedCueId, dispatchCaption]);
 
   const copiedCount = useSyncExternalStore(subscribeCopiedCaptions, () => copiedCaptions().length, () => 0);
   const copySelectedCaptions = useCallback(() => {
@@ -808,7 +823,7 @@ export function useEditorController({
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [captionDocument.selectedCueId, copySelectedCaptions, deleteCaption, deletionBlocked, handlePlayPause, pasteCopiedCaptions, rangeIds.length, shortcutBindings, updateRangePreview]);
+  }, [captionDocument.selectedCueId, copySelectedCaptions, deleteCaption, deletionBlocked, handlePlayPause, pasteCopiedCaptions, rangeIds.length, shortcutBindings, updateRangePreview, dispatchCaption]);
 
   const exportSession = useRef(new ExportSession());
   const exportArtifact = useRef(new ExportArtifact());
@@ -888,7 +903,7 @@ export function useEditorController({
         style,
         resolution: settings.resolution,
         quality: settings.quality,
-        effects: renderEffectsOf(captionDocument),
+        effects: renderEffectsOf(fullDocument),
         captionsOnly,
         signal: attempt.signal,
         onProgress: (p) => {
@@ -1002,7 +1017,7 @@ export function useEditorController({
       setExportWithoutTiming(false);
       alignmentSource.current = result.captions;
       startAlignmentPolling(result.jobId);
-  }, [startAlignmentPolling]);
+  }, [startAlignmentPolling, dispatchCaption]);
 
   const applyTranscriptionResult = useCallback((result: TranscriptionResult) => {
     if (result.status === "cancelled") {
@@ -1219,6 +1234,10 @@ export function useEditorController({
     playbackRate,
     positionScope,
     previewCaptions,
+    layerStack: layerStack.map((layer) => layer.id === BASE_LAYER_ID ? { ...layer, cues: fullDocument.cues } : layer),
+    dispatchOnLayer: (layerId: string, command: CaptionCommand) => dispatchRaw({ type: "onLayer", layerId, command }),
+    activeLayerId,
+    setChosenLayerId,
     projectTitle,
     providerAttempt,
     rangeIds,

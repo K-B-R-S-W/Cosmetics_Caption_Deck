@@ -365,6 +365,8 @@ describe("real producer compatibility (coarse SQL assertions are text expectatio
         "applyAlignment",
         // Writes v18 containers; round trip is covered in projectEffects.test.ts.
         "setProjectEffect",
+        // Layer commands write v18 containers; round trip is covered in layers.test.ts.
+        "addLayer", "renameLayer", "setLayerHidden", "moveLayer", "deleteLayer", "flattenLayers", "moveCueToLayer", "onLayer",
       ].sort(),
     ).toEqual(names.sort());
   });

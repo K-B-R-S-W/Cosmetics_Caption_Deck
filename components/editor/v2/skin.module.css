@@ -820,3 +820,23 @@
     margin-top: var(--sp-2);
   }
 }
+
+/* Advanced editor: no seek bar, so the player controls sit on one slim row and the video gets the room. */
+@container (min-width: 620px) {
+  .skin :global(.cd-transport[data-no-scrubber]) { min-height: 64px; padding-block: 8px; }
+  .skin :global(.cd-transport[data-no-scrubber] .cd-transport-controls) { bottom: auto; top: 50%; transform: translate(-50%, -50%); }
+}
+
+/* Advanced editor: the player controls share the timeline's toolbar row (time left, play centre, speed right). */
+.skin :global(.cd-timeline-toolbar[data-merged]) { flex-wrap: nowrap; }
+.skin :global(.cd-timeline-toolbar[data-merged] .cd-timeline-toolbar-actions) { display: contents; }
+.skin :global(.cd-timeline-toolbar[data-merged] .cd-transport) { order: 5; flex: 1 1 auto; }
+.skin :global(.cd-timeline-toolbar[data-merged] .cd-timeline-toolbar-actions) > [aria-label="Zoom out timeline"] { order: 10; margin-left: 0; }
+.skin :global(.cd-timeline-toolbar[data-merged] .cd-timeline-meta) { display: none; }
+.skin :global(.cd-transport[data-inline] .cd-speed-label) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.skin :global(.cd-timeline-toolbar[data-merged]) { gap: 6px; }
+.skin :global(.cd-timeline-toolbar[data-merged] .cd-transport) { gap: 8px; min-width: 0; }
+.skin :global(.cd-transport[data-inline]) { display: flex; flex-wrap: nowrap; align-items: center; justify-content: space-between; position: static; min-height: 0; padding: 0; border: 0; background: none; }
+.skin :global(.cd-transport[data-inline] .cd-transport-controls) { position: static; transform: none; }
+.skin :global(.cd-transport[data-inline] .cd-speed-control) { margin-left: 0; }
+.skin :global(.cd-transport[data-inline] .cd-transport-time) { order: -1; }

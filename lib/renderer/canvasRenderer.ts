@@ -51,6 +51,8 @@ export function resetCanvasFilterSupportForTests(): void {
 }
 
 export interface RenderCaption {
+  /** Which caption layer this belongs to. Each layer shows its own current caption. */
+  layer?: number;
   cueId?: string;
   hasPositionOverride?: boolean;
   s: number;
@@ -198,6 +200,8 @@ export type PaintFrameOptions = Readonly<{
   /** Colour grade and vignette for the video picture. */
   grade?: GradeSettings;
   backdrop?: PaintBackdrop;
+  /** Set on the second and later layer passes: the picture is already drawn. */
+  overlay?: boolean;
 }>;
 
 function drawGradedVideo(
@@ -806,6 +810,10 @@ function lineGradient(
   return gradient;
 }
 
+/**
+ * Draws one frame. Captions on different layers are drawn one layer after another, back
+ * to front, each showing its own current caption. With no layers it is one pass.
+ */
 export function paintFrame(
   ctx: CanvasRenderingContext2D,
   videoSrc: CanvasImageSource,
@@ -818,8 +826,40 @@ export function paintFrame(
   sourceH: number,
   options: PaintFrameOptions = {},
 ): PaintFrameResult {
+  if (!captions.some((caption) => caption.layer !== undefined)) {
+    return paintFramePass(ctx, videoSrc, canvasW, canvasH, currentTimeSec, captions, globalStyle, sourceW, sourceH, options);
+  }
+  const order: number[] = [];
+  for (const caption of captions) {
+    const layer = caption.layer ?? 0;
+    if (!order.includes(layer)) order.push(layer);
+  }
+  let result: PaintFrameResult = { captionPlacement: null };
+  order.forEach((layer, pass) => {
+    const group = captions.filter((caption) => (caption.layer ?? 0) === layer);
+    const passResult = paintFramePass(ctx, videoSrc, canvasW, canvasH, currentTimeSec, group, globalStyle, sourceW, sourceH,
+      pass === 0 ? options : { ...options, overlay: true });
+    if (!result.captionPlacement && passResult.captionPlacement) result = passResult;
+  });
+  return result;
+}
+
+function paintFramePass(
+  ctx: CanvasRenderingContext2D,
+  videoSrc: CanvasImageSource,
+  canvasW: number,
+  canvasH: number,
+  currentTimeSec: number,
+  captions: RenderCaption[],
+  globalStyle: RenderStyle,
+  sourceW: number,
+  sourceH: number,
+  options: PaintFrameOptions = {},
+): PaintFrameResult {
   const backdrop = options.backdrop ?? { kind: "video" as const };
-  if (backdrop.kind === "transparent") {
+  if (options.overlay) {
+    // Later layers only add captions to the picture already drawn.
+  } else if (backdrop.kind === "transparent") {
     ctx.clearRect(0, 0, canvasW, canvasH);
   } else {
     ctx.fillStyle = backdrop.kind === "key" ? backdrop.color : "black";
@@ -838,7 +878,7 @@ export function paintFrame(
   const videoY = styleInput.lay === "above"
     ? barHeight
     : styleInput.lay === "bar" ? 0 : (canvasH - dh) / 2;
-  if (backdrop.kind === "video") drawGradedVideo(ctx, videoSrc, (canvasW - dw) / 2, videoY, dw, dh, options.grade);
+  if (backdrop.kind === "video" && !options.overlay) drawGradedVideo(ctx, videoSrc, (canvasW - dw) / 2, videoY, dw, dh, options.grade);
   if (!activeCaption?.t) return { captionPlacement: null };
 
   const style = resolved(styleInput);

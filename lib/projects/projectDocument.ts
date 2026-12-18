@@ -264,6 +264,12 @@ const cue = shape(
     }),
   },
 );
+const layer = shape({
+  id,
+  name: (v) => string(v) && (v as string).length >= 1 && (v as string).length <= 40,
+  hidden: boolean,
+  cues: (v) => Array.isArray(v) && v.length <= 2000 && v.every(cue),
+});
 const documentFields = {
   version: oneOf(17),
   cues: (v: unknown) => Array.isArray(v) && v.every(cue),
@@ -281,7 +287,9 @@ export const DOCUMENT_KEYS = Object.keys(documentFields);
 const documentShape = shape(documentFields);
 // Must match v18_keys in the plan2_document_v18 migration.
 const v18Fields: Record<string, Check> = {
-  layers: (v) => Array.isArray(v) && v.every(jsonObject),
+  layers: (v) => Array.isArray(v) && v.length >= 1 && v.length <= 5 && v.every(layer) &&
+    new Set((v as { id: string }[]).map((item) => item.id)).size === v.length &&
+    (v as { id: string }[]).filter((item) => item.id === "base").length <= 1,
   grade: jsonObject,
   smartStyle: jsonObject,
   loopAnimation: jsonObject,

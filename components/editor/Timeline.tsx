@@ -2,6 +2,7 @@
 
 import React, {
   useEffect,
+  useLayoutEffect,
   useCallback,
   useMemo,
   useRef,
@@ -177,7 +178,137 @@ type TimelineProps = Readonly<{
   waveformPeaks?: WaveformPeaks | null;
   filmstrip?: Filmstrip | null;
   silenceRegions?: readonly SilenceRegion[];
+  /** Caption layers. With two or more, the timeline shows a row for each. */
+  layers?: TimelineLayers;
+  /** New UI: no row of caption buttons. Those actions live on keys and the caption's right-click menu. */
+  compact?: boolean;
+  /** Player controls shown in the toolbar row (advanced editor). */
+  transport?: React.ReactNode;
 }>;
+
+export type TimelineLayerRow = Readonly<{ id: string; name: string; hidden: boolean; cues: readonly CaptionCue[] }>;
+export type TimelineLayers = Readonly<{
+  /** In drawing order, back first. They are shown front first, like SinCap. */
+  rows: readonly TimelineLayerRow[];
+  activeId: string;
+  max: number;
+  onSelectLayer: (layerId: string) => void;
+  onSelectLayerCue: (layerId: string, cueId: string) => void;
+  onToggleHidden: (layerId: string, hidden: boolean) => void;
+  onRename: (layerId: string, name: string) => void;
+  onDelete: (layerId: string) => void;
+  onAddLayer: () => void;
+  onFlatten: () => void;
+  onMoveCueToLayer: (cueId: string, layerId: string) => void;
+  notice?: string | null;
+}>;
+
+const LAYER_LANE_PX = 40;
+
+/** Right-click menu for a caption. Everything the old button row did lives here or on a key. */
+function CueContextMenu(props: Readonly<{
+  x: number;
+  y: number;
+  cue: CaptionCue;
+  canPaste: boolean;
+  canCopy: boolean;
+  canLayerUp: boolean;
+  canLayerDown: boolean;
+  rangeActive: boolean;
+  isPickingRangeEnd: boolean;
+  onClose: () => void;
+  onSplit: () => void;
+  onMerge: () => void;
+  onDuplicate: () => void;
+  onCopy: () => void;
+  onPaste: () => void;
+  onLayerUp: () => void;
+  onLayerDown: () => void;
+  onRangeToEnd: () => void;
+  onStartRangeBetween: () => void;
+  onClearRange: () => void;
+  onDelete: () => void;
+  onSetTiming: (startMs: number, endMs: number) => string | null;
+  onResetTiming: () => string | null;
+}>) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [timing, setTiming] = useState(false);
+  const { onClose } = props;
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    el.style.setProperty("--cd-menu-x", `${Math.max(8, Math.min(props.x, window.innerWidth - rect.width - 8))}px`);
+    el.style.setProperty("--cd-menu-y", `${Math.max(8, Math.min(props.y, window.innerHeight - rect.height - 8))}px`);
+  }, [props.x, props.y, timing]);
+  useEffect(() => {
+    const away = (event: PointerEvent) => { if (!ref.current?.contains(event.target as Node)) onClose(); };
+    const esc = (event: globalThis.KeyboardEvent) => { if (event.key === "Escape") onClose(); };
+    document.addEventListener("pointerdown", away, true);
+    document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("pointerdown", away, true); document.removeEventListener("keydown", esc); };
+  }, [onClose]);
+  const run = (action: () => void) => () => { onClose(); action(); };
+  const item = (label: string, action: () => void, extra?: { disabled?: boolean; danger?: boolean }) => (
+    <button type="button" role="menuitem" className={extra?.danger ? "cd-cue-menu-danger" : undefined}
+      disabled={extra?.disabled} onClick={run(action)}>{label}</button>
+  );
+  return (
+    <div ref={ref} className="cd-cue-menu" role="menu" aria-label="Caption actions">
+      {item("Split at playhead", props.onSplit)}
+      {item("Merge with next", props.onMerge)}
+      {item("Duplicate", props.onDuplicate)}
+      {props.canCopy && item("Copy", props.onCopy)}
+      {props.canCopy && item("Paste here", props.onPaste, { disabled: !props.canPaste })}
+      <hr />
+      {(props.canLayerUp || props.canLayerDown) && (
+        <>
+          {item("Move to layer above", props.onLayerUp, { disabled: !props.canLayerUp })}
+          {item("Move to layer below", props.onLayerDown, { disabled: !props.canLayerDown })}
+          <hr />
+        </>
+      )}
+      {timing
+        ? (
+          <div className="cd-cue-menu-timing">
+            <CaptionTimingEditor
+              key={`${props.cue.id}:${props.cue.startMs}:${props.cue.endMs}`}
+              cue={props.cue}
+              onCommit={props.onSetTiming}
+              onReset={props.onResetTiming}
+            />
+          </div>
+        )
+        : <button type="button" role="menuitem" onClick={() => setTiming(true)}>Set exact time…</button>}
+      {item("From here to the end", props.onRangeToEnd)}
+      {item("Between two captions", props.onStartRangeBetween)}
+      {props.rangeActive && item("Clear range", props.onClearRange)}
+      <hr />
+      {item("Delete", props.onDelete, { danger: true })}
+    </div>
+  );
+}
+
+/** A caption on a layer that is not being edited. Clicking it switches to that layer. */
+function OtherLayerCue({ cue, pixelsPerMs, layerName, onPick }: Readonly<{
+  cue: CaptionCue;
+  pixelsPerMs: number;
+  layerName: string;
+  onPick: () => void;
+}>) {
+  const ref = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    ref.current?.style.setProperty("--cd-cue-left", `${cue.startMs * pixelsPerMs}px`);
+    ref.current?.style.setProperty("--cd-cue-width", `${(cue.endMs - cue.startMs) * pixelsPerMs}px`);
+  }, [cue.endMs, cue.startMs, pixelsPerMs]);
+  return (
+    <button ref={ref} type="button" className="cd-timeline-cue cd-timeline-cue-other"
+      aria-label={`${layerName}: ${cue.text}`} data-cue-id={cue.id} onClick={onPick}
+      onContextMenu={(event) => { event.preventDefault(); onPick(); }}>
+      <span className="cd-timeline-cue-text">{cue.text}</span>
+    </button>
+  );
+}
 
 function CueBlock({
   cue,
@@ -198,6 +329,8 @@ function CueBlock({
   onMerge,
   onDuplicate,
   onDelete,
+  onLayerMove,
+  onContextMenu,
   onDragStart,
 }: Readonly<{
   cue: CaptionCue;
@@ -218,6 +351,8 @@ function CueBlock({
   onMerge: () => void;
   onDuplicate: () => void;
   onDelete: () => void;
+  onLayerMove?: (direction: -1 | 1) => void;
+  onContextMenu?: (x: number, y: number) => void;
   onDragStart: (mode: TimelineDragMode, event: ReactPointerEvent) => void;
 }>) {
   const ref = useRef<HTMLDivElement>(null);
@@ -230,7 +365,10 @@ function CueBlock({
   }, [layout.leftPx, layout.widthPx]);
 
   function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+    if ((event.key === "ArrowUp" || event.key === "ArrowDown") && event.altKey && event.shiftKey) {
+      event.preventDefault();
+      onLayerMove?.(event.key === "ArrowUp" ? -1 : 1);
+    } else if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
       event.preventDefault();
       if (event.shiftKey && rangeActive) {
         onExtendRange(event.key === "ArrowLeft" ? -1 : 1);
@@ -264,6 +402,7 @@ function CueBlock({
       className={`cd-timeline-cue${selected ? " cd-timeline-cue-selected" : ""}${inRange ? " cd-timeline-cue-range" : ""}${blocked ? " cd-timeline-cue-blocked" : ""}${snapped ? " cd-timeline-cue-snapped" : ""}`}
       aria-label={`Caption ${index + 1}: ${cue.text}${approximate ? ", approximate timing" : ""}${blocked ? ", at timing boundary" : ""}`}
       aria-pressed={selected || inRange}
+      onContextMenu={onContextMenu ? (event) => { event.preventDefault(); onContextMenu(event.clientX, event.clientY); } : undefined}
       data-cue-id={cue.id}
       data-start-ms={cue.startMs}
       data-end-ms={cue.endMs}
@@ -346,6 +485,9 @@ export function Timeline({
   waveformPeaks = null,
   filmstrip = null,
   silenceRegions = [],
+  layers,
+  compact = false,
+  transport,
 }: TimelineProps) {
   const [captionZoom, setCaptionZoom] = useState<number | null>(null);
   const zoom = captionZoom ?? documentZoom;
@@ -373,6 +515,7 @@ export function Timeline({
     cueId: string;
     mode: TimelineDragMode;
     originClientX: number;
+    originClientY: number;
     original: CaptionCue;
     preview: CaptionCue;
     blocked: boolean;
@@ -407,6 +550,19 @@ export function Timeline({
     () => layoutTimelineCues(cues, zoom),
     [cues, zoom],
   );
+  // Layer rows, front layer on top. With one layer the timeline looks exactly as it always did.
+  const multi = Boolean(layers && layers.rows.length > 1);
+  const laneRows = useMemo(() => [...(layers?.rows ?? [])].reverse(), [layers?.rows]);
+  const activeLane = laneRows.findIndex((row) => row.id === layers?.activeId);
+  const [layerMenu, setLayerMenu] = useState<string | null>(null);
+  const [cueMenu, setCueMenu] = useState<{ cueId: string; x: number; y: number } | null>(null);
+  const moveSelectedLayer = (direction: -1 | 1) => {
+    if (!layers || !selectedCueId) return;
+    const target = laneRows[activeLane + direction];
+    if (target) layers.onMoveCueToLayer(selectedCueId, target.id);
+  };
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const ticks = useMemo(
     () => timelineTicks(effectiveDurationMs, zoom),
     [effectiveDurationMs, zoom],
@@ -443,6 +599,7 @@ export function Timeline({
     const handlePointerMove = (event: PointerEvent) => {
       const deltaPx = event.clientX - drag.originClientX;
       if (Math.abs(deltaPx) > 3) dragMoved.current = true;
+      if (multi && Math.abs(event.clientY - drag.originClientY) > LAYER_LANE_PX / 2) dragMoved.current = true;
       const preview = previewTimelineDrag({
         cues,
         cueId: drag.cueId,
@@ -462,9 +619,16 @@ export function Timeline({
         }));
       }
     };
-    const handlePointerUp = () => {
+    const handlePointerUp = (upEvent: PointerEvent) => {
       const wasDrag = dragMoved.current;
-      if (drag.mode === "move") {
+      const laneShift = multi && drag.mode === "move"
+        ? Math.round((upEvent.clientY - drag.originClientY) / LAYER_LANE_PX)
+        : 0;
+      const targetLane = laneRows[activeLane + laneShift];
+      if (laneShift !== 0 && targetLane && layers && targetLane.id !== layers.activeId) {
+        // Dragged onto another row: the caption changes layer and keeps its time.
+        layers.onMoveCueToLayer(drag.cueId, targetLane.id);
+      } else if (drag.mode === "move") {
         onMoveCue(drag.cueId, drag.preview.startMs - drag.original.startMs);
       } else {
         onResizeCue(
@@ -496,7 +660,7 @@ export function Timeline({
       window.removeEventListener("pointerup", handlePointerUp);
       window.removeEventListener("keydown", handleKeyDown);
     };
-  }, [cues, currentTimeMs, drag, durationMs, onMoveCue, onResizeCue, onSelectCue, pixelsPerMs, waveformSilenceEdges, zoom]);
+  }, [activeLane, cues, currentTimeMs, drag, durationMs, laneRows, layers, multi, onMoveCue, onResizeCue, onSelectCue, pixelsPerMs, waveformSilenceEdges, zoom]);
 
   useEffect(() => {
     contentRef.current?.style.setProperty(
@@ -583,6 +747,7 @@ export function Timeline({
       cueId: cue.id,
       mode,
       originClientX: event.clientX,
+      originClientY: event.clientY,
       original: cue,
       preview: cue,
       blocked: false,
@@ -635,10 +800,11 @@ export function Timeline({
 
   return (
     <section className="cd-timeline-shell" aria-label="Caption timeline">
-      <div className="cd-timeline-toolbar">
+      <div className="cd-timeline-toolbar" data-merged={transport ? "true" : undefined}>
         <span className="cd-timeline-meta">
           {cues.length} {cues.length === 1 ? "caption" : "captions"} · {(durationMs / 1_000).toFixed(1)}s
         </span>
+        {transport}
         <div className="cd-timeline-toolbar-actions">
           <Button
             size="sm"
@@ -664,7 +830,7 @@ export function Timeline({
           <Button size="sm" variant="secondary" onClick={onAdd} disabled={durationMs <= 0}>
             Add
           </Button>
-          {selectedCueId && (
+          {!compact && selectedCueId && (
             <div className="cd-timeline-selection-actions" aria-label="Selected caption actions">
               <Button
                 size="sm"
@@ -699,6 +865,18 @@ export function Timeline({
                   Paste here
                 </Button>
               )}
+              {multi && layers && (
+                <>
+                  <Button size="sm" variant="secondary" disabled={activeLane <= 0}
+                    onClick={() => layers.onMoveCueToLayer(selectedCueId, laneRows[activeLane - 1].id)}>
+                    Layer up
+                  </Button>
+                  <Button size="sm" variant="secondary" disabled={activeLane < 0 || activeLane >= laneRows.length - 1}
+                    onClick={() => layers.onMoveCueToLayer(selectedCueId, laneRows[activeLane + 1].id)}>
+                    Layer down
+                  </Button>
+                </>
+              )}
               <Button size="sm" variant="danger" onClick={onDelete}>
                 Delete
               </Button>
@@ -713,7 +891,15 @@ export function Timeline({
               )}
             </div>
           )}
-          <EditorMenu label="Timing tools">
+          {layers && !multi && (
+            <Button size="sm" variant="secondary" disabled={layers.rows.length >= layers.max} onClick={layers.onAddLayer}>+ Layer</Button>
+          )}
+          {compact && (
+            <Button size="sm" variant="secondary" aria-label="Timeline keyboard shortcuts" onClick={() => setHelpOpen(true)}>
+              ⓘ
+            </Button>
+          )}
+          {!compact && <EditorMenu label="Timing tools">
           {selectedCueId && (
             <div className="cd-range-menu-actions" aria-label="Caption range selection">
               <Button role="menuitem" size="sm" variant="secondary" onClick={onRangeToEnd}>
@@ -730,9 +916,61 @@ export function Timeline({
           <Button role="menuitem" size="sm" variant="secondary" onClick={() => setHelpOpen(true)}>
             Shortcuts
           </Button>
-          </EditorMenu>
+          </EditorMenu>}
         </div>
       </div>
+      <div className="cd-timeline-body" data-layers={multi ? laneRows.length : undefined}>
+      {multi && layers && (
+        <div className="cd-timeline-gutter" role="group" aria-label="Layers">
+          {laneRows.map((row, lane) => (
+            <div key={row.id} className="cd-timeline-gutter-row" data-active={row.id === layers.activeId} data-lane={lane}>
+              <button type="button" className="cd-layer-eye" aria-pressed={!row.hidden}
+                aria-label={row.hidden ? `Show ${row.name}` : `Hide ${row.name}`}
+                onClick={() => layers.onToggleHidden(row.id, !row.hidden)}>
+                {row.hidden ? "◌" : "●"}
+              </button>
+              {renaming === row.id
+                ? (
+                  <input className="cd-layer-rename" aria-label="Layer name" defaultValue={row.name} maxLength={40}
+                    ref={(el) => { el?.focus(); el?.select(); }}
+                    onBlur={(event) => { const name = event.target.value; setRenaming(null); if (name.trim() && name.trim() !== row.name) layers.onRename(row.id, name); }}
+                    onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur(); if (event.key === "Escape") setRenaming(null); }} />
+                )
+                : (
+                  <button type="button" className="cd-layer-name" aria-pressed={row.id === layers.activeId} title={row.name}
+                    onClick={() => layers.onSelectLayer(row.id)}>
+                    {row.name}
+                  </button>
+                )}
+              <span className="cd-layer-menu-wrap">
+                <button type="button" className="cd-layer-more" aria-label={`${row.name} options`} aria-expanded={layerMenu === row.id}
+                  onClick={() => { setConfirmDeleteId(null); setLayerMenu(layerMenu === row.id ? null : row.id); }}>
+                  ⋯
+                </button>
+                {layerMenu === row.id && (
+                  <div className="cd-layer-menu" role="menu">
+                    <button type="button" role="menuitem" onClick={() => { setLayerMenu(null); setRenaming(row.id); }}>Rename</button>
+                    {row.id !== "base" && (confirmDeleteId === row.id
+                      ? (
+                        <button type="button" role="menuitem" className="cd-layer-danger"
+                          onClick={() => { setLayerMenu(null); setConfirmDeleteId(null); layers.onDelete(row.id); }}>
+                          {row.cues.length > 0 ? `Delete with ${row.cues.length} captions?` : "Delete empty layer?"}
+                        </button>
+                      )
+                      : <button type="button" role="menuitem" className="cd-layer-danger" onClick={() => setConfirmDeleteId(row.id)}>Delete layer</button>)}
+                  </div>
+                )}
+              </span>
+            </div>
+          ))}
+          <div className="cd-timeline-gutter-actions">
+            <Button size="sm" variant="secondary" disabled={layers.rows.length >= layers.max} onClick={layers.onAddLayer}>+ Layer</Button>
+            <Button size="sm" variant="secondary" onClick={layers.onFlatten}>Flatten</Button>
+            <span className="cd-timeline-layers-count">{layers.rows.length}/{layers.max} layers</span>
+            {layers.notice && <span className="cd-timeline-layers-notice" role="status">{layers.notice}</span>}
+          </div>
+        </div>
+      )}
       <div
         ref={viewportRef}
         className="cd-timeline-viewport"
@@ -809,7 +1047,7 @@ export function Timeline({
               pixelsPerMs={pixelsPerMs}
             />
           )}
-          <div className="cd-timeline-cue-lane">
+          <div className="cd-timeline-cue-lane" data-lane={multi ? activeLane : undefined} data-hidden={multi && laneRows[activeLane]?.hidden ? "true" : undefined}>
             {previewCues && rangeIds.map((cueId) => {
               const index = cues.findIndex((cue) => cue.id === cueId);
               const cue = cues[index];
@@ -847,10 +1085,20 @@ export function Timeline({
                 onMerge={() => onMergeCue(cue.id)}
                 onDuplicate={() => onDuplicateCue(cue.id)}
                 onDelete={onDelete}
+                onLayerMove={multi ? moveSelectedLayer : undefined}
+                onContextMenu={compact ? (x, y) => { onSelectCue(cue.id); setCueMenu({ cueId: cue.id, x, y }); } : undefined}
                 onDragStart={(mode, event) => startDrag(cue, mode, event)}
               />
             ))}
           </div>
+          {multi && layers && laneRows.map((row, lane) => row.id === layers.activeId ? null : (
+            <div key={row.id} className="cd-timeline-cue-lane" data-lane={lane} data-other="true" data-hidden={row.hidden ? "true" : undefined}>
+              {row.cues.map((cue) => (
+                <OtherLayerCue key={cue.id} cue={cue} pixelsPerMs={pixelsPerMs} layerName={row.name}
+                  onPick={() => layers.onSelectLayerCue(row.id, cue.id)} />
+              ))}
+            </div>
+          ))}
           <WordStrip
             cue={selectedCue ?? null}
             pixelsPerMs={pixelsPerMs}
@@ -921,6 +1169,34 @@ export function Timeline({
           </button>
         </div>
       </div>
+      </div>
+      {compact && cueMenu && selectedCue && selectedCue.id === cueMenu.cueId && (
+        <CueContextMenu
+          x={cueMenu.x}
+          y={cueMenu.y}
+          cue={selectedCue}
+          canPaste={canPaste}
+          canCopy={Boolean(onCopyCues)}
+          canLayerUp={multi && activeLane > 0}
+          canLayerDown={multi && activeLane >= 0 && activeLane < laneRows.length - 1}
+          rangeActive={rangeIds.length > 0}
+          isPickingRangeEnd={isPickingRangeEnd}
+          onClose={() => setCueMenu(null)}
+          onSplit={() => onSplitCue(selectedCue.id)}
+          onMerge={() => onMergeCue(selectedCue.id)}
+          onDuplicate={() => onDuplicateCue(selectedCue.id)}
+          onCopy={() => onCopyCues?.()}
+          onPaste={() => onPasteCues?.()}
+          onLayerUp={() => moveSelectedLayer(-1)}
+          onLayerDown={() => moveSelectedLayer(1)}
+          onRangeToEnd={() => onRangeToEnd?.()}
+          onStartRangeBetween={() => onStartRangeBetween?.()}
+          onClearRange={() => onClearRange?.()}
+          onDelete={onDelete}
+          onSetTiming={(startMs, endMs) => onSetCueTiming(selectedCue.id, startMs, endMs)}
+          onResetTiming={() => onResetCueTiming(selectedCue.id)}
+        />
+      )}
       <ModalDialog
         isOpen={helpOpen}
         onClose={() => setHelpOpen(false)}

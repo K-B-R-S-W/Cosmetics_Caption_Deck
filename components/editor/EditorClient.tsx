@@ -1,5 +1,7 @@
 "use client";
 
+import { BASE_LAYER_ID, MAX_LAYERS } from "@/lib/captions/layers";
+import type { CaptionCommand } from "@/lib/captions/commands";
 import { ExitPanel, GradePanel, LoopPanel } from "./v2/EffectPanels";
 import { renderEffectsOf } from "@/lib/captions/renderEffects";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -153,6 +155,10 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
     playbackRate,
     positionScope,
     previewCaptions,
+    layerStack,
+    dispatchOnLayer,
+    activeLayerId,
+    setChosenLayerId,
     projectTitle,
     providerAttempt,
     rangeIds,
@@ -233,6 +239,43 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
   useThumbnailCapture(videoRef, props.accountId, props.projectId, newUi, storedMedia.sendThumbnail);
   const editorMode = useEditorMode();
   const basic = newUi && editorMode === "basic";
+  const mergedTransport = newUi && editorMode === "advanced";
+  const transportNode = (
+    <Transport
+      hideScrubber={mergedTransport}
+      inline={mergedTransport}
+      trailingControl={newUi ? undefined : (
+      <label className="cd-safezone-toggle">
+        <input
+          type="checkbox"
+          checked={showSafeZone}
+          onChange={(event) => dispatchCaption({
+            type: "setSafeZone",
+            safeZone: event.target.checked,
+          })}
+        />
+        <span>Safe Zone</span>
+      </label>
+      )}
+      isPlaying={isPlaying}
+      onPlayPause={handlePlayPause}
+      currentTime={currentTime}
+      duration={duration}
+      onSeek={handleSeek}
+      onPrevCue={() => seekAdjacentCue(-1)}
+      onNextCue={() => seekAdjacentCue(1)}
+      playbackRate={playbackRate}
+      onPlaybackRateChange={setPlaybackRate}
+    />
+  );
+  const selectLayerCue = (layerId: string, cueId: string) => {
+    setChosenLayerId(layerId);
+    dispatchOnLayer(layerId, { type: "selectCue", cueId });
+    const cue = layerStack.find((layer) => layer.id === layerId)?.cues.find((item) => item.id === cueId);
+    if (cue) handleSeek(cue.startMs / 1_000);
+  };
+  const dispatchForLayer = (layerId: string, command: CaptionCommand) =>
+    layerId === activeLayerId ? dispatchCaption(command) : dispatchOnLayer(layerId, command);
   const [basicTab, setBasicTab] = useState<string | null>(null);
   const [sections, setSections] = useState<Record<string, string>>({});
   const setSection = useCallback(
@@ -279,7 +322,7 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
   const notices = (
     <>
       {!loadedProject && mediaReady && sourceHeaderTarget && createPortal(<SourceVideoMenu change={()=>{void handleChooseFile().then(handled=>{if(!handled)document.querySelector<HTMLInputElement>("input.cd-hidden-file-input")?.click();});}} remove={handleRemoveSource}/>,sourceHeaderTarget)}
-      {loadedProject && persistence.state.status !== "unavailable" && <SourceReconnect headerTarget={sourceHeaderTarget} onRemove={handleRemoveSource} coordinator={reconnect.coordinator} state={reconnect.state} saved={sourceSummary} savedIdentity={savedSourceIdentity} cues={captionDocument.cues} attached={mediaReady} unsaved={persistence.state.unsaved} outliers={mediaReady?timingOutliers:[]} jump={id=>{dispatchCaption({type:"selectCue",cueId:id});setActiveTab("captions");setBasicTab("correct");setSection("captions","list");setIsInspectorOpen(true);requestAnimationFrame(()=>{const index=captionDocument.cues.findIndex(cue=>cue.id===id);document.querySelector<HTMLTextAreaElement>(`[aria-label="Caption ${index+1} text"]`)?.focus();});}} />}
+      {loadedProject && persistence.state.status !== "unavailable" && <SourceReconnect hideStatusBar={newUi} headerTarget={sourceHeaderTarget} onRemove={handleRemoveSource} coordinator={reconnect.coordinator} state={reconnect.state} saved={sourceSummary} savedIdentity={savedSourceIdentity} cues={captionDocument.cues} attached={mediaReady} unsaved={persistence.state.unsaved} outliers={mediaReady?timingOutliers:[]} jump={id=>{dispatchCaption({type:"selectCue",cueId:id});setActiveTab("captions");setBasicTab("correct");setSection("captions","list");setIsInspectorOpen(true);requestAnimationFrame(()=>{const index=captionDocument.cues.findIndex(cue=>cue.id===id);document.querySelector<HTMLTextAreaElement>(`[aria-label="Caption ${index+1} text"]`)?.focus();});}} />}
       {loadedProject && persistence.state.status === "conflict" && <ProjectConflictPanel document={captionDocument} title={projectTitle} reload={persistence.reloadLatest} />}
       {loadedProject && persistence.state.status === "unavailable" && <ProjectConflictPanel document={captionDocument} title={projectTitle} reload={persistence.reloadLatest} unavailable={persistence.unavailableReason} backToProjects={() => persistence.leaveUnavailable(() => router.push("/projects"))} />}
       {availableTranscription && <ReplaceTranscriptionNotice
@@ -455,7 +498,7 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
                 }
                 : { type: "setPosition" as const, position }),
             })}
-            showSafeZone={showSafeZone}
+            showSafeZone={showSafeZone && !newUi}
             onFileSelect={handleFileSelect}
             onChooseFile={handleChooseFile}
             stageState={stageState}
@@ -463,36 +506,33 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
             reducedMotionPreview={reducedMotionPreview}
             effects={renderEffects}
           />
-          <Transport
-            trailingControl={
-            <label className="cd-safezone-toggle">
-              <input
-                type="checkbox"
-                checked={showSafeZone}
-                onChange={(event) => dispatchCaption({
-                  type: "setSafeZone",
-                  safeZone: event.target.checked,
-                })}
-              />
-              <span>Safe Zone</span>
-            </label>
-            }
-            isPlaying={isPlaying}
-            onPlayPause={handlePlayPause}
-            currentTime={currentTime}
-            duration={duration}
-            onSeek={handleSeek}
-            onPrevCue={() => seekAdjacentCue(-1)}
-            onNextCue={() => seekAdjacentCue(1)}
-            playbackRate={playbackRate}
-            onPlaybackRateChange={setPlaybackRate}
-          />
+          {!mergedTransport && transportNode}
     </>
   );
   const timelineSlot = (
     <>
           {referencesImportedFonts&&importedFonts.notice&&<p role="status">{importedFonts.notice}</p>}
           <Timeline
+            compact={newUi}
+            transport={mergedTransport ? transportNode : undefined}
+            layers={newUi ? {
+              rows: layerStack,
+              activeId: activeLayerId,
+              max: MAX_LAYERS,
+              onSelectLayer: setChosenLayerId,
+              onSelectLayerCue: selectLayerCue,
+              onToggleHidden: (layerId, hidden) => dispatchCaption({ type: "setLayerHidden", layerId, hidden }),
+              onRename: (layerId, name) => dispatchCaption({ type: "renameLayer", layerId, name }),
+              onDelete: (layerId) => { setChosenLayerId(BASE_LAYER_ID); dispatchCaption({ type: "deleteLayer", layerId }); },
+              onAddLayer: () => {
+                const layerId = `layer-${Date.now().toString(36)}`;
+                dispatchCaption({ type: "addLayer", layerId });
+                setChosenLayerId(layerId);
+              },
+              onFlatten: () => { setChosenLayerId(BASE_LAYER_ID); dispatchCaption({ type: "flattenLayers" }); },
+              onMoveCueToLayer: (cueId, layerId) => { dispatchCaption({ type: "moveCueToLayer", cueId, toLayerId: layerId }); setChosenLayerId(layerId); },
+              notice: ["LAYERS_OVERLAP", "LAYER_LIMIT", "LAYER_OCCUPIED"].includes(captionState.notice?.code ?? "") ? captionState.notice?.message : null,
+            } : undefined}
             cues={captionDocument.cues}
             previewCues={rangePreview?.plan.errors.length === 0 ? rangePreview.plan.cues : null}
             rangeIds={rangeIds}
@@ -808,24 +848,34 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
                     )}
     </>
   );
+  // With layers, "All captions" lists every caption from every layer in time order, each tagged with its layer.
+  const multiLayerList = newUi && layerStack.length > 1;
+  const rowItems = multiLayerList
+    ? layerStack
+      .flatMap((layer) => layer.cues.map((cue) => ({ cue, layerId: layer.id, layerName: layer.name })))
+      .sort((left, right) => left.cue.startMs - right.cue.startMs)
+    : captionDocument.cues.map((cue) => ({ cue, layerId: activeLayerId, layerName: "" }));
   const captionRows = (
     <>
                     <div className="cd-caption-rows">
-                      {captionDocument.cues.map((cue, i) => {
+                      {rowItems.map(({ cue, layerId, layerName }, i) => {
+                        const onActiveLayer = layerId === activeLayerId;
+                        const isSelected = onActiveLayer && captionDocument.selectedCueId === cue.id;
                         const textLimitFlag = findCaptionTextLimitFlags([cue])[0];
                         return (
                         <div
                           key={cue.id}
                           data-cue-id={cue.id}
                           className={`cd-caption-item${
-                            captionDocument.selectedCueId === cue.id
+                            isSelected
                               ? " cd-caption-item-selected"
                               : ""
                           }${rangeIds.includes(cue.id) ? " cd-caption-item-range" : ""}`}
-                          data-selected={captionDocument.selectedCueId === cue.id}
-                          onClick={(event) => selectCueAndSeek(cue.id, event.shiftKey)}
+                          data-selected={isSelected}
+                          onClick={(event) => (onActiveLayer ? selectCueAndSeek(cue.id, event.shiftKey) : selectLayerCue(layerId, cue.id))}
                         >
                           <div className="cd-caption-timing">
+                            {multiLayerList && <span className="cd-layer-badge" data-layer-id={layerId}>{layerName}</span>}
                             <span>
                               {(cue.startMs / 1_000).toFixed(2)}s →{" "}
                               {(cue.endMs / 1_000).toFixed(2)}s
@@ -847,7 +897,7 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
                             <button
                               className="cd-del-btn"
                               aria-label={`Delete caption ${i + 1}`}
-                              onClick={() => deleteCaption(cue.id)}
+                              onClick={() => dispatchForLayer(layerId, { type: "deleteCue", cueId: cue.id })}
                             >
                               ✕
                             </button>
@@ -859,15 +909,15 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
                             value={cue.text}
                             legacyMode={legacyTypingEnabled}
                             singlish={singlishEnabled}
-                            onFocus={() => selectCueAndSeek(cue.id)}
-                            onCommit={(text) => dispatchCaption({
+                            onFocus={() => (onActiveLayer ? selectCueAndSeek(cue.id) : selectLayerCue(layerId, cue.id))}
+                            onCommit={(text) => dispatchForLayer(layerId, {
                               type: "updateCueText",
                               cueId: cue.id,
                               text,
                               at: Date.now(),
                             })}
                           />
-                          {textLimitFlag && (
+                          {textLimitFlag && onActiveLayer && (
                             <div className="cd-caption-limit-warning" role="alert">
                               <p>{captionTextLimitWarning(textLimitFlag)}</p>
                               <Button
