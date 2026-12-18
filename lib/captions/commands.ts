@@ -12,6 +12,10 @@ import {
   type ProjectDocument,
   type RegroupMode,
 } from "./document";
+import {
+  BASE_LAYER_ID, MAX_LAYERS, cleanLayerName, layerIdOfCue, layersOf, layersOverlapInTime,
+  newLayerName, setLayerCues, withLayers,
+} from "./layers";
 import { isNeutralGrade, resolveGrade, type GradeSettings } from "./grade";
 import { isDefaultExit, isDefaultLoop, resolveExit, resolveLoop, type ExitSettings, type LoopSettings } from "./motion";
 import {
@@ -72,6 +76,10 @@ export type CaptionCommandNoticeCode =
   | "RANGE_TIMING_APPLIED"
   | "RANGE_TIMING_RESET"
   | "WORD_EDIT_REJECTED"
+  | "LAYER_NOT_FOUND"
+  | "LAYER_LIMIT"
+  | "LAYERS_OVERLAP"
+  | "LAYER_OCCUPIED"
   | "WORD_TIMING_RESET_AFTER_TEXT_EDIT"
   | RangeTimingErrorCode;
 
@@ -135,6 +143,16 @@ export type CaptionEditorState = Readonly<{
 }>;
 
 export type CaptionCommand =
+  | Readonly<{ type: "addLayer"; layerId: string }>
+  | Readonly<{ type: "renameLayer"; layerId: string; name: string }>
+  | Readonly<{ type: "setLayerHidden"; layerId: string; hidden: boolean }>
+  | Readonly<{ type: "moveLayer"; layerId: string; direction: "back" | "front" }>
+  | Readonly<{ type: "deleteLayer"; layerId: string }>
+  | Readonly<{ type: "flattenLayers" }>
+  /** Moves one caption, at the same time, onto another layer. */
+  | Readonly<{ type: "moveCueToLayer"; cueId: string; toLayerId: string }>
+  /** Runs an ordinary caption command on one layer's captions instead of the base layer's. */
+  | Readonly<{ type: "onLayer"; layerId: string; command: CaptionCommand }>
   | Readonly<{ type: "loadTranscription"; cues: readonly CaptionCue[] }>
   | Readonly<{ type: "importSrt"; cues: readonly CaptionCue[] }>
   | Readonly<{ type: "updateCueText"; cueId: string; text: string; at: number }>
@@ -1000,6 +1018,12 @@ function addCue(
   return commit(state, { ...state.present, cues, selectedCueId: nextCue.id });
 }
 
+/** Commands about the whole project or its history, never about one layer's captions. */
+const UNSCOPED_COMMANDS: ReadonlySet<CaptionCommand["type"]> = new Set([
+  "undo", "redo", "clearNotice", "setVideoDuration",
+  "addLayer", "renameLayer", "setLayerHidden", "moveLayer", "deleteLayer", "flattenLayers", "moveCueToLayer", "onLayer",
+]);
+
 export function captionEditorReducer(
   state: CaptionEditorState,
   command: CaptionCommand,
@@ -1027,6 +1051,107 @@ export function captionEditorReducer(
         state.lastWordTimingEdit,
       ].some((marker) => marker?.interactionId === interactionId);
       return { ...next, past: continuing ? state.past : pushPast(state.past, state.present) };
+    }
+    case "addLayer": {
+      const stack = layersOf(state.present);
+      if (stack.length >= MAX_LAYERS) return rejectWithMessage(state, "LAYER_LIMIT", `A project can have up to ${MAX_LAYERS} layers.`);
+      if (stack.some((layer) => layer.id === command.layerId)) return state;
+      return commit(state, withLayers(state.present, [...stack, { id: command.layerId, name: newLayerName(state.present), hidden: false, cues: [] }]), { validate: false });
+    }
+    case "renameLayer": {
+      const name = cleanLayerName(command.name);
+      const stack = layersOf(state.present);
+      if (!name || !stack.some((layer) => layer.id === command.layerId)) return state;
+      return commit(state, withLayers(state.present, stack.map((layer) => layer.id === command.layerId ? { ...layer, name } : layer)), { validate: false });
+    }
+    case "setLayerHidden": {
+      const stack = layersOf(state.present);
+      if (!stack.some((layer) => layer.id === command.layerId)) return state;
+      return commit(state, withLayers(state.present, stack.map((layer) => layer.id === command.layerId ? { ...layer, hidden: command.hidden } : layer)), { validate: false });
+    }
+    case "moveLayer": {
+      const stack = [...layersOf(state.present)];
+      const from = stack.findIndex((layer) => layer.id === command.layerId);
+      const to = command.direction === "back" ? from - 1 : from + 1;
+      if (from < 0 || to < 0 || to >= stack.length) return state;
+      [stack[from], stack[to]] = [stack[to], stack[from]];
+      return commit(state, withLayers(state.present, stack), { validate: false });
+    }
+    case "deleteLayer": {
+      const stack = layersOf(state.present);
+      if (command.layerId === BASE_LAYER_ID || !stack.some((layer) => layer.id === command.layerId)) return state;
+      const removedIds = new Set(stack.find((layer) => layer.id === command.layerId)?.cues.map((cue) => cue.id));
+      const next = withLayers(state.present, stack.filter((layer) => layer.id !== command.layerId));
+      return commit(state, removedIds.has(state.present.selectedCueId ?? "") ? { ...next, selectedCueId: null } : next, { validate: false });
+    }
+    case "flattenLayers": {
+      const stack = layersOf(state.present);
+      if (stack.length < 2) return state;
+      if (layersOverlapInTime(state.present)) {
+        return rejectWithMessage(state, "LAYERS_OVERLAP", "Captions on different layers show at the same time, so they cannot be merged into one. Move or delete the overlapping ones first.");
+      }
+      const visible = stack.filter((layer) => !layer.hidden);
+      const merged = visible.flatMap((layer) => layer.id === BASE_LAYER_ID ? state.present.cues : layer.cues)
+        .sort((a, b) => a.startMs - b.startMs);
+      const next = withLayers({ ...state.present, cues: merged }, [stack.find((layer) => layer.id === BASE_LAYER_ID)!]);
+      return commit(state, { ...next, selectedCueId: merged.some((cue) => cue.id === next.selectedCueId) ? next.selectedCueId : null }, { validate: false });
+    }
+    case "moveCueToLayer": {
+      const fromId = layerIdOfCue(state.present, command.cueId);
+      const stack = layersOf(state.present);
+      if (!fromId || !stack.some((layer) => layer.id === command.toLayerId)) {
+        return rejectWithMessage(state, "LAYER_NOT_FOUND", "That caption or layer is no longer available.");
+      }
+      if (fromId === command.toLayerId) return state;
+      const source = fromId === BASE_LAYER_ID ? state.present.cues : stack.find((layer) => layer.id === fromId)!.cues;
+      const moving = source.find((cue) => cue.id === command.cueId)!;
+      const target = command.toLayerId === BASE_LAYER_ID ? state.present.cues : stack.find((layer) => layer.id === command.toLayerId)!.cues;
+      if (target.some((cue) => cue.startMs < moving.endMs && cue.endMs > moving.startMs)) {
+        return rejectWithMessage(state, "LAYER_OCCUPIED", "That layer already has a caption at that time.");
+      }
+      let next = setLayerCues(state.present, fromId, source.filter((cue) => cue.id !== command.cueId));
+      next = setLayerCues(next, command.toLayerId, [...target, moving].sort((a, b) => a.startMs - b.startMs));
+      return commit(state, { ...next, selectedCueId: command.cueId }, { validate: false });
+    }
+    case "onLayer": {
+      if (command.layerId === BASE_LAYER_ID || UNSCOPED_COMMANDS.has(command.command.type)) {
+        return captionEditorReducer(state, command.command);
+      }
+      const layer = layersOf(state.present).find((item) => item.id === command.layerId);
+      if (!layer) return rejectWithMessage(state, "LAYER_NOT_FOUND", "That layer is no longer available.");
+      const owns = (id: string | null) => id !== null && layer.cues.some((cue) => cue.id === id);
+      if (command.command.type === "selectCue") {
+        // Choosing a caption is not an edit, so it adds no undo step.
+        const wanted = command.command.cueId;
+        if (wanted !== null && !owns(wanted)) return reject(state, "CUE_NOT_FOUND");
+        return { ...state, present: { ...state.present, selectedCueId: wanted }, notice: null, lastTextEdit: null, lastStyleEdit: null };
+      }
+      const view: ProjectDocument = {
+        ...state.present,
+        cues: [...layer.cues],
+        selectedCueId: owns(state.present.selectedCueId) ? state.present.selectedCueId : null,
+      };
+      const inner = captionEditorReducer({ ...state, present: view, past: [], future: [] }, command.command);
+      if (inner.present === view) return { ...state, notice: inner.notice };
+      // Cues go to this layer. Everything else the command changed (style, position, zoom)
+      // is project-wide, so it is kept. The base layer's own cues stay as they were.
+      const written = setLayerCues({ ...inner.present, cues: state.present.cues, layers: state.present.layers }, command.layerId, inner.present.cues);
+      const merged = {
+        ...written,
+        selectedCueId: inner.present.selectedCueId ?? (owns(state.present.selectedCueId) ? null : state.present.selectedCueId),
+      };
+      // An inner history of zero means it joined the previous step (typing, a slider drag).
+      return commit(state, merged, {
+        coalesce: inner.past.length === 0,
+        validate: false,
+        textEdit: inner.lastTextEdit ?? undefined,
+        styleEdit: inner.lastStyleEdit ?? undefined,
+        highlightEdit: inner.lastHighlightEdit ?? undefined,
+        wordTimingEdit: inner.lastWordTimingEdit ?? undefined,
+        manualWordEdit: inner.lastManualWordEdit ?? undefined,
+        transitionEdit: inner.lastTransitionEdit ?? undefined,
+        notice: inner.notice,
+      });
     }
     case "loadTranscription":
     case "importSrt": {

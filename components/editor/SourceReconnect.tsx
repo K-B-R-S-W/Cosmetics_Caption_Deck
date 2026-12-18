@@ -10,7 +10,7 @@ import type { SourceIdentity } from "@/lib/media/sourceIdentity";
 import type { SourceSummary } from "@/lib/projects/projectState";
 import { SourceComparison } from "./SourceComparison";
 import { SourceTimingReview } from "./SourceTimingReview";
-export function SourceReconnect({coordinator,state,saved,savedIdentity,cues,attached,unsaved,outliers,jump,headerTarget,onRemove}:{headerTarget?:HTMLElement|null;onRemove?:()=>void;coordinator:SourceReconnectCoordinator;state:ReconnectState;saved:SourceSummary;savedIdentity?:SourceIdentity|null;cues:readonly CaptionCue[];attached:boolean;unsaved:boolean;outliers:readonly CaptionCue[];jump:(id:string)=>void}) {
+export function SourceReconnect({coordinator,state,saved,savedIdentity,cues,attached,unsaved,outliers,jump,headerTarget,onRemove,hideStatusBar}:{hideStatusBar?:boolean;headerTarget?:HTMLElement|null;onRemove?:()=>void;coordinator:SourceReconnectCoordinator;state:ReconnectState;saved:SourceSummary;savedIdentity?:SourceIdentity|null;cues:readonly CaptionCue[];attached:boolean;unsaved:boolean;outliers:readonly CaptionCue[];jump:(id:string)=>void}) {
   const input=useRef<HTMLInputElement>(null);
   const trigger=useRef<HTMLButtonElement>(null);
   const cancel=()=>{coordinator.cancel();setTimeout(()=>(trigger.current??headerTarget?.querySelector<HTMLElement>('[aria-label="Video attached"]'))?.focus(),0);};
@@ -33,7 +33,7 @@ export function SourceReconnect({coordinator,state,saved,savedIdentity,cues,atta
   }
   return <section className="cd-source-reconnect" aria-label="Local video source">
     {attached && state.phase==="attached" && headerTarget && createPortal(<SourceVideoMenu change={()=>void pick()} remove={onRemove??(()=>void coordinator.disconnect())} forgetLegacy={state.legacyHandle?()=>void coordinator.forgetLegacy():undefined}/>,headerTarget)}
-    {showStatusBar && <div className="cd-source-status-bar">
+    {showStatusBar && !hideStatusBar && <div className="cd-source-status-bar">
       <div className="cd-source-status" role="status">
         <span className={`cd-source-status-dot ${checking?"is-checking":attached&&!ended?"is-attached":"is-disconnected"}`} aria-hidden="true" />
         <span className="cd-source-status-label">{label}</span>

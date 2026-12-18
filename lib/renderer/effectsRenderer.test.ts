@@ -98,3 +98,34 @@ describe("exit and loop in the renderer", () => {
     expect(vi.mocked(b.ctx.translate).mock.calls).toEqual(vi.mocked(a.ctx.translate).mock.calls);
   });
 });
+
+describe("caption layers in the renderer", () => {
+  const top: RenderCaption = { ...caption, cueId: "t", t: "Title", layer: 1 };
+  const base: RenderCaption = { ...caption, layer: 0 };
+  function paintLayers(captions: RenderCaption[], options?: PaintFrameOptions) {
+    clearCaptionLayoutCacheForTests();
+    resetCanvasFilterSupportForTests();
+    const r = recorder();
+    paintFrame(r.ctx, {} as CanvasImageSource, 1_000, 1_000, 2, captions, style, 1_000, 1_000, options);
+    return r;
+  }
+  it("shows the current caption of every layer at the same moment", () => {
+    const both = paintLayers([base, top]);
+    const one = paintLayers([base]);
+    expect(both.alphas.length).toBeGreaterThan(one.alphas.length);
+  });
+  it("draws the picture once, not once per layer", () => {
+    const both = paintLayers([base, top]);
+    expect(both.calls.filter((c) => c === "drawImage")).toHaveLength(1);
+    expect(both.calls.filter((c) => c === "fillRect").length).toBe(paintLayers([base]).calls.filter((c) => c === "fillRect").length);
+  });
+  it("clears a transparent frame once, so later layers do not erase earlier ones", () => {
+    const both = paintLayers([base, top], { backdrop: { kind: "transparent" } });
+    expect(both.calls.filter((c) => c === "clearRect")).toHaveLength(1);
+  });
+  it("a project with no layers is drawn exactly as before", () => {
+    const plain = paintLayers([{ ...caption }]);
+    const same = paint(2);
+    expect(plain.calls).toEqual(same.calls);
+  });
+});

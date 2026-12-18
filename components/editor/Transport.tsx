@@ -15,6 +15,10 @@ export interface TransportProps {
   onNextCue?: () => void;
   playbackRate?: number;
   onPlaybackRateChange?: (rate: number) => void;
+  /** Advanced editor: no seek bar; the timeline ruler does the seeking. */
+  hideScrubber?: boolean;
+  /** Sits inside the timeline toolbar instead of being its own row. */
+  inline?: boolean;
 }
 
 export function Transport({
@@ -28,6 +32,8 @@ export function Transport({
   onNextCue,
   playbackRate = 1,
   onPlaybackRateChange,
+  hideScrubber = false,
+  inline = false,
 }: TransportProps) {
   const formatTime = (seconds: number) => {
     const mins = Math.floor(seconds / 60);
@@ -42,7 +48,7 @@ export function Transport({
   const hasDuration = duration > 0;
 
   return (
-    <div className="cd-transport">
+    <div className="cd-transport" data-no-scrubber={hideScrubber ? "true" : undefined} data-inline={inline ? "true" : undefined}>
       <div className="cd-transport-controls">
         <IconButton
           variant="ghost"
@@ -109,7 +115,7 @@ export function Transport({
         </IconButton>
       </div>
 
-      <div className="cd-transport-scrubber">
+      {!hideScrubber && <div className="cd-transport-scrubber">
         <progress
           className="cd-scrubber-progress"
           max={100}
@@ -128,7 +134,7 @@ export function Transport({
           disabled={!hasDuration}
           aria-disabled={!hasDuration}
         />
-      </div>
+      </div>}
 
       <div className="cd-transport-time" aria-live="off">
         <span>{formatTime(currentTime)}</span>

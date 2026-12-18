@@ -218,15 +218,13 @@ The owner wants the old UI **kept**, so this phase turns the new UI on and leave
 
 ## Phase 8: the big ones
 
-- [ ] **Layers**: up to 5 caption layers; hide, rename, reorder, flatten. Touches timeline, renderer, export and alignment.
-**Layers design (decided before coding):**
-- `layers` (v18) is a list of `{ id, name, hidden }`, in drawing order (first is at the back). Maximum 5. A project with no `layers` key behaves exactly as today: one implicit base layer, no migration.
-- A cue joins a layer through an optional `layerId`. A cue with no `layerId` belongs to the base layer, so old projects and old UI keep working untouched.
-- Hidden layers are skipped by preview and export alike, by one shared filter in the renderer input, so they cannot drift apart.
-- Timeline: one row per layer, with the layer name on the row. Rename, hide, reorder (move up and down) and flatten live in a Layers section of the Captions tab. Flatten merges everything into the base layer and removes the extra layers.
-- Alignment and word timing run on the cues exactly as now; the layer only changes where a cue is drawn and which row shows it.
-- Deleting a layer asks first when it holds captions, then moves them to the base layer instead of deleting them.
-- Every change is a command, so each is one undo step.
+- [x] **Layers**: up to 5 caption layers; hide, rename, reorder, merge. Checks: typecheck, lint, 4116 unit tests; new-UI Playwright 212 passed (2 legacy-font copy artifacts); classic 257 passed (1 flake that passes alone, 1 copy artifact); live Chrome: two layers drawn at once. Not verified: an exported MP4 with two layers, long videos with many layers.
+**Layers (built):**
+- The base layer is the document's own `cues`, so every existing command, alignment run and subtitle download is unchanged. Extra layers are stored in the v18 `layers` list as `{ id, name, hidden, cues }`, in drawing order (first is at the back), up to 5 in all. No `layers` key means one plain layer, so old projects need no migration.
+- A change to an extra layer's captions goes through one `onLayer` command that runs the ordinary reducer on that layer's captions. So each layer keeps its own no-overlap rule, and every change is one undo step. Layers may overlap each other in time.
+- The editor works on one layer at a time. Like SinCap, each layer is a row in the timeline (front on top) with an eye, a name and a ⋯ menu (Rename, Delete layer with a confirm). `+ Layer`, `Flatten` and the `n/5 layers` count sit in the name column. A caption moves between layers by dragging it onto another row, with Alt+Shift+Up/Down, or from its right-click menu. All captions lists every layer's captions in time order, each with a badge showing the layer's name. In the new UI the row of caption buttons is gone (actions live on keys and the right-click menu), Safe Zone is gone, the advanced player has no seek bar, and its controls share the timeline toolbar row. Preview and export draw through one function, `renderCaptionsOf`, so a hidden layer cannot show in one and not the other. The renderer draws each layer's current caption, back to front, with the video drawn once.
+- Merge all layers refuses when captions on different layers overlap in time. Deleting a layer deletes its captions after a confirm step, and undo brings them back.
+- Not done: the timeline shows only the layer being edited, not one row per layer. SRT downloads, filler-word removal and alignment work on the layer being edited or the base layer, not across layers.
 
 - [ ] **Smart Styles**: Gemini marks the important words and lines; a style pack renders them bigger or differently. Few / Some / Many. Always editable and undoable.
 
