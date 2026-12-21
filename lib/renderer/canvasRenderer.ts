@@ -1,3 +1,6 @@
+import { restylesCaptions, type DesignSettings } from "../captions/design";
+import { MIN_PERSON_COVERAGE, zoomAt, type PersonCutout } from "./frameEffects";
+import { paintBadges, paintBehindTitle, paintDesignCaption, paintProgressBar } from "./designRenderer";
 import {
   DEFAULT_CAPTION_TRANSITION,
   TRANSITION_CONSTANTS,
@@ -64,6 +67,8 @@ export interface RenderCaption {
   transition?: CaptionTransition;
   /** Smart Styles: a size multiplier and colour for chosen words. Same for preview and export. */
   emphasis?: { scales: readonly number[]; colors: readonly (string | null)[] };
+  /** The word design layouts make big. */
+  keyWord?: number;
 }
 
 export interface RenderWord {
@@ -204,6 +209,16 @@ export type PaintFrameOptions = Readonly<{
   backdrop?: PaintBackdrop;
   /** Set on the second and later layer passes: the picture is already drawn. */
   overlay?: boolean;
+  /** Layout, look and the other design add-ons. */
+  design?: DesignSettings;
+  /** Key lines, for the punch-in zoom. */
+  zooms?: readonly Readonly<{ s: number; e: number }>[];
+  /** Where the person is in a source frame. Null until the model has loaded. */
+  person?: (source: CanvasImageSource) => PersonCutout | null;
+  /** Length of the video, for the progress bar. */
+  durationSec?: number;
+  /** A paused preview: design entrances are shown finished. */
+  settled?: boolean;
 }>;
 
 function drawGradedVideo(
@@ -246,6 +261,78 @@ function drawGradedVideo(
     ctx.fillRect(x, y, width, height);
     ctx.restore();
   }
+}
+
+type Rect = Readonly<{ x: number; y: number; w: number; h: number }>;
+
+let personLayer: HTMLCanvasElement | null = null;
+
+/** The picture as drawn so far, keeping only the person. */
+function cutPerson(ctx: CanvasRenderingContext2D, cutout: PersonCutout, rect: Rect): HTMLCanvasElement | null {
+  personLayer ??= document.createElement("canvas");
+  const { width, height } = ctx.canvas;
+  if (personLayer.width !== width || personLayer.height !== height) { personLayer.width = width; personLayer.height = height; }
+  const layer = personLayer.getContext("2d");
+  if (!layer) return null;
+  layer.globalCompositeOperation = "source-over";
+  layer.clearRect(0, 0, width, height);
+  layer.drawImage(ctx.canvas, 0, 0);
+  layer.globalCompositeOperation = "destination-in";
+  layer.drawImage(cutout.mask, rect.x, rect.y, rect.w, rect.h);
+  layer.globalCompositeOperation = "source-over";
+  return personLayer;
+}
+
+/**
+ * The video picture with its grade, punch-in zoom, dimmed or blurred background and the
+ * titles that sit behind the person.
+ */
+function drawPicture(
+  ctx: CanvasRenderingContext2D,
+  source: CanvasImageSource,
+  rect: Rect,
+  canvasW: number,
+  canvasH: number,
+  time: number,
+  captions: readonly RenderCaption[],
+  style: RenderStyle,
+  options: PaintFrameOptions,
+): void {
+  const design = options.design;
+  const zoom = design?.zoom && !options.reducedMotion ? zoomAt(options.zooms ?? [], time) : 1;
+  const title = design?.behind.find((item) => captions.some((caption) => caption.cueId === item.cueId && time >= caption.s && time < caption.e));
+  const background = design?.background ?? "off";
+  // The model only runs when something on screen needs to know where the person is.
+  const found = (title || background !== "off") && options.person ? options.person(source) : null;
+  const person = found && found.coverage >= MIN_PERSON_COVERAGE ? found : null;
+
+  ctx.save();
+  let drawn = rect;
+  if (zoom !== 1) {
+    ctx.beginPath();
+    ctx.rect(rect.x, rect.y, rect.w, rect.h);
+    ctx.clip();
+    // Zoom toward the upper middle, where a speaker's face usually is.
+    drawn = { x: rect.x - rect.w * (zoom - 1) / 2, y: rect.y - rect.h * (zoom - 1) * 0.35, w: rect.w * zoom, h: rect.h * zoom };
+  }
+  drawGradedVideo(ctx, source, drawn.x, drawn.y, drawn.w, drawn.h, options.grade);
+  if (person) {
+    const layer = cutPerson(ctx, person, drawn);
+    if (layer) {
+      if (background === "dim") {
+        ctx.fillStyle = "rgba(0,0,0,0.5)";
+        ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
+      } else if (background === "blur" && isCanvasFilterSupported(ctx)) {
+        ctx.filter = `blur(${Math.round(canvasW * 0.012)}px)`;
+        ctx.drawImage(ctx.canvas, 0, 0);
+        ctx.filter = "none";
+      }
+      const caption = title ? captions.find((item) => item.cueId === title.cueId) : undefined;
+      if (title && caption) paintBehindTitle(ctx, canvasW, canvasH, title, time - caption.s, style, design!.look, options.reducedMotion || options.settled);
+      ctx.drawImage(layer, 0, 0);
+    }
+  }
+  ctx.restore();
 }
 
 const layoutCache = new Map<string, PreparedCaptionLayout>();
@@ -292,7 +379,7 @@ export function clampScriptSizeScale(value: number | undefined): number {
   return Math.min(1.6, Math.max(0.6, value));
 }
 
-function resolved(style: RenderStyle) {
+export function resolved(style: RenderStyle) {
   const englishFontId = isEnglishFontId(style.fontFamily) ? style.fontFamily : "inter";
   const sinhalaRendering = style.sinhalaRendering ?? "unicode";
   const sinhalaFontId = sinhalaRendering === "fm-abhaya"
@@ -690,7 +777,7 @@ export function wrapText(ctx: CanvasRenderingContext2D, text: string, maxW: numb
   );
 }
 
-function drawRun(
+export function drawRun(
   ctx: CanvasRenderingContext2D,
   run: PreparedRun,
   x: number,
@@ -835,8 +922,18 @@ export function paintFrame(
   sourceH: number,
   options: PaintFrameOptions = {},
 ): PaintFrameResult {
+  const extras = () => {
+    const design = options.design;
+    if (!design) return;
+    // While a big title sits at the top, the top badges move below it.
+    const titled = design.behind.some((title) => captions.some((caption) => caption.cueId === title.cueId && currentTimeSec >= caption.s && currentTimeSec < caption.e));
+    if (design.badges.length > 0) paintBadges(ctx, canvasW, canvasH, design.badges, currentTimeSec, globalStyle, options.reducedMotion || options.settled, titled ? 0.24 : 0.07);
+    if (design.progress) paintProgressBar(ctx, canvasW, canvasH, currentTimeSec, options.durationSec ?? 0);
+  };
   if (!captions.some((caption) => caption.layer !== undefined)) {
-    return paintFramePass(ctx, videoSrc, canvasW, canvasH, currentTimeSec, captions, globalStyle, sourceW, sourceH, options);
+    const single = paintFramePass(ctx, videoSrc, canvasW, canvasH, currentTimeSec, captions, globalStyle, sourceW, sourceH, options);
+    extras();
+    return single;
   }
   const order: number[] = [];
   for (const caption of captions) {
@@ -850,6 +947,7 @@ export function paintFrame(
       pass === 0 ? options : { ...options, overlay: true });
     if (!result.captionPlacement && passResult.captionPlacement) result = passResult;
   });
+  extras();
   return result;
 }
 
@@ -887,7 +985,9 @@ function paintFramePass(
   const videoY = styleInput.lay === "above"
     ? barHeight
     : styleInput.lay === "bar" ? 0 : (canvasH - dh) / 2;
-  if (backdrop.kind === "video" && !options.overlay) drawGradedVideo(ctx, videoSrc, (canvasW - dw) / 2, videoY, dw, dh, options.grade);
+  if (backdrop.kind === "video" && !options.overlay) {
+    drawPicture(ctx, videoSrc, { x: (canvasW - dw) / 2, y: videoY, w: dw, h: dh }, canvasW, canvasH, currentTimeSec, captions, styleInput, options);
+  }
   if (!activeCaption?.t) return { captionPlacement: null };
 
   const style = resolved(styleInput);
@@ -980,6 +1080,10 @@ function paintFramePass(
     loop: options.motion?.loop ?? DEFAULT_LOOP,
     reducedMotion: options.reducedMotion,
   });
+  if (options.design && restylesCaptions(options.design)) {
+    const drawn = paintDesignCaption({ ctx, canvasW, canvasH, time: currentTimeSec, caption: activeCaption, style: styleInput, design: options.design, motion, reducedMotion: options.reducedMotion, settled: options.settled });
+    return { captionPlacement: drawn ? { ...placement, ...drawn, outsideSafeZone: false, snapped: false } : null };
+  }
   const wantedBlurEm = Math.max(transition.blurEm, motion.blurEm);
   const blurEm = wantedBlurEm > 0 && isCanvasFilterSupported(ctx) ? wantedBlurEm : 0;
   const revealStates = captionRevealStates(

@@ -115,6 +115,15 @@ describe("Static Token Check", () => {
         continue;
       }
 
+      if (relPath.endsWith(path.join("lib", "captions", "design.ts")) || relPath.endsWith(path.join("lib", "renderer", "designRenderer.ts"))) {
+        exemptionsApplied.push({
+          file: relPath,
+          reason: "Caption looks and brand colours drawn onto exported frames, not UI chrome",
+          count: 1,
+        });
+        continue;
+      }
+
       if (relPath.endsWith(path.join("lib", "captions", "metallicFills.ts"))) {
         exemptionsApplied.push({
           file: relPath,

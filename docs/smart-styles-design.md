@@ -1,6 +1,6 @@
 # Smart Styles: design (Phase 8)
 
-Status: proposal, nothing built. Decide the open questions at the end, then build.
+Status: the first part (highlight key words, three packs) is built and committed (`277a760`). The sections below up to "Build order" are the original proposal; where they differ, the code is right. The add-ons further down are built; see "What was built" at the end.
 
 ## What the person sees
 
@@ -38,8 +38,68 @@ Nothing happens until the person presses **Find them**. The result appears as on
 3. The route and a fake Gemini for tests.
 4. The Smart Styles tool, Basic card, live Chrome check, Playwright.
 
-## Open questions
+## Decided for the first part
 
-1. Run "Find them" on the layer being edited only, or on every layer?
-2. Is six packs right for a first release, or start with three?
-3. Should Basic get an automatic "Highlight key words" switch that does Find + a good default pack in one press?
+- "Find them" runs on the layer being edited.
+- Three packs.
+- Basic has a one-press "Highlight key words" switch.
+
+## Agreed add-ons
+
+The team needs a different look from day to day, so templates are built from parts that combine: a layout, a look and a motion.
+
+- **Layouts:** two-level captions, big title behind the person, one word at a time, lower bar, stacked left.
+- **Looks:** 3D gold, clean white, neon, marker box, gradient, Cosmetics.lk brand.
+- **Motions:** pop, slide up, punch zoom, typewriter.
+
+How the team uses them: about ten hand-picked ready templates, "Surprise me" to shuffle to another good combination, a prompt box where Gemini picks the parts (it never writes code or draws), and "Save mine".
+
+Other add-ons:
+
+- **Brand kit:** Cosmetics.lk colours and fonts.
+- **Punch-in zoom:** on the key lines already picked.
+- **Offer badges:** discount, price, free delivery, Koko / MintPay. Suggested from the captions; the person always confirms the text and figures.
+- **Sound effects:** pop and swoosh on key words. Only sounds we are licensed to use.
+- **Background dim or blur:** uses the person cut-out.
+- **Progress bar.**
+
+**No end card.** The team adds its own closing black screen with the logo and phone numbers. Nothing here adds contact details or a closing logo.
+
+## Behind the person: trial result
+
+Tried on the BB Lab video with MediaPipe selfie segmentation, outside the app. Edges were steady across the frames checked, held products stayed solid, and cutting out the person took about 22 ms per 720x1280 frame on a desktop GPU.
+
+Rules for the real feature:
+
+- Place the title from the cut-out, so the head covers only the bottom of the letters.
+- Use it only while a person is on screen (not on product-only shots or the closing black screen).
+- Keep titles high: only the person is cut out, so a low title would cover products on the table.
+- One or two words, for a few seconds.
+
+Not tested: phones, Safari, dark or busy backgrounds, fast movement, Sinhala titles, real export time. The app will need the library as a dependency and the model file served by the app itself.
+
+## Add-on build order
+
+1. Two-level captions, 3D gold, behind the person.
+2. Brand kit and punch-in zoom.
+3. Ready templates, Surprise me, Save mine (more layouts, looks and motions).
+4. Offer badges.
+5. Prompt box.
+6. Sound effects.
+
+Background dim or blur and the progress bar are small and fit beside step 2.
+
+Each step ends with unit tests, browser tests (new and classic UI) and a live check.
+
+## What was built
+
+All agreed add-ons, with no end card. Settings live in `smartStyle.design`, so no migration is needed.
+
+- A design layout replaces word highlight, sweep and entrance transitions for that project; "Plain" turns it off.
+- The person model (`selfie_segmenter`, MediaPipe) is served by the app. `npm run dev` and `npm run build` copy the WebAssembly files into `public/mediapipe/`. The CSP now allows `'wasm-unsafe-eval'` (WebAssembly only).
+- Sound effects are generated in code.
+- The prompt box applies one design; it does not offer previews.
+- "Save mine" is kept in the browser, not in the account.
+- A paused preview shows entrances finished.
+
+Checked live on one 720×1280 video: templates, Surprise me, the prompt box, badges, zoom, blur, progress bar, title behind the person and a full MP4 export with sound effects (76 s of video, under 3 minutes to export). Not checked: phones, Safari, HEVC, dark backgrounds, fast movement, Sinhala titles behind the person.

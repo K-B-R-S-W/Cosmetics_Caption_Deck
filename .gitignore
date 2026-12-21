@@ -53,3 +53,6 @@ next-env.d.ts
 
 # local review evidence
 /manual-report/
+
+# copied from node_modules by scripts/copy-mediapipe.mjs
+/public/mediapipe/

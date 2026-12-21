@@ -19,6 +19,8 @@ import {
   type EditorShellState,
 } from "./EditorStateMessage";
 import { SavedVideoLoading } from "./v2/SavedVideoLoading";
+import { loadPersonFinder, type PersonFinder } from "@/lib/segmentation/personSegmenter";
+import { createSoundPlayer } from "@/lib/sound/effects";
 
 export interface VideoStageProps {
   videoFile: File | null;
@@ -74,6 +76,21 @@ export function VideoStage({
   const safeZoneWarningRef = useRef<string | null>(null);
   const [isDragOver, setIsDragOver] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const personRef = useRef<PersonFinder | null>(null);
+  const [personFailed, setPersonFailed] = useState(false);
+  const soundRef = useRef<ReturnType<typeof createSoundPlayer> | null>(null);
+  const design = effects?.design;
+  const needsPerson = Boolean(design && (design.behind.length > 0 || design.background !== "off"));
+  useEffect(() => {
+    if (!needsPerson || personRef.current) return;
+    let live = true;
+    loadPersonFinder().then(
+      (finder) => { if (live) { personRef.current = finder; setPersonFailed(false); } },
+      () => { if (live) setPersonFailed(true); },
+    );
+    return () => { live = false; };
+  }, [needsPerson]);
+  useEffect(() => () => { soundRef.current?.close(); soundRef.current = null; }, []);
 
   const updateCenteredAxes = useCallback((next: CenteredGuideAxes) => {
     const previous = centeredAxesRef.current;
@@ -154,8 +171,17 @@ export function VideoStage({
         },
         videoElement.videoWidth,
         videoElement.videoHeight,
-        { reducedMotion: reducedMotionPreview, motion: effects?.motion, grade: effects?.grade },
+        {
+          reducedMotion: reducedMotionPreview, motion: effects?.motion, grade: effects?.grade,
+          design: effects?.design, zooms: effects?.zooms, person: personRef.current ?? undefined,
+          durationSec: Number.isFinite(videoElement.duration) ? videoElement.duration : 0,
+          settled: videoElement.paused,
+        },
       );
+      if (effects?.design?.sound) {
+        soundRef.current ??= createSoundPlayer();
+        soundRef.current.tick(videoElement.currentTime, !videoElement.paused, effects.sounds);
+      }
       const warning = result.captionPlacement?.outsideSafeZone
         ? `Caption extends outside the ${result.captionPlacement.safeZone.label}.`
         : null;
@@ -308,6 +334,11 @@ export function VideoStage({
                   ? " · Centred vertically"
                   : ""}
           </output>
+        )}
+        {personFailed && needsPerson && (
+          <p className="cd-safe-zone-warning" role="status">
+            The behind-the-person effect could not load. Reload the page to try again.
+          </p>
         )}
         {safeZoneWarning && (
           <p className="cd-safe-zone-warning" role="status">

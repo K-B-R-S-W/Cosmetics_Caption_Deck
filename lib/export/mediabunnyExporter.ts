@@ -4,6 +4,7 @@ import {
   BlobSource,
   VideoSampleSink,
   AudioSampleSink,
+  AudioSample,
   AudioSampleSource,
   EncodedPacketSink,
   EncodedAudioPacketSource,
@@ -19,6 +20,8 @@ import {
 } from "mediabunny";
 import type { RenderEffects } from "@/lib/captions/renderEffects";
 import { paintFrame, RenderCaption, RenderStyle } from "../renderer/canvasRenderer";
+import { loadPersonFinder } from "../segmentation/personSegmenter";
+import { mixSounds, type SoundKind } from "../sound/effects";
 import { ensureFontsLoaded, ensureRenderingFontsLoaded } from "../fonts/fontLoader";
 import {
   bitrateForExport,
@@ -196,6 +199,13 @@ export async function exportCaptionedMp4({
       if (!context) throw new ExportError("OUT_OF_MEMORY");
       return { canvas, context };
     };
+    const design = effects?.design;
+    // Loaded before encoding starts, so a model that cannot load fails the export instead of silently leaving titles out.
+    const person = !captionsOnly && design && (design.behind.length > 0 || design.background !== "off")
+      ? await wait(() => loadPersonFinder())
+      : undefined;
+    const sounds = design?.sound && !captionsOnly ? effects?.sounds ?? [] : [];
+    const soundCache = new Map<SoundKind, Float32Array>();
     const { canvas: frameCanvas, context: frameContext } = makeCanvas(width, height);
     const { canvas: displayCanvas, context: displayContext } = makeCanvas(width, height);
     const { canvas: offscreenCanvas, context: ctx } = makeCanvas(codedDimensions.width, codedDimensions.height);
@@ -209,6 +219,12 @@ export async function exportCaptionedMp4({
       try {
         // WebM cannot hold AAC, so the sound is always re-encoded as Opus there.
         convertAudio = transparent ? await wait(() => canConvertToOpus(audioTrack)) : await wait(() => shouldConvertToAac(audioTrack));
+        // Mixing in sound effects needs the audio decoded and encoded again, even when it is already AAC.
+        if (!transparent && !convertAudio && sounds.length > 0) {
+          convertAudio = await wait(async () => await audioTrack.canDecode() && await canEncodeAudio("aac", {
+            numberOfChannels: await audioTrack.getNumberOfChannels(), sampleRate: await audioTrack.getSampleRate(), bitrate: CONVERTED_AUDIO_BITRATE,
+          }));
+        }
         if (transparent && !convertAudio) throw new ExportError("AUDIO_PRESERVATION_FAILED");
         audioSource = convertAudio
           ? new AudioSampleSource({ codec: transparent ? "opus" : "aac", bitrate: CONVERTED_AUDIO_BITRATE })
@@ -239,7 +255,8 @@ export async function exportCaptionedMp4({
           for await (const sample of new AudioSampleSink(audioTrack).samples()) {
             try {
               checkExportAbort(signal);
-              await wait(() => sampleSource.add(sample));
+              const mixed = sounds.length > 0 ? withSounds(sample, sounds, soundCache) : null;
+              try { await wait(() => sampleSource.add(mixed ?? sample)); } finally { mixed?.close(); }
               audioSamplesConverted++;
             } finally { sample.close(); }
           }
@@ -267,6 +284,10 @@ export async function exportCaptionedMp4({
         paintFrame(displayContext, frameCanvas, width, height, timestampSec, captions, style, width, height, {
           motion: effects?.motion,
           grade: effects?.grade,
+          design,
+          zooms: effects?.zooms,
+          person,
+          durationSec,
           backdrop: !captionsOnly ? undefined : captionsOnly.backdrop === "key" ? { kind: "key", color: captionsOnly.color } : { kind: "transparent" },
         });
         copyDisplayCanvasForRotation(ctx, displayCanvas, rotation);
@@ -321,6 +342,21 @@ export async function exportCaptionedMp4({
     disposeInput();
     for (const canvas of canvases) { canvas.width = 0; canvas.height = 0; }
   }
+}
+
+/** A copy of a block of audio with the sound effects added to it. */
+function withSounds(sample: AudioSample, sounds: RenderEffects["sounds"], cache: Map<SoundKind, Float32Array>): AudioSample | null {
+  const start = sample.timestamp;
+  if (!sounds.some((event) => event.at < start + sample.duration && event.at + 0.4 > start)) return null;
+  const channels = Array.from({ length: sample.numberOfChannels }, (_, planeIndex) => {
+    const data = new Float32Array(sample.numberOfFrames);
+    sample.copyTo(data, { planeIndex, format: "f32-planar" });
+    return data;
+  });
+  mixSounds(channels, sample.sampleRate, start, sounds, cache);
+  const joined = new Float32Array(sample.numberOfFrames * sample.numberOfChannels);
+  channels.forEach((data, index) => joined.set(data, index * sample.numberOfFrames));
+  return new AudioSample({ data: joined, format: "f32-planar", numberOfChannels: sample.numberOfChannels, sampleRate: sample.sampleRate, timestamp: start });
 }
 
 export function encodedDimensionsForRotation(

@@ -4,6 +4,8 @@
  * so the preview and the exported video draw the same thing and every change can be undone.
  */
 
+import { DEFAULT_DESIGN, isDefaultDesign, resolveDesign, type DesignSettings } from "./design";
+
 export const SMART_LEVELS = ["few", "some", "many"] as const;
 export const SMART_PACKS = ["pop", "bold", "gentle"] as const;
 export type SmartLevel = typeof SMART_LEVELS[number];
@@ -34,6 +36,8 @@ export type SmartStyleSettings = Readonly<{
   marks: readonly SmartMark[];
   /** Marks switched off by hand: "cueId:wordIndex" for a word, "cueId:L" for a line. */
   off: readonly string[];
+  /** Layout, look and the other design add-ons. */
+  design?: DesignSettings;
 }>;
 
 export const DEFAULT_SMART_STYLE: SmartStyleSettings = { enabled: false, pack: "pop", level: "some", marks: [], off: [] };
@@ -71,11 +75,13 @@ export function resolveSmartStyle(raw: Readonly<Record<string, unknown>> | undef
     marks.push({ cueId: m.cueId, words, line: num01(m.line) });
   }
   const off = (Array.isArray(raw.off) ? raw.off : []).filter((key): key is string => typeof key === "string").slice(0, 5_000);
-  return { enabled: raw.enabled === true, pack, level, marks, off };
+  const design = resolveDesign(raw.design);
+  return { enabled: raw.enabled === true, pack, level, marks, off, ...(isDefaultDesign(design) ? {} : { design }) };
 }
 
 /** Nothing switched on and nothing found: the container is left out of the project. */
-export const isDefaultSmartStyle = (settings: SmartStyleSettings) => !settings.enabled && settings.marks.length === 0;
+export const isDefaultSmartStyle = (settings: SmartStyleSettings) =>
+  !settings.enabled && settings.marks.length === 0 && isDefaultDesign(settings.design ?? DEFAULT_DESIGN);
 
 const normalizeWord = (text: string) => text.toLowerCase().replace(/[\p{P}\p{S}]/gu, "");
 const tokens = (text: string) => text.trim().split(/\s+/u).filter(Boolean);
@@ -114,6 +120,17 @@ export function emphasisFor(settings: SmartStyleSettings, cueId: string, text: s
     scales: words.map((_, index) => (picked.has(index) ? look.wordScale : 1) * lineScale),
     colors: words.map((_, index) => (picked.has(index) ? look.color : null)),
   };
+}
+
+/** The strongest word of a caption according to the marks, even when highlighting is off. */
+export function keyWordFor(settings: SmartStyleSettings, cueId: string, text: string): number | null {
+  const mark = settings.marks.find((entry) => entry.cueId === cueId);
+  if (!mark) return null;
+  const words = tokens(text);
+  const best = mark.words
+    .filter((word) => !settings.off.includes(`${cueId}:${word.i}`) && stillThere(words, word))
+    .sort((a, b) => b.score - a.score || a.i - b.i)[0];
+  return best ? best.i : null;
 }
 
 /** What a person sees in the list: every mark that is currently on screen, with its caption id. */

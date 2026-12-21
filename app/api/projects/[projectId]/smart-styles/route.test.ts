@@ -3,7 +3,8 @@ import { createProjectDocument } from "@/lib/captions/document";
 import { AuthenticationRequiredError } from "@/lib/auth/session";
 import { DocumentError } from "@/lib/projects/projectDocument";
 import { ProviderKeyError } from "@/lib/providerKeys/config";
-import { createSmartStylesPost, resetSmartStyleLimitForTests } from "./route";
+import { createSmartStylesPost } from "./route";
+import { resetSmartStyleLimitForTests } from "@/lib/security/smartStyleLimit";
 
 const id = "00000000-0000-4000-8000-000000000001";
 const user = { id: "owner" } as never;

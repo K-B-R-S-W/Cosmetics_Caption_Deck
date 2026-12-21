@@ -50,3 +50,33 @@
 .switchRow input[role="switch"]:disabled { opacity: 0.5; cursor: default; }
 .switchRow input[role="switch"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .switchRow input[role="switch"], .switchRow input[role="switch"]::after { transition: none; } }
+
+.templates { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
+.template {
+  display: grid; justify-items: center; gap: 6px; padding: 10px 4px; cursor: pointer;
+  border: 1px solid var(--border); border-radius: 10px; background: transparent; color: var(--text-primary);
+  transition: transform 140ms var(--motion-ease-out), border-color 140ms, background 140ms;
+}
+.template:hover { transform: translateY(-1px); border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); }
+.template:active { transform: scale(0.97); }
+.template[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-wash); }
+.templateSample { font-size: 22px; font-weight: 800; line-height: 1; padding: 2px 6px; border-radius: 6px; }
+.templateSample[data-look="gold-3d"] { color: var(--accent-text); font-style: italic; text-shadow: 2px 2px 0 var(--accent); }
+.templateSample[data-look="brand"] { background: var(--accent); color: var(--text-primary); }
+.templateSample[data-look="neon"] { text-shadow: 0 0 8px var(--accent), 0 0 2px var(--accent-text); }
+.templateSample[data-look="marker"] { background: var(--accent-text); color: var(--surface-raised, black); }
+.templateSample[data-look="gradient"] { background: linear-gradient(90deg, var(--accent), var(--accent-text)); background-clip: text; color: transparent; }
+.prompt { display: grid; gap: 8px; }
+.promptInput, .textInput {
+  width: 100%; min-width: 0; padding: 7px 9px; font: inherit; font-size: 13px;
+  border: 1px solid var(--border); border-radius: 8px; background: transparent; color: var(--text-primary);
+}
+.promptInput { resize: vertical; }
+.textInput option { background: var(--surface-raised, black); }
+.behindItem { display: grid; gap: 6px; padding: 8px; border-radius: 8px; background: var(--surface-sunken, transparent); font-size: 13px; }
+.behindToggle { display: flex; gap: 8px; align-items: center; cursor: pointer; min-width: 0; }
+.behindEdit { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.behindEdit > .textInput { flex: 1 1 110px; }
+.seconds { display: flex; align-items: center; gap: 4px; color: var(--text-secondary); font-size: 12px; }
+.seconds .textInput { width: 70px; }
+@media (prefers-reduced-motion: reduce) { .template { transition: none; } }

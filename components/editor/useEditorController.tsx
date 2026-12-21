@@ -1179,6 +1179,7 @@ export function useEditorController({
     availableTranscription,
     cancelTranscriptionLookup,
     captionDocument,
+    fullDocument,
     captionState,
     commitCompletedTranscription,
     currentTime,

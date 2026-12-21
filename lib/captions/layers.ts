@@ -1,6 +1,7 @@
 import type { CaptionCue, ProjectDocument } from "./document";
 import { toRenderCaptions } from "./document";
-import { emphasisFor, resolveSmartStyle } from "./smartStyle";
+import { restylesCaptions } from "./design";
+import { emphasisFor, keyWordFor, resolveSmartStyle } from "./smartStyle";
 import type { RenderCaption } from "@/lib/renderer/canvasRenderer";
 
 /**
@@ -107,10 +108,13 @@ export function layersOverlapInTime(document: ProjectDocument): boolean {
 function withEmphasis(document: ProjectDocument, captions: RenderCaption[]): RenderCaption[] {
   if (!document.smartStyle) return captions;
   const settings = resolveSmartStyle(document.smartStyle);
-  if (!settings.enabled) return captions;
   return captions.map((caption) => {
-    const emphasis = caption.cueId ? emphasisFor(settings, caption.cueId, caption.t) : null;
-    return emphasis ? { ...caption, emphasis } : caption;
+    if (!caption.cueId) return caption;
+    const emphasis = emphasisFor(settings, caption.cueId, caption.t);
+    // Design layouts need one word to make big, whether or not highlighting is on.
+    const keyWord = settings.design && restylesCaptions(settings.design) ? keyWordFor(settings, caption.cueId, caption.t) : null;
+    if (!emphasis && keyWord === null) return caption;
+    return { ...caption, ...(emphasis ? { emphasis } : {}), ...(keyWord === null ? {} : { keyWord }) };
   });
 }
 

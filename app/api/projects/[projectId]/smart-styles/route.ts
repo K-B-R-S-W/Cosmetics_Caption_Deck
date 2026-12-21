@@ -1,4 +1,5 @@
 import { requireVerifiedUser } from "@/lib/auth/session";
+import { allowSmartStyleCall } from "@/lib/security/smartStyleLimit";
 import { BASE_LAYER_ID, layersOf } from "@/lib/captions/layers";
 import { geminiSuggester, limitCues, validateSuggestion, type Suggester } from "@/lib/captions/smartStyleServer";
 import { DocumentError } from "@/lib/projects/projectDocument";
@@ -8,18 +9,6 @@ import { projectBody, projectHandler, sameProjectOrigin } from "@/lib/projects/p
 import { isUuid, ProjectError } from "@/lib/projects/projectState";
 
 type Context = { params: Promise<{ projectId: string }> };
-
-/** A soft per-person limit on this server. It stops loops, not a determined person. */
-const WINDOW_MS = 10 * 60_000;
-const MAX_PER_WINDOW = 12;
-const recent = new Map<string, number[]>();
-function allowed(userId: string, now = Date.now()): boolean {
-  const times = (recent.get(userId) ?? []).filter((time) => now - time < WINDOW_MS);
-  if (times.length >= MAX_PER_WINDOW) { recent.set(userId, times); return false; }
-  recent.set(userId, [...times, now]);
-  return true;
-}
-export function resetSmartStyleLimitForTests(): void { recent.clear(); }
 
 export function createSmartStylesPost(options?: {
   verify?: typeof requireVerifiedUser;
@@ -43,7 +32,7 @@ export function createSmartStylesPost(options?: {
     if (!layer) throw new ProjectError("NOT_FOUND");
     const cues = limitCues((layer.id === BASE_LAYER_ID ? snapshot.document.cues : layer.cues).map((cue: { id: string; text: string }) => ({ id: cue.id, text: cue.text })));
     if (cues.length === 0) return Response.json({ marks: [] });
-    if (!allowed(user.id)) return Response.json({ errorCode: "SMART_STYLE_RATE_LIMITED", error: "Please wait a few minutes before looking again." }, { status: 429 });
+    if (!allowSmartStyleCall(user.id)) return Response.json({ errorCode: "SMART_STYLE_RATE_LIMITED", error: "Please wait a few minutes before looking again." }, { status: 429 });
     try {
       const raw = await suggest(cues, AbortSignal.timeout(70_000), user.id);
       return Response.json({ marks: validateSuggestion(raw, cues) });
