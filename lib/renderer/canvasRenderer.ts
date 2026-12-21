@@ -62,6 +62,8 @@ export interface RenderCaption {
   words?: RenderWord[];
   highlight?: RenderHighlightSettings;
   transition?: CaptionTransition;
+  /** Smart Styles: a size multiplier and colour for chosen words. Same for preview and export. */
+  emphasis?: { scales: readonly number[]; colors: readonly (string | null)[] };
 }
 
 export interface RenderWord {
@@ -480,8 +482,10 @@ export function prepareCaptionLayout(
   text: string,
   canvasW: number,
   styleInput: RenderStyle,
+  wordScales?: readonly number[],
 ): PreparedCaptionLayout {
   const style = resolved(styleInput);
+  const scaled = wordScales?.some((scale) => scale !== 1) ? wordScales : undefined;
   const fontSizePx = Math.round(canvasW * style.fontSize);
   const maxWidthPx = canvasW * style.maxLineWidth;
   const fontsReadyForCache = fontsAreReadyForLayoutCache(style, fontSizePx);
@@ -492,21 +496,22 @@ export function prepareCaptionLayout(
     style.legacyFontHash,
     LEGACY_MAPPING_VERSION,
     fontReadinessEpoch,
+    scaled ?? null,
   ]);
   const cached = fontsReadyForCache ? layoutCache.get(key) : undefined;
   if (cached) return cached;
   const words = text.trim().split(/\s+/u).filter(Boolean);
   const wordRunCache = new Map<string, readonly PreparedRun[]>();
-  const wordRuns = (word: string) => {
-    const cacheKey = `${style.sinhalaSizeScale}:${style.latinSizeScale}:${word}`;
+  const wordRuns = (word: string, scale = 1) => {
+    const cacheKey = `${style.sinhalaSizeScale}:${style.latinSizeScale}:${scale}:${word}`;
     const cachedRuns = wordRunCache.get(cacheKey);
     if (cachedRuns) return cachedRuns;
-    const runs = prepareRuns(ctx, word, fontSizePx, style);
+    const runs = prepareRuns(ctx, word, scale === 1 ? fontSizePx : Math.round(fontSizePx * scale), style);
     wordRunCache.set(cacheKey, runs);
     return runs;
   };
-  const preparedWords = words.map((word) => {
-    const runs = wordRuns(word);
+  const preparedWords = words.map((word, wordIndex) => {
+    const runs = wordRuns(word, scaled?.[wordIndex] ?? 1);
     return {
       text: word,
       runs,
@@ -576,13 +581,17 @@ export function prepareCaptionLayout(
       };
       return prepared;
     });
-    const lineFontSizePx = runs.length > 0
+    const baseLineFontSizePx = runs.length > 0
       ? Math.max(...runs.map((run) => run.fontSizePx))
       : fontSizePx;
+    // With emphasised words the line is as wide as its words and as tall as its biggest one.
+    const lineFontSizePx = scaled ? Math.max(baseLineFontSizePx, ...words.map((word) => word.fontSizePx)) : baseLineFontSizePx;
     return {
       runs,
       words,
-      width: runs.reduce((sum, run) => sum + run.width, 0),
+      width: scaled
+        ? words.reduce((sum, word) => sum + word.leadingSpaceWidth + word.width, 0)
+        : runs.reduce((sum, run) => sum + run.width, 0),
       fontSizePx: lineFontSizePx,
       heightPx: lineFontSizePx * style.lineHeight,
     };
@@ -882,7 +891,7 @@ function paintFramePass(
   if (!activeCaption?.t) return { captionPlacement: null };
 
   const style = resolved(styleInput);
-  const layout = prepareCaptionLayout(ctx, activeCaption.t, canvasW, styleInput);
+  const layout = prepareCaptionLayout(ctx, activeCaption.t, canvasW, styleInput, activeCaption.emphasis?.scales);
   const currentHighlightMode = highlightMode(activeCaption.highlight);
   const activeWordIndex = currentHighlightMode === "active-word"
     ? selectActiveWordIndex(activeCaption.words, currentTimeSec)
@@ -1104,9 +1113,10 @@ function paintFramePass(
       const baseColor = currentHighlightMode === "sweep"
         ? sweepSettings?.baseColor ?? null
         : null;
+      const emphasisColor = activeCaption.emphasis?.colors[word.tokenIndex] ?? null;
       const normalWordColor = fullySwept
         ? sweepSettings?.sweptColor ?? style.fillColor
-        : activeColor ?? baseColor;
+        : activeColor ?? emphasisColor ?? baseColor;
       if (style.glow.strength > 0 && style.glow.blurEm > 0) {
         ctx.save();
         ctx.globalAlpha *= style.glow.strength;

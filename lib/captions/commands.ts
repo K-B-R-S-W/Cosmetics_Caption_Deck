@@ -17,6 +17,7 @@ import {
   newLayerName, setLayerCues, withLayers,
 } from "./layers";
 import { isNeutralGrade, resolveGrade, type GradeSettings } from "./grade";
+import { isDefaultSmartStyle, resolveSmartStyle, type SmartStyleSettings } from "./smartStyle";
 import { isDefaultExit, isDefaultLoop, resolveExit, resolveLoop, type ExitSettings, type LoopSettings } from "./motion";
 import {
   DEFAULT_WORD_TIMING,
@@ -99,7 +100,7 @@ type TextEditMarker = Readonly<{
   cueId: string;
   at: number;
 }>;
-export type ProjectEffectKey = "grade" | "loopAnimation" | "exitAnimation";
+export type ProjectEffectKey = "grade" | "loopAnimation" | "exitAnimation" | "smartStyle";
 type StyleEditMarker = Readonly<{
   scope: "global" | "cue";
   cueId?: string;
@@ -1360,12 +1361,15 @@ export function captionEditorReducer(
       const normalized = command.value === null ? null
         : command.key === "grade" ? resolveGrade(command.value)
         : command.key === "exitAnimation" ? resolveExit(command.value)
+        : command.key === "smartStyle" ? resolveSmartStyle(command.value)
         : resolveLoop(command.value);
       const isDefault = normalized === null || (command.key === "grade"
         ? isNeutralGrade(normalized as GradeSettings)
         : command.key === "exitAnimation"
           ? isDefaultExit(normalized as ExitSettings)
-          : isDefaultLoop(normalized as LoopSettings));
+          : command.key === "smartStyle"
+            ? isDefaultSmartStyle(normalized as SmartStyleSettings)
+            : isDefaultLoop(normalized as LoopSettings));
       const next = { ...state.present };
       if (isDefault) delete next[command.key];
       else next[command.key] = { ...normalized } as Readonly<Record<string, unknown>>;

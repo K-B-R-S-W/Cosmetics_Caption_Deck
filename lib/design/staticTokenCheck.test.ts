@@ -105,6 +105,16 @@ describe("Static Token Check", () => {
         continue;
       }
 
+      if (relPath.endsWith(path.join("lib", "captions", "smartStyle.ts"))) {
+        exemptionsApplied.push({
+          file: relPath,
+          reason:
+            "Smart Styles pack word colors: drawn onto exported frames, not UI chrome",
+          count: 1,
+        });
+        continue;
+      }
+
       if (relPath.endsWith(path.join("lib", "captions", "metallicFills.ts"))) {
         exemptionsApplied.push({
           file: relPath,

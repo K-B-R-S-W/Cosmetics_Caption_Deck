@@ -3,6 +3,7 @@
 import { BASE_LAYER_ID, MAX_LAYERS } from "@/lib/captions/layers";
 import type { CaptionCommand } from "@/lib/captions/commands";
 import { ExitPanel, GradePanel, LoopPanel } from "./v2/EffectPanels";
+import { HighlightKeyWordsSwitch, SmartStylesPanel } from "./v2/SmartStylesPanel";
 import { renderEffectsOf } from "@/lib/captions/renderEffects";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AdvancedLayout, railIcons, type RailTab } from "./v2/AdvancedLayout";
@@ -1013,6 +1014,9 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
       { id: "loop", label: "Loop", content: <LoopPanel document={captionDocument} dispatch={dispatchCaption} /> },
       { id: "exit", label: "Exit", content: <ExitPanel document={captionDocument} dispatch={dispatchCaption} /> },
     ] },
+    { id: "smart", label: "Smart Styles", icon: railIcons.animation, sections: [
+      { id: "smart", label: "Smart Styles", content: <SmartStylesPanel document={captionDocument} dispatch={dispatchCaption} projectId={props.projectId} layerId={activeLayerId} /> },
+    ] },
     { id: "grade", label: "Colour grade", icon: railIcons.grade, sections: [
       { id: "grade", label: "Colour grade", content: <GradePanel document={captionDocument} dispatch={dispatchCaption} /> },
     ] },
@@ -1023,6 +1027,9 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
     ] },
     { id: "customize", label: "Customize", icon: railIcons.customize, sections: [
       { id: "customize", label: "Customize", content: <CustomizePanel document={captionDocument} dispatch={dispatchCaption} /> },
+    ] },
+    { id: "highlights", label: "Highlights", icon: railIcons.animation, sections: [
+      { id: "highlights", label: "Highlights", content: <HighlightKeyWordsSwitch document={captionDocument} dispatch={dispatchCaption} projectId={props.projectId} layerId={activeLayerId} basic /> },
     ] },
     { id: "correct", label: "Correct", icon: railIcons.correct, sections: [
       { id: "correct", label: "Correct captions", content: captionDocument.cues.length === 0

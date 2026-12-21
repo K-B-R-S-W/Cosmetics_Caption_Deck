@@ -1,5 +1,6 @@
 import type { CaptionCue, ProjectDocument } from "./document";
 import { toRenderCaptions } from "./document";
+import { emphasisFor, resolveSmartStyle } from "./smartStyle";
 import type { RenderCaption } from "@/lib/renderer/canvasRenderer";
 
 /**
@@ -103,16 +104,26 @@ export function layersOverlapInTime(document: ProjectDocument): boolean {
  * What preview and export both draw: every visible layer, back to front. One function
  * for both, so a hidden layer can never show in one and not the other.
  */
+function withEmphasis(document: ProjectDocument, captions: RenderCaption[]): RenderCaption[] {
+  if (!document.smartStyle) return captions;
+  const settings = resolveSmartStyle(document.smartStyle);
+  if (!settings.enabled) return captions;
+  return captions.map((caption) => {
+    const emphasis = caption.cueId ? emphasisFor(settings, caption.cueId, caption.t) : null;
+    return emphasis ? { ...caption, emphasis } : caption;
+  });
+}
+
 export function renderCaptionsOf(
   document: ProjectDocument,
   options: Readonly<{ forceUnicodeRendering?: boolean }> = {},
 ): RenderCaption[] {
-  if (!hasExtraLayers(document)) return toRenderCaptions(document, options);
+  if (!hasExtraLayers(document)) return withEmphasis(document, toRenderCaptions(document, options));
   const out: RenderCaption[] = [];
   layersOf(document).forEach((layer, index) => {
     if (layer.hidden) return;
     const cues = layer.id === BASE_LAYER_ID ? document.cues : layer.cues;
-    out.push(...toRenderCaptions({ ...document, cues: [...cues] }, options).map((caption) => ({ ...caption, layer: index })));
+    out.push(...withEmphasis(document, toRenderCaptions({ ...document, cues: [...cues] }, options)).map((caption) => ({ ...caption, layer: index })));
   });
   return out;
 }
