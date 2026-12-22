@@ -233,8 +233,10 @@ export function StyleInspector({
   styleConfigurationOutcome,
   legacyFontStatus = "idle",
   legacyWarningCharacters = [],
-  importedFonts, onFontsOpen, view,
+  importedFonts, onFontsOpen, view, previewBackdrop = null,
 }: Readonly<{
+  /** The new editor's frame of the user's video, drawn behind the template previews. */
+  previewBackdrop?: HTMLImageElement | null;
   view?: StyleInspectorView;
   document: ProjectDocument;
   importedFonts?:ReturnType<typeof useImportedFonts>;
@@ -483,6 +485,7 @@ export function StyleInspector({
 
       {section === "templates" && (
         <TemplatesPane
+          backdrop={previewBackdrop}
           current={currentConfiguration}
           embedded={Boolean(view)}
           selectedCue={selectedCue}
@@ -633,6 +636,7 @@ function ClearOverrides({ checked, onChange }: Readonly<{
 }
 
 function TemplatesPane({
+  backdrop = null,
   embedded = false,
   current,
   selectedCue,
@@ -645,6 +649,7 @@ function TemplatesPane({
   onApply,
   onApplyColors,
 }: Readonly<{
+  backdrop?: HTMLImageElement | null;
   embedded?: boolean;
   current: ProjectStyleConfiguration;
   selectedCue?: ProjectDocument["cues"][number];
@@ -721,7 +726,7 @@ function TemplatesPane({
           }}
         >
           <span className="cd-template-card-header"><strong>{template.name}</strong><span aria-hidden="true">{selected ? "✓" : ""}</span></span>
-          <TemplatePreviewCanvas animateWords halfSweepPreview={template.highlight.mode === "sweep"} configuration={template} sampleText={sampleText} label={`${template.name} preview: ${sampleText}`} />
+          <TemplatePreviewCanvas animateWords halfSweepPreview={template.highlight.mode === "sweep"} backdrop={backdrop} configuration={template} sampleText={sampleText} label={`${template.name} preview: ${sampleText}`} />
           <span className="cd-template-description">{template.description}</span>
           {!embedded && <span className="cd-template-proposed">Proposed colors</span>}
           {appliedState && <span className="cd-template-proposed">{appliedState}</span>}
