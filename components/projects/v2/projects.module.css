@@ -281,6 +281,10 @@
 .tileLink { color: var(--text-primary); text-decoration: none; }
 /* The whole card opens the project; the menu sits above this. */
 .tileLink::after { content: ""; position: absolute; inset: 0; border-radius: 18px; }
+/* The whole card is the link, so keyboard focus rings the card, not just the title text. */
+.tileLink:focus-visible { outline: none; }
+.tileLink:focus-visible::after { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+:global(:root[data-focus-mode="pointer"]) .tileLink:focus-visible::after { outline: none; }
 .tileMeta { margin: 3px 0 0; font-size: 12px; color: var(--text-tertiary); }
 
 .menuWrap { position: relative; z-index: 2; flex: none; }

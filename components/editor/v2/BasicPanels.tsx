@@ -1,5 +1,5 @@
 "use client";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useRef, useState } from "react";
 import { TemplatePreviewCanvas } from "@/components/editor/StyleInspector";
 import {
   CAPTION_HIGHLIGHT_COLORS,
@@ -12,7 +12,6 @@ import {
   CAPTION_TEMPLATE_SAMPLE,
   configurationFromTemplate,
 } from "@/lib/captions/templates";
-import { readThumbnail } from "@/lib/projects/projectThumbnails";
 import styles from "./basic.module.css";
 import { templateInUse } from "./templateInUse";
 
@@ -29,31 +28,8 @@ function shortName(name: string): string {
   return name.replace(/^CaptionDeck /u, "");
 }
 
-/** The last frame this browser kept of the video, as an image the previews can draw. Null until there is one. */
-function useVideoFrame(accountId: string | undefined, projectId: string | undefined): HTMLImageElement | null {
-  const [frame, setFrame] = useState<HTMLImageElement | null>(null);
-  useEffect(() => {
-    if (!accountId || !projectId) return;
-    let cancelled = false;
-    let url: string | null = null;
-    void readThumbnail(accountId, projectId).then((blob) => {
-      if (cancelled || !blob) return;
-      url = URL.createObjectURL(blob);
-      const image = new Image();
-      image.onload = () => { if (!cancelled) setFrame(image); };
-      image.src = url;
-    }).catch(() => undefined);
-    return () => {
-      cancelled = true;
-      if (url) URL.revokeObjectURL(url);
-    };
-  }, [accountId, projectId]);
-  return frame;
-}
-
-export function StylePanel({ document, dispatch, accountId, projectId }: PanelProps & Readonly<{ accountId?: string; projectId?: string }>) {
+export function StylePanel({ document, dispatch, frame = null }: PanelProps & Readonly<{ frame?: HTMLImageElement | null }>) {
   const [showAll, setShowAll] = useState(false);
-  const frame = useVideoFrame(accountId, projectId);
   const inUse = templateInUse(document);
   const sample = document.cues[0]?.text || CAPTION_TEMPLATE_SAMPLE;
   const templates = showAll ? BUILTIN_CAPTION_TEMPLATES : BUILTIN_CAPTION_TEMPLATES.slice(0, RECOMMENDED);

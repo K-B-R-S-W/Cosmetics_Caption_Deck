@@ -123,6 +123,9 @@ it("shows canvas-aligned DOM guides only during mouse and touch position drags",
 
   expect(guides.getAttribute("data-visible")).toBe("false");
   fireEvent.pointerDown(canvas, { clientX: 80, clientY: 140, pointerId: 2, pointerType: "mouse" });
+  // A press is not a drag until it moves a few pixels, so the guides wait for that.
+  expect(guides.getAttribute("data-visible")).toBe("false");
+  fireEvent.pointerMove(canvas, { clientX: 80, clientY: 146, pointerId: 2, pointerType: "mouse" });
   expect(guides.getAttribute("data-visible")).toBe("true");
   expect(guides.style.cssText).toContain("left: 20px");
   expect(guides.style.cssText).toContain("top: 25px");
@@ -132,6 +135,7 @@ it("shows canvas-aligned DOM guides only during mouse and touch position drags",
   expect(guides.getAttribute("data-visible")).toBe("false");
 
   fireEvent.pointerDown(canvas, { clientX: 80, clientY: 140, pointerId: 3, pointerType: "touch" });
+  fireEvent.pointerMove(canvas, { clientX: 86, clientY: 140, pointerId: 3, pointerType: "touch" });
   expect(guides.getAttribute("data-visible")).toBe("true");
   fireEvent.pointerUp(canvas, { pointerId: 3, pointerType: "touch" });
   expect(guides.getAttribute("data-visible")).toBe("false");
@@ -168,6 +172,7 @@ it("activates each axis from the placed caption centre and appends a short reado
   const guides = container.querySelector(".cd-center-guides")!;
   installPointerGeometry(canvas);
   fireEvent.pointerDown(canvas, { clientX: 50, clientY: 60, pointerId: 1 });
+  fireEvent.pointerMove(canvas, { clientX: 50, clientY: 66, pointerId: 1 });
   act(() => animationFrame?.(0));
   expect(guides.getAttribute("data-horizontal-centered")).toBe("true");
   expect(guides.getAttribute("data-vertical-centered")).toBe("false");
@@ -187,6 +192,30 @@ it("activates each axis from the placed caption centre and appends a short reado
   expect(screen.getByText(/Centred both axes/)).toBeTruthy();
   expect(context.beginPath).not.toHaveBeenCalled();
   expect(context.stroke).not.toHaveBeenCalled();
+});
+
+it("a click or a small wobble on the video moves nothing; a drag commits once", () => {
+  vi.stubGlobal("requestAnimationFrame", vi.fn(() => 1));
+  vi.stubGlobal("cancelAnimationFrame", vi.fn());
+  const commit = vi.fn();
+  const { container } = render(
+    <VideoStage videoFile={null} videoRef={createRef<HTMLVideoElement>()}
+      captions={[]} captionStyle={captionStyle} captionPosition={DEFAULT_CAPTION_POSITION} onPositionCommit={commit} />,
+  );
+  const canvas = container.querySelector("canvas")!;
+  installPointerGeometry(canvas);
+  vi.spyOn(canvas, "getBoundingClientRect").mockReturnValue(frameRect(0, 0, 100, 200));
+  fireEvent.pointerDown(canvas, { clientX: 20, clientY: 30, pointerId: 1 });
+  fireEvent.pointerUp(canvas, { clientX: 20, clientY: 30, pointerId: 1 });
+  fireEvent.pointerDown(canvas, { clientX: 20, clientY: 30, pointerId: 2 });
+  fireEvent.pointerMove(canvas, { clientX: 22, clientY: 31, pointerId: 2 });
+  fireEvent.pointerUp(canvas, { clientX: 22, clientY: 31, pointerId: 2 });
+  expect(commit).not.toHaveBeenCalled();
+  fireEvent.pointerDown(canvas, { clientX: 20, clientY: 30, pointerId: 3 });
+  fireEvent.pointerMove(canvas, { clientX: 50, clientY: 100, pointerId: 3 });
+  fireEvent.pointerUp(canvas, { clientX: 50, clientY: 100, pointerId: 3 });
+  expect(commit).toHaveBeenCalledTimes(1);
+  expect(commit.mock.calls[0][0]).toMatchObject({ x: 0.5, y: 0.5 });
 });
 
 it("source-unavailable frame preview cannot start position dragging",()=>{

@@ -3,6 +3,7 @@ import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { AccountMenu } from "@/components/auth/AccountMenu";
 import { SkipLink } from "@/components/ui/SkipLink";
+import { useFocusMode } from "@/components/ui/useFocusMode";
 import { MenuIcon, PlusIcon } from "./icons";
 import styles from "./projects.module.css";
 
@@ -24,6 +25,7 @@ export function AppShell<T extends string>({
   children: React.ReactNode;
 }) {
   const [drawerOpen, setDrawerOpen] = useState(false);
+  useFocusMode();
   const opener = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (!drawerOpen) return;

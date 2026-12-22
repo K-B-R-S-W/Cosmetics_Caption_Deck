@@ -609,3 +609,11 @@
   background-color: var(--accent-wash);
   color: var(--accent-text);
 }
+
+/* ---------- Pointer use (new UI, see useFocusMode): no ring on a control pressed with the mouse ----------
+   Keyboard users get every ring back on Tab. Text fields keep their own focus look. */
+:root[data-focus-mode="pointer"] :is(button, a, summary, [role="button"], [role="tab"], [role="radio"], [role="switch"], [role="option"], [role="menuitem"], [tabindex], input[type="radio"], input[type="checkbox"], input[type="range"]):focus-visible { outline: none; }
+:root[data-focus-mode="pointer"] .cd-seg-input:focus-visible + * { outline: none; }
+:root[data-focus-mode="pointer"] :is(label, .cd-export-option):has(input:focus-visible) { outline: none; }
+:root[data-focus-mode="pointer"] input[type="range"]:focus-visible::-webkit-slider-thumb { outline: none; }
+:root[data-focus-mode="pointer"] input[type="range"]:focus-visible::-moz-range-thumb { outline: none; }

@@ -81,6 +81,8 @@ fromTranscriptionResult,resolveCaptionPosition,resolveWordTiming
 import { useEditorController,type EditorControllerProps } from "./useEditorController";
 
 import { useThumbnailCapture } from "./v2/useThumbnailCapture";
+import { useVideoFrame } from "./v2/useVideoFrame";
+import { useFocusMode } from "@/components/ui/useFocusMode";
 import { useStoredMedia } from "./useStoredMedia";
 import { FillerWordsDialog } from "./v2/FillerWordsDialog";
 
@@ -245,7 +247,17 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
     enabled: Boolean(loadedProject) && Boolean(props.projectId),
     useStoredWhenPermissionNeeded: newUi,
   });
-  useThumbnailCapture(videoRef, props.accountId, props.projectId, newUi, storedMedia.sendThumbnail);
+  // New UI only: a button clicked with the mouse does not light up when a shortcut key is pressed.
+  useFocusMode(newUi);
+  // The style previews in the new editor show a frame of this video, kept fresh by each capture.
+  const videoFrame = useVideoFrame(newUi ? props.accountId : undefined, props.projectId);
+  const sendThumbnail = storedMedia.sendThumbnail;
+  const onVideoFrameCapture = videoFrame.onCapture;
+  const onThumbnail = useCallback((image: Blob) => {
+    onVideoFrameCapture(image);
+    sendThumbnail?.(image);
+  }, [onVideoFrameCapture, sendThumbnail]);
+  useThumbnailCapture(videoRef, props.accountId, props.projectId, newUi, onThumbnail);
   const editorMode = useEditorMode();
   const basic = newUi && editorMode === "basic";
   const [accountTarget, setAccountTarget] = useState<HTMLElement | null>(null);
@@ -994,6 +1006,7 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
       onFontsOpen={openFontSection}
       legacyFontStatus={legacyFontStatus}
       legacyWarningCharacters={legacyWarningCharacters}
+      previewBackdrop={videoFrame.frame}
     />
   );
   const displaySection = (part: "highlight" | "grouping") => (
@@ -1069,7 +1082,7 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
       { id: "highlights", label: "Highlights", content: styleTool(<div className="cd-panel-stack"><HighlightKeyWordsSwitch document={captionDocument} dispatch={dispatchCaption} projectId={props.projectId} layerId={activeLayerId} basic /><ScenePanel {...designProps} cues={styledCues} headProgress={headProgress} basic /><TemplatesPanel {...designProps} heading /></div>) },
     ] },
     { id: "style", label: "Style", icon: railIcons.styles, sections: [
-      { id: "style", label: "Choose a style", content: <StylePanel document={captionDocument} dispatch={dispatchCaption} accountId={props.accountId} projectId={props.projectId} /> },
+      { id: "style", label: "Choose a style", content: <StylePanel document={captionDocument} dispatch={dispatchCaption} frame={videoFrame.frame} /> },
     ] },
     { id: "customize", label: "Customize", icon: railIcons.customize, sections: [
       { id: "customize", label: "Customize", content: <CustomizePanel document={captionDocument} dispatch={dispatchCaption} /> },

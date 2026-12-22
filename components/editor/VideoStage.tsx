@@ -54,6 +54,9 @@ type Gesture = Readonly<{
   startSize: number; startRotation: number; startDistance: number; startAngle: number; startCenterX: number; startCenterY: number;
 }>;
 
+/** How far a press must travel, in screen pixels, before it moves a caption. Below this it is a click. */
+const DRAG_START_PX = 4;
+
 export function VideoStage({
   videoFile,
   sourceUnavailable = false,
@@ -79,6 +82,9 @@ export function VideoStage({
   const centerGuidesRef = useRef<HTMLDivElement>(null);
   const [dragPosition, setDragPosition] = useState<CaptionPosition | null>(null);
   const dragPositionRef = useRef<CaptionPosition | null>(null);
+  // Where the press started. A press only becomes a move once it travels DRAG_START_PX, so a
+  // click on the video (or a small wobble while clicking) never moves anything or adds an undo step.
+  const pressRef = useRef<{ x: number; y: number; moving: boolean } | null>(null);
   const [centeredAxes, setCenteredAxes] = useState<CenteredGuideAxes>({
     horizontal: false,
     vertical: false,
@@ -276,6 +282,7 @@ export function VideoStage({
         e.currentTarget.focus();
         e.currentTarget.setPointerCapture(e.pointerId);
         pick({ kind: hit.kind, id: hit.id, cueId: hit.cueId });
+        pressRef.current = { x: e.clientX, y: e.clientY, moving: false };
         startGesture("move", e.pointerId, hit, point.x, point.y);
         return;
       }
@@ -288,20 +295,33 @@ export function VideoStage({
     canvas.setPointerCapture(e.pointerId);
     syncCenterGuideGeometry();
     updateCenteredAxes({ horizontal: false, vertical: false });
-    updatePosition(e.clientX, e.clientY);
+    pressRef.current = { x: e.clientX, y: e.clientY, moving: false };
+  };
+
+  /** True once the press has travelled far enough to be a drag. */
+  const dragging = (clientX: number, clientY: number) => {
+    const press = pressRef.current;
+    if (!press) return true;
+    if (!press.moving && Math.hypot(clientX - press.x, clientY - press.y) >= DRAG_START_PX) press.moving = true;
+    return press.moving;
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLElement>) => {
-    if (gestureRef.current) { moveGesture(e.clientX, e.clientY); return; }
-    if (dragPositionRef.current && captionStyle.lay === "over") {
+    if (gestureRef.current) { if (dragging(e.clientX, e.clientY)) moveGesture(e.clientX, e.clientY); return; }
+    if (pressRef.current && captionStyle.lay === "over" && dragging(e.clientX, e.clientY)) {
       updatePosition(e.clientX, e.clientY);
     }
   };
 
   const handlePointerUp = (event: React.PointerEvent<HTMLElement>) => {
-    if (gestureRef.current) { endGesture(event); return; }
+    if (gestureRef.current) { pressRef.current = null; endGesture(event); return; }
+    const pressed = pressRef.current;
+    pressRef.current = null;
     const finalPosition = dragPositionRef.current;
-    if (!finalPosition) return;
+    if (!finalPosition) {
+      if (pressed) event.currentTarget.releasePointerCapture?.(event.pointerId);
+      return;
+    }
     event.currentTarget.releasePointerCapture?.(event.pointerId);
     dragPositionRef.current = null;
     setDragPosition(null);
@@ -360,6 +380,7 @@ export function VideoStage({
   };
 
   const cancelGesture = () => {
+    pressRef.current = null;
     gestureRef.current = null;
     showPreview(null);
   };
@@ -394,6 +415,7 @@ export function VideoStage({
   };
 
   const cancelPositionDrag = () => {
+    pressRef.current = null;
     dragPositionRef.current = null;
     setDragPosition(null);
     updateCenteredAxes({ horizontal: false, vertical: false });
