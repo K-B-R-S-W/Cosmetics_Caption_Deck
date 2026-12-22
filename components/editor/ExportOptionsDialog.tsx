@@ -14,7 +14,7 @@ import {
   computeExportDimensions,
   estimateExportBytes,
   exportKeyColor,
-  exportResolutionAvailable,
+  exportResolutionOffered,
   formatEstimatedBytes,
   parseStoredExportSettings,
   type ExportKind,
@@ -72,7 +72,7 @@ export function ExportOptionsDialog({
       return DEFAULT_EXPORT_SETTINGS;
     }
   });
-  const effectiveSettings = exportResolutionAvailable(sourceWidth, sourceHeight, settings.resolution)
+  const effectiveSettings = exportResolutionOffered(sourceWidth, sourceHeight, settings.resolution)
     ? settings
     : { ...settings, resolution: "original" as const };
 
@@ -153,10 +153,9 @@ export function ExportOptionsDialog({
 
       <fieldset className="cd-export-options-group">
         <legend>Resolution</legend>
-        <p className="cd-export-options-helper">Resolution labels refer to the shorter side. CaptionDeck never upscales the source.</p>
+        <p className="cd-export-options-helper">Original keeps the size of your video. Smaller sizes are measured on the shorter side and appear only when your video is bigger; CaptionDeck never upscales.</p>
         <div className="cd-export-options-grid">
-          {EXPORT_RESOLUTIONS.map((resolution) => {
-            const available = exportResolutionAvailable(sourceWidth, sourceHeight, resolution);
+          {EXPORT_RESOLUTIONS.filter((resolution) => exportResolutionOffered(sourceWidth, sourceHeight, resolution)).map((resolution) => {
             const optionDimensions = computeExportDimensions(sourceWidth, sourceHeight, resolution);
             return (
               <label key={resolution} className="cd-export-option">
@@ -165,13 +164,11 @@ export function ExportOptionsDialog({
                   name="export-resolution"
                   value={resolution}
                   checked={effectiveSettings.resolution === resolution}
-                  disabled={!available}
                   onChange={() => setSettings((current) => ({ ...current, resolution }))}
                 />
                 <span className="cd-export-option-copy">
                   <strong>{RESOLUTION_LABELS[resolution]}</strong>
                   <span>{optionDimensions.width} × {optionDimensions.height}</span>
-                  {!available && <small>Unavailable because this would upscale the source.</small>}
                 </span>
               </label>
             );

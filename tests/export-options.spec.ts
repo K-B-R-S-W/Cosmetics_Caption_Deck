@@ -28,7 +28,8 @@ test("export choices are keyboard operable, prevent upscaling, and are remembere
 
   const dialog = page.getByRole("dialog", { name: /^Export( MP4)?$/ });
   await expect(dialog.getByRole("radio", { name: /^Original/u })).toBeChecked();
-  await expect(dialog.getByRole("radio", { name: /^1080p/u })).toBeEnabled();
+  // The 1080 × 1920 fixture: 1080p would be a second Original, so only 720p is offered besides it.
+  await expect(dialog.getByRole("radio", { name: /^1080p/u })).toHaveCount(0);
   await expect(dialog.getByRole("radio", { name: /^720p/u })).toBeEnabled();
   await dialog.getByRole("radio", { name: /^720p/u }).focus();
   await page.keyboard.press("Space");
@@ -82,7 +83,7 @@ test("golden MP4 fixture exports every resolution and quality with video and aud
   const sourcePacketRate = (await sourceVideo!.computePacketStats(100)).averagePacketRate;
   const records: Array<Record<string, string | number>> = [];
 
-  for (const resolution of ["Original", "1080p", "720p"] as const) {
+  for (const resolution of ["Original", "720p"] as const) {
     for (const quality of ["High", "Medium", "Low"] as const) {
       await openOptions(page);
       const dialog = page.getByRole("dialog", { name: /^Export( MP4)?$/ });

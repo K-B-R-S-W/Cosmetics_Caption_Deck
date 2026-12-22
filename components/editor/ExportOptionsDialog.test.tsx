@@ -24,12 +24,30 @@ describe("ExportOptionsDialog", () => {
       onClose={vi.fn()} onExport={vi.fn()}
     />);
     expect(screen.getByRole("radio", { name: /Original/u })).toBeChecked();
-    expect(screen.getByRole("radio", { name: /1080p/u })).toBeDisabled();
-    expect(screen.getByRole("radio", { name: /720p/u })).toBeEnabled();
+    // 1080p would upscale and 720p equals Original, so neither is offered.
+    expect(screen.queryByRole("radio", { name: /1080p/u })).toBeNull();
+    expect(screen.queryByRole("radio", { name: /720p/u })).toBeNull();
     expect(screen.getByText("MP4 (H.264, AAC)")).toBeVisible();
     expect(screen.getByText(/TikTok, Reels and Shorts/u)).toBeVisible();
     expect(screen.getByText(/shorter side/u)).toBeVisible();
     expect(screen.getAllByText(/estimated/u)).toHaveLength(3);
+  });
+
+  it("offers each smaller size for a big video, and falls back to Original for a hidden one", () => {
+    localStorage.setItem(EXPORT_SETTINGS_STORAGE_KEY, JSON.stringify({ resolution: "720p", quality: "low" }));
+    const { unmount } = render(<ExportOptionsDialog
+      isOpen sourceWidth={1080} sourceHeight={1920} durationSeconds={60}
+      onClose={vi.fn()} onExport={vi.fn()}
+    />);
+    expect(screen.queryByRole("radio", { name: /1080p/u })).toBeNull();
+    expect(screen.getByRole("radio", { name: /720p/u })).toBeChecked();
+    unmount();
+    localStorage.setItem(EXPORT_SETTINGS_STORAGE_KEY, JSON.stringify({ resolution: "1080p", quality: "low" }));
+    render(<ExportOptionsDialog
+      isOpen sourceWidth={1080} sourceHeight={1920} durationSeconds={60}
+      onClose={vi.fn()} onExport={vi.fn()}
+    />);
+    expect(screen.getByRole("radio", { name: /Original/u })).toBeChecked();
   });
 
   it("is keyboard operable and remembers the confirmed choices", () => {
