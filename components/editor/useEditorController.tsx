@@ -3,6 +3,8 @@
 import { BASE_LAYER_ID, layersOf, setLayerCues } from "@/lib/captions/layers";
 import { renderCaptionsOf } from "@/lib/captions/layers";
 import { renderEffectsOf } from "@/lib/captions/renderEffects";
+import { DEFAULT_DESIGN, ruleFonts } from "@/lib/captions/design";
+import { resolveSmartStyle } from "@/lib/captions/smartStyle";
 import { useShortcutBindings } from "./useShortcutBindings";
 import { comboFromEvent, matchShortcut } from "@/lib/editor/shortcuts";
 import { useFilmstrip } from "./useFilmstrip";
@@ -422,6 +424,14 @@ export function useEditorController({
       captionDocument.globalStyle,
       ...captionDocument.cues.map((cue) => resolveCaptionStyle(captionDocument, cue)),
     ];
+    // Fonts picked by caption instructions have to be ready before they are drawn.
+    for (const chosen of ruleFonts(resolveSmartStyle(captionDocument.smartStyle).design ?? DEFAULT_DESIGN)) {
+      renderStyles.push({
+        ...captionDocument.globalStyle,
+        ...(chosen.font ? { fontFamily: chosen.font } : {}),
+        ...(chosen.sinhalaFont ? { sinhalaFontFamily: chosen.sinhalaFont } : {}),
+      } as typeof captionDocument.globalStyle);
+    }
     const uniqueSelections = [...new Map(renderStyles.map((renderStyle) => [
       `${renderStyle.sinhalaRendering}:${renderStyle.fontFamily}:${renderStyle.sinhalaFontFamily}`,
       renderStyle,
@@ -1179,6 +1189,7 @@ export function useEditorController({
     availableTranscription,
     cancelTranscriptionLookup,
     captionDocument,
+    fullDocument,
     captionState,
     commitCompletedTranscription,
     currentTime,

@@ -1,3 +1,7 @@
+import { restylesCaptions, type DesignSettings } from "../captions/design";
+import { MIN_PERSON_COVERAGE, zoomAt, type PersonCutout } from "./frameEffects";
+import { paintBadges, paintBehindTitle, paintDesignCaption, paintProgressBar } from "./designRenderer";
+import { activePieces, pieceDepth, splitScene, type Piece } from "./sceneSplit";
 import {
   DEFAULT_CAPTION_TRANSITION,
   TRANSITION_CONSTANTS,
@@ -62,6 +66,10 @@ export interface RenderCaption {
   words?: RenderWord[];
   highlight?: RenderHighlightSettings;
   transition?: CaptionTransition;
+  /** Smart Styles: a size multiplier and colour for chosen words. Same for preview and export. */
+  emphasis?: { scales: readonly number[]; colors: readonly (string | null)[] };
+  /** The word design layouts make big. */
+  keyWord?: number;
 }
 
 export interface RenderWord {
@@ -202,6 +210,18 @@ export type PaintFrameOptions = Readonly<{
   backdrop?: PaintBackdrop;
   /** Set on the second and later layer passes: the picture is already drawn. */
   overlay?: boolean;
+  /** Layout, look and the other design add-ons. */
+  design?: DesignSettings;
+  /** Key lines, for the punch-in zoom. */
+  zooms?: readonly Readonly<{ s: number; e: number }>[];
+  /** Where the person is in a source frame. Null until the model has loaded. */
+  person?: (source: CanvasImageSource) => PersonCutout | null;
+  /** Length of the video, for the progress bar. */
+  durationSec?: number;
+  /** A paused preview: design entrances are shown finished. */
+  settled?: boolean;
+  /** Set by paintFrame: rule-drawn words that go behind the person, and every caption for titles. */
+  behind?: Readonly<{ pieces: readonly Piece[]; captions: readonly RenderCaption[] }>;
 }>;
 
 function drawGradedVideo(
@@ -244,6 +264,88 @@ function drawGradedVideo(
     ctx.fillRect(x, y, width, height);
     ctx.restore();
   }
+}
+
+type Rect = Readonly<{ x: number; y: number; w: number; h: number }>;
+
+let personLayer: HTMLCanvasElement | null = null;
+
+/** The picture as drawn so far, keeping only the person. */
+function cutPerson(ctx: CanvasRenderingContext2D, cutout: PersonCutout, rect: Rect): HTMLCanvasElement | null {
+  personLayer ??= document.createElement("canvas");
+  const { width, height } = ctx.canvas;
+  if (personLayer.width !== width || personLayer.height !== height) { personLayer.width = width; personLayer.height = height; }
+  const layer = personLayer.getContext("2d");
+  if (!layer) return null;
+  layer.globalCompositeOperation = "source-over";
+  layer.clearRect(0, 0, width, height);
+  layer.drawImage(ctx.canvas, 0, 0);
+  layer.globalCompositeOperation = "destination-in";
+  layer.drawImage(cutout.mask, rect.x, rect.y, rect.w, rect.h);
+  layer.globalCompositeOperation = "source-over";
+  return personLayer;
+}
+
+/**
+ * The video picture with its grade, punch-in zoom, dimmed or blurred background and the
+ * titles that sit behind the person.
+ */
+function drawPicture(
+  ctx: CanvasRenderingContext2D,
+  source: CanvasImageSource,
+  rect: Rect,
+  canvasW: number,
+  canvasH: number,
+  time: number,
+  captions: readonly RenderCaption[],
+  style: RenderStyle,
+  options: PaintFrameOptions,
+): void {
+  const design = options.design;
+  const zoom = design?.zoom && !options.reducedMotion ? zoomAt(options.zooms ?? [], time) : 1;
+  const everyCaption = options.behind?.captions ?? captions;
+  const pieces = options.behind?.pieces ?? [];
+  const title = design?.behind.find((item) => everyCaption.some((caption) => caption.cueId === item.cueId && time >= caption.s && time < caption.e));
+  const background = design?.background ?? "off";
+  // The model only runs when something on screen needs to know where the person is.
+  const found = (title || pieces.length > 0 || background !== "off") && options.person ? options.person(source) : null;
+  const person = found && found.coverage >= MIN_PERSON_COVERAGE ? found : null;
+
+  ctx.save();
+  let drawn = rect;
+  if (zoom !== 1) {
+    ctx.beginPath();
+    ctx.rect(rect.x, rect.y, rect.w, rect.h);
+    ctx.clip();
+    // Zoom toward the upper middle, where a speaker's face usually is.
+    drawn = { x: rect.x - rect.w * (zoom - 1) / 2, y: rect.y - rect.h * (zoom - 1) * 0.35, w: rect.w * zoom, h: rect.h * zoom };
+  }
+  drawGradedVideo(ctx, source, drawn.x, drawn.y, drawn.w, drawn.h, options.grade);
+  const layer = person ? cutPerson(ctx, person, drawn) : null;
+  if (layer) {
+      if (background === "dim") {
+        ctx.fillStyle = "rgba(0,0,0,0.5)";
+        ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
+      } else if (background === "blur" && isCanvasFilterSupported(ctx)) {
+        ctx.filter = `blur(${Math.round(canvasW * 0.012)}px)`;
+        ctx.drawImage(ctx.canvas, 0, 0);
+        ctx.filter = "none";
+      }
+      const caption = title ? everyCaption.find((item) => item.cueId === title.cueId) : undefined;
+      if (title && caption) paintBehindTitle(ctx, canvasW, canvasH, title, time - caption.s, style, design!.look, options.reducedMotion || options.settled);
+  }
+  // With nobody in the picture these are simply drawn on top of it, never lost.
+  for (const piece of pieces) paintPiece(ctx, canvasW, canvasH, time, piece, style, design!, options);
+  if (layer) ctx.drawImage(layer, 0, 0);
+  ctx.restore();
+}
+
+function paintPiece(ctx: CanvasRenderingContext2D, canvasW: number, canvasH: number, time: number, piece: Piece, style: RenderStyle,
+  design: DesignSettings, options: PaintFrameOptions): void {
+  paintDesignCaption({
+    ctx, canvasW, canvasH, time, caption: piece.caption, style: piece.caption.style ?? style, design, rule: piece.style, start: piece.start,
+    reducedMotion: options.reducedMotion, settled: options.settled,
+  });
 }
 
 const layoutCache = new Map<string, PreparedCaptionLayout>();
@@ -290,7 +392,7 @@ export function clampScriptSizeScale(value: number | undefined): number {
   return Math.min(1.6, Math.max(0.6, value));
 }
 
-function resolved(style: RenderStyle) {
+export function resolved(style: RenderStyle) {
   const englishFontId = isEnglishFontId(style.fontFamily) ? style.fontFamily : "inter";
   const sinhalaRendering = style.sinhalaRendering ?? "unicode";
   const sinhalaFontId = sinhalaRendering === "fm-abhaya"
@@ -480,8 +582,10 @@ export function prepareCaptionLayout(
   text: string,
   canvasW: number,
   styleInput: RenderStyle,
+  wordScales?: readonly number[],
 ): PreparedCaptionLayout {
   const style = resolved(styleInput);
+  const scaled = wordScales?.some((scale) => scale !== 1) ? wordScales : undefined;
   const fontSizePx = Math.round(canvasW * style.fontSize);
   const maxWidthPx = canvasW * style.maxLineWidth;
   const fontsReadyForCache = fontsAreReadyForLayoutCache(style, fontSizePx);
@@ -492,21 +596,22 @@ export function prepareCaptionLayout(
     style.legacyFontHash,
     LEGACY_MAPPING_VERSION,
     fontReadinessEpoch,
+    scaled ?? null,
   ]);
   const cached = fontsReadyForCache ? layoutCache.get(key) : undefined;
   if (cached) return cached;
   const words = text.trim().split(/\s+/u).filter(Boolean);
   const wordRunCache = new Map<string, readonly PreparedRun[]>();
-  const wordRuns = (word: string) => {
-    const cacheKey = `${style.sinhalaSizeScale}:${style.latinSizeScale}:${word}`;
+  const wordRuns = (word: string, scale = 1) => {
+    const cacheKey = `${style.sinhalaSizeScale}:${style.latinSizeScale}:${scale}:${word}`;
     const cachedRuns = wordRunCache.get(cacheKey);
     if (cachedRuns) return cachedRuns;
-    const runs = prepareRuns(ctx, word, fontSizePx, style);
+    const runs = prepareRuns(ctx, word, scale === 1 ? fontSizePx : Math.round(fontSizePx * scale), style);
     wordRunCache.set(cacheKey, runs);
     return runs;
   };
-  const preparedWords = words.map((word) => {
-    const runs = wordRuns(word);
+  const preparedWords = words.map((word, wordIndex) => {
+    const runs = wordRuns(word, scaled?.[wordIndex] ?? 1);
     return {
       text: word,
       runs,
@@ -576,13 +681,17 @@ export function prepareCaptionLayout(
       };
       return prepared;
     });
-    const lineFontSizePx = runs.length > 0
+    const baseLineFontSizePx = runs.length > 0
       ? Math.max(...runs.map((run) => run.fontSizePx))
       : fontSizePx;
+    // With emphasised words the line is as wide as its words and as tall as its biggest one.
+    const lineFontSizePx = scaled ? Math.max(baseLineFontSizePx, ...words.map((word) => word.fontSizePx)) : baseLineFontSizePx;
     return {
       runs,
       words,
-      width: runs.reduce((sum, run) => sum + run.width, 0),
+      width: scaled
+        ? words.reduce((sum, word) => sum + word.leadingSpaceWidth + word.width, 0)
+        : runs.reduce((sum, run) => sum + run.width, 0),
       fontSizePx: lineFontSizePx,
       heightPx: lineFontSizePx * style.lineHeight,
     };
@@ -681,7 +790,7 @@ export function wrapText(ctx: CanvasRenderingContext2D, text: string, maxW: numb
   );
 }
 
-function drawRun(
+export function drawRun(
   ctx: CanvasRenderingContext2D,
   run: PreparedRun,
   x: number,
@@ -826,21 +935,46 @@ export function paintFrame(
   sourceH: number,
   options: PaintFrameOptions = {},
 ): PaintFrameResult {
-  if (!captions.some((caption) => caption.layer !== undefined)) {
-    return paintFramePass(ctx, videoSrc, canvasW, canvasH, currentTimeSec, captions, globalStyle, sourceW, sourceH, options);
+  const design = options.design;
+  let base = captions;
+  let front: Piece[] = [];
+  let passOptions = options;
+  if (design && design.rules.length > 0) {
+    const scene = splitScene(design.rules, captions);
+    base = scene.base;
+    const active = activePieces(scene.pieces, currentTimeSec);
+    // With no picture there is nobody to go behind.
+    const video = (options.backdrop?.kind ?? "video") === "video";
+    const isBehind = (piece: Piece) => video && pieceDepth(piece, currentTimeSec, Boolean(options.settled)) === "behind";
+    front = active.filter((piece) => !isBehind(piece));
+    passOptions = { ...options, behind: { pieces: active.filter(isBehind), captions } };
+  }
+  const extras = () => {
+    if (!design) return;
+    for (const piece of front) paintPiece(ctx, canvasW, canvasH, currentTimeSec, piece, globalStyle, design, options);
+    // While a big title sits at the top, the top badges move below it.
+    const titled = design.behind.some((title) => captions.some((caption) => caption.cueId === title.cueId && currentTimeSec >= caption.s && currentTimeSec < caption.e));
+    if (design.badges.length > 0) paintBadges(ctx, canvasW, canvasH, design.badges, currentTimeSec, globalStyle, options.reducedMotion || options.settled, titled ? 0.24 : 0.07, design.badgeColor);
+    if (design.progress) paintProgressBar(ctx, canvasW, canvasH, currentTimeSec, options.durationSec ?? 0, design.barColor);
+  };
+  if (!base.some((caption) => caption.layer !== undefined)) {
+    const single = paintFramePass(ctx, videoSrc, canvasW, canvasH, currentTimeSec, base, globalStyle, sourceW, sourceH, passOptions);
+    extras();
+    return single;
   }
   const order: number[] = [];
-  for (const caption of captions) {
+  for (const caption of base) {
     const layer = caption.layer ?? 0;
     if (!order.includes(layer)) order.push(layer);
   }
   let result: PaintFrameResult = { captionPlacement: null };
   order.forEach((layer, pass) => {
-    const group = captions.filter((caption) => (caption.layer ?? 0) === layer);
+    const group = base.filter((caption) => (caption.layer ?? 0) === layer);
     const passResult = paintFramePass(ctx, videoSrc, canvasW, canvasH, currentTimeSec, group, globalStyle, sourceW, sourceH,
-      pass === 0 ? options : { ...options, overlay: true });
+      pass === 0 ? passOptions : { ...options, overlay: true });
     if (!result.captionPlacement && passResult.captionPlacement) result = passResult;
   });
+  extras();
   return result;
 }
 
@@ -878,11 +1012,13 @@ function paintFramePass(
   const videoY = styleInput.lay === "above"
     ? barHeight
     : styleInput.lay === "bar" ? 0 : (canvasH - dh) / 2;
-  if (backdrop.kind === "video" && !options.overlay) drawGradedVideo(ctx, videoSrc, (canvasW - dw) / 2, videoY, dw, dh, options.grade);
+  if (backdrop.kind === "video" && !options.overlay) {
+    drawPicture(ctx, videoSrc, { x: (canvasW - dw) / 2, y: videoY, w: dw, h: dh }, canvasW, canvasH, currentTimeSec, captions, styleInput, options);
+  }
   if (!activeCaption?.t) return { captionPlacement: null };
 
   const style = resolved(styleInput);
-  const layout = prepareCaptionLayout(ctx, activeCaption.t, canvasW, styleInput);
+  const layout = prepareCaptionLayout(ctx, activeCaption.t, canvasW, styleInput, activeCaption.emphasis?.scales);
   const currentHighlightMode = highlightMode(activeCaption.highlight);
   const activeWordIndex = currentHighlightMode === "active-word"
     ? selectActiveWordIndex(activeCaption.words, currentTimeSec)
@@ -971,6 +1107,10 @@ function paintFramePass(
     loop: options.motion?.loop ?? DEFAULT_LOOP,
     reducedMotion: options.reducedMotion,
   });
+  if (options.design && restylesCaptions(options.design)) {
+    const drawn = paintDesignCaption({ ctx, canvasW, canvasH, time: currentTimeSec, caption: activeCaption, style: styleInput, design: options.design, motion, reducedMotion: options.reducedMotion, settled: options.settled });
+    return { captionPlacement: drawn ? { ...placement, ...drawn, outsideSafeZone: false, snapped: false } : null };
+  }
   const wantedBlurEm = Math.max(transition.blurEm, motion.blurEm);
   const blurEm = wantedBlurEm > 0 && isCanvasFilterSupported(ctx) ? wantedBlurEm : 0;
   const revealStates = captionRevealStates(
@@ -1104,9 +1244,10 @@ function paintFramePass(
       const baseColor = currentHighlightMode === "sweep"
         ? sweepSettings?.baseColor ?? null
         : null;
+      const emphasisColor = activeCaption.emphasis?.colors[word.tokenIndex] ?? null;
       const normalWordColor = fullySwept
         ? sweepSettings?.sweptColor ?? style.fillColor
-        : activeColor ?? baseColor;
+        : activeColor ?? emphasisColor ?? baseColor;
       if (style.glow.strength > 0 && style.glow.blurEm > 0) {
         ctx.save();
         ctx.globalAlpha *= style.glow.strength;

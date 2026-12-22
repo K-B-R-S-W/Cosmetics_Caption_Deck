@@ -1,5 +1,7 @@
 import type { CaptionCue, ProjectDocument } from "./document";
 import { toRenderCaptions } from "./document";
+import { restylesCaptions } from "./design";
+import { emphasisFor, keyWordFor, resolveSmartStyle } from "./smartStyle";
 import type { RenderCaption } from "@/lib/renderer/canvasRenderer";
 
 /**
@@ -103,16 +105,29 @@ export function layersOverlapInTime(document: ProjectDocument): boolean {
  * What preview and export both draw: every visible layer, back to front. One function
  * for both, so a hidden layer can never show in one and not the other.
  */
+function withEmphasis(document: ProjectDocument, captions: RenderCaption[]): RenderCaption[] {
+  if (!document.smartStyle) return captions;
+  const settings = resolveSmartStyle(document.smartStyle);
+  return captions.map((caption) => {
+    if (!caption.cueId) return caption;
+    const emphasis = emphasisFor(settings, caption.cueId, caption.t);
+    // Design layouts need one word to make big, whether or not highlighting is on.
+    const keyWord = settings.design && restylesCaptions(settings.design) ? keyWordFor(settings, caption.cueId, caption.t) : null;
+    if (!emphasis && keyWord === null) return caption;
+    return { ...caption, ...(emphasis ? { emphasis } : {}), ...(keyWord === null ? {} : { keyWord }) };
+  });
+}
+
 export function renderCaptionsOf(
   document: ProjectDocument,
   options: Readonly<{ forceUnicodeRendering?: boolean }> = {},
 ): RenderCaption[] {
-  if (!hasExtraLayers(document)) return toRenderCaptions(document, options);
+  if (!hasExtraLayers(document)) return withEmphasis(document, toRenderCaptions(document, options));
   const out: RenderCaption[] = [];
   layersOf(document).forEach((layer, index) => {
     if (layer.hidden) return;
     const cues = layer.id === BASE_LAYER_ID ? document.cues : layer.cues;
-    out.push(...toRenderCaptions({ ...document, cues: [...cues] }, options).map((caption) => ({ ...caption, layer: index })));
+    out.push(...withEmphasis(document, toRenderCaptions({ ...document, cues: [...cues] }, options)).map((caption) => ({ ...caption, layer: index })));
   });
   return out;
 }

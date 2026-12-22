@@ -42,6 +42,8 @@ describe("CaptionDeck CSP", () => {
       "'self'",
       `'nonce-${TEST_NONCE}'`,
       "'strict-dynamic'",
+      // WebAssembly for the on-device person cut-out; JavaScript eval stays blocked (checked below).
+      "'wasm-unsafe-eval'",
     ]);
     expect(directive(policy, "style-src")).toEqual([
       "'self'",

@@ -239,13 +239,3 @@ The owner wants the old UI **kept**, so this phase turns the new UI on and leave
 | Preview and export drifting apart | Shared renderer only, golden-frame tests for each new effect |
 | Auto delete removing something wanted | 3-day warning, opening resets the timer, timers start at launch for old projects |
 | Editor performance with filmstrip, grade and layers | Measure export speed and playback on a 4-minute video at the end of Phases 6, 7 and 8 |
-
-## Optional, after all phases: videos up to 45 minutes
-
-Not scheduled. Today the limit is 4 minutes. Raising it touches more than one constant (`MAX_EDITOR_VIDEO_SECONDS`).
-
-1. **Editor:** raise the limit and update the messages (`editorShellState.ts`, `sourceProbe.ts`, `EditorStateMessage.tsx`). Safe on its own. Check waveform detail (8,192 bar cap gives about 3 bars a second at 45 min).
-2. **Export:** the MP4 is built in memory (`BufferTarget` in `mediabunnyExporter.ts`), which can crash the tab at 1 to 3 GB. Stream to a file on disk instead (Chrome and Edge only), with a clear message elsewhere.
-3. **Transcription:** cut audio into pieces of about 4 minutes, transcribe each, join with time offsets (about 12 times the cost per run). Needs changes to the 16 MiB audio ceiling in the database, the 150 MB source limit, the 300 s function timeout and the Fly aligner limits (300 s, 50 MB, 35 min wait). Keep behind a setting until one real long video has been run.
-
-Testing without a 45 minute file: synthetic long timelines with thousands of captions, chunk and stitch with fake transcripts, streaming export with a small memory limit. One real-length run by the owner at the end.

@@ -1,8 +1,12 @@
 "use client";
 
-import { BASE_LAYER_ID, MAX_LAYERS } from "@/lib/captions/layers";
+import { BASE_LAYER_ID, MAX_LAYERS, layersOf } from "@/lib/captions/layers";
 import type { CaptionCommand } from "@/lib/captions/commands";
 import { ExitPanel, GradePanel, LoopPanel } from "./v2/EffectPanels";
+import { HighlightKeyWordsSwitch, SmartStylesPanel } from "./v2/SmartStylesPanel";
+import { AccentColours, CaptionsFirst, ScenePanel } from "./v2/ScenePanel";
+import { captionsReady } from "@/lib/captions/design";
+import { BadgesPanel, BehindPanel, ExtrasPanel, LayoutPanel, TemplatesPanel } from "./v2/DesignPanels";
 import { renderEffectsOf } from "@/lib/captions/renderEffects";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AdvancedLayout, railIcons, type RailTab } from "./v2/AdvancedLayout";
@@ -98,6 +102,7 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
     availableTranscription,
     cancelTranscriptionLookup,
     captionDocument,
+    fullDocument,
     captionState,
     copiedCount,
     copySelectedCaptions,
@@ -420,8 +425,8 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
   };
   const [applyMode, setApplyMode] = useState<ApplyMode>("all");
   const renderEffects = useMemo(
-    () => renderEffectsOf(captionDocument),
-    [captionDocument],
+    () => renderEffectsOf(fullDocument),
+    [fullDocument],
   );
   const [applyIds, setApplyIds] = useState<readonly string[]>([]);
   const [fillerOpen, setFillerOpen] = useState(false);
@@ -512,6 +517,7 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
             onChooseFile={handleChooseFile}
             stageState={stageState}
             stageDetail={mediaStateDetail}
+            loadingSavedProgress={newUi && storedMedia.expecting ? (storedMedia.status.phase === "restoring" ? storedMedia.status.progress : 0) : null}
             reducedMotionPreview={reducedMotionPreview}
             effects={renderEffects}
           />
@@ -991,6 +997,16 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
       onWordGroupingChange={handleRegroup}
     />
   );
+  const designProps = {
+    document: captionDocument, dispatch: dispatchCaption, projectId: props.projectId, videoFile,
+    currentTimeMs: () => (videoRef.current?.currentTime ?? 0) * 1000,
+  };
+  // Every layer's captions, for the style tools.
+  const styledCues = layersOf(fullDocument).flatMap((layer) => layer.hidden ? [] : layer.id === BASE_LAYER_ID ? fullDocument.cues : layer.cues)
+    .slice().sort((a, b) => a.startMs - b.startMs);
+  const stylesReady = captionsReady(styledCues);
+  const locked = <CaptionsFirst actions={<>{captionActions}{captionStatuses}</>} />;
+  const styleTool = (content: React.ReactNode) => (stylesReady ? content : locked);
   const advancedTabs: RailTab[] = newUi ? [
     { id: "captions", label: "Captions", icon: railIcons.captions, sections: [
       { id: "list", label: "All captions", content: <div className="cd-panel-section">{captionActions}{captionStatuses}{captionRows}</div> },
@@ -1012,6 +1028,15 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
       { id: "loop", label: "Loop", content: <LoopPanel document={captionDocument} dispatch={dispatchCaption} /> },
       { id: "exit", label: "Exit", content: <ExitPanel document={captionDocument} dispatch={dispatchCaption} /> },
     ] },
+    { id: "smart", label: "Smart Styles", icon: railIcons.animation, sections: [
+      { id: "scene", label: "Describe it", content: styleTool(<ScenePanel {...designProps} cues={styledCues} />) },
+      { id: "design", label: "Templates", content: styleTool(<TemplatesPanel {...designProps} />) },
+      { id: "smart", label: "Key words", content: styleTool(<SmartStylesPanel document={captionDocument} dispatch={dispatchCaption} projectId={props.projectId} layerId={activeLayerId} />) },
+      { id: "parts", label: "Layout & look", content: styleTool(<LayoutPanel {...designProps} />) },
+      { id: "behind", label: "Behind the person", content: styleTool(<BehindPanel {...designProps} />) },
+      { id: "badges", label: "Offer badges", content: styleTool(<BadgesPanel {...designProps} />) },
+      { id: "extras", label: "Extras", content: styleTool(<><ExtrasPanel {...designProps} /><AccentColours {...designProps} /></>) },
+    ] },
     { id: "grade", label: "Colour grade", icon: railIcons.grade, sections: [
       { id: "grade", label: "Colour grade", content: <GradePanel document={captionDocument} dispatch={dispatchCaption} /> },
     ] },
@@ -1022,6 +1047,9 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
     ] },
     { id: "customize", label: "Customize", icon: railIcons.customize, sections: [
       { id: "customize", label: "Customize", content: <CustomizePanel document={captionDocument} dispatch={dispatchCaption} /> },
+    ] },
+    { id: "highlights", label: "Highlights", icon: railIcons.animation, sections: [
+      { id: "highlights", label: "Highlights", content: styleTool(<><HighlightKeyWordsSwitch document={captionDocument} dispatch={dispatchCaption} projectId={props.projectId} layerId={activeLayerId} basic /><ScenePanel {...designProps} cues={styledCues} /><TemplatesPanel {...designProps} /></>) },
     ] },
     { id: "correct", label: "Correct", icon: railIcons.correct, sections: [
       { id: "correct", label: "Correct captions", content: captionDocument.cues.length === 0
@@ -1037,7 +1065,7 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
     ] },
   ] : [];
   const startHintStep: StartHintStep | null =
-    newUi && !startHintDone && captionDocument.cues.length === 0 && transcriptionState === "idle"
+    newUi && !startHintDone && !storedMedia.expecting && captionDocument.cues.length === 0 && transcriptionState === "idle"
       ? stageState === "empty" ? "video" : videoFile && mediaState === "ready" ? "transcribe" : null
       : null;
   useEffect(() => {

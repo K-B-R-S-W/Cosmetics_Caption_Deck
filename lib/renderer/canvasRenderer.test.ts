@@ -85,6 +85,26 @@ describe("caption style renderer", () => {
       .toBe(text);
   });
 
+  it("draws a bigger word bigger and widens the line (Smart Styles)", () => {
+    clearCaptionLayoutCacheForTests();
+    const plain = prepareCaptionLayout(rendererContext(), "big deal today", 1_000, style);
+    const emphasised = prepareCaptionLayout(rendererContext(), "big deal today", 1_000, style, [1.5, 1, 1]);
+    const words = emphasised.lines.flatMap((line) => line.words);
+    expect(words[0].fontSizePx).toBeGreaterThan(words[1].fontSizePx);
+    expect(words[1].fontSizePx).toBe(plain.lines[0].words[1].fontSizePx);
+    // The test's fake font ignores size, so check the line is the sum of its words instead.
+    expect(emphasised.lines[0].width).toBe(words.reduce((sum, word) => sum + word.leadingSpaceWidth + word.width, 0));
+    expect(emphasised.lines[0].fontSizePx).toBe(words[0].fontSizePx);
+  });
+
+  it("does not change the layout when every scale is 1", () => {
+    clearCaptionLayoutCacheForTests();
+    const plain = prepareCaptionLayout(rendererContext(), "big deal today", 1_000, style);
+    clearCaptionLayoutCacheForTests();
+    const same = prepareCaptionLayout(rendererContext(), "big deal today", 1_000, style, [1, 1, 1]);
+    expect(same).toEqual(plain);
+  });
+
   it("caches measured wrapping instead of recomputing each frame", () => {
     clearCaptionLayoutCacheForTests();
     const context = rendererContext();

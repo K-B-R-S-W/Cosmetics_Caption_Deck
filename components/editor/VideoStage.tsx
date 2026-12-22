@@ -18,6 +18,10 @@ import {
   EditorStateMessage,
   type EditorShellState,
 } from "./EditorStateMessage";
+import { SavedVideoLoading } from "./v2/SavedVideoLoading";
+import { loadPersonFinder, type PersonFinder } from "@/lib/segmentation/personSegmenter";
+import { createSoundPlayer } from "@/lib/sound/effects";
+import { needsPersonCutout } from "@/lib/captions/design";
 
 export interface VideoStageProps {
   videoFile: File | null;
@@ -34,6 +38,8 @@ export interface VideoStageProps {
   onChooseFile?: () => Promise<boolean>;
   stageState?: EditorShellState | "ready";
   stageDetail?: string;
+  /** The project's saved video is coming back (0 to 1); shows a loading card instead of "Choose Video". */
+  loadingSavedProgress?: number | null;
   reducedMotionPreview?: boolean;
   effects?: RenderEffects;
 }
@@ -53,6 +59,7 @@ export function VideoStage({
   onChooseFile,
   stageState = videoFile ? "ready" : "empty",
   stageDetail,
+  loadingSavedProgress = null,
   reducedMotionPreview = false,
   effects,
 }: VideoStageProps) {
@@ -70,6 +77,21 @@ export function VideoStage({
   const safeZoneWarningRef = useRef<string | null>(null);
   const [isDragOver, setIsDragOver] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const personRef = useRef<PersonFinder | null>(null);
+  const [personFailed, setPersonFailed] = useState(false);
+  const soundRef = useRef<ReturnType<typeof createSoundPlayer> | null>(null);
+  const design = effects?.design;
+  const needsPerson = Boolean(design && needsPersonCutout(design));
+  useEffect(() => {
+    if (!needsPerson || personRef.current) return;
+    let live = true;
+    loadPersonFinder().then(
+      (finder) => { if (live) { personRef.current = finder; setPersonFailed(false); } },
+      () => { if (live) setPersonFailed(true); },
+    );
+    return () => { live = false; };
+  }, [needsPerson]);
+  useEffect(() => () => { soundRef.current?.close(); soundRef.current = null; }, []);
 
   const updateCenteredAxes = useCallback((next: CenteredGuideAxes) => {
     const previous = centeredAxesRef.current;
@@ -150,8 +172,17 @@ export function VideoStage({
         },
         videoElement.videoWidth,
         videoElement.videoHeight,
-        { reducedMotion: reducedMotionPreview, motion: effects?.motion, grade: effects?.grade },
+        {
+          reducedMotion: reducedMotionPreview, motion: effects?.motion, grade: effects?.grade,
+          design: effects?.design, zooms: effects?.zooms, person: personRef.current ?? undefined,
+          durationSec: Number.isFinite(videoElement.duration) ? videoElement.duration : 0,
+          settled: videoElement.paused,
+        },
       );
+      if (effects?.design?.sound) {
+        soundRef.current ??= createSoundPlayer();
+        soundRef.current.tick(videoElement.currentTime, !videoElement.paused, effects.sounds);
+      }
       const warning = result.captionPlacement?.outsideSafeZone
         ? `Caption extends outside the ${result.captionPlacement.safeZone.label}.`
         : null;
@@ -305,6 +336,11 @@ export function VideoStage({
                   : ""}
           </output>
         )}
+        {personFailed && needsPerson && (
+          <p className="cd-safe-zone-warning" role="status">
+            The behind-the-person effect could not load. Reload the page to try again.
+          </p>
+        )}
         {safeZoneWarning && (
           <p className="cd-safe-zone-warning" role="status">
             {safeZoneWarning}
@@ -313,7 +349,7 @@ export function VideoStage({
 
         {stageState !== "ready" && (
           <div className="cd-stage-empty">
-            <EditorStateMessage state={stageState} detail={stageDetail}>
+            {stageState === "empty" && loadingSavedProgress !== null ? <SavedVideoLoading progress={loadingSavedProgress} /> : <EditorStateMessage state={stageState} detail={stageDetail}>
               {(stageState === "empty" ||
                 stageState === "video-unsupported" ||
                 stageState === "video-error") && (
@@ -328,7 +364,7 @@ export function VideoStage({
                   {stageState === "empty" ? "Choose Video" : "Choose Another Video"}
                 </button>
               )}
-            </EditorStateMessage>
+            </EditorStateMessage>}
           </div>
         )}
         <input

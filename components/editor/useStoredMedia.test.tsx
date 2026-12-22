@@ -83,6 +83,23 @@ describe("on a device with no local copy", () => {
     expect(pick).toHaveBeenCalledTimes(1);
   });
 
+  it("says a saved video is on its way while nothing is attached, and stops if the download fails", async () => {
+    m.fetchMediaState.mockResolvedValue(remote(stored));
+    m.downloadVideo.mockRejectedValue(new Error("network"));
+    const { result } = mount({ videoFile: null, sourcePhase: "permission-needed", useStoredWhenPermissionNeeded: true });
+    await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+    expect(result.current.expecting).toBe(true);
+    await settle();
+    expect(result.current.expecting).toBe(false);
+  });
+
+  it("is not expecting a saved video in the classic editor", async () => {
+    m.fetchMediaState.mockResolvedValue(remote(stored));
+    const { result } = mount({ videoFile: null, sourcePhase: "unavailable" });
+    await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+    expect(result.current.expecting).toBe(false);
+  });
+
   it("says so and does not retry in a loop when the download fails", async () => {
     m.fetchMediaState.mockResolvedValue(remote(stored));
     m.downloadVideo.mockRejectedValue(new Error("DOWNLOAD_FAILED"));

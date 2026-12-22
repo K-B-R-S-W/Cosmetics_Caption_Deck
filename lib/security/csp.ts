@@ -60,6 +60,9 @@ export function buildContentSecurityPolicy({
     "'self'",
     `'nonce-${nonce}'`,
     "'strict-dynamic'",
+    // The person cut-out model (behind-the-person titles) is WebAssembly. This allows
+    // compiling WebAssembly only; JavaScript eval stays blocked.
+    "'wasm-unsafe-eval'",
     ...(isDevelopment ? ["'unsafe-eval'"] : []),
   ];
   const styleSources = [

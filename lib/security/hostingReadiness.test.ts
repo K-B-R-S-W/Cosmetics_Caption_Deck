@@ -43,6 +43,6 @@ describe("isolated production hosting checks", () => {
     expect(source).toContain("?!api|_next/static|_next/image|favicon.ico");
     expect(source).toContain('key: "next-router-prefetch"'); expect(source).toContain('key: "purpose", value: "prefetch"');
     const policy = buildContentSecurityPolicy({ nodeEnv: "production", nonce: "local-test" });
-    expect(policy).toContain("upgrade-insecure-requests"); expect(policy).not.toContain("unsafe-eval"); expect(policy).not.toContain("unsafe-inline");
+    expect(policy).toContain("upgrade-insecure-requests"); expect(policy).not.toContain("'unsafe-eval'"); expect(policy).not.toContain("unsafe-inline");
   });
 });
