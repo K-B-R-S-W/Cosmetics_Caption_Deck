@@ -15,6 +15,10 @@ const fixturePath = path.resolve(process.cwd(), "tests/fixtures/sample.mp4");
 
 type MockAlignmentState = "queued" | "aligning" | "completed" | "failed";
 
+/** Word timing in progress: the progress notification in the new editor, the banner in the classic one. */
+const timing = (page: Page) =>
+  NEW_UI ? page.getByTestId("caption-progress").filter({ hasText: /Timing/ }) : page.getByTestId("alignment-banner");
+
 async function openResumedAlignment(
   page: Page,
   getState: () => MockAlignmentState,
@@ -41,7 +45,7 @@ async function openResumedAlignment(
   await expect(
     page.locator('.cd-editor-root[data-font-status="loaded"]'),
   ).toBeVisible();
-  await expect(page.getByTestId("alignment-banner")).toBeVisible();
+  await expect(timing(page)).toBeVisible();
 }
 
 test.beforeEach(async ({ request }) => {
@@ -54,17 +58,23 @@ test("banner survives tabs and reload, gates Export, and releases on completion"
   let state: MockAlignmentState = "aligning";
   await openResumedAlignment(page, () => state);
 
-  const banner = page.getByTestId("alignment-banner");
+  const banner = timing(page);
   const exportButton = page.getByRole("button", { name: "Export MP4" });
-  await expect(banner).toContainText("Transcribed ✓");
-  await expect(banner).toContainText("Aligning word timing…");
-  await expect(banner).toContainText(
-    "You can keep editing text and style. Export unlocks when timing is ready.",
-  );
-  await expect(page.locator(".cd-alignment-banner-timer")).toHaveAttribute(
-    "aria-hidden",
-    "true",
-  );
+  if (NEW_UI) {
+    await expect(banner).toContainText("Timing each word");
+    await expect(banner).toContainText("step 3 of 3");
+    await expect(banner.getByText(/^\d+:\d\d$/)).toHaveAttribute("aria-hidden", "true");
+  } else {
+    await expect(banner).toContainText("Transcribed ✓");
+    await expect(banner).toContainText("Aligning word timing…");
+    await expect(banner).toContainText(
+      "You can keep editing text and style. Export unlocks when timing is ready.",
+    );
+    await expect(page.locator(".cd-alignment-banner-timer")).toHaveAttribute(
+      "aria-hidden",
+      "true",
+    );
+  }
   await expect(exportButton).toBeDisabled();
   await expect(
     page.getByText("Waiting for word timing", { exact: true }),
@@ -95,7 +105,8 @@ test("banner survives tabs and reload, gates Export, and releases on completion"
   state = "completed";
   await expect(banner).toBeHidden({ timeout: 15_000 });
   await expect(exportButton).toBeEnabled();
-  await expect(appMessage(page, "Word timing ready", /Word timing ready/)).toBeVisible();
+  // The new editor's progress notification finishes as "Captions ready" instead.
+  await expect(appMessage(page, "Word timing ready", /Captions ready/)).toBeVisible();
   await expect(page).toHaveTitle(/✓ Ready — /);
 
   await page.keyboard.press("Shift");
@@ -113,7 +124,7 @@ test("failed alignment releases the Export gate and keeps the fallback notice", 
   await expect(exportButton).toBeDisabled();
 
   state = "failed";
-  await expect(page.getByTestId("alignment-banner")).toBeHidden({
+  await expect(timing(page)).toBeHidden({
     timeout: 15_000,
   });
   await expect(exportButton).toBeEnabled();
@@ -136,9 +147,10 @@ test("Export without word timing unlocks Export while alignment is stuck", async
   await dialog.getByRole("button", { name: "Cancel" }).click();
 
   await expect(exportButton).toBeEnabled();
-  await expect(page.getByTestId("alignment-banner")).toContainText(
-    "You can export now. Word timing will still be applied if it finishes.",
-  );
+  await expect(timing(page)).toContainText(NEW_UI
+    ? "Timing words, export is open"
+    : "You can export now. Word timing will still be applied if it finishes.");
+  if (NEW_UI) await expect(page.getByRole("button", { name: "Export without word timing" })).toHaveCount(0);
 });
 
 test("a transcription that finished while away loads without its video attached", async ({
@@ -173,13 +185,13 @@ test("a transcription that finished while away loads without its video attached"
   await expect(page.getByText(/invalid caption timing/)).toBeHidden();
 });
 
-test("banner does not overflow at 320 px", async ({ page }) => {
+test("word timing progress does not overflow at 320 px", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 800 });
   await openResumedAlignment(page, () => "aligning");
 
   const measurements = await page.evaluate(() => {
     const banner = document.querySelector<HTMLElement>(
-      '[data-testid="alignment-banner"]',
+      '[data-testid="alignment-banner"], [data-testid="caption-progress"]',
     )!;
     const bounds = banner.getBoundingClientRect();
     return {

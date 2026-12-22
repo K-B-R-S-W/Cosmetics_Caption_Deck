@@ -29,9 +29,12 @@
   font-size: 0.875rem;
   font-weight: 550;
   line-height: 1.35;
+  /* A notification that changes its words (progress) resizes smoothly where the browser can. */
+  interpolate-size: allow-keywords;
   transition:
     opacity 220ms ease,
-    transform 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    transform 260ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    width 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
   @starting-style {
     opacity: 0;
     transform: translateY(-10px) scale(0.97);
@@ -46,6 +49,7 @@
 .toast[data-tone="success"] { --tone: color-mix(in srgb, var(--success) 62%, var(--surface-1)); }
 .toast[data-tone="error"] { --tone: color-mix(in srgb, var(--danger) 68%, var(--surface-1)); }
 .toast[data-tone="warning"] { --tone: color-mix(in srgb, var(--warning) 58%, var(--surface-1)); }
+.toast[data-tone="working"] { --tone: color-mix(in srgb, var(--accent) 72%, var(--surface-1)); }
 .mark {
   box-sizing: border-box;
   flex: none;
@@ -64,11 +68,15 @@
   height: 18px;
   margin: 3px;
   background: none;
-  border: 2.5px solid color-mix(in srgb, var(--tone) 25%, transparent);
+  border: 2.5px solid color-mix(in srgb, var(--tone) 35%, transparent);
   border-top-color: var(--tone);
   animation: spin 800ms linear infinite;
 }
 @keyframes spin { to { transform: rotate(360deg); } }
+.toast[data-tone="success"] .mark {
+  transition: transform 320ms cubic-bezier(0.34, 1.56, 0.64, 1), opacity 160ms ease;
+  @starting-style { transform: scale(0.6); opacity: 0; }
+}
 .message {
   margin: 0;
   min-width: 0;
@@ -90,6 +98,21 @@
   cursor: pointer;
 }
 .action:disabled { opacity: 0.5; cursor: default; }
+.action[data-quiet="true"] {
+  background: none;
+  color: inherit;
+  transition: background-color 140ms ease;
+}
+.action[data-quiet="true"]:hover { background: color-mix(in srgb, var(--surface-1) 12%, transparent); }
+/* Splits what is happening from what you can do about it. */
+.divider {
+  flex: none;
+  align-self: stretch;
+  width: 1px;
+  margin: 6px 0;
+  background: color-mix(in srgb, var(--surface-1) 22%, transparent);
+}
+.toast[data-tone="working"]:has(.action) { padding-right: 8px; }
 .close {
   flex: none;
   display: grid;
@@ -109,4 +132,5 @@
   .toast, .toast[data-leaving="true"] { transform: none; transition-property: opacity; }
   .toast { @starting-style { transform: none; } }
   .toast[data-tone="working"] .mark { animation-duration: 2s; }
+  .toast[data-tone="success"] .mark { transition: opacity 160ms ease; @starting-style { transform: none; } }
 }

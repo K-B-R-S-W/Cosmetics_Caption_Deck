@@ -23,7 +23,10 @@ const subscribe = () => () => undefined;
 type ToastProps = Readonly<{
   tone: ToastTone;
   message: React.ReactNode;
-  action?: Readonly<{ label: string; onClick: () => void; disabled?: boolean }>;
+  /** `quiet` draws a text button, for a way out such as Cancel rather than a next step. */
+  action?: Readonly<{ label: string; onClick: () => void; disabled?: boolean; quiet?: boolean }>;
+  /** Hook for tests and styling, on the notification itself. */
+  testId?: string;
   /** Called once the toast has closed, by its timer or by hand. */
   onDismiss?: () => void;
   /** Stay until closed. Errors always do. */
@@ -40,7 +43,7 @@ export function Toast(props: ToastProps) {
   return client ? createPortal(<ToastCard {...props} />, toastRegion()) : null;
 }
 
-function ToastCard({ tone, message, action, onDismiss, sticky = false, messageRef }: ToastProps) {
+function ToastCard({ tone, message, action, onDismiss, sticky = false, messageRef, testId }: ToastProps) {
   const [phase, setPhase] = useState<"open" | "leaving" | "closed">("open");
   const [hovered, setHovered] = useState(false);
   const remainingRef = useRef(TOAST_MS);
@@ -71,15 +74,18 @@ function ToastCard({ tone, message, action, onDismiss, sticky = false, messageRe
 
   if (phase === "closed") return null;
   return (
-    <div className={styles.toast} data-tone={tone} data-leaving={phase === "leaving"}
+    <div className={styles.toast} data-tone={tone} data-leaving={phase === "leaving"} data-testid={testId}
       role={tone === "error" ? "alert" : "status"}
       onPointerEnter={() => setHovered(true)} onPointerLeave={() => setHovered(false)}>
-      <span className={styles.mark} aria-hidden="true">
+      {/* Keyed by tone, so a working notification that finishes pops its tick in. */}
+      <span key={tone} className={styles.mark} aria-hidden="true">
         {tone === "success" ? "✓" : tone === "error" || tone === "warning" ? "!" : tone === "info" ? "i" : ""}
       </span>
       <p className={styles.message} ref={messageRef} tabIndex={messageRef ? -1 : undefined}>{message}</p>
+      {action && tone === "working" && <span className={styles.divider} aria-hidden="true" />}
       {action && (
-        <button type="button" className={styles.action} disabled={action.disabled} onClick={action.onClick}>
+        <button type="button" className={styles.action} data-quiet={action.quiet === true}
+          disabled={action.disabled} onClick={action.onClick}>
           {action.label}
         </button>
       )}
