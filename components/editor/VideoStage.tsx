@@ -21,6 +21,7 @@ import {
 import { SavedVideoLoading } from "./v2/SavedVideoLoading";
 import { loadPersonFinder, type PersonFinder } from "@/lib/segmentation/personSegmenter";
 import { createSoundPlayer } from "@/lib/sound/effects";
+import { needsPersonCutout } from "@/lib/captions/design";
 
 export interface VideoStageProps {
   videoFile: File | null;
@@ -80,7 +81,7 @@ export function VideoStage({
   const [personFailed, setPersonFailed] = useState(false);
   const soundRef = useRef<ReturnType<typeof createSoundPlayer> | null>(null);
   const design = effects?.design;
-  const needsPerson = Boolean(design && (design.behind.length > 0 || design.background !== "off"));
+  const needsPerson = Boolean(design && needsPersonCutout(design));
   useEffect(() => {
     if (!needsPerson || personRef.current) return;
     let live = true;

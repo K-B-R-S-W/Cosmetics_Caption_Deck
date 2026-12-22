@@ -21,6 +21,8 @@ import {
 import type { RenderEffects } from "@/lib/captions/renderEffects";
 import { paintFrame, RenderCaption, RenderStyle } from "../renderer/canvasRenderer";
 import { loadPersonFinder } from "../segmentation/personSegmenter";
+import { needsPersonCutout, ruleFonts } from "../captions/design";
+import type { CaptionFontId } from "../fonts/fontInventory";
 import { mixSounds, type SoundKind } from "../sound/effects";
 import { ensureFontsLoaded, ensureRenderingFontsLoaded } from "../fonts/fontLoader";
 import {
@@ -189,6 +191,12 @@ export async function exportCaptionedMp4({
         sinhalaFontFamily: renderStyle?.sinhalaFontFamily,
       }));
     }
+    for (const chosen of effects?.design ? ruleFonts(effects.design) : []) {
+      await wait(() => ensureRenderingFontsLoaded(style.sinhalaRendering ?? "unicode", {
+        englishFontFamily: chosen.font ?? (style.fontFamily as CaptionFontId | undefined),
+        sinhalaFontFamily: chosen.sinhalaFont ?? (style.sinhalaFontFamily as CaptionFontId | undefined),
+      }));
+    }
     const makeCanvas = (w: number, h: number) => {
       checkExportAbort(signal);
       const canvas = document.createElement("canvas");
@@ -201,7 +209,7 @@ export async function exportCaptionedMp4({
     };
     const design = effects?.design;
     // Loaded before encoding starts, so a model that cannot load fails the export instead of silently leaving titles out.
-    const person = !captionsOnly && design && (design.behind.length > 0 || design.background !== "off")
+    const person = !captionsOnly && design && needsPersonCutout(design)
       ? await wait(() => loadPersonFinder())
       : undefined;
     const sounds = design?.sound && !captionsOnly ? effects?.sounds ?? [] : [];

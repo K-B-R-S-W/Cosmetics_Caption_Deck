@@ -3,6 +3,7 @@ import { DEFAULT_DESIGN, type DesignSettings } from "./design";
 import { resolveGrade, type GradeSettings } from "./grade";
 import { BASE_LAYER_ID, layersOf } from "./layers";
 import { resolveExit, resolveLoop, type ExitSettings, type LoopSettings } from "./motion";
+import { locateRule, wordsOf } from "./scene";
 import { SMART_LIMITS, activeMarks, resolveSmartStyle } from "./smartStyle";
 
 /** A stretch of the video worth stressing: a zoom or a sound starts at `s` (seconds). */
@@ -45,6 +46,18 @@ export function renderEffectsOf(
         const at = cue.words?.length === count ? cue.words[index].startMs / 1000 : s + (index / count) * (cue.endMs - cue.startMs) / 1000;
         sounds.push({ at: Number.isFinite(at) ? at : s, kind: "pop" });
       }
+    }
+    // Words that fly in swoosh as they arrive.
+    const known = cues.map((cue) => ({ cueId: cue.id, text: cue.text, startMs: cue.startMs }));
+    for (const rule of design.sound ? design.rules : []) {
+      if (!rule.style.from || rule.style.from === "none") continue;
+      const found = locateRule(rule, known)?.[0];
+      const cue = found && cues.find((item) => item.id === found.cueId);
+      if (!found || !cue) continue;
+      const { from } = found;
+      const words = wordsOf(cue.text);
+      const at = cue.words?.length === words.length ? cue.words[from].startMs / 1000 : (cue.startMs + (from / words.length) * (cue.endMs - cue.startMs)) / 1000;
+      sounds.push({ at: Number.isFinite(at) ? at : cue.startMs / 1000, kind: "swoosh" });
     }
     zooms.sort((a, b) => a.s - b.s);
     sounds.sort((a, b) => a.at - b.at);

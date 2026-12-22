@@ -4,7 +4,6 @@ import { decodeDocument, persistedProjection } from "@/lib/projects/projectDocum
 import {
   DEFAULT_DESIGN, GOOD_COMBOS, TEMPLATES, fallbackKeyWord, isGoodCombo, resolveDesign, suggestBadges, surpriseCombo,
 } from "./design";
-import { validateDesignChoice } from "./designPrompt";
 import { renderCaptionsOf } from "./layers";
 import { renderEffectsOf } from "./renderEffects";
 import { resolveSmartStyle } from "./smartStyle";
@@ -39,10 +38,6 @@ describe("design settings", () => {
     const found = suggestBadges([cue("a", 0, "Get 50% off"), cue("b", 3000, "රු. 5,000ට delivery නොමිලේ"), cue("c", 6000, "Thanks")]);
     expect(found.map((badge) => badge.text)).toEqual(["50% OFF", "Rs. 5,000", "Free delivery"]);
     expect(found[0]).toMatchObject({ startMs: 0, endMs: 2000 });
-  });
-  it("only accepts a design made from our own parts", () => {
-    expect(validateDesignChoice({ layout: "two-level", look: "neon", motion: "pop", zoom: true })).toMatchObject({ background: "off", zoom: true, sound: false });
-    expect(validateDesignChoice({ layout: "<script>", look: "neon", motion: "pop" })).toBeNull();
   });
 });
 

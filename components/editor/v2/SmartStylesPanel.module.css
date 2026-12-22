@@ -1,4 +1,5 @@
-.panel { display: grid; gap: 14px; }
+.panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.panel section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; }
 .heading { margin: 0; color: var(--text-secondary); font-size: 12px; font-weight: 650; letter-spacing: 0.04em; text-transform: uppercase; }
 .packs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .pack {
@@ -17,7 +18,7 @@
 .find { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .note { margin: 0; color: var(--text-secondary); font-size: 13px; }
 .error { margin: 0; color: var(--danger, var(--text-primary)); font-size: 13px; }
-.list { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; max-height: 240px; overflow: auto; }
+.list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; margin: 0; padding: 0; list-style: none; max-height: 240px; overflow: auto; }
 .item {
   display: flex; gap: 8px; align-items: center; padding: 6px 8px; border-radius: 8px;
   background: var(--surface-sunken, transparent); font-size: 13px;
@@ -25,7 +26,7 @@
 }
 .item label { display: flex; gap: 8px; align-items: center; cursor: pointer; flex: 1; min-width: 0; }
 .kind { color: var(--text-secondary); font-size: 11px; flex: none; }
-.text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .item[data-off="true"] .text { opacity: 0.45; text-decoration: line-through; }
 @keyframes itemIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 .spinner {
@@ -79,4 +80,14 @@
 .behindEdit > .textInput { flex: 1 1 110px; }
 .seconds { display: flex; align-items: center; gap: 4px; color: var(--text-secondary); font-size: 12px; }
 .seconds .textInput { width: 70px; }
-@media (prefers-reduced-motion: reduce) { .template { transition: none; } }
+.rules { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; margin: 0; padding: 0; list-style: none; }
+.ruleHead { display: flex; align-items: center; gap: 6px; }
+.ruleTitle { display: grid; flex: 1; min-width: 0; gap: 2px; padding: 0; border: 0; background: none; color: var(--text-primary); font: inherit; text-align: left; cursor: pointer; }
+.ruleBody, .addRule { display: grid; gap: 10px; animation: itemIn 180ms var(--motion-ease-out) both; }
+.addRule { margin-top: 10px; }
+.field { display: grid; gap: 4px; color: var(--text-secondary); font-size: 12px; }
+.control { display: flex; align-items: center; gap: 6px; }
+.control > input[type="range"] { flex: 1; min-width: 0; }
+.swatch { width: 44px; height: 28px; padding: 0; border: 1px solid var(--border); border-radius: 8px; background: transparent; cursor: pointer; }
+.swatch[data-unset] { opacity: 0.4; }
+@media (prefers-reduced-motion: reduce) { .template { transition: none; } .ruleBody, .addRule { animation: none; } }

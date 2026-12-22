@@ -9,7 +9,6 @@ import {
   MOTIONS, MOTION_LABELS, TEMPLATES, fallbackKeyWord, suggestBadges, surpriseCombo,
   type Badge, type Combo, type DesignSettings,
 } from "@/lib/captions/design";
-import { MAX_PROMPT_CHARS, type DesignChoice } from "@/lib/captions/designPrompt";
 import { keyWordFor, resolveSmartStyle } from "@/lib/captions/smartStyle";
 import { headTopAt, titleYFor } from "@/lib/segmentation/personSegmenter";
 
@@ -25,8 +24,8 @@ export type DesignProps = Readonly<{
 export function useDesign({ document, dispatch }: Pick<DesignProps, "document" | "dispatch">) {
   const settings = resolveSmartStyle(document.smartStyle);
   const design = settings.design ?? DEFAULT_DESIGN;
-  const set = (patch: Partial<DesignSettings>) => dispatch({
-    type: "setProjectEffect", key: "smartStyle",
+  const set = (patch: Partial<DesignSettings>, interactionId?: string) => dispatch({
+    type: "setProjectEffect", key: "smartStyle", ...(interactionId ? { interactionId } : {}),
     value: { ...settings, design: { ...design, ...patch } } as unknown as Record<string, unknown>,
   });
   return { settings, design, set };
@@ -76,7 +75,7 @@ export function TemplatesPanel(props: DesignProps) {
     <div className={`cd-panel-section ${css.panel}`} data-testid="design-templates">
       <div className={css.find}>
         <button type="button" className="cd-btn cd-btn-primary cd-btn-md" onClick={() => apply(surpriseCombo(design))}>Surprise me</button>
-        <button type="button" className="cd-btn cd-btn-ghost cd-btn-md" onClick={() => apply(DEFAULT_DESIGN)}>Plain</button>
+        <button type="button" className="cd-btn cd-btn-ghost cd-btn-md" onClick={() => set({ layout: "standard", look: "none", motion: "none", rules: [] })}>Plain</button>
       </div>
       <div className={css.templates} role="group" aria-label="Templates">
         {TEMPLATES.map((template) => (
@@ -90,43 +89,7 @@ export function TemplatesPanel(props: DesignProps) {
         <button type="button" className="cd-btn cd-btn-secondary cd-btn-md" onClick={save} disabled={design.layout === "standard" && design.look === "none"}>Save mine</button>
         {mine && <button type="button" className="cd-btn cd-btn-secondary cd-btn-md" aria-pressed={same(mine)} onClick={() => apply(mine!)}>Use my saved design</button>}
       </div>
-      {props.projectId && <PromptBox {...props} />}
     </div>
-  );
-}
-
-function PromptBox(props: DesignProps) {
-  const { set } = useDesign(props);
-  const [prompt, setPrompt] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const ask = async () => {
-    if (!prompt.trim() || busy) return;
-    setBusy(true); setError(null);
-    try {
-      const response = await fetch(`/api/projects/${props.projectId}/design-prompt`, {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prompt: prompt.trim() }),
-      });
-      const body = await response.json().catch(() => null) as { choice?: DesignChoice; error?: string } | null;
-      if (!response.ok || !body?.choice) { setError(body?.error ?? "Could not make a design right now. Try again."); return; }
-      set(body.choice);
-    } catch {
-      setError("Could not make a design right now. Try again.");
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <form className={css.prompt} onSubmit={(event) => { event.preventDefault(); void ask(); }}>
-      <label className={css.heading} htmlFor="cd-design-prompt">Describe the look</label>
-      <textarea id="cd-design-prompt" className={css.promptInput} rows={2} maxLength={MAX_PROMPT_CHARS} value={prompt}
-        placeholder="Modern weekend sale, lots of energy" onChange={(event) => setPrompt(event.target.value)} />
-      <div className={css.find}>
-        <button type="submit" className="cd-btn cd-btn-secondary cd-btn-md" disabled={busy || !prompt.trim()}>{busy ? "Designing…" : "Make it"}</button>
-        {busy && <span className={css.spinner} aria-hidden="true" />}
-      </div>
-      {error && <p className={css.error} role="alert">{error}</p>}
-    </form>
   );
 }
 

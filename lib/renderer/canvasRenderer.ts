@@ -1,6 +1,7 @@
 import { restylesCaptions, type DesignSettings } from "../captions/design";
 import { MIN_PERSON_COVERAGE, zoomAt, type PersonCutout } from "./frameEffects";
 import { paintBadges, paintBehindTitle, paintDesignCaption, paintProgressBar } from "./designRenderer";
+import { activePieces, pieceDepth, splitScene, type Piece } from "./sceneSplit";
 import {
   DEFAULT_CAPTION_TRANSITION,
   TRANSITION_CONSTANTS,
@@ -219,6 +220,8 @@ export type PaintFrameOptions = Readonly<{
   durationSec?: number;
   /** A paused preview: design entrances are shown finished. */
   settled?: boolean;
+  /** Set by paintFrame: rule-drawn words that go behind the person, and every caption for titles. */
+  behind?: Readonly<{ pieces: readonly Piece[]; captions: readonly RenderCaption[] }>;
 }>;
 
 function drawGradedVideo(
@@ -300,10 +303,12 @@ function drawPicture(
 ): void {
   const design = options.design;
   const zoom = design?.zoom && !options.reducedMotion ? zoomAt(options.zooms ?? [], time) : 1;
-  const title = design?.behind.find((item) => captions.some((caption) => caption.cueId === item.cueId && time >= caption.s && time < caption.e));
+  const everyCaption = options.behind?.captions ?? captions;
+  const pieces = options.behind?.pieces ?? [];
+  const title = design?.behind.find((item) => everyCaption.some((caption) => caption.cueId === item.cueId && time >= caption.s && time < caption.e));
   const background = design?.background ?? "off";
   // The model only runs when something on screen needs to know where the person is.
-  const found = (title || background !== "off") && options.person ? options.person(source) : null;
+  const found = (title || pieces.length > 0 || background !== "off") && options.person ? options.person(source) : null;
   const person = found && found.coverage >= MIN_PERSON_COVERAGE ? found : null;
 
   ctx.save();
@@ -316,9 +321,8 @@ function drawPicture(
     drawn = { x: rect.x - rect.w * (zoom - 1) / 2, y: rect.y - rect.h * (zoom - 1) * 0.35, w: rect.w * zoom, h: rect.h * zoom };
   }
   drawGradedVideo(ctx, source, drawn.x, drawn.y, drawn.w, drawn.h, options.grade);
-  if (person) {
-    const layer = cutPerson(ctx, person, drawn);
-    if (layer) {
+  const layer = person ? cutPerson(ctx, person, drawn) : null;
+  if (layer) {
       if (background === "dim") {
         ctx.fillStyle = "rgba(0,0,0,0.5)";
         ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
@@ -327,12 +331,21 @@ function drawPicture(
         ctx.drawImage(ctx.canvas, 0, 0);
         ctx.filter = "none";
       }
-      const caption = title ? captions.find((item) => item.cueId === title.cueId) : undefined;
+      const caption = title ? everyCaption.find((item) => item.cueId === title.cueId) : undefined;
       if (title && caption) paintBehindTitle(ctx, canvasW, canvasH, title, time - caption.s, style, design!.look, options.reducedMotion || options.settled);
-      ctx.drawImage(layer, 0, 0);
-    }
   }
+  // With nobody in the picture these are simply drawn on top of it, never lost.
+  for (const piece of pieces) paintPiece(ctx, canvasW, canvasH, time, piece, style, design!, options);
+  if (layer) ctx.drawImage(layer, 0, 0);
   ctx.restore();
+}
+
+function paintPiece(ctx: CanvasRenderingContext2D, canvasW: number, canvasH: number, time: number, piece: Piece, style: RenderStyle,
+  design: DesignSettings, options: PaintFrameOptions): void {
+  paintDesignCaption({
+    ctx, canvasW, canvasH, time, caption: piece.caption, style: piece.caption.style ?? style, design, rule: piece.style, start: piece.start,
+    reducedMotion: options.reducedMotion, settled: options.settled,
+  });
 }
 
 const layoutCache = new Map<string, PreparedCaptionLayout>();
@@ -922,29 +935,43 @@ export function paintFrame(
   sourceH: number,
   options: PaintFrameOptions = {},
 ): PaintFrameResult {
+  const design = options.design;
+  let base = captions;
+  let front: Piece[] = [];
+  let passOptions = options;
+  if (design && design.rules.length > 0) {
+    const scene = splitScene(design.rules, captions);
+    base = scene.base;
+    const active = activePieces(scene.pieces, currentTimeSec);
+    // With no picture there is nobody to go behind.
+    const video = (options.backdrop?.kind ?? "video") === "video";
+    const isBehind = (piece: Piece) => video && pieceDepth(piece, currentTimeSec, Boolean(options.settled)) === "behind";
+    front = active.filter((piece) => !isBehind(piece));
+    passOptions = { ...options, behind: { pieces: active.filter(isBehind), captions } };
+  }
   const extras = () => {
-    const design = options.design;
     if (!design) return;
+    for (const piece of front) paintPiece(ctx, canvasW, canvasH, currentTimeSec, piece, globalStyle, design, options);
     // While a big title sits at the top, the top badges move below it.
     const titled = design.behind.some((title) => captions.some((caption) => caption.cueId === title.cueId && currentTimeSec >= caption.s && currentTimeSec < caption.e));
-    if (design.badges.length > 0) paintBadges(ctx, canvasW, canvasH, design.badges, currentTimeSec, globalStyle, options.reducedMotion || options.settled, titled ? 0.24 : 0.07);
-    if (design.progress) paintProgressBar(ctx, canvasW, canvasH, currentTimeSec, options.durationSec ?? 0);
+    if (design.badges.length > 0) paintBadges(ctx, canvasW, canvasH, design.badges, currentTimeSec, globalStyle, options.reducedMotion || options.settled, titled ? 0.24 : 0.07, design.badgeColor);
+    if (design.progress) paintProgressBar(ctx, canvasW, canvasH, currentTimeSec, options.durationSec ?? 0, design.barColor);
   };
-  if (!captions.some((caption) => caption.layer !== undefined)) {
-    const single = paintFramePass(ctx, videoSrc, canvasW, canvasH, currentTimeSec, captions, globalStyle, sourceW, sourceH, options);
+  if (!base.some((caption) => caption.layer !== undefined)) {
+    const single = paintFramePass(ctx, videoSrc, canvasW, canvasH, currentTimeSec, base, globalStyle, sourceW, sourceH, passOptions);
     extras();
     return single;
   }
   const order: number[] = [];
-  for (const caption of captions) {
+  for (const caption of base) {
     const layer = caption.layer ?? 0;
     if (!order.includes(layer)) order.push(layer);
   }
   let result: PaintFrameResult = { captionPlacement: null };
   order.forEach((layer, pass) => {
-    const group = captions.filter((caption) => (caption.layer ?? 0) === layer);
+    const group = base.filter((caption) => (caption.layer ?? 0) === layer);
     const passResult = paintFramePass(ctx, videoSrc, canvasW, canvasH, currentTimeSec, group, globalStyle, sourceW, sourceH,
-      pass === 0 ? options : { ...options, overlay: true });
+      pass === 0 ? passOptions : { ...options, overlay: true });
     if (!result.captionPlacement && passResult.captionPlacement) result = passResult;
   });
   extras();

@@ -53,3 +53,40 @@ test("the person model and its files are served by the app", async ({ request })
     expect((await request.get(path)).status(), path).toBe(200);
   }
 });
+
+test("a prompt writes instructions, saves a version, and both can be edited and undone", async ({ page }) => {
+  // Gemini is not called in tests: the answer is what the checked route would return.
+  await page.route("**/design-prompt", (route) => route.fulfill({ json: { plan: {
+    set: [{ id: "all", target: { kind: "all" }, style: { color: "#ff66b2", size: 1.2 } }], remove: [], settings: {}, cannotDo: "I cannot add fire.",
+  } } }));
+  await open(page, "Describe it");
+  await panel(page).getByRole("textbox", { name: "Describe what you want" }).fill("pink captions with fire");
+  await panel(page).getByRole("button", { name: "Make it" }).click();
+  await expect(panel(page).getByRole("status")).toContainText("I cannot add fire.");
+  await expect(panel(page).getByRole("list", { name: "Versions" }).getByRole("listitem")).toHaveCount(2);
+  const instructions = panel(page).getByRole("list", { name: "Instructions" });
+  await instructions.getByRole("button", { name: /All captions/ }).first().click();
+  await instructions.getByRole("combobox", { name: "Arrives" }).selectOption("left");
+  await expect(page.locator(".cd-owned-save")).toHaveText("Saved", { timeout: 15000 });
+  await page.reload();
+  await open(page, "Describe it");
+  await expect(instructions.getByText("From the left")).toBeVisible();
+  // Going back keeps the hand edit as a version of its own.
+  await panel(page).getByRole("list", { name: "Versions" }).getByRole("button", { name: "Go back" }).first().click();
+  await expect(instructions.getByRole("listitem")).toHaveCount(0);
+  await expect(panel(page).getByRole("list", { name: "Versions" }).getByText("Your edits")).toBeVisible();
+});
+
+test("the style tools stay locked until there are captions", async ({ page }) => {
+  await open(page, "Describe it");
+  await expect(panel(page).getByTestId("design-locked")).toHaveCount(0);
+  const tools = page.getByRole("navigation", { name: "Editor tools" });
+  await tools.getByRole("button", { name: "Captions", exact: true }).click();
+  await panel(page).getByRole("button", { name: "Remove All Captions" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: /Remove/ }).click();
+  await open(page, "Describe it");
+  await expect(panel(page).getByTestId("design-locked")).toContainText("Transcribe your video first.");
+  await expect(panel(page).getByRole("button", { name: "Make it" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Undo" }).first().click();
+  await expect(panel(page).getByTestId("design-locked")).toHaveCount(0);
+});

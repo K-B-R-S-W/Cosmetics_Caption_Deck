@@ -4,6 +4,9 @@
  * inside the v18 `smartStyle` container, and drawn by the same renderer for preview and export.
  */
 
+import { isEnglishFontId, isUnicodeSinhalaFontId } from "../fonts/fontInventory";
+import { SCENE_LIMITS, resolveRules, type Rule } from "./scene";
+
 export const LAYOUTS = ["standard", "two-level", "one-word", "lower-bar", "stacked-left"] as const;
 export const LOOKS = ["none", "gold-3d", "clean", "neon", "marker", "gradient", "brand"] as const;
 export const MOTIONS = ["none", "pop", "slide-up", "punch", "typewriter"] as const;
@@ -47,10 +50,50 @@ export type DesignSettings = Readonly<{
   sound: boolean;
   behind: readonly BehindTitle[];
   badges: readonly Badge[];
+  /** Instructions written by a prompt or by hand. */
+  rules: readonly Rule[];
+  /** Checkpoints: the design after each prompt, so any of them can be brought back. */
+  versions: readonly Version[];
+  badgeColor?: string;
+  barColor?: string;
 }>;
 
+/** The parts of a design a prompt can change, kept as one checkpoint. */
+export type Snapshot = Pick<DesignSettings, "layout" | "look" | "motion" | "zoom" | "progress" | "background" | "sound" | "rules">;
+export type Version = Readonly<{ id: string; label: string; state: Snapshot }>;
+
+export const snapshotOf = (design: DesignSettings): Snapshot => ({
+  layout: design.layout, look: design.look, motion: design.motion, zoom: design.zoom,
+  progress: design.progress, background: design.background, sound: design.sound, rules: design.rules,
+});
+
+export const sameSnapshot = (a: Snapshot, b: Snapshot) => JSON.stringify(a) === JSON.stringify(b);
+
+const limited = (versions: Version[]) =>
+  // The starting point is always kept; the oldest checkpoints after it make room.
+  versions.length > SCENE_LIMITS.maxVersions ? [versions[0], ...versions.slice(1 - SCENE_LIMITS.maxVersions)] : versions;
+
+/** Brings a checkpoint back. Hand edits that no checkpoint holds are kept as one first. */
+export function restoreVersion(design: DesignSettings, version: Version, stamp = Date.now()): DesignSettings {
+  const now = snapshotOf(design);
+  const held = design.versions.some((item) => sameSnapshot(item.state, now));
+  const versions = held ? design.versions : limited([...design.versions, { id: `v${stamp}-e`, label: "Your edits", state: now }]);
+  return { ...design, ...version.state, versions };
+}
+
+/** Adds a checkpoint for `after`, first keeping `before` if no checkpoint holds it yet (hand edits). */
+export function withCheckpoint(design: DesignSettings, after: Snapshot, label: string, stamp = Date.now()): DesignSettings {
+  const versions = [...design.versions];
+  const before = snapshotOf(design);
+  const last = versions.at(-1);
+  if (!last) versions.push({ id: `v${stamp}-0`, label: "Before prompts", state: before });
+  else if (!sameSnapshot(last.state, before)) versions.push({ id: `v${stamp}-e`, label: "Your edits", state: before });
+  versions.push({ id: `v${stamp}`, label: label.slice(0, SCENE_LIMITS.maxLabel), state: after });
+  return { ...design, ...after, versions: limited([...versions]) };
+}
+
 export const DEFAULT_DESIGN: DesignSettings = {
-  layout: "standard", look: "none", motion: "none", zoom: false, progress: false, background: "off", sound: false, behind: [], badges: [],
+  layout: "standard", look: "none", motion: "none", zoom: false, progress: false, background: "off", sound: false, behind: [], badges: [], rules: [], versions: [],
 };
 
 export const DESIGN_LIMITS = { maxBehind: 40, maxBadges: 30, maxTitleChars: 24, maxBadgeChars: 40, titleMinY: 0.08, titleMaxY: 0.45, titleDefaultY: 0.16 } as const;
@@ -76,7 +119,18 @@ export function resolveDesign(raw: unknown): DesignSettings {
     if (!(endMs > startMs)) return [];
     return [{ id: item.id, text: item.text.slice(0, DESIGN_LIMITS.maxBadgeChars), startMs, endMs, corner: pick(BADGE_CORNERS, item.corner, "top-right") }];
   }).slice(0, DESIGN_LIMITS.maxBadges);
+  const versions = (Array.isArray(d.versions) ? d.versions : []).flatMap((entry): Version[] => {
+    const item = entry as Record<string, unknown> | null;
+    if (!item || typeof item.id !== "string" || typeof item.label !== "string" || !item.state || typeof item.state !== "object") return [];
+    return [{ id: item.id, label: item.label.slice(0, SCENE_LIMITS.maxLabel), state: snapshotOf(resolveDesign({ ...(item.state as object), versions: [] })) }];
+  }).slice(-SCENE_LIMITS.maxVersions);
+  const hex = (value: unknown) => (typeof value === "string" && /^#[0-9a-f]{6}$/iu.test(value) ? value : undefined);
+  const badgeColor = hex(d.badgeColor);
+  const barColor = hex(d.barColor);
   return {
+    ...(badgeColor ? { badgeColor } : {}), ...(barColor ? { barColor } : {}),
+    rules: resolveRules(d.rules),
+    versions,
     layout: pick(LAYOUTS, d.layout, "standard"),
     look: pick(LOOKS, d.look, "none"),
     motion: pick(MOTIONS, d.motion, "none"),
@@ -91,7 +145,23 @@ export function resolveDesign(raw: unknown): DesignSettings {
 
 export const isDefaultDesign = (design: DesignSettings) =>
   design.layout === "standard" && design.look === "none" && design.motion === "none" && !design.zoom && !design.progress &&
-  design.background === "off" && !design.sound && design.behind.length === 0 && design.badges.length === 0;
+  design.background === "off" && !design.sound && design.behind.length === 0 && design.badges.length === 0 &&
+  design.rules.length === 0 && design.versions.length === 0 && !design.badgeColor && !design.barColor;
+
+/** True when something on screen needs to know where the person is. */
+export const needsPersonCutout = (design: DesignSettings) =>
+  design.behind.length > 0 || design.background !== "off" || design.rules.some((rule) => (rule.style.depth ?? "front") !== "front");
+
+/** Every font the rules ask for, so they can be loaded before drawing. */
+export const ruleFonts = (design: DesignSettings) => design.rules.flatMap((rule) => {
+  const font = isEnglishFontId(rule.style.font) ? rule.style.font : undefined;
+  const sinhalaFont = isUnicodeSinhalaFontId(rule.style.sinhalaFont) ? rule.style.sinhalaFont : undefined;
+  return font || sinhalaFont ? [{ font, sinhalaFont }] : [];
+});
+
+/** True when captions have text and timing, which is what the style tools need. Worked out fresh, so it cannot go stale. */
+export const captionsReady = (cues: readonly Readonly<{ text: string; startMs: number; endMs: number }>[]) =>
+  cues.some((cue) => cue.text.trim() !== "" && cue.endMs > cue.startMs);
 
 /** True when captions are drawn by the design renderer instead of the usual one. */
 export const restylesCaptions = (design: DesignSettings) => design.layout !== "standard" || design.look !== "none" || design.motion !== "none";

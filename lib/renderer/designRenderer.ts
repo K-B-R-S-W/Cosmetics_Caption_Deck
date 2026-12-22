@@ -4,6 +4,7 @@
  */
 import { BRAND, fallbackKeyWord, type Badge, type BehindTitle, type DesignSettings, type Look, type Motion } from "../captions/design";
 import type { CaptionMotion } from "../captions/motion";
+import type { Ease, RuleStyle } from "../captions/scene";
 import { drawRun, prepareCaptionLayout, resolved, type PreparedCaptionLayout, type RenderCaption, type RenderStyle } from "./canvasRenderer";
 import type { PixelRect } from "./placement";
 
@@ -188,6 +189,99 @@ export function paintLine(paint: Paint, look: Look, role: Role) {
   runs({ ...paint, style: outlined(look === "clean" ? 0.04 : 0.12, "#111111") }, lit("#ffffff", accent), true);
 }
 
+type Paints = Readonly<{
+  color: string; color2?: string; outlineColor: string; outlineWidth: number; boxColor?: string; glowColor?: string; depthColor?: string;
+}>;
+
+/** A look written as plain colours, so any one of them can be changed and the rest kept. */
+export function lookPaints(look: Look, style: Pick<Resolved, "fillColor" | "outlineColor" | "outlineWidthEm">): Paints {
+  switch (look) {
+    case "gold-3d": return { color: "#fff3a8", color2: "#ff9a1f", outlineColor: "#5a2a10", outlineWidth: 0.05, depthColor: "#7a3f10" };
+    case "clean": return { color: "#ffffff", outlineColor: "#111111", outlineWidth: 0.04 };
+    case "neon": return { color: "#ffffff", outlineColor: "#ff3df0", outlineWidth: 0.06, glowColor: "#ff3df0" };
+    case "marker": return { color: "#141414", outlineColor: "#111111", outlineWidth: 0, boxColor: "#ffd23f" };
+    case "gradient": return { color: "#ff4d8d", color2: "#ffb03a", outlineColor: "#ffffff", outlineWidth: 0.16 };
+    case "brand": return { color: "#ffffff", outlineColor: BRAND.deep, outlineWidth: 0, boxColor: BRAND.copper };
+    default: return { color: style.fillColor, outlineColor: style.outlineColor, outlineWidth: style.outlineWidthEm };
+  }
+}
+
+const COLOUR_KEYS = ["color", "color2", "outlineColor", "outlineWidth", "boxColor", "glowColor", "depthColor"] as const;
+export const recolours = (rule: RuleStyle) => COLOUR_KEYS.some((key) => rule[key] !== undefined);
+
+export function mergePaints(look: Paints, rule: RuleStyle): Paints {
+  const effect = (own: string | undefined, inherited: string | undefined) => (own === "none" ? undefined : own ?? inherited);
+  return {
+    color: rule.color ?? look.color,
+    // A new single colour replaces the look's gradient.
+    color2: rule.color2 ?? (rule.color ? undefined : look.color2),
+    outlineColor: rule.outlineColor ?? look.outlineColor,
+    outlineWidth: rule.outlineWidth ?? (rule.outlineColor && look.outlineWidth === 0 ? 0.08 : look.outlineWidth),
+    boxColor: effect(rule.boxColor, look.boxColor),
+    glowColor: effect(rule.glowColor, look.glowColor),
+    depthColor: effect(rule.depthColor, look.depthColor),
+  };
+}
+
+/** One line in chosen colours: box, 3D depth, glow, outline and fill, in that order. */
+function paintCustomLine(paint: Paint, paints: Paints) {
+  const { ctx, line, x, y, style } = paint;
+  const size = line.fontSizePx;
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  ctx.lineJoin = "round";
+  ctx.shadowColor = "transparent";
+  ctx.shadowBlur = 0;
+  ctx.shadowOffsetX = 0;
+  ctx.shadowOffsetY = 0;
+  const outlined = (width: number, color: string): Resolved => {
+    ctx.strokeStyle = color;
+    return { ...style, outlineWidthEm: width };
+  };
+  if (paints.boxColor) box(ctx, x - size * 0.2, y - size * 0.62, line.width + size * 0.4, size * 1.22, size * 0.18, paints.boxColor);
+  if (paints.depthColor) {
+    const depth = Math.max(2, Math.round(size * 0.07));
+    const edge = outlined(Math.max(0.08, paints.outlineWidth), paints.depthColor);
+    for (let d = depth; d > 0; d -= 1) runs({ ...paint, style: edge }, () => paints.depthColor!, d === depth, d * 0.6, d);
+  }
+  if (paints.glowColor) {
+    ctx.shadowColor = paints.glowColor;
+    ctx.shadowBlur = size * 0.45;
+  } else if (!paints.boxColor) {
+    ctx.shadowColor = "rgba(0,0,0,0.6)";
+    ctx.shadowBlur = size * 0.22;
+    ctx.shadowOffsetY = size * 0.06;
+  }
+  const fill = paints.color2 ? verticalGradient(ctx, y, size, paints.color, paints.color2) : paints.color;
+  runs({ ...paint, style: outlined(paints.outlineWidth, paints.outlineColor) }, () => fill, paints.outlineWidth > 0);
+}
+
+const EASING: Readonly<Record<Ease, (t: number) => number>> = { smooth: easeOut, bounce: backOut, linear: (t) => t };
+
+export type Entry = Readonly<{ dx: number; dy: number; scale: number; alpha: number; rotation: number }>;
+
+/**
+ * Where a rule's entrance is, `elapsed` seconds in. `offX` and `offY` are how far the text has
+ * to travel to start fully outside the frame.
+ */
+export function entryAt(rule: RuleStyle, elapsed: number, off: Readonly<{ top: number; bottom: number; left: number; right: number }>, settled = false): Entry {
+  const rest = { dx: 0, dy: 0, scale: 1, alpha: 1, rotation: 0 };
+  const from = rule.from ?? "none";
+  if (settled || from === "none") return rest;
+  const t = clamp01(elapsed / (rule.duration ?? 0.45));
+  if (t >= 1) return rest;
+  const left = 1 - EASING[rule.ease ?? "smooth"](t);
+  switch (from) {
+    case "top": return { ...rest, dy: -off.top * left };
+    case "bottom": return { ...rest, dy: off.bottom * left };
+    case "left": return { ...rest, dx: -off.left * left };
+    case "right": return { ...rest, dx: off.right * left };
+    case "zoom": return { ...rest, scale: Math.max(0.05, 1 - 0.85 * left), alpha: 0.3 + 0.7 * t };
+    case "spin": return { ...rest, scale: Math.max(0.05, 1 - 0.85 * left), rotation: -Math.PI * left, alpha: 0.3 + 0.7 * t };
+    default: return { ...rest, alpha: 0.2 + 0.8 * t };
+  }
+}
+
 export type MotionState = Readonly<{ scale: number; dy: number; alpha: number; letters: number }>;
 
 /** Where a design motion is `elapsed` seconds after its words appeared. `dy` is a share of the canvas height. */
@@ -228,39 +322,55 @@ export type DesignCaptionInput = Readonly<{
   reducedMotion?: boolean;
   /** A paused preview shows entrances finished, so what is being edited is fully visible. */
   settled?: boolean;
+  /** Instructions for these words, and when they appeared. */
+  rule?: RuleStyle;
+  start?: number;
 }>;
 
 export type DesignPlacement = Readonly<{ centerX: number; centerY: number; bounds: PixelRect }>;
 
 export function paintDesignCaption(input: DesignCaptionInput): DesignPlacement | null {
-  const { ctx, canvasW, canvasH, time, caption, style, design } = input;
+  const { ctx, canvasW, canvasH, time, caption, design } = input;
+  const rule = input.rule ?? {};
+  const style: RenderStyle = !input.rule ? input.style : {
+    ...input.style,
+    fontSize: (input.style.fontSize ?? input.style.fs) * (rule.size ?? 1),
+    ...(rule.font ? { fontFamily: rule.font } : {}),
+    ...(rule.sinhalaFont && input.style.sinhalaRendering !== "fm-abhaya" ? { sinhalaFontFamily: rule.sinhalaFont } : {}),
+  };
   const laid = blocksFor(design, caption, time).map((block) => layOut(ctx, block, canvasW, style));
   if (laid.length === 0) return null;
   const height = laid.reduce((sum, item) => sum + item.height, 0);
   const width = Math.max(...laid.map((item) => item.width));
-  const wantedY = design.layout === "lower-bar" ? 0.82 : style.placement?.y ?? style.yPosition ?? 0.72;
-  const wantedX = style.placement?.x ?? 0.5;
+  const wantedY = rule.y ?? (design.layout === "lower-bar" ? 0.82 : style.placement?.y ?? style.yPosition ?? 0.72);
+  const wantedX = rule.x ?? style.placement?.x ?? 0.5;
   const centerY = Math.min(canvasH * 0.96 - height / 2, Math.max(canvasH * 0.04 + height / 2, wantedY * canvasH));
-  const centerX = design.layout === "stacked-left" ? canvasW * 0.07 + width / 2 : wantedX * canvasW;
+  const centerX = design.layout === "stacked-left" && rule.x === undefined ? canvasW * 0.07 + width / 2 : wantedX * canvasW;
   const bounds = { left: centerX - width / 2, top: centerY - height / 2, right: centerX + width / 2, bottom: centerY + height / 2, width, height };
 
   const wordStart = design.layout === "one-word" ? caption.words?.[spokenWordIndex(caption, time)]?.start ??
-    caption.s + (spokenWordIndex(caption, time) / tokens(caption.t).length) * (caption.e - caption.s) : caption.s;
+    caption.s + (spokenWordIndex(caption, time) / tokens(caption.t).length) * (caption.e - caption.s) : input.start ?? caption.s;
   const letterCount = laid.reduce((sum, item) => sum + item.layout.lines.reduce((n, line) => n + line.words.reduce((m, word) => m + word.runs.reduce((c, run) => c + run.clusters.length, 0), 0), 0), 0);
-  const own = motionAt(design.motion, time - wordStart, caption.e - caption.s, letterCount, input.reducedMotion || input.settled);
+  const still = Boolean(input.reducedMotion || input.settled);
+  // A rule with its own entrance replaces the template's motion.
+  const own = motionAt(rule.from ? "none" : design.motion, time - wordStart, caption.e - caption.s, letterCount, still);
+  const entry = entryAt(rule, time - (input.start ?? caption.s), {
+    top: bounds.bottom, bottom: canvasH - bounds.top, left: bounds.right, right: canvasW - bounds.left,
+  }, still);
   const extra = input.motion;
   const spoken = design.layout === "one-word" ? null : spokenWordIndex(caption, time);
   const highlight = caption.words?.length ? spoken : null;
   const em = laid[0].layout.fontSizePx;
 
   ctx.save();
-  ctx.globalAlpha *= own.alpha * (extra?.opacity ?? 1) * (style.opacity ?? 1);
-  ctx.translate(centerX + (extra?.xEm ?? 0) * em, centerY + own.dy * canvasH + (extra?.yEm ?? 0) * em);
-  const scale = own.scale * (extra?.scale ?? 1);
+  ctx.globalAlpha *= own.alpha * entry.alpha * (extra?.opacity ?? 1) * (style.opacity ?? 1);
+  ctx.translate(centerX + entry.dx + (extra?.xEm ?? 0) * em, centerY + entry.dy + own.dy * canvasH + (extra?.yEm ?? 0) * em);
+  const scale = own.scale * entry.scale * (extra?.scale ?? 1);
   ctx.scale(scale, scale);
-  if (extra?.rotationRad) ctx.rotate(extra.rotationRad);
+  const turn = (extra?.rotationRad ?? 0) + entry.rotation + ((rule.rotation ?? 0) * Math.PI) / 180;
+  if (turn) ctx.rotate(turn);
   ctx.translate(-centerX, -centerY);
-  if (design.layout === "lower-bar") {
+  if (design.layout === "lower-bar" && !recolours(rule)) {
     const pad = em * 0.45;
     box(ctx, bounds.left - pad, bounds.top - pad * 0.5, width + pad * 2, height + pad, em * 0.3, "rgba(0,0,0,0.62)");
   }
@@ -270,7 +380,9 @@ export function paintDesignCaption(input: DesignCaptionInput): DesignPlacement |
     for (const line of item.layout.lines) {
       const lineHeight = line.fontSizePx * 1.18;
       const x = design.layout === "stacked-left" ? bounds.left : centerX - line.width / 2;
-      paintLine({ ctx, line, x, y: top + lineHeight / 2, style: item.style, letters, highlight, firstWord: item.block.first }, design.look, item.block.role);
+      const paint = { ctx, line, x, y: top + lineHeight / 2, style: item.style, letters, highlight, firstWord: item.block.first };
+      if (recolours(rule)) paintCustomLine(paint, mergePaints(lookPaints(design.look, item.style), rule));
+      else paintLine(paint, design.look, item.block.role);
       letters -= line.words.reduce((m, word) => m + word.runs.reduce((c, run) => c + run.clusters.length, 0), 0);
       top += lineHeight;
     }
@@ -309,7 +421,7 @@ export function paintBehindTitle(
   ctx.restore();
 }
 
-export function paintBadges(ctx: CanvasRenderingContext2D, canvasW: number, canvasH: number, badges: readonly Badge[], time: number, style: RenderStyle, reducedMotion = false, topClear = 0.07) {
+export function paintBadges(ctx: CanvasRenderingContext2D, canvasW: number, canvasH: number, badges: readonly Badge[], time: number, style: RenderStyle, reducedMotion = false, topClear = 0.07, fill: string = BRAND.copper) {
   const used = new Map<string, number>();
   for (const badge of badges) {
     if (time * 1000 < badge.startMs || time * 1000 >= badge.endMs || !badge.text.trim()) continue;
@@ -330,7 +442,7 @@ export function paintBadges(ctx: CanvasRenderingContext2D, canvasW: number, canv
     ctx.globalAlpha *= 0.45 + 0.55 * p;
     ctx.shadowColor = "rgba(0,0,0,0.45)";
     ctx.shadowBlur = size * 0.4;
-    box(ctx, left, top, w, h, h / 2.4, BRAND.copper);
+    box(ctx, left, top, w, h, h / 2.4, fill);
     let y = top + size * 0.25;
     for (const line of laid.layout.lines) {
       const lineHeight = line.fontSizePx * 1.18;
@@ -344,13 +456,13 @@ export function paintBadges(ctx: CanvasRenderingContext2D, canvasW: number, canv
   }
 }
 
-export function paintProgressBar(ctx: CanvasRenderingContext2D, canvasW: number, canvasH: number, time: number, duration: number) {
+export function paintProgressBar(ctx: CanvasRenderingContext2D, canvasW: number, canvasH: number, time: number, duration: number, color: string = BRAND.copper) {
   if (!(duration > 0)) return;
   const height = Math.max(4, Math.round(canvasH * 0.006));
   ctx.save();
   ctx.fillStyle = "rgba(0,0,0,0.4)";
   ctx.fillRect(0, canvasH - height, canvasW, height);
-  ctx.fillStyle = BRAND.copper;
+  ctx.fillStyle = color;
   ctx.fillRect(0, canvasH - height, canvasW * clamp01(time / duration), height);
   ctx.restore();
 }

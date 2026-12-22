@@ -103,3 +103,11 @@ All agreed add-ons, with no end card. Settings live in `smartStyle.design`, so n
 - A paused preview shows entrances finished.
 
 Checked live on one 720×1280 video: templates, Surprise me, the prompt box, badges, zoom, blur, progress bar, title behind the person and a full MP4 export with sound effects (76 s of video, under 3 minutes to export). Not checked: phones, Safari, HEVC, dark backgrounds, fast movement, Sinhala titles behind the person.
+
+## Instructions from a prompt
+
+Smart Styles is locked until the project has a caption with text and timing (worked out from the captions, no stored flag). The transcription prompt is unchanged.
+
+"Describe it" asks Gemini for instructions (`lib/captions/scene.ts`): all captions, or exact words of a caption, with position (front, behind, behind then front), entrance, size, tilt, fonts, colours, outline, box, glow and 3D sides. Every field can be edited by hand. Each prompt saves a version; going back keeps unsaved hand edits as one too. A follow-up changes only what it names. Word instructions follow their words when captions are re-split. What cannot be done is said in the answer.
+
+Not included: dragging on the video, new effects such as particles, and keyframes. Behind-the-person height is measured once from three moments, so a video with very different shots may need the slider.
