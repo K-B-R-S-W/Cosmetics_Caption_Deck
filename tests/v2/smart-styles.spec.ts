@@ -85,7 +85,8 @@ test("the style tools stay locked until there are captions", async ({ page }) =>
   await panel(page).getByRole("button", { name: "Remove All Captions" }).click();
   await page.getByRole("dialog").getByRole("button", { name: /Remove/ }).click();
   await open(page, "Describe it");
-  await expect(panel(page).getByTestId("design-locked")).toContainText("Transcribe your video first.");
+  await expect(panel(page).getByTestId("design-locked")).toContainText("Transcribe your video first to unlock this.");
+  await expect(panel(page).getByRole("button", { name: "Transcribe Video" })).toHaveCount(0);
   await expect(panel(page).getByRole("button", { name: "Make it" })).toHaveCount(0);
   await page.getByRole("button", { name: "Undo" }).first().click();
   await expect(panel(page).getByTestId("design-locked")).toHaveCount(0);

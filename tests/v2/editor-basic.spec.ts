@@ -32,8 +32,8 @@ const attachVideo = async (page: Page) => {
   await page.locator("input.cd-hidden-file-input").setInputFiles("tests/fixtures/sample.mp4");
 };
 
-test("Basic: three tools, styles first, no timeline", async ({ page }) => {
-  await expect(rail(page).getByRole("button", { name: /^(Style|Customize|Correct)$/ })).toHaveText(["Style", "Customize", "Correct"]);
+test("Basic: Correct, Highlights, Style, Customize in order; opens on styles; no timeline", async ({ page }) => {
+  await expect(rail(page).getByRole("button", { name: /^(Correct|Highlights|Style|Customize)$/ })).toHaveText(["Correct", "Highlights", "Style", "Customize"]);
   await expect(page.getByRole("heading", { name: "Choose a style" })).toBeVisible();
   await expect(page.locator(".cd-timeline-cue")).toHaveCount(0);
   await expect(page.getByRole("group", { name: "Editor view" })).toHaveCount(0);

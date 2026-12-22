@@ -493,11 +493,10 @@ export function AccentColours(props: DesignProps) {
 }
 
 /** Shown instead of the style tools until the video has captions. */
-export function CaptionsFirst({ actions }: Readonly<{ actions: React.ReactNode }>) {
+export function CaptionsFirst() {
   return (
     <div className={`cd-panel-section ${css.panel}`} data-testid="design-locked">
-      <p className={css.note}><strong>Transcribe your video first.</strong> Smart Styles works on your captions, so it opens once they are there.</p>
-      {actions}
+      <p className={css.note}><strong>Transcribe your video first</strong> to unlock this.</p>
     </div>
   );
 }
