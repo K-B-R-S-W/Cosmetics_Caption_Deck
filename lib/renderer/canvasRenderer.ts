@@ -375,12 +375,28 @@ export function invalidateCaptionLayoutCacheForFontReadiness(): void {
   layoutCache.clear();
 }
 
+const ZWJ = "\u200d";
+
+// Pieces are drawn one by one, so a piece must hold everything the font needs
+// to shape it. Grapheme splitting ends a Sinhala piece after the joiner
+// (ප්‍ | ර), which would draw ප් and ර apart instead of ප්‍ර. Keep a piece that
+// ends with ZWJ together with the next one (rakaransaya, yansaya, ක්‍ෂ).
 function graphemes(text: string): string[] {
-  if (typeof Intl.Segmenter === "function") {
-    const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
-    return Array.from(segmenter.segment(text), (item) => item.segment);
+  const pieces = typeof Intl.Segmenter === "function"
+    ? Array.from(
+        new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(text),
+        (item) => item.segment,
+      )
+    : Array.from(text);
+  const joined: string[] = [];
+  for (const piece of pieces) {
+    if (joined.length > 0 && joined[joined.length - 1].endsWith(ZWJ)) {
+      joined[joined.length - 1] += piece;
+    } else {
+      joined.push(piece);
+    }
   }
-  return Array.from(text);
+  return joined;
 }
 
 function isSinhala(value: string): boolean {

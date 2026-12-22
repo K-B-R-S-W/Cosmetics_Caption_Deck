@@ -85,6 +85,25 @@ describe("caption style renderer", () => {
       .toBe(text);
   });
 
+  it.each([
+    ["ප්\u200dරශ්න", ["ප්\u200dර", "ශ්", "න"]],
+    ["ක්\u200dරීම්", ["ක්\u200dරී", "ම්"]],
+    ["ව්\u200dයායාම", ["ව්\u200dයා", "යා", "ම"]],
+    ["ක්\u200dෂණ", ["ක්\u200dෂ", "ණ"]],
+    ["ප්\u200dර\u200dය", ["ප්\u200dර\u200dය"]],
+  ])("keeps a ZWJ-joined Sinhala letter in one drawn piece: %s", (text, clusters) => {
+    clearCaptionLayoutCacheForTests();
+    const context = rendererContext();
+    const layout = prepareCaptionLayout(context, text, 1_000, style);
+    const runs = layout.lines.flatMap((line) => line.runs);
+    expect(runs.flatMap((run) => run.clusters.map((cluster) => cluster.text))).toEqual(clusters);
+
+    paintFrame(context, {} as CanvasImageSource, 1_000, 1_000, 0, [{ s: 0, e: 1, t: text }], style, 1_000, 1_000);
+    const drawn = vi.mocked(context.fillText).mock.calls.map(([value]) => value);
+    expect(drawn).toEqual(expect.arrayContaining(clusters));
+    expect(drawn.some((value) => value.endsWith("\u200d"))).toBe(false);
+  });
+
   it("draws a bigger word bigger and widens the line (Smart Styles)", () => {
     clearCaptionLayoutCacheForTests();
     const plain = prepareCaptionLayout(rendererContext(), "big deal today", 1_000, style);
