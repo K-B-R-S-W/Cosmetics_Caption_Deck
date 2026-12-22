@@ -456,3 +456,13 @@
   }
   .progress { animation: none; width: 100%; opacity: 0.6; }
 }
+
+/* ---------- UI type (Inter), new UI only ----------
+   cv05: a lowercase l with a tail, so l, I and 1 read differently in names and numbers.
+   Paragraphs avoid one-word last lines; headings share their lines evenly. Numbers that change
+   keep the same width so they do not jiggle. The longhand text-wrap-style never turns wrapping on
+   where something asks for one line. Caption text fields keep the plain letters. */
+.shell { font-feature-settings: "cv05" 1; text-wrap-style: pretty; }
+.shell :where(h1, h2, h3, h4, legend) { text-wrap-style: balance; }
+.shell :where(textarea, input, [contenteditable="true"]) { font-feature-settings: normal; text-wrap-style: auto; }
+.shell :where(output, time, .cd-range-value) { font-variant-numeric: tabular-nums; }

@@ -17,6 +17,11 @@ describe("keyboard shortcuts page", () => {
     fireEvent.click(screen.getByRole("button", { name: "Keyboard shortcuts" }));
     expect(screen.getByText("Play or pause")).toBeTruthy();
     expect(screen.getByText("Delete the selected caption")).toBeTruthy();
+    // Redo is one row with both keys, and arrows read as arrows.
+    expect(screen.getAllByText("Redo")).toHaveLength(1);
+    expect(screen.getByText("Ctrl+Y")).toBeTruthy();
+    expect(screen.queryByText(/Redo \(alternative\)/u)).toBeNull();
+    expect(screen.getByText("← / →")).toBeTruthy();
   });
   it("opens with ? outside a text field, but not while typing", () => {
     render(<><input aria-label="field" /><ShortcutsButton /></>);

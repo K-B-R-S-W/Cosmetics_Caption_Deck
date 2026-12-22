@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import css from "./SmartStylesPanel.module.css";
 import { useDesign, type DesignProps } from "./DesignPanels";
+import { Block, BlockStack } from "./Block";
 import { BRAND, DEFAULT_DESIGN, HIGHLIGHT_MODES, HIGHLIGHT_MODE_LABELS, brandOf, restoreVersion, sameSnapshot, snapshotOf, withCheckpoint, type DesignSettings, type HighlightMode, type Version } from "@/lib/captions/design";
 import { MAX_PROMPT_CHARS, applyPlanRules, findWords, type PromptPlan } from "@/lib/captions/designPrompt";
 import {
@@ -18,6 +19,43 @@ type Cue = Readonly<{ id: string; text: string; startMs: number; endMs: number }
 export type SceneProps = DesignProps & Readonly<{ cues: readonly Cue[]; headProgress?: HeadProgress; basic?: boolean }>;
 
 const clock = (ms: number) => `${Math.floor(ms / 60_000)}:${String(Math.floor((ms % 60_000) / 1000)).padStart(2, "0")}`;
+
+/** When a version was made: its id starts with the time it was saved. Null for ids without one. */
+export function versionTime(id: string, now = new Date()): string | null {
+  const stamp = /^v(\d{12,})/u.exec(id)?.[1];
+  if (!stamp) return null;
+  const at = new Date(Number(stamp));
+  if (Number.isNaN(at.getTime())) return null;
+  const time = at.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  return at.toDateString() === now.toDateString()
+    ? time
+    : `${at.toLocaleDateString("en-GB", { day: "numeric", month: "short" })}, ${time}`;
+}
+
+/** What an instruction changes, in a few words, so a long list can be told apart. */
+export function ruleSummary(style: RuleStyle): string {
+  const parts: string[] = [];
+  if (style.depth) parts.push(DEPTH_LABELS[style.depth]);
+  if (style.from) parts.push(ENTRANCE_LABELS[style.from]);
+  if (style.size !== undefined && style.size > 1.05) parts.push("Bigger");
+  if (style.size !== undefined && style.size < 0.95) parts.push("Smaller");
+  if (style.color || style.color2) parts.push("Colour");
+  if (style.font || style.sinhalaFont) parts.push("Font");
+  if (style.boxColor && style.boxColor !== "none") parts.push("Box");
+  if (style.glowColor && style.glowColor !== "none") parts.push("Glow");
+  if (style.depthColor && style.depthColor !== "none") parts.push("3D");
+  for (const effect of style.effects ?? []) parts.push(EFFECT_LABELS[effect]);
+  if (style.rotation) parts.push("Tilted");
+  if (style.x !== undefined || style.y !== undefined) parts.push("Moved");
+  if (style.loop && style.loop !== "none") parts.push(LOOP_LABELS[style.loop]);
+  if (style.keys?.length) parts.push(`${style.keys.length} ${style.keys.length === 1 ? "step" : "steps"}`);
+  if (style.exit) parts.push(style.exit === "none" ? "Leaves at once" : EXIT_LABELS[style.exit]);
+  if (parts.length === 0) return "No changes yet";
+  return parts.length > 4 ? `${parts.slice(0, 4).join(" · ")} +${parts.length - 4}` : parts.join(" · ");
+}
+
+/** Versions shown before "Show all": the latest few. */
+export const RECENT_VERSIONS = 5;
 
 function AskBox(props: SceneProps) {
   const { design, set } = useDesign(props);
@@ -67,8 +105,8 @@ function AskBox(props: SceneProps) {
     setNote(offered.plans[index].cannotDo || null);
   };
   return (
-    <form className={css.prompt} onSubmit={(event) => { event.preventDefault(); void ask(); }}>
-      <label className={css.heading} htmlFor="cd-design-prompt">{design.rules.length > 0 ? "Change something" : "Describe what you want"}</label>
+    <form className="cd-block" onSubmit={(event) => { event.preventDefault(); void ask(); }}>
+      <label className="cd-block-title" htmlFor="cd-design-prompt">{design.rules.length > 0 ? "Change something" : "Describe what you want"}</label>
       <textarea id="cd-design-prompt" className={css.promptInput} rows={3} maxLength={MAX_PROMPT_CHARS} value={prompt}
         placeholder={design.rules.length > 0 ? "At 0:11, put 'good for skin' in the middle in pink" : "Captions behind the person, and when it says 50% off, bring it in from the top"}
         onChange={(event) => setPrompt(event.target.value)} />
@@ -94,19 +132,24 @@ function AskBox(props: SceneProps) {
 
 function Versions(props: SceneProps) {
   const { design, set } = useDesign(props);
+  const [all, setAll] = useState(false);
   if (design.versions.length === 0) return null;
   const now = snapshotOf(design);
   const restore = (version: Version) => set(restoreVersion(design, version));
+  const hidden = all ? 0 : Math.max(0, design.versions.length - RECENT_VERSIONS);
   return (
-    <section>
-      <h3 className={css.heading}>Versions</h3>
-      <ol className={css.list} aria-label="Versions">
-        {design.versions.map((version, index) => {
+    <Block title="Versions" desc="Go back to any earlier design. Your edits are kept as a version too.">
+      <ol className={`${css.list} ${css.cardList}`} aria-label="Versions" start={hidden + 1}>
+        {design.versions.slice(hidden).map((version, index) => {
           const current = sameSnapshot(version.state, now);
+          const time = versionTime(version.id);
           return (
-            <li key={version.id} className={css.item}>
-              <span className={css.kind}>{index + 1}</span>
-              <span className={css.text} title={version.label}>{version.label}</span>
+            <li key={version.id} className={css.item} data-current={current || undefined}>
+              <span className={css.kind}>{hidden + index + 1}</span>
+              <span className={css.versionText}>
+                <span className={css.text} title={version.label}>{version.label}</span>
+                {time && <span className={css.versionTime}>{time}</span>}
+              </span>
               <button type="button" className="cd-btn cd-btn-ghost cd-btn-sm" aria-pressed={current} disabled={current} onClick={() => restore(version)}>
                 {current ? "Current" : "Go back"}
               </button>
@@ -114,7 +157,12 @@ function Versions(props: SceneProps) {
           );
         })}
       </ol>
-    </section>
+      {design.versions.length > RECENT_VERSIONS && (
+        <button type="button" className="cd-btn cd-btn-ghost cd-btn-sm" aria-expanded={all} onClick={() => setAll((value) => !value)}>
+          {all ? "Show the latest only" : `Show all ${design.versions.length}`}
+        </button>
+      )}
+    </Block>
   );
 }
 
@@ -175,7 +223,7 @@ function Effects({ values, change }: Readonly<{ values: RuleStyle; change: Chang
   };
   return (
     <div className={css.field}>
-      <span>Effects (up to {SCENE_LIMITS.maxEffects})</span>
+      <span>Pick up to {SCENE_LIMITS.maxEffects}</span>
       <div className="cd-chip-row" role="group" aria-label="Effects">
         {EFFECTS.map((effect) => (
           <button key={effect} type="button" className="cd-chip" aria-pressed={chosen.includes(effect)} onClick={() => toggle(effect)}>{EFFECT_LABELS[effect]}</button>
@@ -205,9 +253,8 @@ function Steps({ rule, change, nowSec }: Readonly<{ rule: Rule; change: Change; 
   };
   return (
     <div className={css.field}>
-      <span>Steps (keyframes)</span>
       {keys.length === 0 && <p className={css.note}>Add a step to move, grow, turn, fade or recolour the words while they are shown.</p>}
-      <ol className={css.list} aria-label="Steps">
+      <ol className={`${css.list} ${css.cardList}`} aria-label="Steps">
         {keys.map((key, index) => (
           <li key={key.id} className={css.behindItem}>
             <div className={css.ruleHead}>
@@ -264,34 +311,52 @@ function RuleEditor({ rule, change, nowSec }: Readonly<{ rule: Rule; change: Cha
     <Select label={label} value={style[field]} options={list.map((font) => font.id)}
       labels={Object.fromEntries(list.map((font) => [font.id, font.name]))} onChange={(value) => change(field, value)} />
   );
+  const group = (title: string, children: React.ReactNode) => (
+    <div className={css.group}>
+      <h4 className={css.groupTitle}>{title}</h4>
+      {children}
+    </div>
+  );
   return (
     <div className={css.ruleBody}>
-      <Select label="Where" value={style.depth} options={DEPTHS} labels={DEPTH_LABELS} onChange={(value) => change("depth", value)} />
-      <Select label="Arrives" value={style.from} options={ENTRANCES} labels={ENTRANCE_LABELS} onChange={(value) => change("from", value)} />
-      <Select label="Movement" value={style.ease} options={EASES} labels={EASE_LABELS} onChange={(value) => change("ease", value)} />
-      <Slider label="Arrival time (seconds)" field="duration" values={style} fallback={0.45} step={0.05} change={change} />
-      <Slider label="Left to right" field="x" values={style} fallback={0.5} step={0.01} change={change} />
-      <Slider label="Top to bottom" field="y" values={style} fallback={0.5} step={0.01} change={change} />
-      <Slider label="Size" field="size" values={style} fallback={1} step={0.05} change={change} />
-      <Slider label="Tilt" field="rotation" values={style} fallback={0} step={1} change={change} />
-      {fonts("English font", "font", ENGLISH_FONT_INVENTORY)}
-      {fonts("Sinhala font", "sinhalaFont", SINHALA_FONT_INVENTORY)}
-      <Colour label="Text colour" field="color" values={style} change={change} />
-      <Colour label="Second colour" field="color2" values={style} change={change} />
-      <Colour label="Outline colour" field="outlineColor" values={style} change={change} />
-      <Slider label="Outline thickness" field="outlineWidth" values={style} fallback={0.08} step={0.01} change={change} />
-      <Colour label="Box" field="boxColor" values={style} change={change} removable />
-      <Colour label="Glow" field="glowColor" values={style} change={change} removable />
-      <Colour label="3D sides" field="depthColor" values={style} change={change} removable />
-      <Slider label="Opacity" field="opacity" values={style} fallback={1} step={0.05} change={change} />
-      <Select label="Leaves" value={style.exit} options={ENTRANCES} labels={EXIT_LABELS} onChange={(value) => change("exit", value)} />
-      <Slider label="Leaving time (seconds)" field="exitDuration" values={style} fallback={0.35} step={0.05} change={change} />
-      <Select label="Repeats" value={style.loop} options={LOOPS} labels={LOOP_LABELS} onChange={(value) => change("loop", value)} />
-      <Slider label="Repeat speed" field="loopSpeed" values={style} fallback={1} step={0.05} change={change} />
-      <Effects values={style} change={change} />
-      <Colour label="Effect colour" field="effectColor" values={style} change={change} />
-      <Select label="Effect area" value={style.effectArea} options={EFFECT_AREAS} labels={EFFECT_AREA_LABELS} onChange={(value) => change("effectArea", value)} />
-      <Steps rule={rule} change={change} nowSec={nowSec} />
+      {group("Position", <>
+        <Select label="Where" value={style.depth} options={DEPTHS} labels={DEPTH_LABELS} onChange={(value) => change("depth", value)} />
+        <Slider label="Left to right" field="x" values={style} fallback={0.5} step={0.01} change={change} />
+        <Slider label="Top to bottom" field="y" values={style} fallback={0.5} step={0.01} change={change} />
+        <Slider label="Size" field="size" values={style} fallback={1} step={0.05} change={change} />
+        <Slider label="Tilt" field="rotation" values={style} fallback={0} step={1} change={change} />
+      </>)}
+      {group("Arrives", <>
+        <Select label="Arrives" value={style.from} options={ENTRANCES} labels={ENTRANCE_LABELS} onChange={(value) => change("from", value)} />
+        <Select label="Movement" value={style.ease} options={EASES} labels={EASE_LABELS} onChange={(value) => change("ease", value)} />
+        <Slider label="Arrival time (seconds)" field="duration" values={style} fallback={0.45} step={0.05} change={change} />
+      </>)}
+      {group("Text", <>
+        {fonts("English font", "font", ENGLISH_FONT_INVENTORY)}
+        {fonts("Sinhala font", "sinhalaFont", SINHALA_FONT_INVENTORY)}
+        <Colour label="Text colour" field="color" values={style} change={change} />
+        <Colour label="Second colour" field="color2" values={style} change={change} />
+        <Colour label="Outline colour" field="outlineColor" values={style} change={change} />
+        <Slider label="Outline thickness" field="outlineWidth" values={style} fallback={0.08} step={0.01} change={change} />
+        <Slider label="Opacity" field="opacity" values={style} fallback={1} step={0.05} change={change} />
+      </>)}
+      {group("Box, glow and 3D", <>
+        <Colour label="Box" field="boxColor" values={style} change={change} removable />
+        <Colour label="Glow" field="glowColor" values={style} change={change} removable />
+        <Colour label="3D sides" field="depthColor" values={style} change={change} removable />
+      </>)}
+      {group("Leaves and repeats", <>
+        <Select label="Leaves" value={style.exit} options={ENTRANCES} labels={EXIT_LABELS} onChange={(value) => change("exit", value)} />
+        <Slider label="Leaving time (seconds)" field="exitDuration" values={style} fallback={0.35} step={0.05} change={change} />
+        <Select label="Repeats" value={style.loop} options={LOOPS} labels={LOOP_LABELS} onChange={(value) => change("loop", value)} />
+        <Slider label="Repeat speed" field="loopSpeed" values={style} fallback={1} step={0.05} change={change} />
+      </>)}
+      {group("Effects", <>
+        <Effects values={style} change={change} />
+        <Colour label="Effect colour" field="effectColor" values={style} change={change} />
+        <Select label="Effect area" value={style.effectArea} options={EFFECT_AREAS} labels={EFFECT_AREA_LABELS} onChange={(value) => change("effectArea", value)} />
+      </>)}
+      {group("Steps (keyframes)", <Steps rule={rule} change={change} nowSec={nowSec} />)}
     </div>
   );
 }
@@ -358,19 +423,20 @@ function Instructions(props: SceneProps) {
   };
 
   return (
-    <section>
-      <h3 className={css.heading}>Instructions</h3>
-      {design.rules.length === 0 && <p className={css.note}>Nothing yet. Describe what you want above, or add one yourself.</p>}
+    <>
+    <Block title="Instructions" desc={design.rules.length === 0
+      ? "Nothing yet. Describe what you want above, or add one below."
+      : "Press one to change exactly how those words look and move."}>
       <ul className={css.rules} aria-label="Instructions">
         {design.rules.map((rule) => {
           const { title, stale } = describe(rule);
           const expanded = open === rule.id;
           return (
-            <li key={rule.id} className={css.behindItem}>
+            <li key={rule.id} className={css.ruleCard} data-open={expanded || undefined}>
               <div className={css.ruleHead}>
                 <button type="button" className={css.ruleTitle} aria-expanded={expanded} onClick={() => setOpen(expanded ? null : rule.id)}>
                   <span className={css.text}>{title}</span>
-                  <span className={css.kind}>{[rule.style.depth && DEPTH_LABELS[rule.style.depth], rule.style.from && ENTRANCE_LABELS[rule.style.from]].filter(Boolean).join(" · ") || "Look"}</span>
+                  <span className={css.kind}>{ruleSummary(rule.style)}</span>
                 </button>
                 <button type="button" className="cd-btn cd-btn-ghost cd-btn-sm" aria-label={`Remove ${title}`}
                   onClick={() => set({ rules: design.rules.filter((item) => item.id !== rule.id) })}>Remove</button>
@@ -397,11 +463,18 @@ function Instructions(props: SceneProps) {
                   )}
                 </div>
               )}
-              {expanded && <RuleEditor rule={rule} change={(key, value) => update(rule.id, key, value)} nowSec={elapsedFor(rule)} />}
+              {expanded && (
+                <>
+                  <RuleEditor rule={rule} change={(key, value) => update(rule.id, key, value)} nowSec={elapsedFor(rule)} />
+                  <button type="button" className={`cd-btn cd-btn-secondary cd-btn-sm ${css.done}`} onClick={() => setOpen(null)}>Done</button>
+                </>
+              )}
             </li>
           );
         })}
       </ul>
+    </Block>
+    <Block title="Add an instruction" desc="For all captions, or for some words in one caption.">
       <div className={css.addRule}>
         <label className={css.field}>Add for
           <select className={css.textInput} value={cueId} onChange={(event) => { setCueId(event.target.value); setError(null); }}>
@@ -415,17 +488,18 @@ function Instructions(props: SceneProps) {
         <button type="button" className="cd-btn cd-btn-secondary cd-btn-md" onClick={add}>Add instruction</button>
         {error && <p className={css.error} role="alert">{error}</p>}
       </div>
-    </section>
+    </Block>
+    </>
   );
 }
 
 export function ScenePanel(props: SceneProps) {
   return (
-    <div className={`cd-panel-section ${css.panel}`} data-testid="design-scene">
+    <BlockStack testId="design-scene">
       <AskBox {...props} />
       <Versions {...props} />
       {!props.basic && <Instructions {...props} />}
-    </div>
+    </BlockStack>
   );
 }
 
@@ -450,14 +524,20 @@ export function BrandKitPanel(props: DesignProps) {
     </label>
   );
   return (
-    <div className="cd-panel-section">
-      {colour("Main colour", "copper")}
-      {colour("Light colour", "light")}
-      {colour("Dark colour", "deep")}
-      {font("Brand English font", "font", ENGLISH_FONT_INVENTORY)}
-      {font("Brand Sinhala font", "sinhalaFont", SINHALA_FONT_INVENTORY)}
-      <button type="button" className="cd-btn cd-btn-ghost cd-btn-sm" disabled={!design.brand} onClick={() => set({ brand: undefined })}>Back to Cosmetics.lk colours</button>
-    </div>
+    <BlockStack>
+      <Block title="Brand colours" desc="Used by the brand look, titles behind the person, badges, the progress bar and Describe it.">
+        <div className={css.swatchRow}>
+          {colour("Main colour", "copper")}
+          {colour("Light colour", "light")}
+          {colour("Dark colour", "deep")}
+        </div>
+      </Block>
+      <Block title="Brand fonts">
+        {font("Brand English font", "font", ENGLISH_FONT_INVENTORY)}
+        {font("Brand Sinhala font", "sinhalaFont", SINHALA_FONT_INVENTORY)}
+      </Block>
+      <button type="button" className={`cd-btn cd-btn-ghost cd-btn-sm ${css.reset}`} disabled={!design.brand} onClick={() => set({ brand: undefined })}>Back to Cosmetics.lk colours</button>
+    </BlockStack>
   );
 }
 
@@ -466,14 +546,13 @@ export function HighlightModeChoice(props: DesignProps) {
   const { design, set } = useDesign(props);
   const value: HighlightMode = design.highlight ?? "look";
   return (
-    <div className="cd-panel-section">
-      <h3 className={css.heading}>Word highlight with layouts</h3>
+    <Block title="Word highlight with layouts" desc="Which word highlight a layout or look uses.">
       <div className="cd-chip-row" role="group" aria-label="Word highlight with layouts">
         {HIGHLIGHT_MODES.map((mode) => (
           <button key={mode} type="button" className="cd-chip" aria-pressed={value === mode} onClick={() => set({ highlight: mode === "look" ? undefined : mode })}>{HIGHLIGHT_MODE_LABELS[mode]}</button>
         ))}
       </div>
-    </div>
+    </Block>
   );
 }
 
@@ -489,7 +568,7 @@ export function AccentColours(props: DesignProps) {
       </div>
     </div>
   );
-  return <div className="cd-panel-section">{row("Badge colour", "badgeColor")}{row("Progress bar colour", "barColor")}</div>;
+  return <Block title="Colours" desc="Auto uses the brand colour."><div className={css.swatchRow}>{row("Badge colour", "badgeColor")}{row("Progress bar colour", "barColor")}</div></Block>;
 }
 
 /** Shown instead of the style tools until the video has captions. */

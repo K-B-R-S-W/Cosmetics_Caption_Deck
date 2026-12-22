@@ -23,8 +23,9 @@ export const SHORTCUTS: readonly ShortcutDefinition[] = [
 ];
 
 /** Keys that work only in a place and cannot be changed. Shown on the page so everything is in one list. */
-export const FIXED_SHORTCUTS: ReadonlyArray<Readonly<{ combo: string; label: string; group: string }>> = [
-  { combo: "Mod+Y", label: "Redo (alternative)", group: "Editing" },
+export const FIXED_SHORTCUTS: ReadonlyArray<Readonly<{ combo: string; label: string; group: string; alsoFor?: ShortcutAction }>> = [
+  // Shown in the Redo row, as a second key for the same thing.
+  { combo: "Mod+Y", label: "Redo", group: "Editing", alsoFor: "redo" },
   { combo: "Delete", label: "Delete the selected caption", group: "Editing" },
   { combo: "Escape", label: "Clear a range selection", group: "Editing" },
   { combo: "ArrowLeft / ArrowRight", label: "On a timeline caption: go to the previous or next caption", group: "Timeline" },
@@ -126,9 +127,8 @@ export function prettyCombo(combo: string, mac = false): string {
     .map((part) => {
       if (part === "Mod") return mac ? "Cmd" : "Ctrl";
       if (part === "Alt" && mac) return "Option";
-      if (part === "ArrowLeft") return "←";
-      if (part === "ArrowRight") return "→";
-      return part;
+      // Also inside "ArrowLeft / ArrowRight", which is one part.
+      return part.replace(/ArrowLeft/gu, "←").replace(/ArrowRight/gu, "→");
     })
     .join("+");
 }

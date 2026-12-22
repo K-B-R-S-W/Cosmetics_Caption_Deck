@@ -68,6 +68,22 @@
   .styleCard:hover { transform: translateY(-2px); }
 }
 .styleCard[aria-pressed="true"] { border-color: var(--accent); }
+.styleName { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 16px; }
+/* The style in use: a small copper tick that pops in beside its name. */
+.styleTick {
+  display: none;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.styleCard[aria-pressed="true"] .styleTick {
+  display: inline-grid;
+  animation: tickIn 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes tickIn { from { opacity: 0; transform: scale(0.6); } }
 .styleCard canvas {
   display: block;
   width: 100%;
@@ -212,4 +228,5 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .modeThumb, .styleCard, .swatch { transition: none; }
+  .styleCard[aria-pressed="true"] .styleTick { animation: none; }
 }

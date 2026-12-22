@@ -122,7 +122,10 @@ export function TemplatePreviewCanvas({
   fontReadinessKey,
   label,
   sampleText = CAPTION_TEMPLATE_SAMPLE,
+  backdrop = null,
 }: Readonly<{
+  /** A frame of the user's own video, shown behind the caption instead of the drawn backdrop. */
+  backdrop?: HTMLImageElement | null;
   animateWords?: boolean;
   halfSweepPreview?: boolean;
   configuration: ProjectStyleConfiguration;
@@ -144,6 +147,13 @@ export function TemplatePreviewCanvas({
     // The new editor asks for one calm backdrop so the style is the only thing to look at.
     const requested = canvas.closest<HTMLElement>("[data-preview-frame]")?.dataset.previewFrame;
     paintPreviewSource(sourceContext, source.width, source.height, requested === "neutral" && frame === "product-shelf" ? "neutral" : frame);
+    if (backdrop && backdrop.naturalWidth > 0 && backdrop.naturalHeight > 0) {
+      // Cover: fill the strip and keep the middle of the frame, where captions sit.
+      const scale = Math.max(source.width / backdrop.naturalWidth, source.height / backdrop.naturalHeight);
+      const drawWidth = backdrop.naturalWidth * scale;
+      const drawHeight = backdrop.naturalHeight * scale;
+      sourceContext.drawImage(backdrop, (source.width - drawWidth) / 2, (source.height - drawHeight) / 2, drawWidth, drawHeight);
+    }
     const cueDurationSeconds = 3;
     const loopPauseMs = 900;
     const words = sampleText.split(/\s+/u);
@@ -198,7 +208,7 @@ export function TemplatePreviewCanvas({
     };
     animationFrame = window.requestAnimationFrame(animate);
     return () => window.cancelAnimationFrame(animationFrame);
-  }, [animateWords, configuration, fontReadinessKey, frame, halfSweepPreview, sampleText]);
+  }, [animateWords, backdrop, configuration, fontReadinessKey, frame, halfSweepPreview, sampleText]);
   return <canvas ref={canvasRef} width={560} height={180} className="cd-style-preview" aria-label={label} />;
 }
 

@@ -9,6 +9,7 @@ import {
 import {
   EXIT_EFFECTS, EXIT_LABELS, LOOP_EFFECTS, LOOP_LABELS, MOTION_LIMITS, resolveExit, resolveLoop,
 } from "@/lib/captions/motion";
+import { Block, BlockStack } from "./Block";
 
 type Props = Readonly<{ document: ProjectDocument; dispatch: (command: CaptionCommand) => void }>;
 
@@ -58,14 +59,15 @@ export function ExitPanel({ document, dispatch }: Props) {
   const set = (next: Partial<typeof exit>, interactionId?: string) =>
     dispatch({ type: "setProjectEffect", key: "exitAnimation", value: { ...exit, ...next }, interactionId });
   return (
-    <div className="cd-panel-section">
-      <p className="cd-panel-desc">How every caption leaves the screen.</p>
-      <Chips label="Exit animation" value={exit.effect} options={EXIT_EFFECTS} labels={EXIT_LABELS} onChange={(effect) => set({ effect })} />
-      {exit.effect !== "none" && (
-        <Slide label="Duration" value={exit.durationMs} min={MOTION_LIMITS.exitMinMs} max={MOTION_LIMITS.exitMaxMs} step={50}
-          format={(v) => `${(v / 1000).toFixed(2)}s`} onChange={(durationMs) => set({ durationMs }, drag.current())} drag={drag} />
-      )}
-    </div>
+    <BlockStack>
+      <Block title="Exit" desc="How every caption leaves the screen.">
+        <Chips label="Exit animation" value={exit.effect} options={EXIT_EFFECTS} labels={EXIT_LABELS} onChange={(effect) => set({ effect })} />
+        {exit.effect !== "none" && (
+          <Slide label="Duration" value={exit.durationMs} min={MOTION_LIMITS.exitMinMs} max={MOTION_LIMITS.exitMaxMs} step={50}
+            format={(v) => `${(v / 1000).toFixed(2)}s`} onChange={(durationMs) => set({ durationMs }, drag.current())} drag={drag} />
+        )}
+      </Block>
+    </BlockStack>
   );
 }
 
@@ -75,18 +77,19 @@ export function LoopPanel({ document, dispatch }: Props) {
   const set = (next: Partial<typeof loop>, interactionId?: string) =>
     dispatch({ type: "setProjectEffect", key: "loopAnimation", value: { ...loop, ...next }, interactionId });
   return (
-    <div className="cd-panel-section">
-      <p className="cd-panel-desc">A gentle motion that repeats the whole time a caption is on screen.</p>
-      <Chips label="Loop animation" value={loop.effect} options={LOOP_EFFECTS} labels={LOOP_LABELS} onChange={(effect) => set({ effect })} />
-      {loop.effect !== "none" && (
-        <>
-          <Slide label="Speed" value={loop.speed} min={MOTION_LIMITS.speedMin} max={MOTION_LIMITS.speedMax} step={0.1}
-            format={(v) => `${v.toFixed(1)}×`} onChange={(speed) => set({ speed }, drag.current())} drag={drag} />
-          <Slide label="Strength" value={loop.intensity} min={MOTION_LIMITS.intensityMin} max={MOTION_LIMITS.intensityMax} step={0.05}
-            format={(v) => `${Math.round(v * 100)}%`} onChange={(intensity) => set({ intensity }, drag.current())} drag={drag} />
-        </>
-      )}
-    </div>
+    <BlockStack>
+      <Block title="Loop" desc="A gentle motion that repeats the whole time a caption is on screen.">
+        <Chips label="Loop animation" value={loop.effect} options={LOOP_EFFECTS} labels={LOOP_LABELS} onChange={(effect) => set({ effect })} />
+        {loop.effect !== "none" && (
+          <>
+            <Slide label="Speed" value={loop.speed} min={MOTION_LIMITS.speedMin} max={MOTION_LIMITS.speedMax} step={0.1}
+              format={(v) => `${v.toFixed(1)}×`} onChange={(speed) => set({ speed }, drag.current())} drag={drag} />
+            <Slide label="Strength" value={loop.intensity} min={MOTION_LIMITS.intensityMin} max={MOTION_LIMITS.intensityMax} step={0.05}
+              format={(v) => `${Math.round(v * 100)}%`} onChange={(intensity) => set({ intensity }, drag.current())} drag={drag} />
+          </>
+        )}
+      </Block>
+    </BlockStack>
   );
 }
 
@@ -106,8 +109,8 @@ export function GradePanel({ document, dispatch }: Props) {
     dispatch({ type: "setProjectEffect", key: "grade", value: { ...merged, look: lookOf(merged) }, interactionId });
   };
   return (
-    <div className="cd-panel-section">
-      <p className="cd-panel-desc">Changes the video picture, not the captions. It is part of the exported video.</p>
+    <BlockStack>
+      <Block title="Look" desc="Changes the video picture, not the captions. It is part of the exported video.">
       <div className="cd-chip-row" role="group" aria-label="Looks">
         {GRADE_LOOKS.map((item) => (
           <button key={item.id} type="button" className="cd-chip" aria-pressed={look === item.id}
@@ -116,6 +119,8 @@ export function GradePanel({ document, dispatch }: Props) {
           </button>
         ))}
       </div>
+      </Block>
+      <Block title="Adjust">
       {FIELDS.map(({ field, label, min }) => (
         <Slide key={field} label={label} value={grade[field]} min={min} max={1} step={0.05}
           format={(v) => (v > 0 ? `+${Math.round(v * 100)}` : `${Math.round(v * 100)}`)}
@@ -123,11 +128,12 @@ export function GradePanel({ document, dispatch }: Props) {
       ))}
       <Slide label="Vignette" value={grade.vignette} min={0} max={1} step={0.05} format={(v) => `${Math.round(v * 100)}%`}
         onChange={(vignette) => set({ vignette }, drag.current())} drag={drag} />
-      <button type="button" className="cd-chip cd-chip-reset" disabled={isNeutralGrade(grade) && !document.grade}
+      </Block>
+      <button type="button" className="cd-btn cd-btn-ghost cd-btn-sm" disabled={isNeutralGrade(grade) && !document.grade}
         onClick={() => dispatch({ type: "setProjectEffect", key: "grade", value: null })}>
         Reset grade
       </button>
-    </div>
+    </BlockStack>
   );
 }
 

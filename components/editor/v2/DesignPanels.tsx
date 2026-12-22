@@ -12,6 +12,7 @@ import {
 import { keyWordFor, resolveSmartStyle } from "@/lib/captions/smartStyle";
 import { headTopAt, titleYFor } from "@/lib/segmentation/personSegmenter";
 import { useSavedDesigns } from "./useSavedDesigns";
+import { Block, BlockStack } from "./Block";
 
 export type DesignProps = Readonly<{
   document: ProjectDocument;
@@ -32,18 +33,16 @@ export function useDesign({ document, dispatch }: Pick<DesignProps, "document" |
   return { settings, design, set };
 }
 
+/** A choice of one; sits in a block whose title names it. */
 function Chips<T extends string>({ label, value, options, labels, onPick }: Readonly<{
   label: string; value: T; options: readonly T[]; labels: Readonly<Record<T, string>>; onPick: (value: T) => void;
 }>) {
   return (
-    <>
-      <h3 className={css.heading}>{label}</h3>
-      <div className="cd-chip-row" role="group" aria-label={label}>
-        {options.map((option) => (
-          <button key={option} type="button" className="cd-chip" aria-pressed={value === option} onClick={() => onPick(option)}>{labels[option]}</button>
-        ))}
-      </div>
-    </>
+    <div className="cd-chip-row" role="group" aria-label={label}>
+      {options.map((option) => (
+        <button key={option} type="button" className="cd-chip" aria-pressed={value === option} onClick={() => onPick(option)}>{labels[option]}</button>
+      ))}
+    </div>
   );
 }
 
@@ -64,8 +63,7 @@ function SavedDesigns(props: DesignProps) {
   const [confirming, setConfirming] = useState<string | null>(null);
   const current = JSON.stringify(savedDesignOf(design));
   return (
-    <section aria-label="My designs">
-      <h3 className={css.heading}>My designs</h3>
+    <Block title="My designs" desc="Keep this design to use on other videos." label="My designs">
       <form className={css.find} onSubmit={(event) => { event.preventDefault(); void store.save(name, savedDesignOf(design)).then((ok) => { if (ok) setName(""); }); }}>
         <input className={css.textInput} aria-label="Design name" placeholder="Name this design" maxLength={60} value={name} onChange={(event) => setName(event.target.value)} />
         <button type="submit" className="cd-btn cd-btn-secondary cd-btn-md" disabled={!name.trim() || store.where === "loading"}>Save mine</button>
@@ -88,7 +86,7 @@ function SavedDesigns(props: DesignProps) {
           })}
         </ul>
       )}
-    </section>
+    </Block>
   );
 }
 
@@ -97,47 +95,56 @@ export function TemplatesPanel(props: DesignProps & Readonly<{ heading?: boolean
   const apply = (combo: Combo) => set({ layout: combo.layout, look: combo.look, motion: combo.motion });
   const same = (combo: Combo) => combo.layout === design.layout && combo.look === design.look && combo.motion === design.motion;
   return (
-    <div className={`cd-panel-section ${css.panel}`} data-testid="design-templates">
-      {props.heading && <h3 className={css.heading}>Templates</h3>}
-      <div className={css.find}>
-        <button type="button" className="cd-btn cd-btn-primary cd-btn-md" onClick={() => apply(surpriseCombo(design))}>Surprise me</button>
-        <button type="button" className="cd-btn cd-btn-ghost cd-btn-md" onClick={() => set({ layout: "standard", look: "none", motion: "none", rules: [] })}>Plain</button>
-      </div>
-      <div className={css.templates} role="group" aria-label="Templates">
-        {TEMPLATES.map((template) => (
-          <button key={template.id} type="button" className={css.template} data-look={template.look} aria-pressed={same(template)} onClick={() => apply(template)}>
-            <span className={css.templateSample} data-look={template.look} aria-hidden="true">Aa</span>
-            <span className={css.packName}>{template.label}</span>
-          </button>
-        ))}
-      </div>
+    <BlockStack testId="design-templates">
+      <Block title={props.heading ? "Templates" : undefined} desc="A layout, look and motion in one press.">
+        <div className={css.find}>
+          <button type="button" className="cd-btn cd-btn-primary cd-btn-md" onClick={() => apply(surpriseCombo(design))}>Surprise me</button>
+          <button type="button" className="cd-btn cd-btn-ghost cd-btn-md" onClick={() => set({ layout: "standard", look: "none", motion: "none", rules: [] })}>Plain</button>
+        </div>
+        <div className={css.templates} role="group" aria-label="Templates">
+          {TEMPLATES.map((template) => (
+            <button key={template.id} type="button" className={css.template} data-look={template.look} aria-pressed={same(template)} onClick={() => apply(template)}>
+              <span className={css.templateSample} data-look={template.look} aria-hidden="true">Aa</span>
+              <span className={css.packName}>{template.label}</span>
+            </button>
+          ))}
+        </div>
+      </Block>
       <SavedDesigns {...props} />
-    </div>
+    </BlockStack>
   );
 }
 
 export function LayoutPanel(props: DesignProps) {
   const { design, set } = useDesign(props);
   return (
-    <div className={`cd-panel-section ${css.panel}`} data-testid="design-parts">
-      <Chips label="Layout" value={design.layout} options={LAYOUTS} labels={LAYOUT_LABELS} onPick={(layout) => set({ layout })} />
-      <Chips label="Look" value={design.look} options={LOOKS} labels={LOOK_LABELS} onPick={(look) => set({ look })} />
-      <Chips label="Motion" value={design.motion} options={MOTIONS} labels={MOTION_LABELS} onPick={(motion) => set({ motion })} />
-      <p className={css.note}>Layouts make the important word big. Use “Find them” under Key words to pick it well.</p>
-    </div>
+    <BlockStack testId="design-parts">
+      <Block title="Layout" desc="Layouts make the important word big. Use “Find them” under Key words to pick it well.">
+        <Chips label="Layout" value={design.layout} options={LAYOUTS} labels={LAYOUT_LABELS} onPick={(layout) => set({ layout })} />
+      </Block>
+      <Block title="Look">
+        <Chips label="Look" value={design.look} options={LOOKS} labels={LOOK_LABELS} onPick={(look) => set({ look })} />
+      </Block>
+      <Block title="Motion">
+        <Chips label="Motion" value={design.motion} options={MOTIONS} labels={MOTION_LABELS} onPick={(motion) => set({ motion })} />
+      </Block>
+    </BlockStack>
   );
 }
 
 export function ExtrasPanel(props: DesignProps) {
   const { design, set } = useDesign(props);
   return (
-    <div className={`cd-panel-section ${css.panel}`} data-testid="design-extras">
-      <Switch label="Punch-in zoom on key lines" checked={design.zoom} onChange={(zoom) => set({ zoom })} />
-      <Switch label="Sound effects" checked={design.sound} onChange={(sound) => set({ sound })} />
-      <Switch label="Progress bar" checked={design.progress} onChange={(progress) => set({ progress })} />
-      <Chips label="Background" value={design.background} options={BACKGROUNDS} labels={BACKGROUND_LABELS} onPick={(background) => set({ background })} />
-      <p className={css.note}>Zoom and sounds follow the key words and lines, so press “Find them” first.</p>
-    </div>
+    <BlockStack testId="design-extras">
+      <Block title="Extras" desc="Zoom and sounds follow the key words and lines, so press “Find them” under Key words first.">
+        <Switch label="Punch-in zoom on key lines" checked={design.zoom} onChange={(zoom) => set({ zoom })} />
+        <Switch label="Sound effects" checked={design.sound} onChange={(sound) => set({ sound })} />
+        <Switch label="Progress bar" checked={design.progress} onChange={(progress) => set({ progress })} />
+      </Block>
+      <Block title="Background" desc="Dim or blur the video so the captions stand out.">
+        <Chips label="Background" value={design.background} options={BACKGROUNDS} labels={BACKGROUND_LABELS} onPick={(background) => set({ background })} />
+      </Block>
+    </BlockStack>
   );
 }
 
@@ -173,10 +180,10 @@ export function BehindPanel(props: DesignProps) {
 
   if (props.document.cues.length === 0) return <div className="cd-panel-section"><p className={css.note}>Add captions first.</p></div>;
   return (
-    <div className={`cd-panel-section ${css.panel}`} data-testid="design-behind">
-      <p className={css.note}>A big title behind the person while that caption is on screen. One or two words work best.</p>
+    <BlockStack testId="design-behind">
+      <Block title="Titles behind the person" desc="A big title behind the person while that caption is on screen. One or two words work best. Tick a caption to add one.">
       {error && <p className={css.error} role="alert">{error}</p>}
-      <ul className={css.list} aria-label="Titles behind the person">
+      <ul className={`${css.list} ${css.cardList}`} aria-label="Titles behind the person">
         {props.document.cues.map((cue) => {
           const title = titles.get(cue.id);
           return (
@@ -198,7 +205,8 @@ export function BehindPanel(props: DesignProps) {
           );
         })}
       </ul>
-    </div>
+      </Block>
+    </BlockStack>
   );
 }
 
@@ -213,21 +221,25 @@ export function BadgesPanel(props: DesignProps) {
     add({ id: `badge-${Date.now()}`, text: "New offer", startMs: at, endMs: at + 3000, corner: "top-right" });
   };
   return (
-    <div className={`cd-panel-section ${css.panel}`} data-testid="design-badges">
+    <BlockStack testId="design-badges">
       {offered.length > 0 && (
-        <>
-          <h3 className={css.heading}>Found in your captions</h3>
+        <Block title="Found in your captions" desc="Check the wording and figures before you use them.">
           <div className="cd-chip-row">
             {offered.map((offer) => <button key={offer.text} type="button" className="cd-chip" onClick={() => add(offer)}>+ {offer.text}</button>)}
           </div>
-          <p className={css.note}>Check the wording and figures before you use them.</p>
-        </>
+        </Block>
       )}
+      <Block title="Your badges" desc={design.badges.length === 0
+        ? "A badge shows for 3 seconds in a corner. Change its words, time and corner here, or drag it on the video."
+        : "Change the words, time and corner, or drag a badge on the video."}>
       <button type="button" className="cd-btn cd-btn-secondary cd-btn-md" onClick={addHere}>Add a badge at the playhead</button>
-      {design.badges.length === 0 && <p className={css.note}>It shows for 3 seconds in a corner. Change its words, time and corner below, or drag it on the video.</p>}
-      <ul className={css.list} aria-label="Badges">
-        {design.badges.map((badge) => (
-          <li key={badge.id} className={css.behindItem}>
+      {design.badges.length > 0 && <ul className={`${css.list} ${css.cardList}`} aria-label="Badges">
+        {design.badges.map((badge, index) => (
+          <li key={badge.id} className={css.card}>
+            <div className={css.cardHead}>
+              <span className={css.cardTitle}>Badge {index + 1}</span>
+              <button type="button" className="cd-btn cd-btn-ghost cd-btn-sm" aria-label={`Remove badge ${index + 1}`} onClick={() => set({ badges: design.badges.filter((item) => item.id !== badge.id) })}>Remove</button>
+            </div>
             <input className={css.textInput} aria-label="Badge text" defaultValue={badge.text} key={badge.text} maxLength={DESIGN_LIMITS.maxBadgeChars}
               onBlur={(event) => { if (event.target.value.trim()) edit(badge.id, { text: event.target.value.trim() }); }} />
             <div className={css.behindEdit}>
@@ -242,11 +254,11 @@ export function BadgesPanel(props: DesignProps) {
                 <input className={css.textInput} type="number" min={0.5} step={0.5} value={badge.endMs / 1000}
                   onChange={(event) => edit(badge.id, { endMs: Math.max(badge.startMs + 500, Number(event.target.value) * 1000) })} />
               </label>
-              <button type="button" className="cd-btn cd-btn-ghost cd-btn-sm" onClick={() => set({ badges: design.badges.filter((item) => item.id !== badge.id) })}>Remove</button>
             </div>
           </li>
         ))}
-      </ul>
-    </div>
+      </ul>}
+      </Block>
+    </BlockStack>
   );
 }
