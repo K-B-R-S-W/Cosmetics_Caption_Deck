@@ -132,8 +132,8 @@ describe("voice color sweep renderer", () => {
   });
 
   it("paints only whole grapheme clusters at 100 sweep timestamps", () => {
-    const clusters = new Intl.Segmenter(undefined, { granularity: "grapheme" });
-    const allowed = new Set(Array.from(clusters.segment("ක්‍රියාත්මක"), (part) => part.segment));
+    // ක්‍රි stays one piece: the sweep never paints half of a ZWJ-joined letter.
+    const allowed = new Set(["ක්\u200dරි", "යා", "ත්", "ම", "ක"]);
     for (let step = 1; step < 100; step += 1) {
       const output = render(step / 50);
       const extra = output.draws.filter((draw) => draw.fill === "#ba8152" && !draw.stroke);

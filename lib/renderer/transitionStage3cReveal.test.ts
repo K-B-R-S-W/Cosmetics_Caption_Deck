@@ -46,9 +46,15 @@ function paint(effect: "none" | "typewriter" | "word-by-word" | "compact-emphasi
   return { target, result };
 }
 
+// Drawn pieces keep a ZWJ-joined letter (ක්‍ර) whole, so a reveal never
+// shows half of it.
 function graphemes(text: string): string[] {
-  return [...new Intl.Segmenter("si", { granularity: "grapheme" }).segment(text)]
-    .map((entry) => entry.segment);
+  const pieces: string[] = [];
+  for (const { segment } of new Intl.Segmenter("si", { granularity: "grapheme" }).segment(text)) {
+    if (pieces.at(-1)?.endsWith("\u200d")) pieces[pieces.length - 1] += segment;
+    else pieces.push(segment);
+  }
+  return pieces;
 }
 
 describe("Stage 3C reveal transitions", () => {
