@@ -94,6 +94,19 @@ export function exportResolutionAvailable(
     Math.min(sourceWidth, sourceHeight) >= SHORT_SIDE_BY_RESOLUTION[resolution];
 }
 
+/**
+ * Sizes worth offering: Original, plus each smaller size. A size equal to the source would be a
+ * second Original, and a larger one would upscale, so neither is shown.
+ */
+export function exportResolutionOffered(
+  sourceWidth: number,
+  sourceHeight: number,
+  resolution: ExportResolution,
+): boolean {
+  return resolution === "original" ||
+    Math.min(sourceWidth, sourceHeight) > SHORT_SIDE_BY_RESOLUTION[resolution];
+}
+
 export function bitrateForExport(
   width: number,
   height: number,
