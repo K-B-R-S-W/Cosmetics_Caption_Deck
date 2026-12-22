@@ -1014,7 +1014,7 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
     .slice().sort((a, b) => a.startMs - b.startMs);
   const stylesReady = captionsReady(styledCues);
   const headProgress = useHeadHeights({ ...designProps, cues: styledCues });
-  const locked = <CaptionsFirst actions={<>{captionActions}{captionStatuses}</>} />;
+  const locked = <CaptionsFirst />;
   const styleTool = (content: React.ReactNode) => (stylesReady ? content : locked);
   const advancedTabs: RailTab[] = newUi ? [
     { id: "captions", label: "Captions", icon: railIcons.captions, sections: [
@@ -1052,15 +1052,6 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
     ] },
   ] : [];
   const basicTabs: RailTab[] = basic ? [
-    { id: "style", label: "Style", icon: railIcons.styles, sections: [
-      { id: "style", label: "Choose a style", content: <StylePanel document={captionDocument} dispatch={dispatchCaption} /> },
-    ] },
-    { id: "customize", label: "Customize", icon: railIcons.customize, sections: [
-      { id: "customize", label: "Customize", content: <CustomizePanel document={captionDocument} dispatch={dispatchCaption} /> },
-    ] },
-    { id: "highlights", label: "Highlights", icon: railIcons.animation, sections: [
-      { id: "highlights", label: "Highlights", content: styleTool(<div className="cd-panel-stack"><HighlightKeyWordsSwitch document={captionDocument} dispatch={dispatchCaption} projectId={props.projectId} layerId={activeLayerId} basic /><ScenePanel {...designProps} cues={styledCues} headProgress={headProgress} basic /><TemplatesPanel {...designProps} heading /></div>) },
-    ] },
     { id: "correct", label: "Correct", icon: railIcons.correct, sections: [
       { id: "correct", label: "Correct captions", content: captionDocument.cues.length === 0
         ? <div className="cd-panel-section">{captionActions}{captionStatuses}</div>
@@ -1072,6 +1063,15 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
               <div className="cd-panel-section">{captionActions}</div>
             </details>
           </div> },
+    ] },
+    { id: "highlights", label: "Highlights", icon: railIcons.animation, sections: [
+      { id: "highlights", label: "Highlights", content: styleTool(<div className="cd-panel-stack"><HighlightKeyWordsSwitch document={captionDocument} dispatch={dispatchCaption} projectId={props.projectId} layerId={activeLayerId} basic /><ScenePanel {...designProps} cues={styledCues} headProgress={headProgress} basic /><TemplatesPanel {...designProps} heading /></div>) },
+    ] },
+    { id: "style", label: "Style", icon: railIcons.styles, sections: [
+      { id: "style", label: "Choose a style", content: <StylePanel document={captionDocument} dispatch={dispatchCaption} /> },
+    ] },
+    { id: "customize", label: "Customize", icon: railIcons.customize, sections: [
+      { id: "customize", label: "Customize", content: <CustomizePanel document={captionDocument} dispatch={dispatchCaption} /> },
     ] },
   ] : [];
   const startHintStep: StartHintStep | null =
