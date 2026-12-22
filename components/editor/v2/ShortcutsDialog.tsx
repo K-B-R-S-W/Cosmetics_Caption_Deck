@@ -83,6 +83,12 @@ export function ShortcutsButton() {
                       >
                         {isRecording ? "Press the new keys…" : prettyCombo(bindings[shortcut.action], IS_MAC)}
                       </button>
+                      {FIXED_SHORTCUTS.filter((fixed) => fixed.alsoFor === shortcut.action).map((fixed) => (
+                        <React.Fragment key={fixed.combo}>
+                          <span className="cd-shortcuts-or">or</span>
+                          <kbd className="cd-shortcuts-key" data-fixed>{prettyCombo(fixed.combo, IS_MAC)}</kbd>
+                        </React.Fragment>
+                      ))}
                       {changed && (
                         <button type="button" className="cd-shortcuts-reset" onClick={() => resetBinding(shortcut.action)}
                           aria-label={`Reset ${shortcut.label} to ${prettyCombo(DEFAULT_BINDINGS[shortcut.action], IS_MAC)}`}>
@@ -93,7 +99,7 @@ export function ShortcutsButton() {
                   </li>
                 );
               })}
-              {FIXED_SHORTCUTS.filter((s) => s.group === group).map((shortcut) => (
+              {FIXED_SHORTCUTS.filter((s) => s.group === group && !s.alsoFor).map((shortcut) => (
                 <li key={shortcut.combo + shortcut.label}>
                   <span>{shortcut.label}</span>
                   <span className="cd-shortcuts-keys"><kbd className="cd-shortcuts-key" data-fixed>{prettyCombo(shortcut.combo, IS_MAC)}</kbd></span>

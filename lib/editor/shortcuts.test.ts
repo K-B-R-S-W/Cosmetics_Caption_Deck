@@ -61,5 +61,7 @@ describe("stored shortcuts", () => {
   it("writes Mod as Cmd on a Mac", () => {
     expect(prettyCombo("Mod+Shift+Z")).toBe("Ctrl+Shift+Z");
     expect(prettyCombo("Mod+Shift+Z", true)).toBe("Cmd+Shift+Z");
+    expect(prettyCombo("ArrowLeft / ArrowRight")).toBe("← / →");
+    expect(prettyCombo("Alt+ArrowLeft / ArrowRight")).toBe("Alt+← / →");
   });
 });

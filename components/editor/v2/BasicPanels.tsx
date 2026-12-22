@@ -1,5 +1,5 @@
 "use client";
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { TemplatePreviewCanvas } from "@/components/editor/StyleInspector";
 import {
   CAPTION_HIGHLIGHT_COLORS,
@@ -12,7 +12,9 @@ import {
   CAPTION_TEMPLATE_SAMPLE,
   configurationFromTemplate,
 } from "@/lib/captions/templates";
+import { readThumbnail } from "@/lib/projects/projectThumbnails";
 import styles from "./basic.module.css";
+import { templateInUse } from "./templateInUse";
 
 type PanelProps = Readonly<{
   document: ProjectDocument;
@@ -27,9 +29,32 @@ function shortName(name: string): string {
   return name.replace(/^CaptionDeck /u, "");
 }
 
-export function StylePanel({ document, dispatch }: PanelProps) {
+/** The last frame this browser kept of the video, as an image the previews can draw. Null until there is one. */
+function useVideoFrame(accountId: string | undefined, projectId: string | undefined): HTMLImageElement | null {
+  const [frame, setFrame] = useState<HTMLImageElement | null>(null);
+  useEffect(() => {
+    if (!accountId || !projectId) return;
+    let cancelled = false;
+    let url: string | null = null;
+    void readThumbnail(accountId, projectId).then((blob) => {
+      if (cancelled || !blob) return;
+      url = URL.createObjectURL(blob);
+      const image = new Image();
+      image.onload = () => { if (!cancelled) setFrame(image); };
+      image.src = url;
+    }).catch(() => undefined);
+    return () => {
+      cancelled = true;
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [accountId, projectId]);
+  return frame;
+}
+
+export function StylePanel({ document, dispatch, accountId, projectId }: PanelProps & Readonly<{ accountId?: string; projectId?: string }>) {
   const [showAll, setShowAll] = useState(false);
-  const [appliedId, setAppliedId] = useState<string | null>(null);
+  const frame = useVideoFrame(accountId, projectId);
+  const inUse = templateInUse(document);
   const sample = document.cues[0]?.text || CAPTION_TEMPLATE_SAMPLE;
   const templates = showAll ? BUILTIN_CAPTION_TEMPLATES : BUILTIN_CAPTION_TEMPLATES.slice(0, RECOMMENDED);
   return (
@@ -39,15 +64,17 @@ export function StylePanel({ document, dispatch }: PanelProps) {
         {templates.map((template) => (
           <li key={template.id}>
             <button type="button" className={styles.styleCard}
-              aria-pressed={appliedId === template.id}
+              aria-pressed={inUse === template.id}
               aria-label={`Use ${shortName(template.name)} style`}
-              onClick={() => {
-                setAppliedId(template.id);
-                dispatch({ type: "applyStyleConfiguration", configuration: configurationFromTemplate(template) });
-              }}>
-              <TemplatePreviewCanvas animateWords halfSweepPreview={template.highlight.mode === "sweep"}
+              onClick={() => dispatch({ type: "applyStyleConfiguration", configuration: configurationFromTemplate(template) })}>
+              <TemplatePreviewCanvas animateWords halfSweepPreview={template.highlight.mode === "sweep"} backdrop={frame}
                 configuration={template} sampleText={sample} label={`${shortName(template.name)} preview`} />
-              <span>{shortName(template.name)}</span>
+              <span className={styles.styleName}>
+                {shortName(template.name)}
+                <span className={styles.styleTick} aria-hidden="true">
+                  <svg viewBox="0 0 16 16" width="10" height="10" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M3.5 8.5l3 3 6-7" /></svg>
+                </span>
+              </span>
             </button>
           </li>
         ))}

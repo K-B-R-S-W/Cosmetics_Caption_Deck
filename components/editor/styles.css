@@ -712,10 +712,6 @@
 .cd-export-options-dialog {
   max-width: 620px;
 }
-.cd-export-options-intro {
-  margin: 0 0 var(--sp-4);
-  color: var(--text-secondary);
-}
 .cd-export-options-group {
   margin: 0 0 var(--sp-4);
   padding: var(--sp-3);
@@ -732,6 +728,14 @@
   color: var(--text-tertiary);
   font-size: var(--fs-caption);
 }
+/* One fixed size: a plain line instead of a single option. */
+.cd-export-options-size {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--fs-caption);
+  line-height: 1.5;
+}
+.cd-export-options-size strong { color: var(--text-primary); font-weight: 600; font-variant-numeric: tabular-nums; }
 .cd-export-options-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -859,6 +863,7 @@
 button.cd-shortcuts-key:hover { border-color: var(--accent); }
 .cd-shortcuts-key[data-recording] { border-color: var(--accent); background: var(--accent-wash); }
 .cd-shortcuts-key[data-fixed] { cursor: default; color: var(--text-muted); background: transparent; }
+.cd-shortcuts-or { color: var(--text-tertiary); font-size: 12px; }
 .cd-shortcuts-reset { border: 0; background: transparent; color: var(--accent); font: inherit; font-size: 12px; cursor: pointer; }
 .cd-shortcuts-problem { margin: var(--sp-2) 0 0; color: var(--warning); font-size: 13px; }
 .cd-shortcuts-hint { margin: var(--sp-3) 0; color: var(--text-muted); font-size: 12px; }
@@ -995,3 +1000,43 @@ button.cd-shortcuts-key:hover { border-color: var(--accent); }
     transition: none;
   }
 }
+
+/* One group of related settings in an editor panel, matching the Style panel's sections. */
+.cd-block {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  min-width: 0;
+  margin: 0;
+  padding: 12px 14px 14px;
+  border: 0;
+  border-radius: 18px;
+  background: var(--field, var(--surface-2));
+}
+.cd-block-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--text-primary);
+}
+.cd-block-desc {
+  margin: -6px 0 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-secondary);
+  text-wrap: pretty;
+}
+.cd-block-stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  min-width: 0;
+}
+.cd-block .cd-chip-row { margin: 0; }
+.cd-panel-section.cd-block-stack { display: grid; gap: 12px; }
+/* Several block panels in one place read as one list of blocks. */
+.cd-panel-stack:has(> .cd-block-stack) { gap: 12px; }
+.cd-block-stack > .cd-btn, .cd-block > .cd-btn { justify-self: start; }
+/* A block without a title: its description starts the block, so it keeps the normal spacing. */
+.cd-block > .cd-block-desc:first-child { margin-top: 0; }

@@ -899,7 +899,8 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
                           onClick={(event) => (onActiveLayer ? selectCueAndSeek(cue.id, event.shiftKey) : selectLayerCue(layerId, cue.id))}
                         >
                           <div className="cd-caption-timing">
-                            {multiLayerList && <span className="cd-layer-badge" data-layer-id={layerId}>{layerName}</span>}
+                            {/* Basic leaves the main layer untagged; only captions from another layer say where they are from. */}
+                            {multiLayerList && !(basic && layerId === BASE_LAYER_ID) && <span className="cd-layer-badge" data-layer-id={layerId}>{layerName}</span>}
                             <span>
                               {(cue.startMs / 1_000).toFixed(2)}s →{" "}
                               {(cue.endMs / 1_000).toFixed(2)}s
@@ -1068,7 +1069,7 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
       { id: "highlights", label: "Highlights", content: styleTool(<div className="cd-panel-stack"><HighlightKeyWordsSwitch document={captionDocument} dispatch={dispatchCaption} projectId={props.projectId} layerId={activeLayerId} basic /><ScenePanel {...designProps} cues={styledCues} headProgress={headProgress} basic /><TemplatesPanel {...designProps} heading /></div>) },
     ] },
     { id: "style", label: "Style", icon: railIcons.styles, sections: [
-      { id: "style", label: "Choose a style", content: <StylePanel document={captionDocument} dispatch={dispatchCaption} /> },
+      { id: "style", label: "Choose a style", content: <StylePanel document={captionDocument} dispatch={dispatchCaption} accountId={props.accountId} projectId={props.projectId} /> },
     ] },
     { id: "customize", label: "Customize", icon: railIcons.customize, sections: [
       { id: "customize", label: "Customize", content: <CustomizePanel document={captionDocument} dispatch={dispatchCaption} /> },

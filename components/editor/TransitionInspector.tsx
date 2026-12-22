@@ -121,51 +121,8 @@ export function TransitionInspector({
     },
   };
 
-  return (
-    <div className="cd-panel-section cd-transition-inspector">
-      {!controlledScope && <SegmentedControl
-        options={[
-          { value: "global", label: "Global" },
-          { value: "selected", label: "Selected cue" },
-        ]}
-        value={effectiveScope}
-        onChange={setScope}
-        name="caption-transition-scope"
-        size="sm"
-        ariaLabel="Caption transition scope"
-      />}
-      {!selectedCue && scope === "selected" && (
-        <p className="cd-panel-desc" role="status">
-          Select a caption to edit its transition override.
-        </p>
-      )}
-
-      <fieldset className="cd-transition-effects">
-        <legend className={controlledScope ? "cd-visually-hidden" : undefined}>Caption entrances</legend>
-        {EFFECT_GROUPS.map((group) => (
-          <section className="cd-transition-effect-group" aria-labelledby={`transition-group-${group.label.toLowerCase()}`} key={group.label}>
-            <h3 id={`transition-group-${group.label.toLowerCase()}`}>{group.label}</h3>
-            <div className="cd-transition-card-grid">
-              {group.effects.map((effect) => (
-                <TransitionCard
-                  key={effect}
-                  effect={effect}
-                  label={EFFECT_LABELS[effect]}
-                  selected={transition.effect === effect}
-                  captionStyle={selectedCue
-                    ? resolveCaptionStyle(document, selectedCue)
-                    : document.globalStyle}
-                  transition={transition}
-                  reducedMotion={reducedMotionPreview}
-                  filterSupported={canvasFilterSupported}
-                  onSelect={() => update({ ...transition, effect }, undefined)}
-                />
-              ))}
-            </div>
-          </section>
-        ))}
-      </fieldset>
-
+  const settings = (
+    <>
       <RangeControl
         label="Entrance duration"
         output={`${transition.entranceDurationMs} ms`}
@@ -214,6 +171,56 @@ export function TransitionInspector({
       >
         {controlledScope ? "Reset entrance" : `Reset ${effectiveScope === "selected" ? "selected cue" : "Global"}`}
       </Button>
+    </>
+  );
+  return (
+    <div className="cd-panel-section cd-transition-inspector">
+      {!controlledScope && <SegmentedControl
+        options={[
+          { value: "global", label: "Global" },
+          { value: "selected", label: "Selected cue" },
+        ]}
+        value={effectiveScope}
+        onChange={setScope}
+        name="caption-transition-scope"
+        size="sm"
+        ariaLabel="Caption transition scope"
+      />}
+      {!selectedCue && scope === "selected" && (
+        <p className="cd-panel-desc" role="status">
+          Select a caption to edit its transition override.
+        </p>
+      )}
+
+      {/* The new editor puts timing first, so it is not buried under the cards. */}
+      {controlledScope && <section className="cd-block"><h3 className="cd-block-title">Timing</h3>{settings}</section>}
+      <fieldset className="cd-transition-effects">
+        <legend className={controlledScope ? "cd-visually-hidden" : undefined}>Caption entrances</legend>
+        {EFFECT_GROUPS.map((group) => (
+          <section className="cd-transition-effect-group" aria-labelledby={`transition-group-${group.label.toLowerCase()}`} key={group.label}>
+            <h3 id={`transition-group-${group.label.toLowerCase()}`}>{group.label}</h3>
+            <div className="cd-transition-card-grid">
+              {group.effects.map((effect) => (
+                <TransitionCard
+                  key={effect}
+                  effect={effect}
+                  label={EFFECT_LABELS[effect]}
+                  selected={transition.effect === effect}
+                  captionStyle={selectedCue
+                    ? resolveCaptionStyle(document, selectedCue)
+                    : document.globalStyle}
+                  transition={transition}
+                  reducedMotion={reducedMotionPreview}
+                  filterSupported={canvasFilterSupported}
+                  onSelect={() => update({ ...transition, effect }, undefined)}
+                />
+              ))}
+            </div>
+          </section>
+        ))}
+      </fieldset>
+
+      {!controlledScope && settings}
     </div>
   );
 }

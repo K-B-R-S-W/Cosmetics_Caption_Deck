@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 
 import { Button } from "@/components/ui/Button";
 import { ModalDialog } from "@/components/ui/ModalDialog";
@@ -64,7 +64,6 @@ export function ExportOptionsDialog({
   onClose: () => void;
   onExport: (settings: ExportSettings) => void;
 }>) {
-  const descriptionId = `${useId()}-description`;
   const [settings, setSettings] = useState<ExportSettings>(() => {
     try {
       return parseStoredExportSettings(localStorage.getItem(EXPORT_SETTINGS_STORAGE_KEY));
@@ -77,6 +76,7 @@ export function ExportOptionsDialog({
     : { ...settings, resolution: "original" as const };
 
   const kind = effectiveSettings.kind ?? "video";
+  const offeredResolutions = EXPORT_RESOLUTIONS.filter((resolution) => exportResolutionOffered(sourceWidth, sourceHeight, resolution));
   const dimensions = useMemo(
     () => computeExportDimensions(sourceWidth, sourceHeight, effectiveSettings.resolution),
     [effectiveSettings.resolution, sourceHeight, sourceWidth],
@@ -107,12 +107,8 @@ export function ExportOptionsDialog({
       isOpen={isOpen}
       onClose={onClose}
       title={captionsOnlyOptions ? "Export" : "Export MP4"}
-      ariaDescribedBy={descriptionId}
       className="cd-export-options-dialog"
     >
-      <p id={descriptionId} className="cd-export-options-intro">
-        Choose output size and quality. Captions and source audio stay synchronized.
-      </p>
 
       {captionsOnlyOptions && (
         <fieldset className="cd-export-options-group">
@@ -153,9 +149,16 @@ export function ExportOptionsDialog({
 
       <fieldset className="cd-export-options-group">
         <legend>Resolution</legend>
-        <p className="cd-export-options-helper">Original keeps the size of your video. Smaller sizes are measured on the shorter side and appear only when your video is bigger; CaptionDeck never upscales.</p>
+        {offeredResolutions.length === 1 ? (
+          // Nothing to choose: say the size instead of showing one option that cannot change.
+          <p className="cd-export-options-size">
+            Original size, <strong>{dimensions.width} × {dimensions.height}</strong>. Smaller sizes appear only for bigger videos; CaptionDeck never upscales.
+          </p>
+        ) : (
+        <>
+        <p className="cd-export-options-helper">Original keeps the size of your video. Smaller sizes are measured on the shorter side; CaptionDeck never upscales.</p>
         <div className="cd-export-options-grid">
-          {EXPORT_RESOLUTIONS.filter((resolution) => exportResolutionOffered(sourceWidth, sourceHeight, resolution)).map((resolution) => {
+          {offeredResolutions.map((resolution) => {
             const optionDimensions = computeExportDimensions(sourceWidth, sourceHeight, resolution);
             return (
               <label key={resolution} className="cd-export-option">
@@ -174,6 +177,8 @@ export function ExportOptionsDialog({
             );
           })}
         </div>
+        </>
+        )}
       </fieldset>
 
       <fieldset className="cd-export-options-group">

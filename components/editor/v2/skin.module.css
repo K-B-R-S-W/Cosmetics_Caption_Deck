@@ -915,3 +915,28 @@
 .skin :global(.cd-project-conflict .cd-btn) { min-height: 34px; padding-block: 0; font-size: 13px; }
 .skin :global(.cd-project-conflict > p[role="status"]) { margin: 0; flex-basis: 100%; font-size: 13px; color: var(--text-secondary); }
 @media (prefers-reduced-motion: reduce) { .skin :global(.cd-project-conflict) { animation: none; } }
+
+/* ---------- Blocks: Word timing and the entrance groups read as blocks, like every other panel ---------- */
+.skin :global(.cd-display-inspector) > :global(.cd-word-timing) {
+  gap: 12px;
+  padding: 12px 14px 14px;
+  border: 0;
+  border-radius: 18px;
+  background: var(--field);
+}
+.skin :global(.cd-word-timing-heading) { font-size: 13px; font-weight: 600; line-height: 1.3; }
+.skin :global(.cd-block) > :global(.cd-btn) { justify-self: start; }
+
+/* No caption picked: the word strip is one quiet line, title then hint, instead of two stacked rows. */
+.skin :global(.cd-word-strip):has(> :global(.cd-word-strip-empty)) { display: flex; align-items: flex-start; }
+.skin :global(.cd-word-strip):has(> :global(.cd-word-strip-empty)) > :global(.cd-word-strip-empty) { padding-inline-start: 0; }
+
+/* ---------- UI type (Inter), new UI only ----------
+   cv05: a lowercase l with a tail, so l, I and 1 read differently in names and numbers.
+   Paragraphs avoid one-word last lines; headings share their lines evenly. Numbers that change
+   keep the same width so they do not jiggle. The longhand text-wrap-style never turns wrapping on
+   where something asks for one line. Caption text fields keep the plain letters. */
+.skin { font-feature-settings: "cv05" 1; text-wrap-style: pretty; }
+.skin :where(h1, h2, h3, h4, legend) { text-wrap-style: balance; }
+.skin :where(textarea, input, [contenteditable="true"]) { font-feature-settings: normal; text-wrap-style: auto; }
+.skin :where(output, time, .cd-range-value) { font-variant-numeric: tabular-nums; }

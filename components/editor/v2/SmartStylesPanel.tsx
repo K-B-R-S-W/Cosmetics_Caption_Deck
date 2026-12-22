@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import css from "./SmartStylesPanel.module.css";
+import { Block, BlockStack } from "./Block";
 import type { CaptionCommand } from "@/lib/captions";
 import type { ProjectDocument } from "@/lib/captions/document";
 import {
@@ -67,17 +68,21 @@ export function SmartStylesPanel(props: Props) {
     set({ off: settings.off.includes(key) ? settings.off.filter((item) => item !== key) : [...settings.off, key] });
 
   return (
-    <div className={`cd-panel-section ${css.panel}`} data-testid="smart-styles">
-      <label className={css.switchRow}>
-        <input type="checkbox" role="switch" checked={settings.enabled}
-          onChange={(event) => set({ enabled: event.target.checked })} />
-        <span>Highlight key words</span>
-      </label>
-      <h3 className={css.heading}>Styles</h3>
-      <div className={css.packs} role="group" aria-label="Style pack">
-        {SMART_PACKS.map((pack) => <PackCard key={pack} pack={pack} active={settings.pack === pack} onPick={() => set({ pack })} />)}
-      </div>
-      <h3 className={css.heading}>Big moments</h3>
+    <BlockStack testId="smart-styles">
+      <Block>
+        <label className={css.switchRow}>
+          <input type="checkbox" role="switch" checked={settings.enabled}
+            onChange={(event) => set({ enabled: event.target.checked })} />
+          <span>Highlight key words</span>
+        </label>
+        <p className="cd-block-desc">Makes the important words bigger and brighter.</p>
+      </Block>
+      <Block title="Style">
+        <div className={css.packs} role="group" aria-label="Style pack">
+          {SMART_PACKS.map((pack) => <PackCard key={pack} pack={pack} active={settings.pack === pack} onPick={() => set({ pack })} />)}
+        </div>
+      </Block>
+      <Block title="Big moments" desc={!hasMarks && !error && !busy ? "Finds the words and lines that matter in this layer, then makes them stand out." : undefined}>
       <div className="cd-chip-row" role="group" aria-label="How many">
         {SMART_LEVELS.map((level: SmartLevel) => (
           <button key={level} type="button" className="cd-chip" aria-pressed={settings.level === level} onClick={() => set({ level })}>
@@ -93,9 +98,8 @@ export function SmartStylesPanel(props: Props) {
         {busy && <span className={css.spinner} aria-hidden="true" />}
       </div>
       {error && <p className={css.error} role="alert">{error}</p>}
-      {!hasMarks && !error && !busy && <p className={css.note}>Finds the words and lines that matter in this layer, then makes them stand out.</p>}
       {marks.length > 0 && (
-        <ul className={css.list} aria-label="Big moments">
+        <ul className={`${css.list} ${css.cardList}`} aria-label="Big moments">
           {marks.map((mark) => {
             const off = settings.off.includes(mark.key);
             return (
@@ -110,7 +114,8 @@ export function SmartStylesPanel(props: Props) {
           })}
         </ul>
       )}
-    </div>
+      </Block>
+    </BlockStack>
   );
 }
 
@@ -138,16 +143,18 @@ export function HighlightKeyWordsSwitch(props: Props) {
     else void find();
   };
   return (
-    <div className={`cd-panel-section ${css.panel}`} data-testid="highlight-key-words">
-      <label className={css.switchRow}>
-        <input type="checkbox" role="switch" checked={settings.enabled} disabled={busy || !props.projectId || props.document.cues.length === 0}
-          onChange={(event) => onChange(event.target.checked)} />
-        <span>Highlight key words</span>
-        {busy && <span className={css.spinner} aria-hidden="true" />}
-      </label>
-      <p className={css.note}>Makes the important words bigger and brighter.</p>
-      {error && <p className={css.error} role="alert">{error}</p>}
-    </div>
+    <BlockStack testId="highlight-key-words">
+      <Block>
+        <label className={css.switchRow}>
+          <input type="checkbox" role="switch" checked={settings.enabled} disabled={busy || !props.projectId || props.document.cues.length === 0}
+            onChange={(event) => onChange(event.target.checked)} />
+          <span>Highlight key words</span>
+          {busy && <span className={css.spinner} aria-hidden="true" />}
+        </label>
+        <p className="cd-block-desc">Makes the important words bigger and brighter.</p>
+        {error && <p className={css.error} role="alert">{error}</p>}
+      </Block>
+    </BlockStack>
   );
 }
 

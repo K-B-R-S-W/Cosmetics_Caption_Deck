@@ -23,13 +23,15 @@ describe("ExportOptionsDialog", () => {
       isOpen sourceWidth={720} sourceHeight={1280} durationSeconds={60}
       onClose={vi.fn()} onExport={vi.fn()}
     />);
-    expect(screen.getByRole("radio", { name: /Original/u })).toBeChecked();
-    // 1080p would upscale and 720p equals Original, so neither is offered.
+    // 1080p would upscale and 720p equals Original, so there is nothing to choose: the size is a line.
+    expect(screen.queryByRole("radio", { name: /Original/u })).toBeNull();
     expect(screen.queryByRole("radio", { name: /1080p/u })).toBeNull();
     expect(screen.queryByRole("radio", { name: /720p/u })).toBeNull();
+    expect(screen.getByText("720 × 1280")).toBeVisible();
+    expect(screen.queryByText(/Choose output size/u)).toBeNull();
     expect(screen.getByText("MP4 (H.264, AAC)")).toBeVisible();
     expect(screen.getByText(/TikTok, Reels and Shorts/u)).toBeVisible();
-    expect(screen.getByText(/shorter side/u)).toBeVisible();
+    expect(screen.getByText(/never upscales/u)).toBeVisible();
     expect(screen.getAllByText(/estimated/u)).toHaveLength(3);
   });
 

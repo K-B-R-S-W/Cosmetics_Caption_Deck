@@ -102,6 +102,9 @@ export function DisplayInspector({
     return <div className="cd-panel-section cd-display-inspector">{grouping}</div>;
   }
 
+  const inBlock = (body: React.ReactNode) => controlledScope
+    ? <section className="cd-block"><h3 className="cd-block-title">Spoken word</h3>{body}</section>
+    : body;
   return (
     <div className="cd-panel-section cd-display-inspector">
       {!controlledScope && <SegmentedControl
@@ -122,6 +125,8 @@ export function DisplayInspector({
       ) : (
         <p className="cd-helper-text">This cue currently uses the Global highlight settings.</p>
       )}
+      {/* The new editor shows the highlight as one block of its own; the classic one is unchanged. */}
+      {inBlock(<>
       <div className="cd-control-group">
         <span className="cd-control-label">Highlight mode</span>
         <SegmentedControl
@@ -228,6 +233,7 @@ export function DisplayInspector({
           : JSON.stringify(highlight) === JSON.stringify(DEFAULT_HIGHLIGHT_SETTINGS)}>
         Reset {effectiveScope === "selected" ? "selected cue" : "highlight settings"}
       </Button>
+      </>)}
       <WordTimingControls document={document} selectedCue={selectedCue}
         scope={effectiveScope} highlightMode={highlight.mode} dispatch={dispatch} />
       {part !== "highlight" && grouping}
