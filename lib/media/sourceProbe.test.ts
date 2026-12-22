@@ -75,6 +75,24 @@ describe("source compatibility probe", () => {
     ).toMatchObject({ ok: false, code: "VIDEO_DECODE_UNSUPPORTED" });
   });
 
+  it("tells an old browser without WebCodecs to update, not to convert a good file", () => {
+    vi.stubGlobal("window", {});
+    vi.stubGlobal("VideoDecoder", undefined);
+    try {
+      const result = assessSourceMetadata(metadata({ videoDecodable: false }), MP4_AUDIO_CODECS);
+      expect(result).toMatchObject({ ok: false, code: "VIDEO_DECODE_UNSUPPORTED" });
+      if (!result.ok) {
+        expect(result.message).toContain("too old");
+        expect(result.message).not.toContain("Convert");
+      }
+      vi.stubGlobal("VideoDecoder", class {});
+      const modern = assessSourceMetadata(metadata({ videoDecodable: false }), MP4_AUDIO_CODECS);
+      if (!modern.ok) expect(modern.message).toContain("Convert unsupported video");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("gives a dedicated error for a missing audio track", () => {
     const result = assessSourceMetadata(
       metadata({ audioCodec: null, audioDecodable: false }),

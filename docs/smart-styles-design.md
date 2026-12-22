@@ -110,4 +110,14 @@ Smart Styles is locked until the project has a caption with text and timing (wor
 
 "Describe it" asks Gemini for instructions (`lib/captions/scene.ts`): all captions, or exact words of a caption, with position (front, behind, behind then front), entrance, size, tilt, fonts, colours, outline, box, glow and 3D sides. Every field can be edited by hand. Each prompt saves a version; going back keeps unsaved hand edits as one too. A follow-up changes only what it names. Word instructions follow their words when captions are re-split. What cannot be done is said in the answer.
 
-Not included: dragging on the video, new effects such as particles, and keyframes. Behind-the-person height is measured once from three moments, so a video with very different shots may need the slider.
+## Limits removed
+
+- Pieces drawn by an instruction, titles behind the person and badges can be picked on the preview: drag to move, corner to resize, top dot to turn (snaps to level), arrows to nudge, Esc to finish (`lib/editor/stagePick.ts`).
+- Instructions have keyframe steps (position, size, tilt, opacity, colour, own easing, counted from the start or the end), an exit, a repeating loop and effects drawn in code: sparkles, confetti, hearts, star burst, fire, shine, light rays, bubbles, snow (`lib/renderer/keyframes.ts`, `lib/renderer/effects.ts`). Growth never pushes words past the frame.
+- Behind-the-person height is measured for every caption that needs it and saved in `design.heads`, without an undo step (`setProjectEffect` with `quiet`). New captions are measured when they appear.
+- Retyped words keep their instruction when they are similar enough (60%, 4 letters or more); otherwise the instruction asks which words to use.
+- A prompt gives up to 3 named options when the request leaves room for taste; the first is applied and the others can be swapped in.
+- Brand kit: colours and fonts used by the brand look, titles, badges, the progress bar and prompts.
+- Layouts can use the look's word highlight, the caption's own word highlight settings, or none.
+- Saved designs ("My designs") live in the account once `20261222100000_smart_styles_saved_designs.sql` is applied, in the browser until then. The same migration adds a Gemini call limit shared by all servers (memory limit until then) and clears word timing copies of caption words when a project is deleted.
+- `npm run test:e2e:devices` runs the redesigned editor on Safari's engine and phone sizes.

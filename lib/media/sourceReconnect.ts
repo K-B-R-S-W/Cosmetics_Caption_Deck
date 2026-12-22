@@ -92,11 +92,12 @@ export class SourceReconnectCoordinator {
     try { const file=await handle.getFile(); if (this.valid(generation)) await this.inspect(file,handle,true,generation); }
     catch { if (this.valid(generation)) this.publish({phase:"error",message:"The local video could not be read. Choose it again."}); }
   };
-  pick = async (file: File, handle?: SourceFileHandle) => {
+  /** `saved`: the file is this project's own online copy, so a likely match needs no question. */
+  pick = async (file: File, handle?: SourceFileHandle, options?: { saved?: boolean }) => {
     this.fence(); const generation=this.generation;
-    if (await this.eligible(generation)) await this.inspect(file,handle,false,generation);
+    if (await this.eligible(generation)) await this.inspect(file,handle,false,generation,options?.saved===true);
   };
-  private async inspect(file: File, handle: SourceFileHandle | undefined, passive: boolean, generation: number) {
+  private async inspect(file: File, handle: SourceFileHandle | undefined, passive: boolean, generation: number, saved = false) {
     this.publish({phase:"checking"}); const controller=new AbortController(); this.controller=controller;
     try {
       const outcome=await (this.dependencies.probe ?? probeSource)(file,{signal:controller.signal});
@@ -115,6 +116,9 @@ export class SourceReconnectCoordinator {
         return;
       }
       if (comparison === "exact" && !sourceOutliers(this.dependencies.cues(),identity.duration*1000).length) { this.accept(candidate,false,generation); return; }
+      // The project's own saved copy (for example in a duplicate, which starts without a
+      // fingerprint): accept a likely match and remember it. A real difference still asks.
+      if (saved && (comparison === "probable" || comparison === "unknown") && !sourceOutliers(this.dependencies.cues(),identity.duration*1000).length) { this.accept(candidate,true,generation); return; }
       // Even a recovered handle needs explicit confirmation if it cannot match saved checks.
       this.publish({phase:"comparison",candidate,comparison,message:passive?"The stored handle does not establish a saved-source match.":undefined});
     } catch {

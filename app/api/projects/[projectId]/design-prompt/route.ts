@@ -1,6 +1,6 @@
 import { requireVerifiedUser } from "@/lib/auth/session";
 import { DEFAULT_DESIGN, captionsReady } from "@/lib/captions/design";
-import { MAX_PROMPT_CHARS, validatePlan, type PromptCue } from "@/lib/captions/designPrompt";
+import { MAX_PROMPT_CHARS, validatePlans, type PromptCue } from "@/lib/captions/designPrompt";
 import { layersOf, BASE_LAYER_ID } from "@/lib/captions/layers";
 import { resolveSmartStyle } from "@/lib/captions/smartStyle";
 import { limitCues } from "@/lib/captions/smartStyleServer";
@@ -41,10 +41,10 @@ export function createDesignPromptPost(options?: {
     if (!captionsReady(all)) return fail(409, "CAPTIONS_NEEDED", "Transcribe your video first.");
     const cues = limitCues(all.map((cue) => ({ id: cue.id, text: cue.text, startMs: cue.startMs, endMs: cue.endMs })) as never) as unknown as PromptCue[];
     const design = resolveSmartStyle(project.smartStyle).design ?? DEFAULT_DESIGN;
-    if (!allowSmartStyleCall(user.id)) return fail(429, "SMART_STYLE_RATE_LIMITED", "Please wait a few minutes before asking again.");
+    if (!(await allowSmartStyleCall(user.id))) return fail(429, "SMART_STYLE_RATE_LIMITED", "Please wait a few minutes before asking again.");
     try {
-      const plan = validatePlan(await choose({ prompt, cues, design }, AbortSignal.timeout(70_000), user.id), cues, design.rules);
-      return plan ? Response.json({ plan }) : fail(502, "SMART_STYLE_FAILED", "Could not make a design from that. Try other words.");
+      const plans = validatePlans(await choose({ prompt, cues, design }, AbortSignal.timeout(70_000), user.id), cues, design.rules);
+      return plans.length ? Response.json({ plan: plans[0], plans }) : fail(502, "SMART_STYLE_FAILED", "Could not make a design from that. Try other words.");
     } catch (error) {
       if (error instanceof ProviderKeyError) return fail(409, error.code, "Your Gemini key could not be used. Check it in Settings.");
       return fail(502, "SMART_STYLE_FAILED", "Could not make a design right now. Try again.");

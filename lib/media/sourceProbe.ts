@@ -46,6 +46,14 @@ const CONVERT_INSTRUCTION =
 export const HEVC_UNSUPPORTED_MESSAGE =
   "This video uses HEVC (the iPhone default), which this browser cannot play. Open CaptionDeck in Safari or in a recent Chrome or Edge on a computer with HEVC support, or save the video as H.264 (\"Most Compatible\" on iPhone) and choose it again.";
 
+export const OLD_BROWSER_MESSAGE =
+  "This browser is too old to edit video here. Update it, or use a recent Chrome, Edge or Safari (16.4 or later).";
+
+/** Editing and export read video with WebCodecs, which older browsers do not have. */
+function lacksWebCodecs(): boolean {
+  return typeof window !== "undefined" && typeof (globalThis as { VideoDecoder?: unknown }).VideoDecoder === "undefined";
+}
+
 /** The editor also plays the video in a <video> element, so HEVC must be playable there, not just decodable. */
 function canPlayHevcInElement(): boolean {
   if (typeof document === "undefined") return true;
@@ -91,7 +99,10 @@ export function assessSourceMetadata(
   if (!metadata.videoDecodable) {
     return failure(
       "VIDEO_DECODE_UNSUPPORTED",
-      `This browser cannot decode the video track. ${CONVERT_INSTRUCTION}`,
+      // Without WebCodecs no video can be read, so converting the file would not help.
+      lacksWebCodecs()
+        ? OLD_BROWSER_MESSAGE
+        : `This browser cannot decode the video track. ${CONVERT_INSTRUCTION}`,
     );
   }
   if (!metadata.audioCodec) {

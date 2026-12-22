@@ -222,6 +222,16 @@ export type PaintFrameOptions = Readonly<{
   settled?: boolean;
   /** Set by paintFrame: rule-drawn words that go behind the person, and every caption for titles. */
   behind?: Readonly<{ pieces: readonly Piece[]; captions: readonly RenderCaption[] }>;
+  /** When given, filled with where each movable thing was drawn, so it can be picked on the preview. */
+  hits?: Hit[];
+}>;
+
+/** Something drawn that can be picked and moved on the preview, in canvas pixels. */
+export type Hit = Readonly<{
+  kind: "rule" | "title" | "badge"; id: string; cueId?: string;
+  centerX: number; centerY: number; width: number; height: number; rotation: number;
+  /** For instruction pieces: how much of a keyframe step's growth fitted in the frame. */
+  fit?: number;
 }>;
 
 function drawGradedVideo(
@@ -332,7 +342,10 @@ function drawPicture(
         ctx.filter = "none";
       }
       const caption = title ? everyCaption.find((item) => item.cueId === title.cueId) : undefined;
-      if (title && caption) paintBehindTitle(ctx, canvasW, canvasH, title, time - caption.s, style, design!.look, options.reducedMotion || options.settled);
+      if (title && caption) {
+        const at = paintBehindTitle(ctx, canvasW, canvasH, title, time - caption.s, style, design!.look, options.reducedMotion || options.settled, design!.brand);
+        options.hits?.push({ kind: "title", id: title.cueId, cueId: title.cueId, ...at, rotation: 0 });
+      }
   }
   // With nobody in the picture these are simply drawn on top of it, never lost.
   for (const piece of pieces) paintPiece(ctx, canvasW, canvasH, time, piece, style, design!, options);
@@ -342,10 +355,11 @@ function drawPicture(
 
 function paintPiece(ctx: CanvasRenderingContext2D, canvasW: number, canvasH: number, time: number, piece: Piece, style: RenderStyle,
   design: DesignSettings, options: PaintFrameOptions): void {
-  paintDesignCaption({
+  const drawn = paintDesignCaption({
     ctx, canvasW, canvasH, time, caption: piece.caption, style: piece.caption.style ?? style, design, rule: piece.style, start: piece.start,
     reducedMotion: options.reducedMotion, settled: options.settled,
   });
+  if (drawn) options.hits?.push({ kind: "rule", id: piece.ruleId, cueId: piece.caption.cueId, centerX: drawn.centerX, centerY: drawn.centerY, width: drawn.bounds.width, height: drawn.bounds.height, rotation: piece.style.rotation ?? 0, fit: drawn.fit });
 }
 
 const layoutCache = new Map<string, PreparedCaptionLayout>();
@@ -940,7 +954,7 @@ export function paintFrame(
   let front: Piece[] = [];
   let passOptions = options;
   if (design && design.rules.length > 0) {
-    const scene = splitScene(design.rules, captions);
+    const scene = splitScene(design.rules, captions, design.heads);
     base = scene.base;
     const active = activePieces(scene.pieces, currentTimeSec);
     // With no picture there is nobody to go behind.
@@ -954,8 +968,11 @@ export function paintFrame(
     for (const piece of front) paintPiece(ctx, canvasW, canvasH, currentTimeSec, piece, globalStyle, design, options);
     // While a big title sits at the top, the top badges move below it.
     const titled = design.behind.some((title) => captions.some((caption) => caption.cueId === title.cueId && currentTimeSec >= caption.s && currentTimeSec < caption.e));
-    if (design.badges.length > 0) paintBadges(ctx, canvasW, canvasH, design.badges, currentTimeSec, globalStyle, options.reducedMotion || options.settled, titled ? 0.24 : 0.07, design.badgeColor);
-    if (design.progress) paintProgressBar(ctx, canvasW, canvasH, currentTimeSec, options.durationSec ?? 0, design.barColor);
+    if (design.badges.length > 0) {
+      const placed = paintBadges(ctx, canvasW, canvasH, design.badges, currentTimeSec, globalStyle, options.reducedMotion || options.settled, titled ? 0.24 : 0.07, design.badgeColor ?? design.brand?.copper);
+      for (const badge of placed) options.hits?.push({ kind: "badge", ...badge, rotation: 0 });
+    }
+    if (design.progress) paintProgressBar(ctx, canvasW, canvasH, currentTimeSec, options.durationSec ?? 0, design.barColor ?? design.brand?.copper);
   };
   if (!base.some((caption) => caption.layer !== undefined)) {
     const single = paintFramePass(ctx, videoSrc, canvasW, canvasH, currentTimeSec, base, globalStyle, sourceW, sourceH, passOptions);

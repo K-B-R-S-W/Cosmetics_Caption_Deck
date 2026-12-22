@@ -265,13 +265,18 @@
   padding: 4px 10px 12px 14px;
 }
 .tileText { min-width: 0; flex: 1; }
+/* Up to two lines, so the end of a long name (such as "(copy)") stays readable. */
 .tileTitle {
   margin: 0;
   font-size: 14px;
   font-weight: 600;
-  white-space: nowrap;
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
   overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 .tileLink { color: var(--text-primary); text-decoration: none; }
 /* The whole card opens the project; the menu sits above this. */

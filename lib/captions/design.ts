@@ -5,7 +5,7 @@
  */
 
 import { isEnglishFontId, isUnicodeSinhalaFontId } from "../fonts/fontInventory";
-import { SCENE_LIMITS, resolveRules, type Rule } from "./scene";
+import { SCENE_LIMITS, locateRule, resolveRuleStyle, resolveRules, type Rule, type RuleStyle } from "./scene";
 
 export const LAYOUTS = ["standard", "two-level", "one-word", "lower-bar", "stacked-left"] as const;
 export const LOOKS = ["none", "gold-3d", "clean", "neon", "marker", "gradient", "brand"] as const;
@@ -36,6 +36,26 @@ export const BADGE_CORNER_LABELS: Readonly<Record<BadgeCorner, string>> = {
 /** Cosmetics.lk brand kit: the copper used across the app, with a light and a deep shade. */
 export const BRAND = { copper: "#c08457", light: "#f6d7bd", deep: "#4a2a14" } as const;
 
+/** The team's own colours and fonts. Used by the brand look, badges, the progress bar and prompts. */
+export type BrandKit = Readonly<{ copper: string; light: string; deep: string; font?: string; sinhalaFont?: string }>;
+export const HIGHLIGHT_MODES = ["look", "mine", "off"] as const;
+export type HighlightMode = typeof HIGHLIGHT_MODES[number];
+export const HIGHLIGHT_MODE_LABELS: Readonly<Record<HighlightMode, string>> = { look: "The look's own", mine: "My word highlight settings", off: "Off" };
+
+const HEX6 = /^#[0-9a-f]{6}$/iu;
+const FONT_ID = /^[a-z0-9][a-z0-9:_-]{0,80}$/iu;
+export function resolveBrand(raw: unknown): BrandKit | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const b = raw as Record<string, unknown>;
+  const colour = (value: unknown, fallback: string) => (typeof value === "string" && HEX6.test(value) ? value.toLowerCase() : fallback);
+  const font = (value: unknown) => (typeof value === "string" && FONT_ID.test(value) ? value : undefined);
+  const brand: Record<string, unknown> = { copper: colour(b.copper, BRAND.copper), light: colour(b.light, BRAND.light), deep: colour(b.deep, BRAND.deep) };
+  if (font(b.font)) brand.font = font(b.font);
+  if (font(b.sinhalaFont)) brand.sinhalaFont = font(b.sinhalaFont);
+  return brand as BrandKit;
+}
+export const brandOf = (design: Pick<DesignSettings, "brand"> | undefined): BrandKit => design?.brand ?? BRAND;
+
 export type Badge = Readonly<{ id: string; text: string; startMs: number; endMs: number; corner: BadgeCorner }>;
 /** A short title drawn behind the person while its caption is on screen. `y` is its centre, 0 to 1 of the height. */
 export type BehindTitle = Readonly<{ cueId: string; text: string; y: number }>;
@@ -56,6 +76,10 @@ export type DesignSettings = Readonly<{
   versions: readonly Version[];
   badgeColor?: string;
   barColor?: string;
+  /** Per caption: the height just above the person's head, measured from the video. */
+  heads?: Readonly<Record<string, number>>;
+  highlight?: HighlightMode;
+  brand?: BrandKit;
 }>;
 
 /** The parts of a design a prompt can change, kept as one checkpoint. */
@@ -125,10 +149,19 @@ export function resolveDesign(raw: unknown): DesignSettings {
     return [{ id: item.id, label: item.label.slice(0, SCENE_LIMITS.maxLabel), state: snapshotOf(resolveDesign({ ...(item.state as object), versions: [] })) }];
   }).slice(-SCENE_LIMITS.maxVersions);
   const hex = (value: unknown) => (typeof value === "string" && /^#[0-9a-f]{6}$/iu.test(value) ? value : undefined);
+  const heads: Record<string, number> = {};
+  if (d.heads && typeof d.heads === "object") {
+    for (const [cueId, value] of Object.entries(d.heads as Record<string, unknown>).slice(0, 2000)) {
+      if (cueId && typeof value === "number" && Number.isFinite(value)) heads[cueId] = Math.min(0.95, Math.max(0.05, value));
+    }
+  }
+  const highlight = HIGHLIGHT_MODES.find((mode) => mode === d.highlight && mode !== "look");
+  const brand = resolveBrand(d.brand);
   const badgeColor = hex(d.badgeColor);
   const barColor = hex(d.barColor);
   return {
     ...(badgeColor ? { badgeColor } : {}), ...(barColor ? { barColor } : {}),
+    ...(Object.keys(heads).length ? { heads } : {}), ...(highlight ? { highlight } : {}), ...(brand ? { brand } : {}),
     rules: resolveRules(d.rules),
     versions,
     layout: pick(LAYOUTS, d.layout, "standard"),
@@ -146,11 +179,66 @@ export function resolveDesign(raw: unknown): DesignSettings {
 export const isDefaultDesign = (design: DesignSettings) =>
   design.layout === "standard" && design.look === "none" && design.motion === "none" && !design.zoom && !design.progress &&
   design.background === "off" && !design.sound && design.behind.length === 0 && design.badges.length === 0 &&
-  design.rules.length === 0 && design.versions.length === 0 && !design.badgeColor && !design.barColor;
+  design.rules.length === 0 && design.versions.length === 0 && !design.badgeColor && !design.barColor &&
+  !design.heads && !design.highlight && !design.brand;
 
 /** True when something on screen needs to know where the person is. */
 export const needsPersonCutout = (design: DesignSettings) =>
   design.behind.length > 0 || design.background !== "off" || design.rules.some((rule) => (rule.style.depth ?? "front") !== "front");
+
+/**
+ * The captions whose text goes behind the person without a height of its own, so the height
+ * just above the head has to be measured for them.
+ */
+export function headsWanted(design: DesignSettings, cues: readonly Readonly<{ id: string; text: string; startMs: number }>[]): string[] {
+  const behind = (rule: Rule) => (rule.style.depth ?? "front") !== "front" && rule.style.y === undefined;
+  const all = design.rules.find((rule) => rule.target.kind === "all");
+  if (all && behind(all)) return cues.filter((cue) => cue.text.trim()).map((cue) => cue.id);
+  const known = cues.map((cue) => ({ cueId: cue.id, text: cue.text, startMs: cue.startMs }));
+  const ids = new Set<string>();
+  for (const rule of design.rules) {
+    if (rule.target.kind !== "words" || !behind(rule) || all) continue;
+    const first = locateRule(rule, known)?.[0];
+    if (first) ids.add(first.cueId);
+  }
+  return [...ids];
+}
+
+/**
+ * A design kept for reuse in other videos: the template, extras, brand and the look for all
+ * captions. Instructions for exact words belong to one video and are not kept.
+ */
+export type SavedDesign = Pick<DesignSettings, "layout" | "look" | "motion" | "zoom" | "progress" | "background" | "sound" | "highlight" | "brand" | "badgeColor" | "barColor">
+  & Readonly<{ all?: RuleStyle }>;
+
+export function savedDesignOf(design: DesignSettings): SavedDesign {
+  const all = design.rules.find((rule) => rule.target.kind === "all")?.style;
+  const kept: Record<string, unknown> = {
+    layout: design.layout, look: design.look, motion: design.motion, zoom: design.zoom, progress: design.progress, background: design.background, sound: design.sound,
+    highlight: design.highlight, brand: design.brand, badgeColor: design.badgeColor, barColor: design.barColor, all: all && Object.keys(all).length ? all : undefined,
+  };
+  for (const key of Object.keys(kept)) if (kept[key] === undefined) delete kept[key];
+  return kept as SavedDesign;
+}
+
+export function resolveSavedDesign(raw: unknown): SavedDesign | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const r = raw as Record<string, unknown>;
+  const resolved = resolveDesign({ ...r, rules: r.all ? [{ id: "all", target: { kind: "all" }, style: r.all }] : [] });
+  const saved = savedDesignOf(resolved);
+  const all = r.all ? resolveRuleStyle(r.all) : undefined;
+  return all && Object.keys(all).length ? { ...saved, all } : saved;
+}
+
+/** A saved design used in this video: word instructions and versions stay. */
+export function withSavedDesign(design: DesignSettings, saved: SavedDesign): DesignSettings {
+  const { all, ...rest } = saved;
+  const words = design.rules.filter((rule) => rule.target.kind !== "all");
+  return {
+    ...design, highlight: undefined, brand: undefined, badgeColor: undefined, barColor: undefined, ...rest,
+    rules: all ? [{ id: "all", target: { kind: "all" }, style: all }, ...words] : words,
+  };
+}
 
 /** Every font the rules ask for, so they can be loaded before drawing. */
 export const ruleFonts = (design: DesignSettings) => design.rules.flatMap((rule) => {

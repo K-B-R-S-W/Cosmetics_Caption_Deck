@@ -972,6 +972,12 @@
   flex-direction: column;
   gap: var(--sp-4);
 }
+/* Several sections in one panel: keep clear space between them. */
+.cd-panel-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-6, 24px);
+}
 .cd-panel-row {
   display: flex;
   justify-content: flex-end;

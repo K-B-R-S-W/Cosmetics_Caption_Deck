@@ -222,6 +222,8 @@ export type CaptionCommand =
       /** Null puts the setting back to its default. */
       value: Readonly<Record<string, unknown>> | null;
       interactionId?: string;
+      /** Measured from the video rather than edited: saved without an undo step of its own. */
+      quiet?: boolean;
     }>
   | Readonly<{ type: "removeAllCues" }>
   | Readonly<{ type: "regroupCues"; mode: RegroupMode }>
@@ -1386,6 +1388,7 @@ export function captionEditorReducer(
       if (JSON.stringify(next[command.key] ?? null) === JSON.stringify(state.present[command.key] ?? null)) {
         return { ...state, notice: null };
       }
+      if (command.quiet) return { ...state, present: next, notice: null };
       return commit(state, next, { validate: false, coalesce, styleEdit });
     }
     case "applyTextEdits": {

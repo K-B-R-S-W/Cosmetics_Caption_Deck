@@ -2,7 +2,7 @@
 import { locateRule, wordsOf, type Depth, type Rule, type RuleStyle } from "../captions/scene";
 import type { RenderCaption } from "./canvasRenderer";
 
-export type Piece = Readonly<{ key: string; caption: RenderCaption; style: RuleStyle; start: number; end: number }>;
+export type Piece = Readonly<{ key: string; ruleId: string; caption: RenderCaption; style: RuleStyle; start: number; end: number }>;
 
 /** A copy of a caption holding only the chosen words, with their timings and highlights. */
 export function sliceCaption(caption: RenderCaption, keep: readonly number[]): RenderCaption {
@@ -35,16 +35,18 @@ const BEHIND_Y = 0.12;
  * Lifted words inherit the look of the rule for all captions, but never its position: they
  * would land on top of the caption they were taken from.
  */
-function liftedStyle(all: RuleStyle | undefined, own: RuleStyle): RuleStyle {
+function liftedStyle(all: RuleStyle | undefined, own: RuleStyle, head: number | undefined): RuleStyle {
   const inherited: Record<string, unknown> = { ...all };
   delete inherited.x;
   delete inherited.y;
+  delete inherited.keys;
   const style: RuleStyle = { ...(inherited as RuleStyle), ...own };
-  return { ...style, y: style.y ?? (style.depth === "behind" && !all ? BEHIND_Y : LIFTED_Y) };
+  return { ...style, y: style.y ?? (style.depth === "behind" && !all ? head ?? BEHIND_Y : LIFTED_Y) };
 }
 
-const withDefaults = (style: RuleStyle, fallbackY: number | undefined): RuleStyle => {
-  const y = style.y ?? (style.depth && style.depth !== "front" ? BEHIND_Y : fallbackY);
+/** Behind the person with no height of its own: just above the head measured for that caption. */
+const withDefaults = (style: RuleStyle, head: number | undefined): RuleStyle => {
+  const y = style.y ?? (style.depth && style.depth !== "front" ? head ?? BEHIND_Y : undefined);
   return y === undefined ? style : { ...style, y };
 };
 
@@ -63,7 +65,7 @@ function joined(parts: readonly RenderCaption[]): RenderCaption {
 }
 
 /** `base` is drawn the usual way; `pieces` are drawn by their rules. */
-export function splitScene(rules: readonly Rule[], captions: readonly RenderCaption[]): Readonly<{ base: RenderCaption[]; pieces: Piece[] }> {
+export function splitScene(rules: readonly Rule[], captions: readonly RenderCaption[], heads: Readonly<Record<string, number>> = {}): Readonly<{ base: RenderCaption[]; pieces: Piece[] }> {
   const all = rules.find((rule) => rule.target.kind === "all");
   const base: RenderCaption[] = [];
   const pieces: Piece[] = [];
@@ -72,6 +74,7 @@ export function splitScene(rules: readonly Rule[], captions: readonly RenderCapt
   for (const rule of rules) {
     const parts: RenderCaption[] = [];
     let start = 0;
+    let firstCue: string | undefined;
     for (const span of locateRule(rule, known) ?? []) {
       const caption = captions.find((item) => item.cueId === span.cueId);
       if (!caption) continue;
@@ -81,19 +84,19 @@ export function splitScene(rules: readonly Rule[], captions: readonly RenderCapt
       for (let i = span.from; i <= span.to && i < wordsOf(caption.t).length; i += 1) if (!used.has(i)) indices.push(i);
       if (indices.length === 0) continue;
       indices.forEach((i) => used.add(i));
-      if (parts.length === 0) start = wordStart(caption, indices[0]);
+      if (parts.length === 0) { start = wordStart(caption, indices[0]); firstCue = span.cueId; }
       parts.push(sliceCaption(caption, indices));
     }
     if (parts.length === 0) continue;
     const caption = joined(parts);
-    pieces.push({ key: `${rule.id}:${caption.cueId}`, caption, style: liftedStyle(all?.style, rule.style), start, end: caption.e });
+    pieces.push({ key: `${rule.id}:${caption.cueId}`, ruleId: rule.id, caption, style: liftedStyle(all?.style, rule.style, firstCue ? heads[firstCue] : undefined), start, end: caption.e });
   }
   for (const caption of captions) {
     const used = (caption.cueId && taken.get(caption.cueId)) || new Set<number>();
     const rest = wordsOf(caption.t).map((_, i) => i).filter((i) => !used.has(i));
     if (rest.length === 0) continue;
     const remaining = used.size === 0 ? caption : sliceCaption(caption, rest);
-    if (all) pieces.push({ key: `all:${caption.cueId}`, caption: remaining, style: withDefaults(all.style, undefined), start: caption.s, end: caption.e });
+    if (all) pieces.push({ key: `all:${caption.cueId}`, ruleId: all.id, caption: remaining, style: withDefaults(all.style, caption.cueId ? heads[caption.cueId] : undefined), start: caption.s, end: caption.e });
     else base.push(remaining);
   }
   return { base, pieces };

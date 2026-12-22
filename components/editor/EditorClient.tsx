@@ -4,8 +4,11 @@ import { BASE_LAYER_ID, MAX_LAYERS, layersOf } from "@/lib/captions/layers";
 import type { CaptionCommand } from "@/lib/captions/commands";
 import { ExitPanel, GradePanel, LoopPanel } from "./v2/EffectPanels";
 import { HighlightKeyWordsSwitch, SmartStylesPanel } from "./v2/SmartStylesPanel";
-import { AccentColours, CaptionsFirst, ScenePanel } from "./v2/ScenePanel";
-import { captionsReady } from "@/lib/captions/design";
+import { AccentColours, BrandKitPanel, CaptionsFirst, HighlightModeChoice, ScenePanel } from "./v2/ScenePanel";
+import { useHeadHeights } from "./v2/useHeadHeights";
+import { DEFAULT_DESIGN, captionsReady } from "@/lib/captions/design";
+import { resolveSmartStyle } from "@/lib/captions/smartStyle";
+import { applyStageEdit } from "@/lib/editor/stagePick";
 import { BadgesPanel, BehindPanel, ExtrasPanel, LayoutPanel, TemplatesPanel } from "./v2/DesignPanels";
 import { renderEffectsOf } from "@/lib/captions/renderEffects";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -239,7 +242,7 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
     projectId: props.projectId,
     videoFile,
     sourcePhase: reconnect.state.phase,
-    pick: (file) => void reconnect.coordinator.pick(file),
+    pick: (file) => void reconnect.coordinator.pick(file, undefined, { saved: true }),
     enabled: Boolean(loadedProject) && Boolean(props.projectId),
     useStoredWhenPermissionNeeded: newUi,
   });
@@ -339,7 +342,8 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
       {loadedProject && persistence.state.status !== "unavailable" && <SourceReconnect hideStatusBar={newUi} headerTarget={sourceHeaderTarget} onRemove={handleRemoveSource} coordinator={reconnect.coordinator} state={reconnect.state} saved={sourceSummary} savedIdentity={savedSourceIdentity} cues={captionDocument.cues} attached={mediaReady} unsaved={persistence.state.unsaved} outliers={mediaReady?timingOutliers:[]} jump={id=>{dispatchCaption({type:"selectCue",cueId:id});setActiveTab("captions");setBasicTab("correct");setSection("captions","list");setIsInspectorOpen(true);requestAnimationFrame(()=>{const index=captionDocument.cues.findIndex(cue=>cue.id===id);document.querySelector<HTMLTextAreaElement>(`[aria-label="Caption ${index+1} text"]`)?.focus();});}} />}
       {loadedProject && persistence.state.status === "conflict" && <ProjectConflictPanel document={captionDocument} title={projectTitle} reload={persistence.reloadLatest} />}
       {loadedProject && persistence.state.status === "unavailable" && <ProjectConflictPanel document={captionDocument} title={projectTitle} reload={persistence.reloadLatest} unavailable={persistence.unavailableReason} backToProjects={() => persistence.leaveUnavailable(() => router.push("/projects"))} />}
-      {availableTranscription && <ReplaceTranscriptionNotice
+      {/* Saved projects keep their captions, so the new editor has no need to offer the transcription again. */}
+      {!newUi && availableTranscription && <ReplaceTranscriptionNotice
         replace={() => {if(availableTranscription.status==="completed")setPendingOldJob(availableTranscription);}}
         dismiss={() => setAvailableTranscription(null)} />}
 
@@ -520,6 +524,10 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
             loadingSavedProgress={newUi && storedMedia.expecting ? (storedMedia.status.phase === "restoring" ? storedMedia.status.progress : 0) : null}
             reducedMotionPreview={reducedMotionPreview}
             effects={renderEffects}
+            onDesignEdit={(edit) => {
+              const settings = resolveSmartStyle(captionDocument.smartStyle);
+              dispatchCaption({ type: "setProjectEffect", key: "smartStyle", value: { ...settings, design: applyStageEdit(settings.design ?? DEFAULT_DESIGN, edit) } as unknown as Record<string, unknown> });
+            }}
           />
           {!mergedTransport && transportNode}
     </>
@@ -820,7 +828,7 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
                         </button>
                       </div>
                     )}
-                    {loadedProject && Boolean(availableTranscription || pendingOldJob || resumedOldJob) && <p className="cd-source-audio-notice">from previously submitted audio; source not verified</p>}
+                    {loadedProject && Boolean((!newUi && availableTranscription) || pendingOldJob || resumedOldJob) && <p className="cd-source-audio-notice">from previously submitted audio; source not verified</p>}
                     {!newUi && transcriptionState !== "idle" && (
                       <div
                         className="cd-panel-desc"
@@ -1005,6 +1013,7 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
   const styledCues = layersOf(fullDocument).flatMap((layer) => layer.hidden ? [] : layer.id === BASE_LAYER_ID ? fullDocument.cues : layer.cues)
     .slice().sort((a, b) => a.startMs - b.startMs);
   const stylesReady = captionsReady(styledCues);
+  const headProgress = useHeadHeights({ ...designProps, cues: styledCues });
   const locked = <CaptionsFirst actions={<>{captionActions}{captionStatuses}</>} />;
   const styleTool = (content: React.ReactNode) => (stylesReady ? content : locked);
   const advancedTabs: RailTab[] = newUi ? [
@@ -1029,13 +1038,14 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
       { id: "exit", label: "Exit", content: <ExitPanel document={captionDocument} dispatch={dispatchCaption} /> },
     ] },
     { id: "smart", label: "Smart Styles", icon: railIcons.animation, sections: [
-      { id: "scene", label: "Describe it", content: styleTool(<ScenePanel {...designProps} cues={styledCues} />) },
+      { id: "scene", label: "Describe it", content: styleTool(<ScenePanel {...designProps} cues={styledCues} headProgress={headProgress} />) },
       { id: "design", label: "Templates", content: styleTool(<TemplatesPanel {...designProps} />) },
       { id: "smart", label: "Key words", content: styleTool(<SmartStylesPanel document={captionDocument} dispatch={dispatchCaption} projectId={props.projectId} layerId={activeLayerId} />) },
-      { id: "parts", label: "Layout & look", content: styleTool(<LayoutPanel {...designProps} />) },
+      { id: "parts", label: "Layout & look", content: styleTool(<div className="cd-panel-stack"><LayoutPanel {...designProps} /><HighlightModeChoice {...designProps} /></div>) },
       { id: "behind", label: "Behind the person", content: styleTool(<BehindPanel {...designProps} />) },
       { id: "badges", label: "Offer badges", content: styleTool(<BadgesPanel {...designProps} />) },
-      { id: "extras", label: "Extras", content: styleTool(<><ExtrasPanel {...designProps} /><AccentColours {...designProps} /></>) },
+      { id: "extras", label: "Extras", content: styleTool(<div className="cd-panel-stack"><ExtrasPanel {...designProps} /><AccentColours {...designProps} /></div>) },
+      { id: "brand", label: "Brand kit", content: styleTool(<BrandKitPanel {...designProps} />) },
     ] },
     { id: "grade", label: "Colour grade", icon: railIcons.grade, sections: [
       { id: "grade", label: "Colour grade", content: <GradePanel document={captionDocument} dispatch={dispatchCaption} /> },
@@ -1049,7 +1059,7 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
       { id: "customize", label: "Customize", content: <CustomizePanel document={captionDocument} dispatch={dispatchCaption} /> },
     ] },
     { id: "highlights", label: "Highlights", icon: railIcons.animation, sections: [
-      { id: "highlights", label: "Highlights", content: styleTool(<><HighlightKeyWordsSwitch document={captionDocument} dispatch={dispatchCaption} projectId={props.projectId} layerId={activeLayerId} basic /><ScenePanel {...designProps} cues={styledCues} /><TemplatesPanel {...designProps} /></>) },
+      { id: "highlights", label: "Highlights", content: styleTool(<div className="cd-panel-stack"><HighlightKeyWordsSwitch document={captionDocument} dispatch={dispatchCaption} projectId={props.projectId} layerId={activeLayerId} basic /><ScenePanel {...designProps} cues={styledCues} headProgress={headProgress} basic /><TemplatesPanel {...designProps} heading /></div>) },
     ] },
     { id: "correct", label: "Correct", icon: railIcons.correct, sections: [
       { id: "correct", label: "Correct captions", content: captionDocument.cues.length === 0

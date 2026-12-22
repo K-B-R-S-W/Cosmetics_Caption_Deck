@@ -77,7 +77,7 @@ export function ProjectTile({
       <div className={styles.tileBody}>
         <div className={styles.tileText}>
           <h2 className={styles.tileTitle}>
-            <a className={styles.tileLink} href={href}>{project.title}</a>
+            <a className={styles.tileLink} href={href} title={project.title}>{project.title}</a>
           </h2>
           <p className={styles.tileMeta}>
             <time dateTime={project.updatedAt} suppressHydrationWarning>

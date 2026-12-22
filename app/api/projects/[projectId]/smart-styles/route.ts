@@ -32,7 +32,7 @@ export function createSmartStylesPost(options?: {
     if (!layer) throw new ProjectError("NOT_FOUND");
     const cues = limitCues((layer.id === BASE_LAYER_ID ? snapshot.document.cues : layer.cues).map((cue: { id: string; text: string }) => ({ id: cue.id, text: cue.text })));
     if (cues.length === 0) return Response.json({ marks: [] });
-    if (!allowSmartStyleCall(user.id)) return Response.json({ errorCode: "SMART_STYLE_RATE_LIMITED", error: "Please wait a few minutes before looking again." }, { status: 429 });
+    if (!(await allowSmartStyleCall(user.id))) return Response.json({ errorCode: "SMART_STYLE_RATE_LIMITED", error: "Please wait a few minutes before looking again." }, { status: 429 });
     try {
       const raw = await suggest(cues, AbortSignal.timeout(70_000), user.id);
       return Response.json({ marks: validateSuggestion(raw, cues) });

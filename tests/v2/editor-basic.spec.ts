@@ -27,6 +27,8 @@ const mode = (page: Page, name: "Basic" | "Advanced") =>
   page.getByRole("group", { name: "Editor mode" }).getByRole("button", { name, exact: true }).click();
 const caption = (page: Page) => page.getByLabel("Caption 1 text", { exact: true });
 const attachVideo = async (page: Page) => {
+  // Playwright's WebKit on Windows has no WebCodecs, so it cannot read any video; Safari 16.4+ can.
+  test.skip(await page.evaluate(() => typeof (globalThis as { VideoDecoder?: unknown }).VideoDecoder === "undefined"), "this test browser has no WebCodecs");
   await page.locator("input.cd-hidden-file-input").setInputFiles("tests/fixtures/sample.mp4");
 };
 

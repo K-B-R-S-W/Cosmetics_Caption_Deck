@@ -40,6 +40,8 @@
 .rail[data-index="1"] .railThumb { transform: translateY(72px); }
 .rail[data-index="2"] .railThumb { transform: translateY(144px); }
 .rail[data-index="3"] .railThumb { transform: translateY(216px); }
+.rail[data-index="4"] .railThumb { transform: translateY(288px); }
+.rail[data-index="5"] .railThumb { transform: translateY(360px); }
 .railButton {
   position: relative;
   height: 64px;

@@ -949,3 +949,49 @@ button.cd-shortcuts-key:hover { border-color: var(--accent); }
 
 .cd-timeline-gutter { padding-top: 0; }
 .cd-timeline-gutter-media { height: 76px; box-sizing: border-box; display: flex; align-items: flex-end; padding: 0 var(--sp-3) 18px; color: var(--text-tertiary); font-size: var(--fs-caption); }
+
+/* A Smart Styles piece picked on the preview: drag to move, corner to resize, top dot to turn. */
+.cd-stage-pick {
+  position: absolute;
+  z-index: 3;
+  visibility: hidden;
+  border: 1.5px dashed var(--accent);
+  border-radius: var(--r-sm);
+  box-shadow: 0 0 0 1px var(--stage-black);
+  transform-origin: center;
+  pointer-events: none;
+}
+.cd-stage-pick[data-visible="true"] {
+  visibility: visible;
+}
+.cd-stage-pick-handle {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--stage-black);
+  border-radius: 50%;
+  background: var(--accent);
+  pointer-events: auto;
+  touch-action: none;
+  transition: transform 140ms ease-out;
+}
+.cd-stage-pick-handle[data-handle="size"] {
+  right: -8px;
+  bottom: -8px;
+  cursor: nwse-resize;
+}
+.cd-stage-pick-handle[data-handle="turn"] {
+  top: -22px;
+  left: calc(50% - 7px);
+  cursor: grab;
+}
+@media (hover: hover) and (pointer: fine) {
+  .cd-stage-pick-handle:hover {
+    transform: scale(1.25);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cd-stage-pick-handle {
+    transition: none;
+  }
+}

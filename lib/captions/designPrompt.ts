@@ -10,6 +10,10 @@ export const MAX_PROMPT_CHARS = 600;
 export type PromptCue = Readonly<{ id: string; text: string; startMs: number; endMs: number }>;
 
 export type PromptPlan = Readonly<{
+  /** A short name for this option, when there are several. */
+  name?: string;
+  /** A whole new design: the current instructions are cleared before this one is applied. */
+  fresh?: boolean;
   set: readonly Readonly<{ id: string; target: RuleTarget; style: RuleStyle }>[];
   remove: readonly string[];
   /** Template parts and extras the request asked to change. */
@@ -52,6 +56,9 @@ export function validatePlan(raw: unknown, cues: readonly PromptCue[], current: 
   const set: Array<PromptPlan["set"][number]> = [];
   const remove: string[] = [];
   const missed: string[] = [];
+  // A new design starts from nothing, so old sizes and places cannot leak into it.
+  const fresh = answer.fresh === true;
+  if (fresh) current = [];
   const ids = new Set(current.map((rule) => rule.id));
   for (const [index, entry] of (Array.isArray(answer.changes) ? answer.changes.slice(0, SCENE_LIMITS.maxRules) : []).entries()) {
     const change = entry as Record<string, unknown> | null;
@@ -92,13 +99,35 @@ export function validatePlan(raw: unknown, cues: readonly PromptCue[], current: 
   for (const key of ["zoom", "progress", "sound"]) if (typeof answer[key] === "boolean") settings[key] = answer[key];
   const said = typeof answer.cannotDo === "string" ? answer.cannotDo.trim().slice(0, 300) : "";
   const cannotDo = [said, missed.length ? `Could not find these words in the captions: ${missed.join(", ")}.` : ""].filter(Boolean).join(" ");
-  if (set.length === 0 && remove.length === 0 && Object.keys(settings).length === 0 && !cannotDo) return null;
-  return { set, remove, settings: settings as PromptPlan["settings"], cannotDo };
+  if (set.length === 0 && remove.length === 0 && Object.keys(settings).length === 0 && !cannotDo && !fresh) return null;
+  const name = typeof answer.name === "string" ? answer.name.trim().slice(0, 40) : "";
+  return { ...(name ? { name } : {}), ...(fresh ? { fresh } : {}), set, remove, settings: settings as PromptPlan["settings"], cannotDo };
+}
+
+export const MAX_OPTIONS = 3;
+
+/**
+ * Up to three options to choose from. An answer with one plain "changes" list is one option.
+ * What cannot be done may be said once for all options.
+ */
+export function validatePlans(raw: unknown, cues: readonly PromptCue[], current: readonly Rule[]): PromptPlan[] {
+  if (!raw || typeof raw !== "object") return [];
+  const answer = raw as Record<string, unknown>;
+  const shared = typeof answer.cannotDo === "string" ? answer.cannotDo : "";
+  const entries = Array.isArray(answer.options) ? answer.options.slice(0, MAX_OPTIONS) : [answer];
+  const plans = entries.flatMap((entry) => {
+    const option = entry && typeof entry === "object" ? entry as Record<string, unknown> : null;
+    if (!option) return [];
+    const plan = validatePlan({ ...option, cannotDo: [shared, typeof option.cannotDo === "string" && option !== answer ? option.cannotDo : ""].filter(Boolean).join(" ") }, cues, current);
+    return plan ? [plan] : [];
+  });
+  // Two options that change exactly the same things are one.
+  return plans.filter((plan, index) => plans.findIndex((other) => JSON.stringify({ ...other, name: "" }) === JSON.stringify({ ...plan, name: "" })) === index);
 }
 
 /** The design's rules after a plan: only what the plan names is touched. */
 export function applyPlanRules(current: readonly Rule[], plan: PromptPlan): Rule[] {
-  const rules = current.filter((rule) => !plan.remove.includes(rule.id));
+  const rules = plan.fresh ? [] : current.filter((rule) => !plan.remove.includes(rule.id));
   for (const change of plan.set) {
     const at = rules.findIndex((rule) => rule.id === change.id);
     if (at < 0) rules.push(change);
