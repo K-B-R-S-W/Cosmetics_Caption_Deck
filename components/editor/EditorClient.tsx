@@ -80,7 +80,6 @@ fromTranscriptionResult,resolveCaptionPosition,resolveWordTiming
 } from "@/lib/captions";
 import { useEditorController,type EditorControllerProps } from "./useEditorController";
 
-import { GeneratingCaptions } from "./v2/GeneratingCaptions";
 import { useThumbnailCapture } from "./v2/useThumbnailCapture";
 import { useStoredMedia } from "./useStoredMedia";
 import { FillerWordsDialog } from "./v2/FillerWordsDialog";
@@ -447,21 +446,33 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
     if (applyTarget.mode === "selected" && applyTarget.ids.length === 0) return;
     dispatchCaption(commandForTarget(command, applyTarget));
   };
+  // Shared by the panel's button and the progress notification's.
+  const cancelRunningTranscription = async () => {
+    try {
+      const jobId = activeTranscriptionJob.current;
+      if (jobId) {
+        const status = await cancelTranscription(jobId);
+        if (status !== "cancelled") return;
+      }
+      transcriptionAbort.current?.abort();
+      cancelTranscriptionLookup();
+      setTranscriptionState("cancelled"); setRetryJob(null);
+    } catch { setTranscriptionErrorMessage("Unable to cancel transcription. Please try again."); }
+  };
+  const exportWithoutTimingAvailable = mediaReady && timingOutliers.length === 0 && fontStatus === "loaded" && !isExporting;
+  const startExportWithoutTiming = () => {
+    setExportWithoutTiming(true);
+    setExportNotice(null);
+    openExport();
+  };
   const stageSlot = (
     <>
-          {alignmentInProgress && (
+          {/* The new editor shows this in its progress notification instead. */}
+          {alignmentInProgress && !newUi && (
             <AlignmentBanner
               state={alignmentState}
               exportUnlocked={exportWithoutTiming}
-              onExportWithoutTiming={
-                mediaReady && timingOutliers.length === 0 && fontStatus === "loaded" && !isExporting
-                  ? () => {
-                      setExportWithoutTiming(true);
-                      setExportNotice(null);
-                      openExport();
-                    }
-                  : undefined
-              }
+              onExportWithoutTiming={exportWithoutTimingAvailable ? startExportWithoutTiming : undefined}
             />
           )}
           <video
@@ -726,18 +737,7 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
                             : "Transcribe Video"}
                       </Button>
                       {transcriptionBusy && (
-                        <Button size="sm" variant="secondary" onClick={async () => {
-                          try {
-                            const jobId = activeTranscriptionJob.current;
-                            if (jobId) {
-                              const status = await cancelTranscription(jobId);
-                              if (status !== "cancelled") return;
-                            }
-                            transcriptionAbort.current?.abort();
-                            cancelTranscriptionLookup();
-                            setTranscriptionState("cancelled"); setRetryJob(null);
-                          } catch { setTranscriptionErrorMessage("Unable to cancel transcription. Please try again."); }
-                        }}>Cancel transcription</Button>
+                        <Button size="sm" variant="secondary" onClick={() => void cancelRunningTranscription()}>Cancel transcription</Button>
                       )}
                       <Button
                         size="sm"
@@ -1087,7 +1087,6 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
   return (
     <div {...rootProps}>
       <SkipLink />
-      {newUi && <GeneratingCaptions transcriptionState={transcriptionState} alignmentInProgress={alignmentInProgress} />}
       {topBar}
       {notices}
       {newUi && (
@@ -1106,6 +1105,10 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
           onDismissCaptionNotice={() => dispatchCaption({ type: "clearNotice" })}
           storedMedia={storedMedia.status}
           onDismissStoredMedia={storedMedia.dismiss}
+          alignmentInProgress={alignmentInProgress}
+          exportUnlocked={exportWithoutTiming}
+          onCancelTranscription={transcriptionBusy ? () => void cancelRunningTranscription() : null}
+          onExportWithoutTiming={exportWithoutTimingAvailable ? startExportWithoutTiming : null}
         />
       )}
       {newUi ? (

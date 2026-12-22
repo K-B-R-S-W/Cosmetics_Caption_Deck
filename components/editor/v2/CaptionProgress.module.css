@@ -1,0 +1,57 @@
+.row {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+}
+.label {
+  display: inline-block;
+  white-space: nowrap;
+  transition:
+    opacity 220ms ease,
+    transform 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  @starting-style {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.bar {
+  display: inline-flex;
+  gap: 3px;
+}
+.segment {
+  position: relative;
+  overflow: hidden;
+  width: 14px;
+  height: 4px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface-1) 22%, transparent);
+}
+.segment::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  /* Lifted like the notification's own icon, so it reads on the inverted pill. */
+  background: color-mix(in srgb, var(--accent) 72%, var(--surface-1));
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 420ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.segment[data-state="done"]::after { transform: none; }
+/* The running step breathes, so it reads as busy rather than stuck. */
+.segment[data-state="active"]::after {
+  transform: scaleX(0.55);
+  animation: breathe 1.4s ease-in-out infinite;
+}
+@keyframes breathe {
+  50% { transform: scaleX(0.9); }
+}
+.time {
+  font-variant-numeric: tabular-nums;
+  opacity: 0.6;
+}
+@media (prefers-reduced-motion: reduce) {
+  .label { transition: opacity 220ms ease; @starting-style { transform: none; } }
+  .segment[data-state="active"]::after { animation: none; }
+}

@@ -26,9 +26,9 @@ test("resumed transcription shows waiting and retrying progress and can be cance
     return route.fulfill({ json: { job: { id: JOB_ID, status } } });
   });
   await signInForTest(page, `/editor?project=${PROJECT_ID}`);
-  await expect(appMessage(page, "Waiting for a transcription slot. Your job will start automatically.", /Waiting for a transcription slot/)).toBeVisible();
+  await expect(appMessage(page, "Waiting for a transcription slot. Your job will start automatically.", /Waiting for a slot/)).toBeVisible();
   status = "retrying";
-  await expect(appMessage(page, "Transcription is taking another attempt (2). Please keep this page open.", /Transcription is taking another attempt/)).toBeVisible({ timeout: 15_000 });
+  await expect(appMessage(page, "Transcription is taking another attempt (2). Please keep this page open.", /Trying again/)).toBeVisible({ timeout: 15_000 });
   await page.getByRole("button", { name: "Cancel transcription", exact: true }).click();
   await expect(appMessage(page, "Transcription cancelled. You can start a new job.", /Transcription cancelled/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Cancel transcription", exact: true })).toHaveCount(0);
