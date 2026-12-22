@@ -146,10 +146,7 @@ export function DeleteProjectDialog({ project, onClose, onConfirm }: {
     initialFocusRef={cancel} dismissDisabled={pending} onClose={() => { if (!busy.current) onClose(); }}>
     <div aria-busy={pending}>
       <p className="cd-project-delete-title">{project.title}</p>
-      <p>The captions, title and saved settings will be permanently deleted and cannot be restored.</p>
-      <p>Any running transcription for this project will be cancelled. Any saved online copy of the video is deleted too. The video file on your device is not touched.</p>
-      <p>Temporary cloud audio cleanup finishes in the background and may take a few hours.</p>
-      <p>Duplicate the project or export your captions first if you need to keep them.</p>
+      <p>Its captions, transcription, settings and online video are deleted and cannot be restored. The video file on your device is not touched.</p>
       {error && <p className="cd-project-error" role="alert">{deleteMessages[error]}</p>}
       <div className="cd-dialog-actions">
         <Button ref={cancel} disabled={pending} onClick={onClose}>Cancel</Button>

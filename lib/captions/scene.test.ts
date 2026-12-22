@@ -159,8 +159,12 @@ describe("splitScene", () => {
     const { pieces } = splitScene([behindAll, offer], captions);
     expect(pieces[0].style.y).not.toBe(pieces[1].style.y);
   });
-  it("ignores a rule whose caption was edited, and reports it", () => {
-    const edited = [{ ...captions[0], t: "අද serums වලට 40% off එකක්" }];
+  it("follows words that were only retyped a little", () => {
+    const retyped = [{ ...captions[0], t: "අද serums වලට 40% off, එකක්" }];
+    expect(splitScene([offer], retyped).pieces[0].caption.t).toBe("40% off,");
+  });
+  it("ignores a rule whose caption was rewritten, and reports it", () => {
+    const edited = [{ ...captions[0], t: "අද serums වලට free delivery එකක්" }];
     expect(splitScene([offer], edited).pieces).toEqual([]);
     expect(staleRules([offer], [{ ...cues[0], text: edited[0].t }])).toEqual([offer]);
   });

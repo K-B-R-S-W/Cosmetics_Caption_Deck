@@ -184,12 +184,16 @@ test("keyboard Continue and form controls work without pointer submission", asyn
     .focus();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/auth\/set-password$/);
-  await page
-    .getByLabel(SET_PASSWORD_COPY.newPasswordLabel, { exact: true })
-    .fill("NewPassword123!");
-  await page
-    .getByLabel(SET_PASSWORD_COPY.confirmationLabel, { exact: true })
-    .fill("NewPassword123!");
+  const next = page.getByLabel(SET_PASSWORD_COPY.newPasswordLabel, { exact: true });
+  const again = page.getByLabel(SET_PASSWORD_COPY.confirmationLabel, { exact: true });
+  // A page that is still starting (dev compile) can clear what was typed: type until it stays.
+  await expect(async () => {
+    if ((await next.inputValue()) !== "NewPassword123!") await next.fill("NewPassword123!");
+    if ((await again.inputValue()) !== "NewPassword123!") await again.fill("NewPassword123!");
+    await page.waitForTimeout(150);
+    expect(await next.inputValue()).toBe("NewPassword123!");
+    expect(await again.inputValue()).toBe("NewPassword123!");
+  }).toPass({ timeout: 15_000 });
   await page
     .getByRole("button", { name: SET_PASSWORD_COPY.submit, exact: true })
     .focus();

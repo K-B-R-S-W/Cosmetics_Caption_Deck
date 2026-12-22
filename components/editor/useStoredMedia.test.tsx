@@ -49,6 +49,35 @@ describe("on a device with no local copy", () => {
     expect(result.current.status).toEqual({ phase: "idle" });
   });
 
+  it("starts again when the download is stopped part way, instead of loading forever", async () => {
+    m.fetchMediaState.mockResolvedValue(remote(stored));
+    // The first download never finishes until it is aborted, like one cut off by a re-render.
+    m.downloadVideo.mockImplementationOnce((_media, _progress, signal) => new Promise((_resolve, reject) => {
+      signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")));
+    }));
+    const { rerender, pick, result } = mount({ videoFile: null, sourcePhase: "unavailable", useStoredWhenPermissionNeeded: true });
+    await settle();
+    expect(result.current.status).toEqual({ phase: "restoring", progress: 0 });
+    rerender({ videoFile: null, sourcePhase: "permission-needed", useStoredWhenPermissionNeeded: true });
+    await settle();
+    expect(m.downloadVideo).toHaveBeenCalledTimes(2);
+    expect(pick).toHaveBeenCalledWith(local);
+    expect(result.current.status).toEqual({ phase: "idle" });
+  });
+
+  it("stops saying it is loading when the restored video is detached later", async () => {
+    m.fetchMediaState.mockResolvedValue(remote(stored));
+    const { rerender, result } = mount({ videoFile: null, sourcePhase: "unavailable", useStoredWhenPermissionNeeded: true });
+    expect(result.current.expecting).toBe(false);
+    await settle();
+    rerender({ videoFile: local, sourcePhase: "attached", useStoredWhenPermissionNeeded: true });
+    await settle();
+    rerender({ videoFile: null, sourcePhase: "unavailable", useStoredWhenPermissionNeeded: true });
+    await settle();
+    expect(m.downloadVideo).toHaveBeenCalledTimes(1);
+    expect(result.current.expecting).toBe(false);
+  });
+
   it("does not upload the video it just restored", async () => {
     m.fetchMediaState.mockResolvedValue(remote(stored));
     const { rerender } = mount({ videoFile: null, sourcePhase: "unavailable" });

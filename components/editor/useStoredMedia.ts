@@ -45,6 +45,8 @@ export function useStoredMedia({ projectId, videoFile, sourcePhase, pick, enable
   const [reload, bumpReload] = useReducer((n: number) => n + 1, 0);
   const [status, setStatus] = useState<StoredMediaStatus>({ phase: "idle" });
   const [gaveUp, setGaveUp] = useState<string | null>(null);
+  // The project whose stored video was already brought back; it is not downloaded twice.
+  const [restoredFor, setRestoredFor] = useState<string | null>(null);
   const restored = useRef(new Set<string>());
   const uploaded = useRef(new WeakSet<File>());
   const fromStorage = useRef(new WeakSet<File>());
@@ -71,13 +73,19 @@ export function useStoredMedia({ projectId, videoFile, sourcePhase, pick, enable
   useEffect(() => {
     if (!projectId || !stored || videoFile || !nothingAttached(sourcePhase, useStoredWhenPermissionNeeded) || restored.current.has(projectId)) return;
     const controller = new AbortController();
+    const done = restored.current;
+    let started = false;
+    let finished = false;
     // Wait for the local reconnect check to finish; a local copy wins when there is one.
     const timer = setTimeout(() => {
       if (latest.current.videoFile || !nothingAttached(latest.current.sourcePhase, useStoredWhenPermissionNeeded)) return;
-      restored.current.add(projectId);
+      started = true;
+      done.add(projectId);
       setStatus({ phase: "restoring", progress: 0 });
       downloadVideo(stored, (progress) => setStatus({ phase: "restoring", progress }), controller.signal)
         .then((file) => {
+          finished = true;
+          setRestoredFor(projectId);
           if (controller.signal.aborted || latest.current.videoFile) return setStatus({ phase: "idle" });
           fromStorage.current.add(file);
           setStatus({ phase: "idle" });
@@ -85,6 +93,7 @@ export function useStoredMedia({ projectId, videoFile, sourcePhase, pick, enable
         })
         .catch(() => {
           if (controller.signal.aborted) return;
+          finished = true;
           setGaveUp(projectId);
           setStatus({ phase: "error", message: "Couldn't load the saved video. Choose the video file instead." });
         });
@@ -92,6 +101,12 @@ export function useStoredMedia({ projectId, videoFile, sourcePhase, pick, enable
     return () => {
       clearTimeout(timer);
       controller.abort();
+      // Stopped part way (the effect re-ran, or a hot reload): allow a fresh start instead of
+      // leaving "Loading your saved video" on screen with no download behind it.
+      if (started && !finished) {
+        done.delete(projectId);
+        setStatus((now) => (now.phase === "restoring" ? { phase: "idle" } : now));
+      }
     };
   }, [projectId, stored, videoFile, sourcePhase, useStoredWhenPermissionNeeded]);
 
@@ -124,9 +139,14 @@ export function useStoredMedia({ projectId, videoFile, sourcePhase, pick, enable
   );
 
   const dismiss = useCallback(() => setStatus({ phase: "idle" }), []);
-  /** A stored video is on its way back: nothing is attached yet, and the download has not failed. */
+  /**
+   * A stored video is on its way back: nothing is attached yet, the download has not failed, and
+   * it has not already been brought back (if that video is later detached, the editor offers to
+   * choose a video instead of waiting for a download that will not start).
+   */
   const expecting = Boolean(
-    useStoredWhenPermissionNeeded && projectId && stored && !videoFile && (nothingAttached(sourcePhase, true) || sourcePhase === "checking") && gaveUp !== projectId,
+    useStoredWhenPermissionNeeded && projectId && stored && !videoFile && (nothingAttached(sourcePhase, true) || sourcePhase === "checking")
+      && gaveUp !== projectId && (restoredFor !== projectId || status.phase === "restoring"),
   );
   return { status, dismiss, expecting, sendThumbnail: current ? sendThumbnail : undefined };
 }

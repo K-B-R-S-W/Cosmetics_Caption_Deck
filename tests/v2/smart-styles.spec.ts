@@ -34,7 +34,7 @@ test("a template sets layout, look and motion, is saved, and can be undone", asy
 
 test("badges, extras and titles behind the person are edited and kept", async ({ page }) => {
   await open(page, "Offer badges");
-  await panel(page).getByRole("button", { name: "Add a badge here" }).click();
+  await panel(page).getByRole("button", { name: "Add a badge at the playhead" }).click();
   await expect(panel(page).getByRole("textbox", { name: "Badge text" })).toHaveValue("New offer");
   await open(page, "Extras");
   await panel(page).getByRole("switch", { name: "Progress bar" }).check();

@@ -1,6 +1,7 @@
 .card {
   position: fixed;
-  left: 20px;
+  /* Beside the tool rail, so its buttons stay visible and usable. */
+  left: 100px;
   top: 76px;
   z-index: 40;
   width: min(300px, calc(100vw - 40px));
@@ -15,6 +16,11 @@
   transition:
     opacity var(--motion-base) var(--motion-ease-out),
     transform var(--motion-base) var(--motion-ease-out);
+}
+/* Advanced with its panel open: sit on the video, past the panel and its Cancel button. */
+:global(body:has([data-panel="true"][data-basic="false"])) .card { left: calc(84px + 468px + 16px); }
+@media (max-width: 760px) {
+  :global(body) .card { left: 20px; }
 }
 @starting-style {
   .card { opacity: 0; transform: translateX(-10px); }

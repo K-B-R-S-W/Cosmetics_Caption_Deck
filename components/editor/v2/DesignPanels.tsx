@@ -1,16 +1,17 @@
 "use client";
 
-import React, { useState, useSyncExternalStore } from "react";
+import React, { useState } from "react";
 import css from "./SmartStylesPanel.module.css";
 import type { CaptionCommand } from "@/lib/captions";
 import type { ProjectDocument } from "@/lib/captions/document";
 import {
   BACKGROUNDS, BACKGROUND_LABELS, BADGE_CORNERS, BADGE_CORNER_LABELS, DEFAULT_DESIGN, DESIGN_LIMITS, LAYOUTS, LAYOUT_LABELS, LOOKS, LOOK_LABELS,
-  MOTIONS, MOTION_LABELS, TEMPLATES, fallbackKeyWord, suggestBadges, surpriseCombo,
+  MOTIONS, MOTION_LABELS, TEMPLATES, fallbackKeyWord, savedDesignOf, suggestBadges, surpriseCombo, withSavedDesign,
   type Badge, type Combo, type DesignSettings,
 } from "@/lib/captions/design";
 import { keyWordFor, resolveSmartStyle } from "@/lib/captions/smartStyle";
 import { headTopAt, titleYFor } from "@/lib/segmentation/personSegmenter";
+import { useSavedDesigns } from "./useSavedDesigns";
 
 export type DesignProps = Readonly<{
   document: ProjectDocument;
@@ -55,24 +56,49 @@ function Switch({ label, checked, onChange }: Readonly<{ label: string; checked:
   );
 }
 
-const SAVED_KEY = "captiondeck:saved-design";
-const listeners = new Set<() => void>();
-const subscribe = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
-const readSaved = () => { try { return window.localStorage.getItem(SAVED_KEY); } catch { return null; } };
-
-export function TemplatesPanel(props: DesignProps) {
+/** Designs kept for other videos: in the account, or this browser until that is switched on. */
+function SavedDesigns(props: DesignProps) {
   const { design, set } = useDesign(props);
-  const saved = useSyncExternalStore(subscribe, readSaved, () => null);
+  const store = useSavedDesigns();
+  const [name, setName] = useState("");
+  const [confirming, setConfirming] = useState<string | null>(null);
+  const current = JSON.stringify(savedDesignOf(design));
+  return (
+    <section aria-label="My designs">
+      <h3 className={css.heading}>My designs</h3>
+      <form className={css.find} onSubmit={(event) => { event.preventDefault(); void store.save(name, savedDesignOf(design)).then((ok) => { if (ok) setName(""); }); }}>
+        <input className={css.textInput} aria-label="Design name" placeholder="Name this design" maxLength={60} value={name} onChange={(event) => setName(event.target.value)} />
+        <button type="submit" className="cd-btn cd-btn-secondary cd-btn-md" disabled={!name.trim() || store.where === "loading"}>Save mine</button>
+      </form>
+      {store.where === "browser" && <p className={css.note}>Kept in this browser for now.</p>}
+      {store.error && <p className={css.error} role="alert">{store.error}</p>}
+      {store.designs.length > 0 && (
+        <ul className={css.list} aria-label="Saved designs">
+          {store.designs.map((entry) => {
+            const using = JSON.stringify(entry.design) === current;
+            return (
+              <li key={entry.id} className={css.item}>
+                <span className={css.text} title={entry.name}>{entry.name}</span>
+                <button type="button" className="cd-btn cd-btn-ghost cd-btn-sm" aria-pressed={using} disabled={using} onClick={() => set(withSavedDesign(design, entry.design))}>{using ? "In use" : "Use"}</button>
+                {confirming === entry.id
+                  ? <button type="button" className="cd-btn cd-btn-ghost cd-btn-sm" aria-label={`Confirm delete ${entry.name}`} onClick={() => { setConfirming(null); void store.remove(entry.id); }}>Delete it</button>
+                  : <button type="button" className="cd-btn cd-btn-ghost cd-btn-sm" aria-label={`Delete ${entry.name}`} onClick={() => setConfirming(entry.id)}>Delete</button>}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+export function TemplatesPanel(props: DesignProps & Readonly<{ heading?: boolean }>) {
+  const { design, set } = useDesign(props);
   const apply = (combo: Combo) => set({ layout: combo.layout, look: combo.look, motion: combo.motion });
   const same = (combo: Combo) => combo.layout === design.layout && combo.look === design.look && combo.motion === design.motion;
-  const save = () => {
-    try { window.localStorage.setItem(SAVED_KEY, JSON.stringify({ layout: design.layout, look: design.look, motion: design.motion })); } catch { /* private window */ }
-    listeners.forEach((listener) => listener());
-  };
-  let mine: Combo | null = null;
-  try { mine = saved ? JSON.parse(saved) as Combo : null; } catch { mine = null; }
   return (
     <div className={`cd-panel-section ${css.panel}`} data-testid="design-templates">
+      {props.heading && <h3 className={css.heading}>Templates</h3>}
       <div className={css.find}>
         <button type="button" className="cd-btn cd-btn-primary cd-btn-md" onClick={() => apply(surpriseCombo(design))}>Surprise me</button>
         <button type="button" className="cd-btn cd-btn-ghost cd-btn-md" onClick={() => set({ layout: "standard", look: "none", motion: "none", rules: [] })}>Plain</button>
@@ -85,10 +111,7 @@ export function TemplatesPanel(props: DesignProps) {
           </button>
         ))}
       </div>
-      <div className={css.find}>
-        <button type="button" className="cd-btn cd-btn-secondary cd-btn-md" onClick={save} disabled={design.layout === "standard" && design.look === "none"}>Save mine</button>
-        {mine && <button type="button" className="cd-btn cd-btn-secondary cd-btn-md" aria-pressed={same(mine)} onClick={() => apply(mine!)}>Use my saved design</button>}
-      </div>
+      <SavedDesigns {...props} />
     </div>
   );
 }
@@ -200,7 +223,8 @@ export function BadgesPanel(props: DesignProps) {
           <p className={css.note}>Check the wording and figures before you use them.</p>
         </>
       )}
-      <button type="button" className="cd-btn cd-btn-secondary cd-btn-md" onClick={addHere}>Add a badge here</button>
+      <button type="button" className="cd-btn cd-btn-secondary cd-btn-md" onClick={addHere}>Add a badge at the playhead</button>
+      {design.badges.length === 0 && <p className={css.note}>It shows for 3 seconds in a corner. Change its words, time and corner below, or drag it on the video.</p>}
       <ul className={css.list} aria-label="Badges">
         {design.badges.map((badge) => (
           <li key={badge.id} className={css.behindItem}>

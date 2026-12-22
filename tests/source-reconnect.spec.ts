@@ -98,7 +98,7 @@ test("a cross-tab session end fences pending comparison without confirmed-succes
 test("late old job results cannot replace captions after a source binding",async({page,request})=>{
   const media=await setSourceReconnectFixture(request,"legacy");await installSourceHandleFixture(page,media);let release!:()=>void;const gate=new Promise<void>(resolve=>{release=resolve;});
   await page.route("**/api/transcription/projects/*/latest-job",async route=>{await gate;await route.fulfill({json:{job:persistenceCompletedJob}});});await signInForTest(page,editor);await pick(page);await page.getByRole("button",{name:"Use this file anyway"}).click();await attached(page);release();
-  await expect(page.getByText("A transcription is available.")).toBeVisible();await expect(page.getByLabel("Caption 1 text")).toHaveValue("Retained source captions");
+  await expect(page.getByText("A transcription is available.")).toHaveCount(process.env.NEW_UI_ENABLED === "true" ? 0 : 1);await expect(page.getByLabel("Caption 1 text")).toHaveValue("Retained source captions");
 });
 test("keyboard/mobile comparison supports Escape and returns focus to its trigger",async({page,request})=>{
   await page.setViewportSize({width:390,height:844});await setup(page,request,"mismatch");const trigger=page.getByRole("button",{name:"Reconnect video"});await trigger.focus();await pick(page);await page.keyboard.press("Tab");

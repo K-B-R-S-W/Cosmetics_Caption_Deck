@@ -75,6 +75,41 @@ export function loadPersonFinder(): Promise<PersonFinder> {
 export const titleYFor = (headTop: number) => Math.min(0.45, Math.max(0.08, headTop - 0.015));
 
 /** Looks at one moment of the video to find the top of the person's head. Null when nobody is there. */
+/**
+ * Where the top of the head is at each moment, using one video for all of them. Null where nobody
+ * is found. `onProgress` is told how many are done.
+ */
+export async function headTopsAt(file: Blob, times: readonly number[], onProgress?: (done: number) => void, signal?: AbortSignal): Promise<(number | null)[]> {
+  const finder = await loadPersonFinder();
+  const url = URL.createObjectURL(file);
+  const video = document.createElement("video");
+  const out: (number | null)[] = [];
+  try {
+    video.muted = true;
+    video.preload = "auto";
+    const ready = (event: "loadeddata" | "seeked") => new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error("VIDEO_TIMEOUT")), 8_000);
+      video.addEventListener(event, () => { clearTimeout(timer); resolve(); }, { once: true });
+    });
+    const loaded = ready("loadeddata");
+    video.src = url;
+    await loaded;
+    for (const timeSec of times) {
+      if (signal?.aborted) break;
+      const seeked = ready("seeked");
+      video.currentTime = Math.max(0.01, Math.min(timeSec, (video.duration || timeSec) - 0.05));
+      await seeked;
+      const found = finder(video);
+      out.push(found && found.coverage >= 0.08 ? found.headTop : null);
+      onProgress?.(out.length);
+    }
+    return out;
+  } finally {
+    video.removeAttribute("src");
+    URL.revokeObjectURL(url);
+  }
+}
+
 export async function headTopAt(file: Blob, timeSec: number): Promise<number | null> {
   const finder = await loadPersonFinder();
   const url = URL.createObjectURL(file);

@@ -47,6 +47,14 @@ describe("local reconnect lifecycle",()=>{
     f.coordinator.confirm();expect(f.attach.mock.calls[0][1]).toBe(true);
     f.coordinator.confirm();expect(f.attach).toHaveBeenCalledOnce();
   });
+  it("the project's own saved copy attaches on a likely match, but a real difference still asks",async()=>{
+    const f=fixture(null);f.context.summary={duration:2,width:1920,height:1080} as typeof f.context.summary;
+    await f.coordinator.pick(f.file,undefined,{saved:true});
+    expect(f.coordinator.getSnapshot().phase).toBe("attached");expect(f.attach.mock.calls[0][1]).toBe(true);expect(f.context.identity).toEqual(identity);
+    const g=fixture({...identity,sampleSha256:"b".repeat(64)});
+    await g.coordinator.pick(g.file,undefined,{saved:true});
+    expect(g.coordinator.getSnapshot()).toMatchObject({phase:"comparison",comparison:"mismatch"});expect(g.attach).not.toHaveBeenCalled();
+  });
   it("first pick on a never-sourced project attaches, binds identity and saves the handle",async()=>{
     const f=fixture(null);await f.coordinator.pick(f.file,f.handle);
     expect(f.coordinator.getSnapshot()).toMatchObject({phase:"attached"});expect(f.coordinator.getSnapshot().comparison).toBeUndefined();expect(f.attach).toHaveBeenCalledOnce();expect(f.attach.mock.calls[0][1]).toBe(true);

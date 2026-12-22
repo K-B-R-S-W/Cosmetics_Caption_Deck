@@ -9,10 +9,23 @@ test.beforeEach(async ({ request }) => {
 });
 
 const tiles = (page: Page) => page.locator("main ul > li");
-const openProjects = async (page: Page) => {
+// On a phone the sidebar (filters and New project) is a drawer behind the menu button.
+const openDrawerOnPhone = async (page: Page) => {
+  const menu = page.getByRole("button", { name: "Open menu" });
+  if (!(await menu.isVisible())) return false;
+  await menu.click();
+  return true;
+};
+const openProjects = async (page: Page, keepDrawer = false) => {
   await signInForTest(page, "/projects");
+  const drawer = await openDrawerOnPhone(page);
   // The filters appear once each project's progress has loaded, which compiles a route on first use in dev.
   await expect(page.getByRole("navigation", { name: "Filter projects" })).toBeVisible({ timeout: 30_000 });
+  // Close it again so it does not cover the project cards.
+  if (drawer && !keepDrawer) {
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("button", { name: "Open menu" })).toHaveAttribute("aria-expanded", "false");
+  }
 };
 const cardAction = async (page: Page, title: string, action: string) => {
   await page.getByRole("button", { name: `Actions for ${title}`, exact: true }).click();
@@ -20,7 +33,7 @@ const cardAction = async (page: Page, title: string, action: string) => {
 };
 
 test("sidebar holds the filters and nothing redundant", async ({ page }) => {
-  await openProjects(page);
+  await openProjects(page, true);
   const nav = page.getByRole("navigation", { name: "Filter projects" });
   await expect(nav.getByRole("button")).toHaveText(["All projects", "In progress", "Ready"]);
   await expect(page.getByRole("button", { name: /collapse|refresh/i })).toHaveCount(0);
@@ -30,6 +43,7 @@ test("sidebar holds the filters and nothing redundant", async ({ page }) => {
 test("New project focuses the name, so a name with spaces can be typed straight away", async ({ page, request }) => {
   await setProjectsFixture(request, "empty");
   await signInForTest(page, "/projects");
+  await openDrawerOnPhone(page);
   await page.getByRole("button", { name: "New project", exact: true }).click();
   const input = page.getByLabel("Project title", { exact: true });
   await expect(input).toBeFocused();

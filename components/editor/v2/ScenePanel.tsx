@@ -3,39 +3,21 @@
 import React, { useEffect, useRef, useState } from "react";
 import css from "./SmartStylesPanel.module.css";
 import { useDesign, type DesignProps } from "./DesignPanels";
-import { BRAND, restoreVersion, sameSnapshot, snapshotOf, withCheckpoint, type Version } from "@/lib/captions/design";
+import { BRAND, DEFAULT_DESIGN, HIGHLIGHT_MODES, HIGHLIGHT_MODE_LABELS, brandOf, restoreVersion, sameSnapshot, snapshotOf, withCheckpoint, type DesignSettings, type HighlightMode, type Version } from "@/lib/captions/design";
 import { MAX_PROMPT_CHARS, applyPlanRules, findWords, type PromptPlan } from "@/lib/captions/designPrompt";
 import {
-  DEPTHS, DEPTH_LABELS, EASES, EASE_LABELS, ENTRANCES, ENTRANCE_LABELS, PICKER_DEFAULTS, RANGES, locateRule,
-  type Rule, type RuleStyle,
+  DEPTHS, DEPTH_LABELS, EASES, EASE_LABELS, EFFECTS, EFFECT_AREAS, EFFECT_AREA_LABELS, EFFECT_LABELS, ENTRANCES, ENTRANCE_LABELS,
+  EXIT_LABELS, LOOPS, LOOP_LABELS, PICKER_DEFAULTS, RANGES, SCENE_LIMITS, locateRule,
+  type Effect, type Key, type Rule, type RuleStyle,
 } from "@/lib/captions/scene";
-import { headTopAt, titleYFor } from "@/lib/segmentation/personSegmenter";
 import { ENGLISH_FONT_INVENTORY, SINHALA_FONT_INVENTORY } from "@/lib/fonts/fontInventory";
+import type { HeadProgress } from "./useHeadHeights";
 
 type Cue = Readonly<{ id: string; text: string; startMs: number; endMs: number }>;
-export type SceneProps = DesignProps & Readonly<{ cues: readonly Cue[] }>;
+/** `basic` keeps to describing and going back; the instruction editor is for Advanced. */
+export type SceneProps = DesignProps & Readonly<{ cues: readonly Cue[]; headProgress?: HeadProgress; basic?: boolean }>;
 
 const clock = (ms: number) => `${Math.floor(ms / 60_000)}:${String(Math.floor((ms % 60_000) / 1000)).padStart(2, "0")}`;
-
-/**
- * Gives text that goes behind the person a height just above their head, measured once from a few
- * moments of the video and saved, so preview and export agree and it can still be moved by hand.
- */
-async function aboveHead(rules: readonly Rule[], file: File | null | undefined, cues: readonly Cue[]): Promise<readonly Rule[]> {
-  const needs = (rule: Rule) => rule.style.depth === "behind" && rule.style.y === undefined;
-  if (!file || cues.length === 0 || !rules.some(needs)) return rules;
-  const moments = [0.1, 0.5, 0.9].map((share) => cues[Math.floor(share * (cues.length - 1))]);
-  const heads: number[] = [];
-  for (const cue of moments) {
-    try {
-      const head = await headTopAt(file, (cue.startMs + cue.endMs) / 2000);
-      if (head !== null) heads.push(head);
-    } catch { /* the usual height is used */ }
-  }
-  if (heads.length === 0) return rules;
-  const y = titleYFor(heads.sort((a, b) => a - b)[Math.floor(heads.length / 2)]);
-  return rules.map((rule) => (needs(rule) ? { ...rule, style: { ...rule.style, y } } : rule));
-}
 
 function AskBox(props: SceneProps) {
   const { design, set } = useDesign(props);
@@ -45,31 +27,44 @@ function AskBox(props: SceneProps) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
+  // Several options: the first is applied, and the others can be tried in its place.
+  const [choice, setChoice] = useState<Readonly<{ before: DesignSettings; plans: readonly PromptPlan[]; picked: number }> | null>(null);
+  // A fresh design also starts the template and extras from plain, keeping only what it asks for.
+  const resultOf = (before: DesignSettings, plan: PromptPlan) => ({ ...snapshotOf(plan.fresh ? DEFAULT_DESIGN : before), ...plan.settings, rules: applyPlanRules(before.rules, plan) });
   const ask = async () => {
     const asked = prompt.trim();
     if (!asked || busy) return;
-    setBusy(true); setError(null); setNote(null);
+    setBusy(true); setError(null); setNote(null); setChoice(null);
     try {
       const response = await fetch(`/api/projects/${props.projectId}/design-prompt`, {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prompt: asked }),
       });
-      const body = await response.json().catch(() => null) as { plan?: PromptPlan; error?: string } | null;
-      if (!response.ok || !body?.plan) { setError(body?.error ?? "Could not make a design right now. Try again."); return; }
-      const { plan } = body;
-      const placed = await aboveHead(applyPlanRules(latest.current.rules, plan), props.videoFile, props.cues);
-      const heights = new Map(placed.map((rule) => [rule.id, rule.style.y]));
+      const body = await response.json().catch(() => null) as { plan?: PromptPlan; plans?: PromptPlan[]; error?: string } | null;
+      const plans = body?.plans?.length ? body.plans : body?.plan ? [body.plan] : [];
+      if (!response.ok || plans.length === 0) { setError(body?.error ?? "Could not make a design right now. Try again."); return; }
       // The design as it is now, including any hand edits made while waiting.
       const now = latest.current;
-      const rules = applyPlanRules(now.rules, plan).map((rule) => (rule.style.y === undefined && heights.get(rule.id) !== undefined
-        ? { ...rule, style: { ...rule.style, y: heights.get(rule.id) } } : rule));
-      const after = { ...snapshotOf(now), ...plan.settings, rules };
+      const after = resultOf(now, plans[0]);
       if (!sameSnapshot(after, snapshotOf(now))) { set(withCheckpoint(now, after, asked)); setPrompt(""); }
-      setNote(plan.cannotDo || null);
+      if (plans.length > 1) setChoice({ before: now, plans, picked: 0 });
+      setNote(plans[0].cannotDo || null);
     } catch {
       setError("Could not make a design right now. Try again.");
     } finally {
       setBusy(false);
     }
+  };
+  // The options stay offered only while the design is still one of them.
+  const offered = choice && sameSnapshot(snapshotOf(design), resultOf(choice.before, choice.plans[choice.picked])) ? choice : null;
+  const pick = (index: number) => {
+    if (!offered) return;
+    const after = resultOf(offered.before, offered.plans[index]);
+    // Swaps the option in place: the version list keeps one entry for this prompt.
+    const versions = design.versions.length && sameSnapshot(design.versions[design.versions.length - 1].state, snapshotOf(design))
+      ? [...design.versions.slice(0, -1), { ...design.versions[design.versions.length - 1], state: after }] : design.versions;
+    set({ ...after, versions });
+    setChoice({ ...offered, picked: index });
+    setNote(offered.plans[index].cannotDo || null);
   };
   return (
     <form className={css.prompt} onSubmit={(event) => { event.preventDefault(); void ask(); }}>
@@ -82,7 +77,17 @@ function AskBox(props: SceneProps) {
         {busy && <span className={css.spinner} aria-hidden="true" />}
       </div>
       {error && <p className={css.error} role="alert">{error}</p>}
+      {offered && (
+        <div className="cd-chip-row" role="group" aria-label="Options">
+          {offered.plans.map((plan, index) => (
+            <button key={index} type="button" className="cd-chip" aria-pressed={offered.picked === index} onClick={() => pick(index)}>
+              {plan.name || `Option ${index + 1}`}
+            </button>
+          ))}
+        </div>
+      )}
       {note && <p className={css.note} role="status">{note}</p>}
+      {props.headProgress && <p className={css.note} role="status">Finding the person in the video… {props.headProgress.done} of {props.headProgress.total}</p>}
     </form>
   );
 }
@@ -162,7 +167,98 @@ function Colour({ label, field, values, change, removable = false }: Readonly<{
   );
 }
 
-function RuleEditor({ rule, change }: Readonly<{ rule: Rule; change: Change }>) {
+function Effects({ values, change }: Readonly<{ values: RuleStyle; change: Change }>) {
+  const chosen = values.effects ?? [];
+  const toggle = (effect: Effect) => {
+    const next = chosen.includes(effect) ? chosen.filter((item) => item !== effect) : [...chosen, effect].slice(-SCENE_LIMITS.maxEffects);
+    change("effects", next.length ? next : undefined);
+  };
+  return (
+    <div className={css.field}>
+      <span>Effects (up to {SCENE_LIMITS.maxEffects})</span>
+      <div className="cd-chip-row" role="group" aria-label="Effects">
+        {EFFECTS.map((effect) => (
+          <button key={effect} type="button" className="cd-chip" aria-pressed={chosen.includes(effect)} onClick={() => toggle(effect)}>{EFFECT_LABELS[effect]}</button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+const KEY_FIELDS = [["x", "Left to right", 0.01], ["y", "Top to bottom", 0.01], ["size", "Size", 0.05], ["rotation", "Tilt", 1], ["opacity", "Opacity", 0.05]] as const;
+
+/** Keyframe steps: each moves the words on from the step before, at its own time. */
+function Steps({ rule, change, nowSec }: Readonly<{ rule: Rule; change: Change; nowSec?: () => number | undefined }>) {
+  const keys = rule.style.keys ?? [];
+  const save = (next: readonly Key[]) => change("keys", next.length ? [...next].sort((a, b) => (a.from === b.from ? a.at - b.at : a.from === "end" ? 1 : -1)) : undefined);
+  const edit = (id: string, patch: Partial<Key>) => save(keys.map((key) => {
+    if (key.id !== id) return key;
+    const next: Record<string, unknown> = { ...key, ...patch };
+    for (const [field, value] of Object.entries(patch)) if (value === undefined) delete next[field];
+    return next as Key;
+  }));
+  const add = () => {
+    const last = keys.at(-1);
+    // At the playhead when it is on these words, otherwise half a second after the last step.
+    const at = Math.min(60, Math.round((nowSec?.() ?? (last ? last.at + 0.5 : 0.5)) * 100) / 100);
+    save([...keys, { id: `k${Date.now().toString(36)}`, at: Math.max(0, at), size: (rule.style.size ?? 1) * 1.2 }].slice(0, SCENE_LIMITS.maxKeys));
+  };
+  return (
+    <div className={css.field}>
+      <span>Steps (keyframes)</span>
+      {keys.length === 0 && <p className={css.note}>Add a step to move, grow, turn, fade or recolour the words while they are shown.</p>}
+      <ol className={css.list} aria-label="Steps">
+        {keys.map((key, index) => (
+          <li key={key.id} className={css.behindItem}>
+            <div className={css.ruleHead}>
+              <span className={css.text}>Step {index + 1}</span>
+              <button type="button" className="cd-btn cd-btn-ghost cd-btn-sm" aria-label={`Remove step ${index + 1}`} onClick={() => save(keys.filter((item) => item.id !== key.id))}>Remove</button>
+            </div>
+            <div className={css.ruleBody}>
+              <label className={css.field}>Seconds
+                <input type="number" className={css.textInput} min={0} max={60} step={0.1} value={key.at} aria-label={`Step ${index + 1} seconds`}
+                  onChange={(event) => { const at = Number(event.target.value); if (Number.isFinite(at)) edit(key.id, { at: Math.min(60, Math.max(0, at)) }); }} />
+              </label>
+              <label className={css.field}>Counted from
+                <select className={css.textInput} value={key.from ?? "start"} onChange={(event) => edit(key.id, { from: event.target.value === "end" ? "end" : undefined })}>
+                  <option value="start">When the words appear</option>
+                  <option value="end">Before the words go</option>
+                </select>
+              </label>
+              {KEY_FIELDS.map(([field, label, step]) => {
+                const [min, max] = RANGES[field];
+                const value = key[field];
+                return (
+                  <div key={field} className={css.field}>
+                    <span>{label}</span>
+                    <div className={css.control}>
+                      <input type="range" className="cd-panel-range" aria-label={`Step ${index + 1} ${label}`} min={min} max={max} step={step}
+                        value={value ?? (field === "size" ? rule.style.size ?? 1 : field === "opacity" ? 1 : field === "rotation" ? 0 : rule.style[field] ?? 0.5)}
+                        onChange={(event) => edit(key.id, { [field]: Number(event.target.value) })} />
+                      <button type="button" className="cd-btn cd-btn-ghost cd-btn-sm" disabled={value === undefined} aria-label={`Keep step ${index + 1} ${label.toLowerCase()}`} onClick={() => edit(key.id, { [field]: undefined })}>Keep</button>
+                    </div>
+                  </div>
+                );
+              })}
+              <div className={css.field}>
+                <span>Colour</span>
+                <div className={css.control}>
+                  <input type="color" className={css.swatch} aria-label={`Step ${index + 1} colour`} value={key.color ?? PICKER_DEFAULTS.color} data-unset={key.color === undefined || undefined}
+                    onChange={(event) => edit(key.id, { color: event.target.value })} />
+                  <button type="button" className="cd-btn cd-btn-ghost cd-btn-sm" disabled={key.color === undefined} aria-label={`Keep step ${index + 1} colour`} onClick={() => edit(key.id, { color: undefined })}>Keep</button>
+                </div>
+              </div>
+              <Select label="Movement" value={key.ease} options={EASES} labels={EASE_LABELS} onChange={(value) => edit(key.id, { ease: value })} />
+            </div>
+          </li>
+        ))}
+      </ol>
+      <button type="button" className="cd-btn cd-btn-secondary cd-btn-sm" disabled={keys.length >= SCENE_LIMITS.maxKeys} onClick={add}>Add step</button>
+    </div>
+  );
+}
+
+function RuleEditor({ rule, change, nowSec }: Readonly<{ rule: Rule; change: Change; nowSec?: () => number | undefined }>) {
   const style = rule.style;
   const fonts = (label: string, field: "font" | "sinhalaFont", list: readonly Readonly<{ id: string; name: string }>[]) => (
     <Select label={label} value={style[field]} options={list.map((font) => font.id)}
@@ -187,6 +283,15 @@ function RuleEditor({ rule, change }: Readonly<{ rule: Rule; change: Change }>) 
       <Colour label="Box" field="boxColor" values={style} change={change} removable />
       <Colour label="Glow" field="glowColor" values={style} change={change} removable />
       <Colour label="3D sides" field="depthColor" values={style} change={change} removable />
+      <Slider label="Opacity" field="opacity" values={style} fallback={1} step={0.05} change={change} />
+      <Select label="Leaves" value={style.exit} options={ENTRANCES} labels={EXIT_LABELS} onChange={(value) => change("exit", value)} />
+      <Slider label="Leaving time (seconds)" field="exitDuration" values={style} fallback={0.35} step={0.05} change={change} />
+      <Select label="Repeats" value={style.loop} options={LOOPS} labels={LOOP_LABELS} onChange={(value) => change("loop", value)} />
+      <Slider label="Repeat speed" field="loopSpeed" values={style} fallback={1} step={0.05} change={change} />
+      <Effects values={style} change={change} />
+      <Colour label="Effect colour" field="effectColor" values={style} change={change} />
+      <Select label="Effect area" value={style.effectArea} options={EFFECT_AREAS} labels={EFFECT_AREA_LABELS} onChange={(value) => change("effectArea", value)} />
+      <Steps rule={rule} change={change} nowSec={nowSec} />
     </div>
   );
 }
@@ -224,10 +329,30 @@ function Instructions(props: SceneProps) {
     setWords("");
   };
 
+  const located = (rule: Rule) => locateRule(rule, cues.map((item) => ({ cueId: item.id, text: item.text, startMs: item.startMs })));
+  /** Seconds since these words appeared, when the playhead is on them. */
+  const elapsedFor = (rule: Rule) => () => {
+    const now = props.currentTimeMs?.();
+    if (now === undefined) return undefined;
+    const ids = rule.target.kind === "all" ? null : new Set((located(rule) ?? []).map((span) => span.cueId));
+    const cue = cues.find((item) => (!ids || ids.has(item.id)) && now >= item.startMs && now < item.endMs);
+    return cue ? (now - cue.startMs) / 1000 : undefined;
+  };
+  const [fixing, setFixing] = useState<Readonly<{ id: string; cueId: string; words: string }> | null>(null);
+  const retarget = () => {
+    if (!fixing) return;
+    const cue = cues.find((item) => item.id === fixing.cueId);
+    const found = cue && findWords(cue.text, fixing.words.trim() || cue.text);
+    if (!cue || !found) { setError("Those words are not in that caption."); return; }
+    setError(null);
+    set({ rules: design.rules.map((rule) => (rule.id === fixing.id ? { ...rule, target: { kind: "words", cueId: cue.id, atMs: cue.startMs, ...found } } : rule)) });
+    setFixing(null);
+  };
+
   const describe = (rule: Rule) => {
     const target = rule.target;
     if (target.kind === "all") return { title: "All captions", stale: false };
-    const found = locateRule(rule, cues.map((item) => ({ cueId: item.id, text: item.text, startMs: item.startMs })));
+    const found = located(rule);
     const cue = cues.find((item) => item.id === found?.[0].cueId);
     return { title: `${cue ? `${clock(cue.startMs)} ` : ""}“${target.text}”`, stale: !cue };
   };
@@ -250,8 +375,29 @@ function Instructions(props: SceneProps) {
                 <button type="button" className="cd-btn cd-btn-ghost cd-btn-sm" aria-label={`Remove ${title}`}
                   onClick={() => set({ rules: design.rules.filter((item) => item.id !== rule.id) })}>Remove</button>
               </div>
-              {stale && <p className={css.error}>These words are no longer in the captions, so this is not applied. Remove it or ask again.</p>}
-              {expanded && <RuleEditor rule={rule} change={(key, value) => update(rule.id, key, value)} />}
+              {stale && (
+                <div className={css.addRule}>
+                  <p className={css.error}>These words are no longer in the captions, so this is not applied. Choose which words it is for now.</p>
+                  {fixing?.id === rule.id ? (
+                    <>
+                      <label className={css.field}>Caption
+                        <select className={css.textInput} value={fixing.cueId} onChange={(event) => setFixing({ ...fixing, cueId: event.target.value })}>
+                          {cues.map((cue) => <option key={cue.id} value={cue.id}>{clock(cue.startMs)} {cue.text.slice(0, 40)}</option>)}
+                        </select>
+                      </label>
+                      <input className={css.textInput} aria-label="New words" placeholder="Words (empty for the whole caption)" value={fixing.words} onChange={(event) => setFixing({ ...fixing, words: event.target.value })} />
+                      <button type="button" className="cd-btn cd-btn-secondary cd-btn-sm" onClick={retarget}>Use these words</button>
+                    </>
+                  ) : (
+                    <button type="button" className="cd-btn cd-btn-secondary cd-btn-sm" onClick={() => {
+                      const at = rule.target.kind === "words" ? rule.target.atMs ?? 0 : 0;
+                      const near = cues.reduce<Cue | undefined>((best, cue) => (!best || Math.abs(cue.startMs - at) < Math.abs(best.startMs - at) ? cue : best), undefined);
+                      if (near) setFixing({ id: rule.id, cueId: near.id, words: "" });
+                    }}>Choose words</button>
+                  )}
+                </div>
+              )}
+              {expanded && <RuleEditor rule={rule} change={(key, value) => update(rule.id, key, value)} nowSec={elapsedFor(rule)} />}
             </li>
           );
         })}
@@ -278,7 +424,55 @@ export function ScenePanel(props: SceneProps) {
     <div className={`cd-panel-section ${css.panel}`} data-testid="design-scene">
       <AskBox {...props} />
       <Versions {...props} />
-      <Instructions {...props} />
+      {!props.basic && <Instructions {...props} />}
+    </div>
+  );
+}
+
+/** The team's colours and fonts, used by the brand look, badges, the progress bar and prompts. */
+export function BrandKitPanel(props: DesignProps) {
+  const { design, set } = useDesign(props);
+  const brand = brandOf(design);
+  const colour = (label: string, key: "copper" | "light" | "deep") => (
+    <div className={css.field}>
+      <span>{label}</span>
+      <div className={css.control}>
+        <input type="color" className={css.swatch} aria-label={label} value={brand[key]} onChange={(event) => set({ brand: { ...brand, [key]: event.target.value } }, `brand:${key}`)} />
+      </div>
+    </div>
+  );
+  const font = (label: string, key: "font" | "sinhalaFont", list: readonly Readonly<{ id: string; name: string }>[]) => (
+    <label className={css.field}>{label}
+      <select className={css.textInput} value={brand[key] ?? ""} onChange={(event) => set({ brand: { ...brand, [key]: event.target.value || undefined } })}>
+        <option value="">None</option>
+        {list.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+      </select>
+    </label>
+  );
+  return (
+    <div className="cd-panel-section">
+      {colour("Main colour", "copper")}
+      {colour("Light colour", "light")}
+      {colour("Dark colour", "deep")}
+      {font("Brand English font", "font", ENGLISH_FONT_INVENTORY)}
+      {font("Brand Sinhala font", "sinhalaFont", SINHALA_FONT_INVENTORY)}
+      <button type="button" className="cd-btn cd-btn-ghost cd-btn-sm" disabled={!design.brand} onClick={() => set({ brand: undefined })}>Back to Cosmetics.lk colours</button>
+    </div>
+  );
+}
+
+/** Whether layouts and looks use their own word highlight, the caption's word highlight settings, or none. */
+export function HighlightModeChoice(props: DesignProps) {
+  const { design, set } = useDesign(props);
+  const value: HighlightMode = design.highlight ?? "look";
+  return (
+    <div className="cd-panel-section">
+      <h3 className={css.heading}>Word highlight with layouts</h3>
+      <div className="cd-chip-row" role="group" aria-label="Word highlight with layouts">
+        {HIGHLIGHT_MODES.map((mode) => (
+          <button key={mode} type="button" className="cd-chip" aria-pressed={value === mode} onClick={() => set({ highlight: mode === "look" ? undefined : mode })}>{HIGHLIGHT_MODE_LABELS[mode]}</button>
+        ))}
+      </div>
     </div>
   );
 }
@@ -290,7 +484,7 @@ export function AccentColours(props: DesignProps) {
     <div className={css.field}>
       <span>{label}</span>
       <div className={css.control}>
-        <input type="color" className={css.swatch} aria-label={label} value={design[key] ?? BRAND.copper} onChange={(event) => set({ [key]: event.target.value }, `scene:${key}`)} />
+        <input type="color" className={css.swatch} aria-label={label} value={design[key] ?? brandOf(design).copper} onChange={(event) => set({ [key]: event.target.value }, `scene:${key}`)} />
         <button type="button" className="cd-btn cd-btn-ghost cd-btn-sm" disabled={!design[key]} aria-label={`Reset ${label.toLowerCase()}`} onClick={() => set({ [key]: undefined })}>Auto</button>
       </div>
     </div>

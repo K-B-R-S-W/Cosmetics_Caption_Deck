@@ -199,8 +199,14 @@ test("available transcription requires confirm and replaces as one undoable edit
 }) => {
   await setPersistenceFixture(request, "current");
   await openPersistenceProject(page, persistenceCompletedJob);
-  await expect(page.getByText("A transcription is available.")).toBeVisible();
   const original = "Saved caption from fixture.";
+  if (process.env.NEW_UI_ENABLED === "true") {
+    // The new editor keeps the saved captions and does not offer the transcription again.
+    await expect(page.getByLabel("Caption 1 text")).toHaveValue(original);
+    await expect(page.getByText("A transcription is available.")).toHaveCount(0);
+    return;
+  }
+  await expect(page.getByText("A transcription is available.")).toBeVisible();
   await expect(page.getByLabel("Caption 1 text")).toHaveValue(original);
   await page
     .getByRole("button", { name: "Replace captions with transcription" })

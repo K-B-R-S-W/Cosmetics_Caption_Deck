@@ -13,7 +13,9 @@ import {
   paintSafeZone,
   RenderCaption,
   RenderStyle,
+  type Hit,
 } from "@/lib/renderer/canvasRenderer";
+import { angleOf, applyStageEdit, hitAt, nearestCorner, type StageEdit } from "@/lib/editor/stagePick";
 import {
   EditorStateMessage,
   type EditorShellState,
@@ -42,7 +44,15 @@ export interface VideoStageProps {
   loadingSavedProgress?: number | null;
   reducedMotionPreview?: boolean;
   effects?: RenderEffects;
+  /** Saves a move, resize or turn made on the preview. */
+  onDesignEdit?: (edit: StageEdit) => void;
 }
+
+type Picked = Readonly<{ kind: Hit["kind"]; id: string; cueId?: string }>;
+type Gesture = Readonly<{
+  mode: "move" | "size" | "turn"; pointerId: number; hit: Hit; startX: number; startY: number;
+  startSize: number; startRotation: number; startDistance: number; startAngle: number; startCenterX: number; startCenterY: number;
+}>;
 
 export function VideoStage({
   videoFile,
@@ -62,6 +72,7 @@ export function VideoStage({
   loadingSavedProgress = null,
   reducedMotionPreview = false,
   effects,
+  onDesignEdit,
 }: VideoStageProps) {
   const canvasContainerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -80,6 +91,16 @@ export function VideoStage({
   const personRef = useRef<PersonFinder | null>(null);
   const [personFailed, setPersonFailed] = useState(false);
   const soundRef = useRef<ReturnType<typeof createSoundPlayer> | null>(null);
+  // On-preview editing of Smart Styles pieces.
+  const hitsRef = useRef<Hit[]>([]);
+  const pickBoxRef = useRef<HTMLDivElement>(null);
+  const [picked, setPicked] = useState<Picked | null>(null);
+  const pickedRef = useRef<Picked | null>(null);
+  const gestureRef = useRef<Gesture | null>(null);
+  const [preview, setPreview] = useState<StageEdit | null>(null);
+  const previewRef = useRef<StageEdit | null>(null);
+  const showPreview = (edit: StageEdit | null) => { previewRef.current = edit; setPreview(edit); };
+  const pick = (next: Picked | null) => { pickedRef.current = next; setPicked(next); };
   const design = effects?.design;
   const needsPerson = Boolean(design && needsPersonCutout(design));
   useEffect(() => {
@@ -134,6 +155,28 @@ export function VideoStage({
     };
   }, [syncCenterGuideGeometry]);
 
+  /** Keeps the frame around the picked piece over it as the video plays. */
+  const placePickBox = useCallback((canvas: HTMLCanvasElement) => {
+    const box = pickBoxRef.current;
+    const container = canvasContainerRef.current;
+    const chosen = pickedRef.current;
+    if (!box || !container) return;
+    const hit = chosen ? hitsRef.current.find((item) => item.kind === chosen.kind && item.id === chosen.id && (chosen.kind !== "rule" || !chosen.cueId || item.cueId === chosen.cueId))
+      ?? hitsRef.current.find((item) => item.kind === chosen?.kind && item.id === chosen?.id) : undefined;
+    box.dataset.visible = hit ? "true" : "false";
+    if (!hit) return;
+    const bounds = canvas.getBoundingClientRect();
+    const outer = container.getBoundingClientRect();
+    const scale = bounds.width / canvas.width;
+    const width = hit.width * scale + 16;
+    const height = hit.height * scale + 16;
+    box.style.width = `${width}px`;
+    box.style.height = `${height}px`;
+    box.style.left = `${bounds.left - outer.left + hit.centerX * scale - width / 2}px`;
+    box.style.top = `${bounds.top - outer.top + hit.centerY * scale - height / 2}px`;
+    box.style.transform = `rotate(${hit.rotation}deg)`;
+  }, []);
+
   // Render loop
   const draw = useCallback(() => {
     const canvas = canvasRef.current;
@@ -159,6 +202,7 @@ export function VideoStage({
             : caption;
         })
         : captions;
+      const hits: Hit[] = [];
       const result = paintFrame(
         ctx,
         videoElement,
@@ -174,11 +218,13 @@ export function VideoStage({
         videoElement.videoHeight,
         {
           reducedMotion: reducedMotionPreview, motion: effects?.motion, grade: effects?.grade,
-          design: effects?.design, zooms: effects?.zooms, person: personRef.current ?? undefined,
+          design: effects?.design ? applyStageEdit(effects.design, preview) : undefined, zooms: effects?.zooms, person: personRef.current ?? undefined, hits,
           durationSec: Number.isFinite(videoElement.duration) ? videoElement.duration : 0,
           settled: videoElement.paused,
         },
       );
+      hitsRef.current = hits;
+      placePickBox(canvas);
       if (effects?.design?.sound) {
         soundRef.current ??= createSoundPlayer();
         soundRef.current.tick(videoElement.currentTime, !videoElement.paused, effects.sounds);
@@ -205,8 +251,11 @@ export function VideoStage({
     } else {
       ctx.fillStyle = "black";
       ctx.fillRect(0, 0, canvas.width, canvas.height);
+      // Nothing is drawn, so nothing can be picked.
+      hitsRef.current = [];
+      placePickBox(canvas);
     }
-  }, [videoRef, captions, captionStyle, captionPosition, dragPosition, positionScope, selectedCueId, showSafeZone, reducedMotionPreview, effects, updateCenteredAxes]);
+  }, [videoRef, captions, captionStyle, captionPosition, dragPosition, positionScope, selectedCueId, showSafeZone, reducedMotionPreview, effects, updateCenteredAxes, preview, placePickBox]);
 
   useEffect(() => {
     let animId: number;
@@ -220,6 +269,18 @@ export function VideoStage({
 
   // Pointer movement is preview-only; pointer-up commits one history entry.
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (!sourceUnavailable && onDesignEdit) {
+      const point = toCanvas(e.clientX, e.clientY);
+      const hit = point && hitAt(hitsRef.current, point.x, point.y);
+      if (hit) {
+        e.currentTarget.focus();
+        e.currentTarget.setPointerCapture(e.pointerId);
+        pick({ kind: hit.kind, id: hit.id, cueId: hit.cueId });
+        startGesture("move", e.pointerId, hit, point.x, point.y);
+        return;
+      }
+      if (pickedRef.current) pick(null);
+    }
     if (sourceUnavailable || captionStyle.lay !== "over") return;
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -230,13 +291,15 @@ export function VideoStage({
     updatePosition(e.clientX, e.clientY);
   };
 
-  const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+  const handlePointerMove = (e: React.PointerEvent<HTMLElement>) => {
+    if (gestureRef.current) { moveGesture(e.clientX, e.clientY); return; }
     if (dragPositionRef.current && captionStyle.lay === "over") {
       updatePosition(e.clientX, e.clientY);
     }
   };
 
-  const handlePointerUp = (event: React.PointerEvent<HTMLCanvasElement>) => {
+  const handlePointerUp = (event: React.PointerEvent<HTMLElement>) => {
+    if (gestureRef.current) { endGesture(event); return; }
     const finalPosition = dragPositionRef.current;
     if (!finalPosition) return;
     event.currentTarget.releasePointerCapture?.(event.pointerId);
@@ -244,6 +307,90 @@ export function VideoStage({
     setDragPosition(null);
     updateCenteredAxes({ horizontal: false, vertical: false });
     onPositionCommit?.(finalPosition);
+  };
+
+  const toCanvas = (clientX: number, clientY: number) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return null;
+    const rect = canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
+    return { x: ((clientX - rect.left) / rect.width) * canvas.width, y: ((clientY - rect.top) / rect.height) * canvas.height };
+  };
+
+  /** The rule's own size and tilt, or the usual ones. */
+  const ruleOf = (id: string) => effects?.design?.rules.find((rule) => rule.id === id);
+
+  const startGesture = (mode: Gesture["mode"], pointerId: number, hit: Hit, x: number, y: number) => {
+    const rule = hit.kind === "rule" ? ruleOf(hit.id) : undefined;
+    gestureRef.current = {
+      mode, pointerId, hit, startX: x, startY: y, startSize: rule?.style.size ?? 1, startRotation: rule?.style.rotation ?? 0,
+      startDistance: Math.max(1, Math.hypot(x - hit.centerX, y - hit.centerY)), startAngle: angleOf(hit.centerX, hit.centerY, x, y),
+      startCenterX: hit.centerX, startCenterY: hit.centerY,
+    };
+  };
+
+  const moveGesture = (clientX: number, clientY: number) => {
+    const gesture = gestureRef.current;
+    const canvas = canvasRef.current;
+    const point = toCanvas(clientX, clientY);
+    if (!gesture || !canvas || !point) return;
+    const { hit } = gesture;
+    const cx = (gesture.startCenterX + point.x - gesture.startX) / canvas.width;
+    const cy = (gesture.startCenterY + point.y - gesture.startY) / canvas.height;
+    if (hit.kind === "badge") { showPreview({ kind: "badge", id: hit.id, corner: nearestCorner(cx * canvas.width, cy * canvas.height, canvas.width, canvas.height) }); return; }
+    if (hit.kind === "title") { showPreview({ kind: "title", id: hit.id, y: cy }); return; }
+    if (gesture.mode === "move") showPreview({ kind: "rule", id: hit.id, patch: { x: cx, y: cy } });
+    else if (gesture.mode === "size") {
+      const ratio = Math.hypot(point.x - hit.centerX, point.y - hit.centerY) / gesture.startDistance;
+      showPreview({ kind: "rule", id: hit.id, patch: { scale: ratio, ...(hit.fit !== undefined && hit.fit < 1 ? { fit: hit.fit } : {}) } });
+    } else {
+      const turned = gesture.startRotation + angleOf(hit.centerX, hit.centerY, point.x, point.y) - gesture.startAngle;
+      // Snaps back to straight near zero, so level text is easy to get.
+      showPreview({ kind: "rule", id: hit.id, patch: { rotation: Math.abs(turned) < 4 ? 0 : turned } });
+    }
+  };
+
+  const endGesture = (event: React.PointerEvent<HTMLElement>) => {
+    const edit = previewRef.current;
+    event.currentTarget.releasePointerCapture?.(event.pointerId);
+    gestureRef.current = null;
+    if (edit) onDesignEdit?.(edit);
+    // Keeps showing the move until the saved design arrives with it.
+    requestAnimationFrame(() => showPreview(null));
+  };
+
+  const cancelGesture = () => {
+    gestureRef.current = null;
+    showPreview(null);
+  };
+
+  const handleGrab = (mode: "size" | "turn", event: React.PointerEvent<HTMLElement>) => {
+    const chosen = pickedRef.current;
+    const hit = chosen && hitsRef.current.find((item) => item.kind === chosen.kind && item.id === chosen.id);
+    const point = toCanvas(event.clientX, event.clientY);
+    if (!hit || !point) return;
+    event.stopPropagation();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    startGesture(mode, event.pointerId, hit, point.x, point.y);
+  };
+
+  /** Arrow keys nudge the picked piece; Shift moves further. */
+  const nudge = (event: React.KeyboardEvent) => {
+    const chosen = pickedRef.current;
+    const canvas = canvasRef.current;
+    if (!chosen || !canvas || !onDesignEdit) return false;
+    const hit = hitsRef.current.find((item) => item.kind === chosen.kind && item.id === chosen.id);
+    const step = event.shiftKey ? 0.05 : 0.01;
+    const moves: Record<string, [number, number]> = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
+    const move = moves[event.key];
+    if (!move || !hit) return false;
+    event.preventDefault();
+    const x = hit.centerX / canvas.width + move[0];
+    const y = hit.centerY / canvas.height + move[1];
+    if (chosen.kind === "rule") onDesignEdit({ kind: "rule", id: chosen.id, patch: { x, y } });
+    else if (chosen.kind === "title") onDesignEdit({ kind: "title", id: chosen.id, y });
+    else onDesignEdit({ kind: "badge", id: chosen.id, corner: nearestCorner(x * canvas.width, y * canvas.height, canvas.width, canvas.height) });
+    return true;
   };
 
   const cancelPositionDrag = () => {
@@ -300,8 +447,14 @@ export function VideoStage({
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
-          onPointerCancel={cancelPositionDrag}
+          onPointerCancel={() => { cancelGesture(); cancelPositionDrag(); }}
           onKeyDown={(event) => {
+            if (nudge(event)) return;
+            if (event.key === "Escape" && (gestureRef.current || pickedRef.current)) {
+              event.preventDefault();
+              if (gestureRef.current) cancelGesture(); else pick(null);
+              return;
+            }
             if (event.key === "Escape" && dragPositionRef.current) {
               event.preventDefault();
               cancelPositionDrag();
@@ -313,6 +466,18 @@ export function VideoStage({
               : undefined
           }
         />
+        <div ref={pickBoxRef} className="cd-stage-pick" data-visible="false" data-kind={picked?.kind} aria-hidden="true"
+          onPointerMove={handlePointerMove} onPointerUp={handlePointerUp} onPointerCancel={cancelGesture}>
+          {picked?.kind === "rule" && <>
+            <span className="cd-stage-pick-handle" data-handle="size" title="Drag to resize" onPointerDown={(event) => handleGrab("size", event)} onPointerMove={handlePointerMove} onPointerUp={handlePointerUp} />
+            <span className="cd-stage-pick-handle" data-handle="turn" title="Drag to turn" onPointerDown={(event) => handleGrab("turn", event)} onPointerMove={handlePointerMove} onPointerUp={handlePointerUp} />
+          </>}
+        </div>
+        {picked && (
+          <output className="cd-position-live" aria-live="polite">
+            {picked.kind === "rule" ? "Drag to move. Corner: resize. Top dot: turn." : picked.kind === "title" ? "Drag up or down to move the title." : "Drag to a corner to move the badge."} Esc to finish.
+          </output>
+        )}
         <div
           ref={centerGuidesRef}
           className="cd-center-guides"
@@ -324,7 +489,7 @@ export function VideoStage({
           <span className="cd-center-guide cd-center-guide-vertical" />
           <span className="cd-center-guide cd-center-guide-horizontal" />
         </div>
-        {dragPosition && (
+        {dragPosition && !picked && (
           <output className="cd-position-live" aria-live="polite">
             X {Math.round(dragPosition.x * 100)}% · Y {Math.round(dragPosition.y * 100)}%
             {centeredAxes.horizontal && centeredAxes.vertical
