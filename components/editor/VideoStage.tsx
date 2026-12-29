@@ -23,8 +23,9 @@ import {
 import { SavedVideoLoading } from "./v2/SavedVideoLoading";
 import { loadPersonFinder, type PersonFinder } from "@/lib/segmentation/personSegmenter";
 import { createSoundPlayer } from "@/lib/sound/effects";
-import { loadPresenterFinder, type PresenterFinder } from "@/lib/segmentation/presenterFinder";
-import { needsPersonCutout, needsPresenter } from "@/lib/captions/design";
+import { coverAt, loadCoverFinder, loadPresenterFinder, type CoverFinder, type PresenterFinder } from "@/lib/segmentation/presenterFinder";
+import type { Cover } from "@/lib/captions/depth";
+import { needsCovers, needsPersonCutout, needsPresenter } from "@/lib/captions/design";
 import { titleKey } from "@/lib/captions/depth";
 import { StageMenu, type DepthControl } from "./DepthMenu";
 
@@ -51,6 +52,10 @@ export interface VideoStageProps {
   onDesignEdit?: (edit: StageEdit) => void;
   /** Turns on the right-click menu: where a caption (or a title) sits in the picture. */
   depthOf?: (key: string) => DepthControl;
+  /** Saves what a caption also hides behind, as a point on it. */
+  onCoverPick?: (key: string, cover: Cover) => void;
+  /** Saves what was there, once it is known. */
+  onCoverLook?: (key: string, cover: Cover) => void;
   /** Saves which person is the presenter, as a point on them. */
   onPresenterPick?: (point: Readonly<{ x: number; y: number }>) => void;
 }
@@ -85,6 +90,8 @@ export function VideoStage({
   onDesignEdit,
   depthOf,
   onPresenterPick,
+  onCoverPick,
+  onCoverLook,
 }: VideoStageProps) {
   const canvasContainerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -141,6 +148,17 @@ export function VideoStage({
     );
     return () => { live = false; };
   }, [wantsPresenter]);
+  const coverLookRef = useRef(onCoverLook);
+  useEffect(() => { coverLookRef.current = onCoverLook; });
+  const coverRef = useRef<CoverFinder | null>(null);
+  const wantsCovers = Boolean(design && needsCovers(design));
+  useEffect(() => {
+    if (!wantsCovers || coverRef.current) return;
+    let live = true;
+    // Without it the caption still goes behind everyone the person model finds.
+    loadCoverFinder().then((finder) => { if (live) coverRef.current = finder; }, () => undefined);
+    return () => { live = false; };
+  }, [wantsCovers]);
   useEffect(() => () => { soundRef.current?.close(); soundRef.current = null; }, []);
 
   const updateCenteredAxes = useCallback((next: CenteredGuideAxes) => {
@@ -247,7 +265,7 @@ export function VideoStage({
         videoElement.videoHeight,
         {
           reducedMotion: reducedMotionPreview, motion: effects?.motion, grade: effects?.grade,
-          design: effects?.design ? applyStageEdit(effects.design, preview) : undefined, zooms: effects?.zooms, person: personRef.current ?? undefined, presenter: presenterRef.current ?? undefined, hits,
+          design: effects?.design ? applyStageEdit(effects.design, preview) : undefined, zooms: effects?.zooms, person: personRef.current ?? undefined, presenter: presenterRef.current ?? undefined, cover: coverRef.current ?? undefined, hits,
           durationSec: Number.isFinite(videoElement.duration) ? videoElement.duration : 0,
           settled: videoElement.paused,
         },
@@ -566,6 +584,19 @@ export function VideoStage({
         )}
         {menu && depthOf && (
           <StageMenu x={menu.x} y={menu.y} depth={menu.key ? depthOf(menu.key) : null} onClose={closeMenu}
+            onCover={menu.key && onCoverPick && captionStyle.lay === "over" ? () => {
+              const key = menu.key!;
+              const { x, y } = menu.point;
+              const video = videoRef.current;
+              // The frame that was clicked: the model may take a moment to load, and the video may move on.
+              const frame = document.createElement("canvas");
+              frame.width = video?.videoWidth ?? 0;
+              frame.height = video?.videoHeight ?? 0;
+              if (video) frame.getContext("2d")?.drawImage(video, 0, 0);
+              onCoverPick(key, { x, y, hand: true });
+              // Without this it still hides the caption, but also once the picture has gone.
+              coverAt(frame, { x, y }).then((cover) => { if (cover.size !== undefined) coverLookRef.current?.(key, cover); }, () => undefined);
+            } : undefined}
             onPresenter={onPresenterPick && captionStyle.lay === "over" ? () => onPresenterPick(menu.point) : undefined} />
         )}
         {wantsPresenter && !personFailed && presenterState !== "ready" && (

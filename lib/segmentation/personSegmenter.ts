@@ -113,9 +113,14 @@ async function loadHeadFinder(point?: Readonly<{ x: number; y: number }>): Promi
  */
 export async function headTopsAt(file: Blob, times: readonly number[], onProgress?: (done: number) => void, signal?: AbortSignal, point?: Readonly<{ x: number; y: number }>): Promise<(number | null)[]> {
   const finder = await loadHeadFinder(point);
+  return lookAt(file, times, finder, onProgress, signal);
+}
+
+/** Shows one video at each moment in turn and collects what `look` finds there. */
+export async function lookAt<T>(file: Blob, times: readonly number[], look: (video: HTMLVideoElement) => T, onProgress?: (done: number) => void, signal?: AbortSignal): Promise<T[]> {
   const url = URL.createObjectURL(file);
   const video = document.createElement("video");
-  const out: (number | null)[] = [];
+  const out: T[] = [];
   try {
     video.muted = true;
     video.preload = "auto";
@@ -131,7 +136,7 @@ export async function headTopsAt(file: Blob, times: readonly number[], onProgres
       const seeked = ready("seeked");
       video.currentTime = Math.max(0.01, Math.min(timeSec, (video.duration || timeSec) - 0.05));
       await seeked;
-      out.push(finder(video));
+      out.push(look(video));
       onProgress?.(out.length);
     }
     return out;

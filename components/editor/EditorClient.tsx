@@ -5,10 +5,11 @@ import type { CaptionCommand } from "@/lib/captions/commands";
 import { ExitPanel, GradePanel, LoopPanel } from "./v2/EffectPanels";
 import { HighlightKeyWordsSwitch, SmartStylesPanel } from "./v2/SmartStylesPanel";
 import { AccentColours, BrandKitPanel, CaptionsFirst, HighlightModeChoice, ScenePanel } from "./v2/ScenePanel";
+import { useCovers } from "./v2/useCovers";
 import { useHeadHeights } from "./v2/useHeadHeights";
 import { DEFAULT_DESIGN, captionsReady, type DesignSettings } from "@/lib/captions/design";
 import { resolveSmartStyle } from "@/lib/captions/smartStyle";
-import { stepOf, withStep } from "@/lib/captions/depth";
+import { addCover, describeCover, stepOf, withStep } from "@/lib/captions/depth";
 import type { DepthControl } from "./DepthMenu";
 import { applyStageEdit } from "@/lib/editor/stagePick";
 import { BadgesPanel, BehindPanel, ExtrasPanel, LayoutPanel, TemplatesPanel } from "./v2/DesignPanels";
@@ -455,9 +456,9 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
   const scopedDocument = applyTarget.primary && applyTarget.primary.id !== captionDocument.selectedCueId
     ? { ...captionDocument, selectedCueId: applyTarget.primary.id }
     : captionDocument;
-  const changeDesign = (change: (design: DesignSettings) => DesignSettings) => {
+  const changeDesign = (change: (design: DesignSettings) => DesignSettings, quiet = false) => {
     const settings = resolveSmartStyle(captionDocument.smartStyle);
-    dispatchCaption({ type: "setProjectEffect", key: "smartStyle", value: { ...settings, design: change(settings.design ?? DEFAULT_DESIGN) } as unknown as Record<string, unknown> });
+    dispatchCaption({ type: "setProjectEffect", key: "smartStyle", ...(quiet ? { quiet } : {}), value: { ...settings, design: change(settings.design ?? DEFAULT_DESIGN) } as unknown as Record<string, unknown> });
   };
   /** Bring forward / Send backward. A caption inside the chosen range moves the whole range with it. */
   const depthOf = (key: string): DepthControl => {
@@ -564,6 +565,8 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
             effects={renderEffects}
             onDesignEdit={(edit) => changeDesign((design) => applyStageEdit(design, edit))}
             depthOf={newUi ? depthOf : undefined}
+            onCoverPick={(key, cover) => changeDesign((design) => addCover(withStep(design, [key], "behind"), key, cover))}
+            onCoverLook={(key, cover) => changeDesign((design) => describeCover(design, key, cover), true)}
             onPresenterPick={(presenter) => changeDesign((design) => ({ ...design, presenter, headsVersion: undefined }))}
           />
           {!mergedTransport && transportNode}
@@ -1043,6 +1046,7 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
     .slice().sort((a, b) => a.startMs - b.startMs);
   const stylesReady = captionsReady(styledCues);
   const headProgress = useHeadHeights({ ...designProps, cues: styledCues });
+  useCovers({ ...designProps, cues: styledCues });
   const locked = <CaptionsFirst />;
   const styleTool = (content: React.ReactNode) => (stylesReady ? content : locked);
   const advancedTabs: RailTab[] = newUi ? [

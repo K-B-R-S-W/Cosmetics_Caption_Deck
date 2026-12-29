@@ -45,6 +45,16 @@ describe("the order things are drawn in", () => {
     expect(order(at("behind"), { presenter }).log).toEqual(["video", "text:h", "everyone"]);
     expect(presenter).not.toHaveBeenCalled();
   });
+  it("behind everyone and their clothes, but only on that step", () => {
+    const covered = { ...at("behind"), covers: { a: [{ x: 0.1, y: 0.3 }] } };
+    expect(order(covered, { cover: () => mask("clothes") }).log).toEqual(["video", "text:h", "everyone", "clothes"]);
+    // A product that was pointed at, with nobody in the picture.
+    expect(order(covered, { cover: () => mask("jar"), person: () => ({ ...mask("everyone"), coverage: 0 }) }).log).toEqual(["video", "text:h", "jar"]);
+    const cover = vi.fn(() => mask("clothes"));
+    expect(order(withStep(covered, ["a"], "middle"), { cover }).log).toEqual(["video", "everyone", "text:h", "presenter"]);
+    expect(cover).not.toHaveBeenCalled();
+    expect(order(covered, { cover: () => null }).log).toEqual(["video", "text:h", "everyone"]);
+  });
   it("goes behind everyone when the presenter cannot be told apart", () => {
     expect(order(at("middle"), { presenter: () => null }).log).toEqual(["video", "text:h", "everyone"]);
   });

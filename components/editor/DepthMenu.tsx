@@ -40,14 +40,15 @@ export function useMenuPlacement(x: number, y: number, onClose: () => void, chan
 }
 
 /** The right-click menu on the video. */
-export function StageMenu({ x, y, depth, onPresenter, onClose }: Readonly<{
-  x: number; y: number; depth: DepthControl | null; onPresenter?: () => void; onClose: () => void;
+export function StageMenu({ x, y, depth, onCover, onPresenter, onClose }: Readonly<{
+  x: number; y: number; depth: DepthControl | null; onCover?: () => void; onPresenter?: () => void; onClose: () => void;
 }>) {
   const ref = useMenuPlacement(x, y, onClose);
   return (
     <div ref={ref} className="cd-cue-menu" role="menu" aria-label="Caption on the video">
       {depth ? <DepthItems depth={depth} /> : <p className="cd-cue-menu-note">No caption at this moment</p>}
-      {onPresenter && <><hr /><button type="button" role="menuitem" onClick={() => { onClose(); onPresenter(); }}>This is the presenter</button></>}
+      {onCover && <><hr /><button type="button" role="menuitem" onClick={() => { onClose(); onCover(); }}>Hide caption behind this</button></>}
+      {onPresenter && <>{!onCover && <hr />}<button type="button" role="menuitem" onClick={() => { onClose(); onPresenter(); }}>This is the presenter</button></>}
     </div>
   );
 }
