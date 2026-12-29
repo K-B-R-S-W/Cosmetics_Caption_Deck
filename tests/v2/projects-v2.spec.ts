@@ -125,11 +125,12 @@ test("a search with no results says so", async ({ page, request }) => {
 
 test("a filter covers every page, not just the loaded one", async ({ page, request }) => {
   await setProjectsFixture(request, "paged");
-  await openProjects(page);
+  await openProjects(page, true);
   await expect(tiles(page)).toHaveCount(20);
   await page.getByRole("button", { name: "Ready", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Ready");
   await expect.poll(() => tiles(page).count()).toBeGreaterThan(10);
+  await openDrawerOnPhone(page);
   await page.getByRole("button", { name: "All projects", exact: true }).click();
   await expect(tiles(page)).toHaveCount(25);
 });
@@ -173,11 +174,11 @@ test("a failed background refresh leaves the list alone", async ({ page }) => {
 });
 
 test("the whole Account row opens the menu, and clicking away closes it", async ({ page }) => {
-  await openProjects(page);
+  await openProjects(page, true);
   await page.getByText("Account", { exact: true }).click();
   const menu = page.getByRole("menu", { name: "Account options" });
   await expect(menu).toBeVisible();
-  await page.mouse.click(900, 600);
+  await page.mouse.click(page.viewportSize()!.width - 10, 600);
   await expect(menu).toHaveCount(0);
 });
 

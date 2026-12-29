@@ -177,6 +177,20 @@ test("every section fits a phone screen", async ({ page }) => {
   expect(problems.errors).toEqual([]);
 });
 
+test("no buttons in the top bar cover each other", async ({ page }) => {
+  await openPersistenceProject(page);
+  for (const width of [360, 390, 600, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 844 });
+    const covered = await page.locator(".cd-topbar").evaluate((bar) => {
+      const boxes = [...bar.querySelectorAll("button, a")].map((el) => ({ name: el.getAttribute("aria-label") || el.textContent, box: el.getBoundingClientRect() })).filter(({ box }) => box.width > 0);
+      return boxes.flatMap((a, i) => boxes.slice(i + 1).filter((b) => a.box.left < b.box.right - 1 && b.box.left < a.box.right - 1 && a.box.top < b.box.bottom - 1 && b.box.top < a.box.bottom - 1).map((b) => `${a.name} / ${b.name}`))
+        .concat(boxes.filter(({ box }) => box.right > window.innerWidth + 1 || box.left < 0).map(({ name }) => `${name} off screen`));
+    });
+    expect(covered, `${width}px wide`).toEqual([]);
+    if (process.env.SHOT) await page.screenshot({ path: `scratch/layers-live/out/shots/top-${width}.png`, clip: { x: 0, y: 0, width, height: 130 } });
+  }
+});
+
 test("a click on the video changes nothing; a drag still moves the captions", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await openPersistenceProject(page);

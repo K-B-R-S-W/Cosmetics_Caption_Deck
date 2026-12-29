@@ -313,6 +313,13 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
   );
   const openFontSection = useCallback(() => setFontSectionOpened(true), [setFontSectionOpened]);
 
+  const [waitingExport, setWaitingExport] = useState<Parameters<typeof performExport>[0] | null>(null);
+  const coversLeftRef = useRef(0);
+  const startExport = (settings: Parameters<typeof performExport>[0]) => {
+    // Captions on their own have no people to go behind.
+    if (coversLeftRef.current > 0 && (settings.kind ?? "video") === "video") setWaitingExport(settings);
+    else void performExport(settings);
+  };
   const topBar = (
     <>
       <TopBar
@@ -336,8 +343,8 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
         onUndo={() => dispatchCaption({ type: "undo" })}
         onRedo={() => dispatchCaption({ type: "redo" })}
         onExport={handleExport}
-        onCancelExport={handleCancelExport}
-        isExporting={isExporting}
+        onCancelExport={waitingExport ? () => setWaitingExport(null) : handleCancelExport}
+        isExporting={isExporting || waitingExport !== null}
         canExport={
           mediaReady && timingOutliers.length === 0 &&
           fontStatus === "loaded"
@@ -345,7 +352,7 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
           && !exportWaitsForTiming
         }
         exportBlockedReason={exportWaitsForTiming ? "Waiting for word timing" : undefined}
-        exportProgressText={exportProgressText}
+        exportProgressText={waitingExport ? "Checking captions behind people · Keep this tab open" : exportProgressText}
         userEmail={userEmail}
       />
     </>
@@ -399,7 +406,7 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
           if (legacyWarningCharacters.length > 0) {
             retryAfterLegacyConfirmationRef.current = true;
             setLegacyExportConfirmOpen(true);
-          } else void performExport({ resolution: "720p", quality: "medium" });
+          } else startExport({ resolution: "720p", quality: "medium" });
         }}
       />
 
@@ -1046,7 +1053,15 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
     .slice().sort((a, b) => a.startMs - b.startMs);
   const stylesReady = captionsReady(styledCues);
   const headProgress = useHeadHeights({ ...designProps, cues: styledCues });
-  useCovers({ ...designProps, cues: styledCues });
+  const coversLeft = useCovers({ ...designProps, cues: styledCues });
+  // An export asked for while captions are still being checked starts once they are done.
+  const performExportRef = useRef(performExport);
+  useEffect(() => { performExportRef.current = performExport; coversLeftRef.current = coversLeft; });
+  useEffect(() => {
+    if (!waitingExport || coversLeft > 0) return;
+    const start = setTimeout(() => { setWaitingExport(null); void performExportRef.current(waitingExport); });
+    return () => clearTimeout(start);
+  }, [waitingExport, coversLeft]);
   const locked = <CaptionsFirst />;
   const styleTool = (content: React.ReactNode) => (stylesReady ? content : locked);
   const advancedTabs: RailTab[] = newUi ? [
@@ -1126,7 +1141,7 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
         <EditorToasts
           exportNotice={exportNotice && (!exportNotice.textLimit || getCaptionExportBlock(captionDocument.cues).blocked) ? exportNotice : null}
           onDismissExport={() => setExportNotice(null)}
-          exportProgress={isExporting ? exportProgressText || "Exporting" : null}
+          exportProgress={waitingExport ? `Checking captions behind people: ${coversLeft} left. The export starts by itself.` : isExporting ? exportProgressText || "Exporting" : null}
           transcriptionState={transcriptionState}
           transcriptionError={transcriptionErrorMessage}
           onRetryTranscription={retryJob && sourceBindingGeneration.current === 0 ? handleTranscriptionRetry : null}
@@ -1361,7 +1376,7 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
           }
           if (retryAfterLegacyConfirmationRef.current) {
             retryAfterLegacyConfirmationRef.current = false;
-            void performExport({ resolution: "720p", quality: "medium" });
+            startExport({ resolution: "720p", quality: "medium" });
           } else setExportOptionsOpen(true);
         }}
       />
@@ -1376,7 +1391,7 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
           extra={newUi ? <SubtitleDownloads cues={captionDocument.cues} title={projectTitle} /> : undefined}
           onExport={(settings) => {
             setExportOptionsOpen(false);
-            void performExport(settings);
+            startExport(settings);
           }}
         />
       )}
