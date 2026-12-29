@@ -58,6 +58,15 @@ test("the same menu opens on the video, for the caption on screen", async ({ pag
   await expect(page.getByRole("menu", { name: "Caption actions" }).getByRole("status")).toHaveText("Behind the presenter");
 });
 
+test("hiding a caption behind something on the video puts it on the last step", async ({ page }) => {
+  await page.locator("input.cd-hidden-file-input").setInputFiles("tests/fixtures/sample.mp4");
+  await expect(page.getByRole("button", { name: "Export MP4" })).toBeEnabled({ timeout: 20000 });
+  await page.locator("canvas.cd-video-canvas").click({ button: "right" });
+  await item(page, "Hide caption behind this").click();
+  await caption(page).click({ button: "right" });
+  await expect(page.getByRole("menu", { name: "Caption actions" }).getByRole("status")).toHaveText("Behind the presenter and people in added pictures");
+});
+
 test("a caption that was sent back can still be dragged on the video, and stays back", async ({ page }) => {
   await page.locator("input.cd-hidden-file-input").setInputFiles("tests/fixtures/sample.mp4");
   await expect(page.getByRole("button", { name: "Export MP4" })).toBeEnabled({ timeout: 20000 });

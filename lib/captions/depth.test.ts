@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_DESIGN, isDefaultDesign, needsPersonCutout, needsPresenter, resolveDesign, type DesignSettings } from "./design";
-import { carryDepths, copyDepth, nextStep, stepOf, titleKey, withStep } from "./depth";
+import { DEFAULT_DESIGN, isDefaultDesign, needsCovers, needsPersonCutout, needsPresenter, resolveDesign, type DesignSettings } from "./design";
+import { addCover, describeCover, carryDepths, copyDepth, coversOf, nextStep, stepOf, titleKey, withStep } from "./depth";
 import type { CaptionCue } from "./document";
 
 const all = (depth: string): DesignSettings => resolveDesign({ rules: [{ id: "all", target: { kind: "all" }, style: { depth, color: "#ff0000" } }] });
@@ -49,6 +49,34 @@ describe("how far back a caption sits", () => {
     expect(saved.presenter).toBeUndefined();
     expect(saved.headsVersion).toBe(2);
     expect(resolveDesign({ presenter: { x: 0.5, y: 0.4 } }).presenter).toEqual({ x: 0.5, y: 0.4 });
+  });
+});
+
+describe("what else the last step goes behind", () => {
+  const covers = { a: [{ x: 0.1, y: 0.3, size: 0.2, color: [1, 2, 3] as const, hand: true as const }], b: [] };
+  it("is read back, and used only on the last step", () => {
+    const design = resolveDesign({ covers: { ...covers, c: [{ x: 3, y: 0 }], d: { x: 0, y: 0 } }, depths: { a: "behind", b: "behind" } });
+    expect(design.covers).toEqual({ ...covers, c: [] });
+    expect(coversOf(design, ["a", "b"])).toEqual(covers.a);
+    expect(needsCovers(design)).toBe(true);
+    expect(needsCovers(withStep(design, ["a"], "middle"))).toBe(false);
+    expect(coversOf(withStep(design, ["a"], "middle"), ["a"])).toEqual([]);
+  });
+  it("keeps the newest three that were pointed at", () => {
+    const design = [0.1, 0.2, 0.3, 0.4].reduce((all, x) => addCover(all, "a", { x, y: 0 }), resolveDesign({}));
+    expect(design.covers!.a.map((cover) => cover.x)).toEqual([0.2, 0.3, 0.4]);
+  });
+  it("learns what a point looks like, unless it was undone meanwhile", () => {
+    const known = { x: 0.1, y: 0, size: 0.2, color: [1, 2, 3] as const, hand: true as const };
+    const design = addCover(resolveDesign({}), "a", { x: 0.1, y: 0, hand: true });
+    expect(describeCover(design, "a", known).covers).toEqual({ a: [known] });
+    expect(describeCover(resolveDesign({}), "a", known).covers).toBeUndefined();
+    expect(describeCover(addCover(resolveDesign({}), "a", { x: 0.5, y: 0 }), "a", known).covers).toEqual({ a: [{ x: 0.5, y: 0 }] });
+  });
+  it("follows a split when it was pointed at by hand", () => {
+    const before = { cues: [cue("a", 0, 2000)], smartStyle: { design: { depths: { a: "behind" }, covers } } };
+    const after = carryDepths(before, { ...before, cues: [cue("a", 0, 1000), cue("a2", 1000, 2000)] });
+    expect((after.smartStyle.design as unknown as DesignSettings).covers).toEqual({ ...covers, a2: covers.a });
   });
 });
 

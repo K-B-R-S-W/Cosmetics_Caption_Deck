@@ -5,7 +5,7 @@
  */
 
 import { isEnglishFontId, isUnicodeSinhalaFontId } from "../fonts/fontInventory";
-import { resolveDepths, stepOf, titleKey, type Step } from "./depth";
+import { resolveCovers, resolveDepths, stepOf, titleKey, type Covers, type Step } from "./depth";
 import { SCENE_LIMITS, locateRule, resolveRuleStyle, resolveRules, type Rule, type RuleStyle } from "./scene";
 
 export const LAYOUTS = ["standard", "two-level", "one-word", "lower-bar", "stacked-left"] as const;
@@ -83,6 +83,8 @@ export type DesignSettings = Readonly<{
   headsVersion?: 2;
   /** Captions moved forward or backward by hand, by caption id; see `depth.ts`. */
   depths?: Readonly<Record<string, Step>>;
+  /** What else each caption on the last step goes behind; see `depth.ts`. */
+  covers?: Covers;
   /** A point on the presenter, 0 to 1 of the frame, when they were picked by hand. */
   presenter?: Readonly<{ x: number; y: number }>;
   highlight?: HighlightMode;
@@ -163,6 +165,7 @@ export function resolveDesign(raw: unknown): DesignSettings {
     }
   }
   const depths = resolveDepths(d.depths);
+  const covers = resolveCovers(d.covers);
   const spot = d.presenter as Record<string, unknown> | null | undefined;
   const share = (value: unknown) => (typeof value === "number" && value >= 0 && value <= 1 ? value : undefined);
   const presenterX = share(spot?.x);
@@ -174,7 +177,7 @@ export function resolveDesign(raw: unknown): DesignSettings {
   return {
     ...(badgeColor ? { badgeColor } : {}), ...(barColor ? { barColor } : {}),
     ...(Object.keys(heads).length ? { heads, ...(d.headsVersion === 2 ? { headsVersion: 2 as const } : {}) } : {}),
-    ...(Object.keys(depths).length ? { depths } : {}),
+    ...(Object.keys(depths).length ? { depths } : {}), ...(Object.keys(covers).length ? { covers } : {}),
     ...(presenterX !== undefined && presenterY !== undefined ? { presenter: { x: presenterX, y: presenterY } } : {}), ...(highlight ? { highlight } : {}), ...(brand ? { brand } : {}),
     rules: resolveRules(d.rules),
     versions,
@@ -194,12 +197,16 @@ export const isDefaultDesign = (design: DesignSettings) =>
   design.layout === "standard" && design.look === "none" && design.motion === "none" && !design.zoom && !design.progress &&
   design.background === "off" && !design.sound && design.behind.length === 0 && design.badges.length === 0 &&
   design.rules.length === 0 && design.versions.length === 0 && !design.badgeColor && !design.barColor &&
-  !design.heads && !design.highlight && !design.brand && !design.depths && !design.presenter;
+  !design.heads && !design.highlight && !design.brand && !design.depths && !design.presenter && !design.covers;
 
 /** True when something on screen needs to know where the person is. */
 export const needsPersonCutout = (design: DesignSettings) =>
   design.behind.length > 0 || design.background !== "off" || design.rules.some((rule) => (rule.style.depth ?? "front") !== "front") ||
   Object.values(design.depths ?? {}).some((step) => step !== "front");
+
+/** True when a caption on the last step also goes behind something that was pointed at or found. */
+export const needsCovers = (design: DesignSettings) =>
+  Object.entries(design.covers ?? {}).some(([key, list]) => list.length > 0 && stepOf(design, key) === "behind");
 
 /** True when something sits between the presenter and an added picture, so the two must be told apart. */
 export const needsPresenter = (design: DesignSettings) =>

@@ -1,5 +1,5 @@
 import { restylesCaptions, type DesignSettings } from "../captions/design";
-import { stepOf, titleKey, type Step } from "../captions/depth";
+import { coversOf, stepOf, titleKey, type Cover, type Step } from "../captions/depth";
 import { MIN_PERSON_COVERAGE, zoomAt, type PersonCutout } from "./frameEffects";
 import { paintBadges, paintBehindTitle, paintDesignCaption, paintProgressBar } from "./designRenderer";
 import { activePieces, pieceDepth, splitScene, type Piece } from "./sceneSplit";
@@ -223,6 +223,8 @@ export type PaintFrameOptions = Readonly<{
   settled?: boolean;
   /** Where only the presenter is, without people in pictures added to the video. */
   presenter?: (source: CanvasImageSource, everyone: PersonCutout, point?: Readonly<{ x: number; y: number }>) => PersonCutout | null;
+  /** What a caption on the last step also goes behind, such as the clothes of someone in an added picture. */
+  cover?: (source: CanvasImageSource, everyone: PersonCutout, covers: readonly Cover[]) => PersonCutout | null;
   /** Set by paintFrame: draws what sits behind someone, and every caption for titles. */
   under?: Readonly<{ captions: readonly RenderCaption[]; has: (step: Step) => boolean; paint: (step: Step) => void; style?: RenderStyle }>;
   /** When given, filled with where each movable thing was drawn, so it can be picked on the preview. */
@@ -281,10 +283,10 @@ function drawGradedVideo(
 
 type Rect = Readonly<{ x: number; y: number; w: number; h: number }>;
 
-const cutLayers: Partial<Record<"everyone" | "presenter", HTMLCanvasElement>> = {};
+const cutLayers: Partial<Record<"everyone" | "presenter" | "covers", HTMLCanvasElement>> = {};
 
 /** The picture as drawn so far, keeping only the people in the mask. */
-function cutPerson(ctx: CanvasRenderingContext2D, cutout: PersonCutout, rect: Rect, who: "everyone" | "presenter"): HTMLCanvasElement | null {
+function cutPerson(ctx: CanvasRenderingContext2D, cutout: PersonCutout, rect: Rect, who: keyof typeof cutLayers): HTMLCanvasElement | null {
   const personLayer = cutLayers[who] ??= document.createElement("canvas");
   const { width, height } = ctx.canvas;
   if (personLayer.width !== width || personLayer.height !== height) { personLayer.width = width; personLayer.height = height; }
@@ -341,6 +343,12 @@ function drawPicture(
   const onlyPresenter = layer && person && (titleStep === "middle" || under?.has("middle"))
     ? options.presenter?.(source, person, design?.presenter) ?? null : null;
   const presenterLayer = onlyPresenter ? cutPerson(ctx, onlyPresenter, drawn, "presenter") : null;
+  const shown = everyCaption.filter((caption) => caption.cueId && time >= caption.s && time < caption.e).map((caption) => caption.cueId!);
+  // Also with nobody in the picture: it may be a product that was pointed at.
+  const wanted = found && design && options.cover && (under?.has("behind") || titleStep === "behind")
+    ? coversOf(design, [...shown, ...(title && titleStep === "behind" ? [titleKey(title.cueId)] : [])]).slice(0, 3) : [];
+  const covered = found && wanted.length ? options.cover!(source, found, wanted) : null;
+  const coverLayer = covered ? cutPerson(ctx, covered, drawn, "covers") : null;
   if (layer) {
       if (background === "dim") {
         ctx.fillStyle = "rgba(0,0,0,0.5)";
@@ -374,6 +382,7 @@ function drawPicture(
   // When the presenter cannot be told apart, both steps go behind everyone.
   if (layer && !presenterLayer) paintStep("middle");
   if (layer) cover(layer);
+  if (coverLayer) cover(coverLayer);
   if (!layer || presenterLayer) paintStep("middle");
   if (presenterLayer) cover(presenterLayer);
   if (titleStep === "front") paintStep("front");

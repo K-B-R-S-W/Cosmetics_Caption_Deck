@@ -131,6 +131,7 @@ Right-click a caption on the timeline, or anywhere on the video, to move it one 
 - The presenter is found by a second model, `magic_touch` (`lib/segmentation/presenterFinder.ts`), which cuts out whatever is at one point. It starts from the widest person low in the frame, or from the point saved by "This is the presenter". Legs and hands it misses are filled in from the person model. It is loaded only when something is on the middle step, and runs on the device: no Gemini.
 - That model needs version 0.10.21 of the MediaPipe library (installed as `mediapipe-touch`). In 1.5.0 the same feature takes about 5 seconds a frame.
 - Heights above the head are now measured from the presenter (`headsVersion: 2`), so an added picture no longer pushes a caption to the top. Older projects are measured again when opened.
+- The person model misses clothes such as a white towel. For a caption on the last step the app looks once, at three moments, for a point that cuts out the person in the added picture together with their clothes, and keeps it in `design.covers` (`useCovers.ts`). Its size and colour are kept too, and it is ignored on frames that no longer look like that. "Hide caption behind this" on the video adds a point by hand (up to three per caption), for anything else, such as a hand, a stomach or a product.
 - When the presenter cannot be told apart, the middle step goes behind everyone.
 
 Checked on a 1080×1920 video with added pictures of people. Preview plays at about 15 frames a second while a caption is on the middle step; the export keeps every frame.
