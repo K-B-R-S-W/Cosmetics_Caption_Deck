@@ -5,7 +5,7 @@
  */
 
 import { isEnglishFontId, isUnicodeSinhalaFontId } from "../fonts/fontInventory";
-import { resolveCovers, resolveDepths, stepOf, titleKey, type Covers, type Step } from "./depth";
+import { cardsOf, coversOf, resolveCovers, resolveDepths, stepOf, titleKey, type Covers, type Step } from "./depth";
 import { SCENE_LIMITS, locateRule, resolveRuleStyle, resolveRules, type Rule, type RuleStyle } from "./scene";
 
 export const LAYOUTS = ["standard", "two-level", "one-word", "lower-bar", "stacked-left"] as const;
@@ -204,9 +204,9 @@ export const needsPersonCutout = (design: DesignSettings) =>
   design.behind.length > 0 || design.background !== "off" || design.rules.some((rule) => (rule.style.depth ?? "front") !== "front") ||
   Object.values(design.depths ?? {}).some((step) => step !== "front");
 
-/** True when a caption on the last step also goes behind something that was pointed at or found. */
+/** True when a caption also goes behind something that was pointed at or found, or over a picture card. */
 export const needsCovers = (design: DesignSettings) =>
-  Object.entries(design.covers ?? {}).some(([key, list]) => list.length > 0 && stepOf(design, key) === "behind");
+  Object.entries(design.covers ?? {}).some(([key]) => coversOf(design, [key]).length > 0 || cardsOf(design, [key]).length > 0);
 
 /** True when something sits between the presenter and an added picture, so the two must be told apart. */
 export const needsPresenter = (design: DesignSettings) =>

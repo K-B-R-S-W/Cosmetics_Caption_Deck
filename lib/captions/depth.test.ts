@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_DESIGN, isDefaultDesign, needsCovers, needsPersonCutout, needsPresenter, resolveDesign, type DesignSettings } from "./design";
-import { addCover, describeCover, carryDepths, copyDepth, coversOf, nextStep, stepOf, titleKey, withStep } from "./depth";
+import { addCover, cardsOf, describeCover, carryDepths, copyDepth, coversOf, nextStep, stepOf, titleKey, withStep } from "./depth";
 import type { CaptionCue } from "./document";
 
 const all = (depth: string): DesignSettings => resolveDesign({ rules: [{ id: "all", target: { kind: "all" }, style: { depth, color: "#ff0000" } }] });
@@ -62,9 +62,19 @@ describe("what else the last step goes behind", () => {
     expect(needsCovers(withStep(design, ["a"], "middle"))).toBe(false);
     expect(coversOf(withStep(design, ["a"], "middle"), ["a"])).toEqual([]);
   });
-  it("keeps the newest three that were pointed at", () => {
-    const design = [0.1, 0.2, 0.3, 0.4].reduce((all, x) => addCover(all, "a", { x, y: 0 }), resolveDesign({}));
-    expect(design.covers!.a.map((cover) => cover.x)).toEqual([0.2, 0.3, 0.4]);
+  it("picture cards count on the middle step too, where the caption goes over them", () => {
+    const card = { x: 0.2, y: 0.3, box: [0.1, 0.2, 0.3, 0.4] as const };
+    const own = { x: 0.5, y: 0.5, own: true as const };
+    const design = resolveDesign({ covers: { a: [card, own, { x: 0.1, y: 0.1, box: [0.4, 0, 0.2, 1] }] }, depths: { a: "middle" } });
+    expect(design.covers!.a).toEqual([card, own, { x: 0.1, y: 0.1 }]);
+    expect(cardsOf(design, ["a"])).toEqual([card]);
+    expect(needsCovers(design)).toBe(true);
+    expect(cardsOf(withStep(design, ["a"], "behind"), ["a"])).toEqual([]);
+    expect(needsCovers(withStep(design, ["a"], "front"))).toBe(false);
+  });
+  it("keeps the newest six that were pointed at", () => {
+    const design = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7].reduce((all, x) => addCover(all, "a", { x, y: 0 }), resolveDesign({}));
+    expect(design.covers!.a.map((cover) => cover.x)).toEqual([0.2, 0.3, 0.4, 0.5, 0.6, 0.7]);
   });
   it("learns what a point looks like, unless it was undone meanwhile", () => {
     const known = { x: 0.1, y: 0, size: 0.2, color: [1, 2, 3] as const, hand: true as const };

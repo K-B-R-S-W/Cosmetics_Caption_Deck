@@ -1,5 +1,5 @@
 import { restylesCaptions, type DesignSettings } from "../captions/design";
-import { coversOf, stepOf, titleKey, type Cover, type Step } from "../captions/depth";
+import { cardsOf, coversOf, MAX_COVERS, stepOf, titleKey, type Cover, type Step } from "../captions/depth";
 import { MIN_PERSON_COVERAGE, zoomAt, type PersonCutout } from "./frameEffects";
 import { paintBadges, paintBehindTitle, paintDesignCaption, paintProgressBar } from "./designRenderer";
 import { activePieces, pieceDepth, splitScene, type Piece } from "./sceneSplit";
@@ -286,7 +286,7 @@ type Rect = Readonly<{ x: number; y: number; w: number; h: number }>;
 const cutLayers: Partial<Record<"everyone" | "presenter" | "covers", HTMLCanvasElement>> = {};
 
 /** The picture as drawn so far, keeping only the people in the mask. */
-function cutPerson(ctx: CanvasRenderingContext2D, cutout: PersonCutout, rect: Rect, who: keyof typeof cutLayers): HTMLCanvasElement | null {
+function cutPerson(ctx: CanvasRenderingContext2D, cutout: PersonCutout, rect: Rect, who: keyof typeof cutLayers, without?: PersonCutout | null): HTMLCanvasElement | null {
   const personLayer = cutLayers[who] ??= document.createElement("canvas");
   const { width, height } = ctx.canvas;
   if (personLayer.width !== width || personLayer.height !== height) { personLayer.width = width; personLayer.height = height; }
@@ -297,6 +297,10 @@ function cutPerson(ctx: CanvasRenderingContext2D, cutout: PersonCutout, rect: Re
   layer.drawImage(ctx.canvas, 0, 0);
   layer.globalCompositeOperation = "destination-in";
   layer.drawImage(cutout.mask, rect.x, rect.y, rect.w, rect.h);
+  if (without) {
+    layer.globalCompositeOperation = "destination-out";
+    layer.drawImage(without.mask, rect.x, rect.y, rect.w, rect.h);
+  }
   layer.globalCompositeOperation = "source-over";
   return personLayer;
 }
@@ -342,11 +346,14 @@ function drawPicture(
   // Only asked for when something sits between the presenter and an added picture.
   const onlyPresenter = layer && person && (titleStep === "middle" || under?.has("middle"))
     ? options.presenter?.(source, person, design?.presenter) ?? null : null;
-  const presenterLayer = onlyPresenter ? cutPerson(ctx, onlyPresenter, drawn, "presenter") : null;
   const shown = everyCaption.filter((caption) => caption.cueId && time >= caption.s && time < caption.e).map((caption) => caption.cueId!);
+  // A picture card in front of the presenter is not them: a caption on the middle step stays over it.
+  const cards = onlyPresenter && found && design && options.cover
+    ? cardsOf(design, [...shown, ...(title && titleStep === "middle" ? [titleKey(title.cueId)] : [])]).slice(0, MAX_COVERS) : [];
+  const presenterLayer = onlyPresenter ? cutPerson(ctx, onlyPresenter, drawn, "presenter", cards.length ? options.cover!(source, found!, cards) : null) : null;
   // Also with nobody in the picture: it may be a product that was pointed at.
   const wanted = found && design && options.cover && (under?.has("behind") || titleStep === "behind")
-    ? coversOf(design, [...shown, ...(title && titleStep === "behind" ? [titleKey(title.cueId)] : [])]).slice(0, 3) : [];
+    ? coversOf(design, [...shown, ...(title && titleStep === "behind" ? [titleKey(title.cueId)] : [])]).slice(0, MAX_COVERS) : [];
   const covered = found && wanted.length ? options.cover!(source, found, wanted) : null;
   const coverLayer = covered ? cutPerson(ctx, covered, drawn, "covers") : null;
   if (layer) {
