@@ -25,7 +25,7 @@ Every "set" change must carry the fields that do what was asked; a change with n
 Each change styles either all captions (scope "all") or some words of one caption (scope "words", with "caption" = its number and "words" = the exact words copied from that caption, never translated or retyped differently). "The offer", "the price" or a time such as 0:11 mean: find the caption and words that say it. To style a whole caption use scope "words" with all its words.
 
 Fields you may set, only those the request calls for:
-depth: front | behind (behind the person) | behind-to-front (starts behind the person, then comes in front).
+depth: front | middle (behind the presenter, but over people in pictures added to the video) | behind (behind the person) | behind-to-front (starts behind the person, then comes in front).
 from: none | fade | top | bottom | left | right | zoom | spin (how it arrives). ease: smooth | bounce | linear. duration: seconds, 0.1-2.
 exit: the same choices as from (how it leaves). exitDuration: seconds, 0.1-2.
 loop: none | pulse | float | shake | wiggle | blink | glow (repeats while shown). loopSpeed: 0.25-4.

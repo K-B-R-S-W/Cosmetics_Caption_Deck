@@ -121,3 +121,16 @@ Smart Styles is locked until the project has a caption with text and timing (wor
 - Layouts can use the look's word highlight, the caption's own word highlight settings, or none.
 - Saved designs ("My designs") live in the account once `20261222100000_smart_styles_saved_designs.sql` is applied, in the browser until then. The same migration adds a Gemini call limit shared by all servers (memory limit until then) and clears word timing copies of caption words when a project is deleted.
 - `npm run test:e2e:devices` runs the redesigned editor on Safari's engine and phone sizes.
+
+## Bring forward and Send backward
+
+Right-click a caption on the timeline, or anywhere on the video, to move it one step: in front of everything, behind the presenter (still over people in a picture added to the video), or behind everyone. The place and look do not change. A caption inside a chosen range moves the whole range.
+
+- Kept per caption in `design.depths` (`lib/captions/depth.ts`), over whatever an instruction says. Titles behind the person use the key `title:<caption id>`. Split, regrouped and duplicated captions keep the step.
+- "Behind everyone" goes behind people only. The rest of an added picture is part of the video, so words show over it.
+- The presenter is found by a second model, `magic_touch` (`lib/segmentation/presenterFinder.ts`), which cuts out whatever is at one point. It starts from the widest person low in the frame, or from the point saved by "This is the presenter". Legs and hands it misses are filled in from the person model. It is loaded only when something is on the middle step, and runs on the device: no Gemini.
+- That model needs version 0.10.21 of the MediaPipe library (installed as `mediapipe-touch`). In 1.5.0 the same feature takes about 5 seconds a frame.
+- Heights above the head are now measured from the presenter (`headsVersion: 2`), so an added picture no longer pushes a caption to the top. Older projects are measured again when opened.
+- When the presenter cannot be told apart, the middle step goes behind everyone.
+
+Checked on a 1080×1920 video with added pictures of people. Preview plays at about 15 frames a second while a caption is on the middle step; the export keeps every frame.

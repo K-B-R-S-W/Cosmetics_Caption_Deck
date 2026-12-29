@@ -23,7 +23,10 @@ import {
 import { SavedVideoLoading } from "./v2/SavedVideoLoading";
 import { loadPersonFinder, type PersonFinder } from "@/lib/segmentation/personSegmenter";
 import { createSoundPlayer } from "@/lib/sound/effects";
-import { needsPersonCutout } from "@/lib/captions/design";
+import { loadPresenterFinder, type PresenterFinder } from "@/lib/segmentation/presenterFinder";
+import { needsPersonCutout, needsPresenter } from "@/lib/captions/design";
+import { titleKey } from "@/lib/captions/depth";
+import { StageMenu, type DepthControl } from "./DepthMenu";
 
 export interface VideoStageProps {
   videoFile: File | null;
@@ -46,6 +49,10 @@ export interface VideoStageProps {
   effects?: RenderEffects;
   /** Saves a move, resize or turn made on the preview. */
   onDesignEdit?: (edit: StageEdit) => void;
+  /** Turns on the right-click menu: where a caption (or a title) sits in the picture. */
+  depthOf?: (key: string) => DepthControl;
+  /** Saves which person is the presenter, as a point on them. */
+  onPresenterPick?: (point: Readonly<{ x: number; y: number }>) => void;
 }
 
 type Picked = Readonly<{ kind: Hit["kind"]; id: string; cueId?: string }>;
@@ -76,6 +83,8 @@ export function VideoStage({
   reducedMotionPreview = false,
   effects,
   onDesignEdit,
+  depthOf,
+  onPresenterPick,
 }: VideoStageProps) {
   const canvasContainerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -96,6 +105,10 @@ export function VideoStage({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const personRef = useRef<PersonFinder | null>(null);
   const [personFailed, setPersonFailed] = useState(false);
+  const presenterRef = useRef<PresenterFinder | null>(null);
+  const [presenterState, setPresenterState] = useState<"loading" | "ready" | "failed">("loading");
+  const [menu, setMenu] = useState<Readonly<{ x: number; y: number; key: string | null; point: Readonly<{ x: number; y: number }> }> | null>(null);
+  const closeMenu = useCallback(() => setMenu(null), []);
   const soundRef = useRef<ReturnType<typeof createSoundPlayer> | null>(null);
   // On-preview editing of Smart Styles pieces.
   const hitsRef = useRef<Hit[]>([]);
@@ -118,6 +131,16 @@ export function VideoStage({
     );
     return () => { live = false; };
   }, [needsPerson]);
+  const wantsPresenter = Boolean(design && needsPresenter(design));
+  useEffect(() => {
+    if (!wantsPresenter || presenterRef.current) return;
+    let live = true;
+    loadPresenterFinder().then(
+      (finder) => { if (live) { presenterRef.current = finder; setPresenterState("ready"); } },
+      () => { if (live) setPresenterState("failed"); },
+    );
+    return () => { live = false; };
+  }, [wantsPresenter]);
   useEffect(() => () => { soundRef.current?.close(); soundRef.current = null; }, []);
 
   const updateCenteredAxes = useCallback((next: CenteredGuideAxes) => {
@@ -224,7 +247,7 @@ export function VideoStage({
         videoElement.videoHeight,
         {
           reducedMotion: reducedMotionPreview, motion: effects?.motion, grade: effects?.grade,
-          design: effects?.design ? applyStageEdit(effects.design, preview) : undefined, zooms: effects?.zooms, person: personRef.current ?? undefined, hits,
+          design: effects?.design ? applyStageEdit(effects.design, preview) : undefined, zooms: effects?.zooms, person: personRef.current ?? undefined, presenter: presenterRef.current ?? undefined, hits,
           durationSec: Number.isFinite(videoElement.duration) ? videoElement.duration : 0,
           settled: videoElement.paused,
         },
@@ -275,6 +298,8 @@ export function VideoStage({
 
   // Pointer movement is preview-only; pointer-up commits one history entry.
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    // The right button opens the menu; it never picks up or moves anything.
+    if (e.button === 2) return;
     if (!sourceUnavailable && onDesignEdit) {
       const point = toCanvas(e.clientX, e.clientY);
       const hit = point && hitAt(hitsRef.current, point.x, point.y);
@@ -296,6 +321,21 @@ export function VideoStage({
     syncCenterGuideGeometry();
     updateCenteredAxes({ horizontal: false, vertical: false });
     pressRef.current = { x: e.clientX, y: e.clientY, moving: false };
+  };
+
+  const openMenu = (event: React.MouseEvent) => {
+    const video = videoRef.current;
+    const canvas = canvasRef.current;
+    const point = toCanvas(event.clientX, event.clientY);
+    if (!depthOf || sourceUnavailable || !video?.videoWidth || !canvas || !point) return;
+    event.preventDefault();
+    const hit = hitAt(hitsRef.current.filter((item) => item.kind !== "badge"), point.x, point.y);
+    const now = video.currentTime;
+    // A caption that is behind someone cannot be clicked, so anywhere on the video finds it. The top layer comes first.
+    const shown = captions.filter((caption) => now >= caption.s && now < caption.e && caption.cueId);
+    const caption = shown.find((item) => item.cueId === selectedCueId) ?? shown.at(-1);
+    const key = hit?.cueId ? (hit.kind === "title" ? titleKey(hit.cueId) : hit.cueId) : caption?.cueId ?? null;
+    setMenu({ x: event.clientX, y: event.clientY, key, point: { x: point.x / canvas.width, y: point.y / canvas.height } });
   };
 
   /** True once the press has travelled far enough to be a drag. */
@@ -470,6 +510,7 @@ export function VideoStage({
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
           onPointerCancel={() => { cancelGesture(); cancelPositionDrag(); }}
+          onContextMenu={openMenu}
           onKeyDown={(event) => {
             if (nudge(event)) return;
             if (event.key === "Escape" && (gestureRef.current || pickedRef.current)) {
@@ -522,6 +563,15 @@ export function VideoStage({
                   ? " · Centred vertically"
                   : ""}
           </output>
+        )}
+        {menu && depthOf && (
+          <StageMenu x={menu.x} y={menu.y} depth={menu.key ? depthOf(menu.key) : null} onClose={closeMenu}
+            onPresenter={onPresenterPick && captionStyle.lay === "over" ? () => onPresenterPick(menu.point) : undefined} />
+        )}
+        {wantsPresenter && !personFailed && presenterState !== "ready" && (
+          <p className="cd-safe-zone-warning" role="status">
+            {presenterState === "loading" ? "Finding the presenter…" : "Could not tell the presenter apart from people in added pictures. Reload the page to try again."}
+          </p>
         )}
         {personFailed && needsPerson && (
           <p className="cd-safe-zone-warning" role="status">

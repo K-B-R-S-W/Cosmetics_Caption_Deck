@@ -17,6 +17,7 @@ import {
   newLayerName, setLayerCues, withLayers,
 } from "./layers";
 import { isNeutralGrade, resolveGrade, type GradeSettings } from "./grade";
+import { carryDepths, copyDepth } from "./depth";
 import { isDefaultSmartStyle, resolveSmartStyle, type SmartStyleSettings } from "./smartStyle";
 import { isDefaultExit, isDefaultLoop, resolveExit, resolveLoop, type ExitSettings, type LoopSettings } from "./motion";
 import {
@@ -637,7 +638,7 @@ function commit(
   return {
     ...state,
     past: options.coalesce ? state.past : pushPast(state.past, state.present),
-    present: document,
+    present: carryDepths(state.present, document),
     future: [],
     notice: options.notice ?? null,
     lastTextEdit: options.textEdit ?? null,
@@ -915,7 +916,7 @@ function duplicateCue(
     : recalculateApproximateWords({ ...duplicateBase, words: [] }, {},
       () => `${command.newWordIdPrefix}-${++wordSequence}`);
   return commit(state, {
-    ...state.present,
+    ...copyDepth(state.present, source.id, duplicate.id),
     cues: [...state.present.cues, duplicate].sort(
       (left, right) => left.startMs - right.startMs,
     ),

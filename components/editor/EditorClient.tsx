@@ -6,8 +6,10 @@ import { ExitPanel, GradePanel, LoopPanel } from "./v2/EffectPanels";
 import { HighlightKeyWordsSwitch, SmartStylesPanel } from "./v2/SmartStylesPanel";
 import { AccentColours, BrandKitPanel, CaptionsFirst, HighlightModeChoice, ScenePanel } from "./v2/ScenePanel";
 import { useHeadHeights } from "./v2/useHeadHeights";
-import { DEFAULT_DESIGN, captionsReady } from "@/lib/captions/design";
+import { DEFAULT_DESIGN, captionsReady, type DesignSettings } from "@/lib/captions/design";
 import { resolveSmartStyle } from "@/lib/captions/smartStyle";
+import { stepOf, withStep } from "@/lib/captions/depth";
+import type { DepthControl } from "./DepthMenu";
 import { applyStageEdit } from "@/lib/editor/stagePick";
 import { BadgesPanel, BehindPanel, ExtrasPanel, LayoutPanel, TemplatesPanel } from "./v2/DesignPanels";
 import { renderEffectsOf } from "@/lib/captions/renderEffects";
@@ -453,6 +455,19 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
   const scopedDocument = applyTarget.primary && applyTarget.primary.id !== captionDocument.selectedCueId
     ? { ...captionDocument, selectedCueId: applyTarget.primary.id }
     : captionDocument;
+  const changeDesign = (change: (design: DesignSettings) => DesignSettings) => {
+    const settings = resolveSmartStyle(captionDocument.smartStyle);
+    dispatchCaption({ type: "setProjectEffect", key: "smartStyle", value: { ...settings, design: change(settings.design ?? DEFAULT_DESIGN) } as unknown as Record<string, unknown> });
+  };
+  /** Bring forward / Send backward. A caption inside the chosen range moves the whole range with it. */
+  const depthOf = (key: string): DepthControl => {
+    const keys = rangeIds.includes(key) ? rangeIds : [key];
+    return {
+      step: stepOf(resolveSmartStyle(captionDocument.smartStyle).design ?? DEFAULT_DESIGN, key),
+      count: keys.length,
+      onStep: (step) => changeDesign((design) => withStep(design, keys, step)),
+    };
+  };
   const scopedDispatch: typeof dispatchCaption = (command) => {
     // Nothing ticked means nothing to edit; without this the edit would land on all captions.
     if (applyTarget.mode === "selected" && applyTarget.ids.length === 0) return;
@@ -547,10 +562,9 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
             loadingSavedProgress={newUi && storedMedia.expecting ? (storedMedia.status.phase === "restoring" ? storedMedia.status.progress : 0) : null}
             reducedMotionPreview={reducedMotionPreview}
             effects={renderEffects}
-            onDesignEdit={(edit) => {
-              const settings = resolveSmartStyle(captionDocument.smartStyle);
-              dispatchCaption({ type: "setProjectEffect", key: "smartStyle", value: { ...settings, design: applyStageEdit(settings.design ?? DEFAULT_DESIGN, edit) } as unknown as Record<string, unknown> });
-            }}
+            onDesignEdit={(edit) => changeDesign((design) => applyStageEdit(design, edit))}
+            depthOf={newUi ? depthOf : undefined}
+            onPresenterPick={(presenter) => changeDesign((design) => ({ ...design, presenter, headsVersion: undefined }))}
           />
           {!mergedTransport && transportNode}
     </>
@@ -560,6 +574,7 @@ export function EditorClient(props: EditorControllerProps & { newUi?: boolean })
           {referencesImportedFonts&&importedFonts.notice&&<p role="status" className="cd-font-hint">{importedFonts.notice}</p>}
           <Timeline
             compact={newUi}
+            depthOf={newUi ? depthOf : undefined}
             transport={mergedTransport ? transportNode : undefined}
             layers={newUi ? {
               rows: layerStack,

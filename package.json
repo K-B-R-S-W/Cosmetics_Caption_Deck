@@ -41,6 +41,7 @@
     "@supabase/ssr": "0.12.7",
     "@supabase/supabase-js": "2.117.2",
     "mediabunny": "1.61.0",
+    "mediapipe-touch": "npm:@mediapipe/tasks-vision@0.10.21",
     "next": "16.4.6",
     "opentype.js": "2.0.0",
     "react": "19.3.0",
