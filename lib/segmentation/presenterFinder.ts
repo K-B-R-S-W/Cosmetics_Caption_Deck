@@ -6,6 +6,7 @@
  */
 import type { PersonCutout } from "../renderer/frameEffects";
 import type { Cover } from "../captions/depth";
+import { addedCards, edgesOf, findCards, followCard, glanceOf, type Glance } from "./pictureCards";
 import { loadPersonFinder, lookSize } from "./personSegmenter";
 
 export type FramePoint = Readonly<{ x: number; y: number }>;
@@ -18,6 +19,9 @@ export const TOUCH_MODEL_PATH = "/models/magic_touch.tflite";
 const MIN_COVERAGE = 0.03;
 /** How much of a missed part's edge must join the presenter for it to be theirs. */
 const MIN_CONTACT = 0.2;
+
+/** More than this much of what was cut out not being a person means it ran over into the room, as it does when the picture is blurred. */
+const MAX_LEAK = 0.2;
 
 const isOn = (alpha: ArrayLike<number>, index: number) => alpha[index] >= 128;
 
@@ -91,11 +95,15 @@ export function presenterMask(touch: ArrayLike<number>, people: ArrayLike<number
   const alpha = new Uint8ClampedArray(size * 4);
   const body = new Uint8Array(size);
   for (let i = 0; i < size; i += 1) body[i] = touch[i] > 0.5 ? 1 : 0;
+  const dropped = new Uint8Array(size);
+  let taken = 0;
+  let outside = 0;
+  for (let i = 0; i < size; i += 1) if (body[i]) { taken += 1; if (!isOn(people, i)) outside += 1; }
+  if (outside > taken * MAX_LEAK) for (let i = 0; i < size; i += 1) if (!isOn(people, i)) { body[i] = 0; dropped[i] = 1; }
   const found = partsOf(body, null, width, height).sort((a, b) => b.pixels.length - a.pixels.length);
   if (!found.length || found[0].pixels.length < size * MIN_COVERAGE) return null;
   const top = found[0].top;
   // Specks above the head are something in the added picture.
-  const dropped = new Uint8Array(size);
   for (const part of found.slice(1)) if (part.top <= top) for (const i of part.pixels) { body[i] = 0; dropped[i] = 1; }
   const missed = new Uint8Array(size);
   for (let i = 0; i < size; i += 1) missed[i] = !body[i] && !dropped[i] && isOn(people, i) ? 1 : 0;
@@ -112,7 +120,7 @@ export function presenterMask(touch: ArrayLike<number>, people: ArrayLike<number
     alpha[i * 4 + 3] = value;
     total += value / 255;
   }
-  return { alpha, coverage: total / size, headTop: top / height };
+  return { alpha, coverage: total / size, headTop: top / height, leaked: outside > taken * MAX_LEAK };
 }
 
 /** The connected area around a point, or null when the point is not on it. */
@@ -144,7 +152,8 @@ function lookOf(area: readonly number[], pixels: ArrayLike<number>, total: numbe
   return { size: Math.round((area.length / total) * 1000) / 1000, color: [Math.round(sum[0] / area.length), Math.round(sum[1] / area.length), Math.round(sum[2] / area.length)] };
 }
 
-export const sameLook = (a: Cover, b: Cover) => Boolean(a.size && b.size && a.color && b.color
+export const sameLook = (a: Cover, b: Cover): boolean => a.own || b.own ? Boolean(a.own && b.own)
+  : a.box || b.box ? Boolean(a.box && b.box && a.box.every((side, i) => Math.abs(side - b.box![i]) < 0.03)) : Boolean(a.size && b.size && a.color && b.color
   && a.size < b.size * 1.8 && b.size < a.size * 1.8 && Math.hypot(...a.color.map((part, i) => part - b.color![i])) < 60);
 
 /** What was cut out at a point, as a mask. Null when it is neither a person nor what was there before: the picture has gone. */
@@ -252,7 +261,7 @@ export function coverGain(touch: ArrayLike<number>, person: OtherPerson, present
   return near + far > width * height * 0.5 ? 0 : Math.max(0, (near - held - far * 2) / person.pixels.length);
 }
 
-type Touch = Readonly<{ width: number; height: number; people: Uint8Array; pixels: () => Uint8ClampedArray; at: (point: FramePoint) => Float32Array | null }>;
+type Touch = Readonly<{ width: number; height: number; people: Uint8Array; pixels: () => Uint8ClampedArray; edges: () => ReturnType<typeof edgesOf>; at: (point: FramePoint) => Float32Array | null }>;
 
 let loadingTouch: Promise<(source: CanvasImageSource, everyone: PersonCutout) => Touch | null> | null = null;
 let loading: Promise<PresenterFinder> | null = null;
@@ -283,7 +292,9 @@ async function createTouch(): Promise<(source: CanvasImageSource, everyone: Pers
     const alpha = new Uint8Array(width * height);
     for (let i = 0; i < alpha.length; i += 1) alpha[i] = pixels[i * 4 + 3];
     frameContext.drawImage(source, 0, 0, width, height);
-    return { width, height, people: alpha, pixels: () => (shown ??= frameContext.getImageData(0, 0, width, height).data), at: (point) => {
+    const shownPixels = () => (shown ??= frameContext.getImageData(0, 0, width, height).data);
+    let sharp: ReturnType<typeof edgesOf> | null = null;
+    return { width, height, people: alpha, pixels: shownPixels, edges: () => (sharp ??= edgesOf(shownPixels(), width, height)), at: (point) => {
       let values: Float32Array | null = null;
       segmenter.segment(frame, { keypoint: point }, (result) => {
         const confidence = result.confidenceMasks?.at(-1);
@@ -329,6 +340,26 @@ export function loadPresenterFinder(): Promise<PresenterFinder> {
 
 export type CoverFinder = (source: CanvasImageSource, everyone: PersonCutout, covers: readonly Cover[]) => PersonCutout | null;
 
+function cardMask(touch: Touch, box: NonNullable<Cover["box"]>) {
+  const { width, height } = touch;
+  const at = followCard(touch.edges(), { left: Math.round(box[0] * width), top: Math.round(box[1] * height), right: Math.round(box[2] * width), bottom: Math.round(box[3] * height) });
+  // Not there yet, still sliding in, or gone.
+  if (!at) return null;
+  const alpha = new Uint8ClampedArray(width * height * 4);
+  for (let y = at.top; y <= Math.min(height - 1, at.bottom); y += 1) for (let x = at.left; x <= Math.min(width - 1, at.right); x += 1) alpha[(y * width + x) * 4 + 3] = 255;
+  return { alpha };
+}
+
+function cutCover(touch: Touch, cover: Cover): Readonly<{ alpha: Uint8ClampedArray<ArrayBuffer> }> | null {
+  const { width, height, people } = touch;
+  if (cover.box) return cardMask(touch, cover.box);
+  // The presenter moves, so their point is looked for on every frame.
+  const point = cover.own ? presenterSeed(people, width, height, cover) : cover;
+  const picked = point && touch.at(point);
+  if (!picked) return null;
+  return cover.own ? presenterMask(picked, people, width, height) : coverMask(picked, people, touch.pixels(), width, height, cover);
+}
+
 /** Cuts out, as one mask, what a caption on the last step also goes behind. */
 export async function loadCoverFinder(): Promise<CoverFinder> {
   const look = await loadTouch();
@@ -341,8 +372,7 @@ export async function loadCoverFinder(): Promise<CoverFinder> {
     const touch = look(source, everyone);
     let all: Uint8ClampedArray<ArrayBuffer> | null = null;
     for (const cover of touch ? covers : []) {
-      const picked = touch!.at(cover);
-      const found = picked && coverMask(picked, touch!.people, touch!.pixels(), touch!.width, touch!.height, cover);
+      const found = cutCover(touch!, cover);
       if (!found) continue;
       if (!all) all = found.alpha;
       else for (let i = 3; i < all.length; i += 4) all[i] = Math.max(all[i], found.alpha[i]);
@@ -354,40 +384,67 @@ export async function loadCoverFinder(): Promise<CoverFinder> {
   };
 }
 
+const cardsIn = (touch: Touch) => findCards(touch.edges())
+  .map((card) => [card.left / touch.width, card.top / touch.height, card.right / touch.width, card.bottom / touch.height] as const);
+
 /** Something pointed at, with what it looks like now. */
 export async function coverAt(source: CanvasImageSource, point: FramePoint): Promise<Cover> {
   const [everyone, look] = [await loadPersonFinder(), await loadTouch()];
   const people = everyone(source);
   const touch = people && look(source, people);
+  const card = touch && cardsIn(touch).find(([left, top, right, bottom]) => point.x >= left && point.x <= right && point.y >= top && point.y <= bottom);
+  if (card) return { x: point.x, y: point.y, hand: true, box: card, size: (card[2] - card[0]) * (card[3] - card[1]) };
   const picked = touch?.at(point);
   const area = touch && picked && areaAt(picked, touch.width, touch.height, point);
   return { x: point.x, y: point.y, hand: true, ...(area ? lookOf(area, touch!.pixels(), touch!.width * touch!.height) : {}) };
 }
 
-/** Looks for the point that cuts out a person in an added picture with their clothes, at each moment. Null where there is none. */
-export async function loadCoverSearch(presenterPoint?: FramePoint): Promise<(source: CanvasImageSource) => Cover | null> {
+/**
+ * Whether the person model misses a part of the presenter that is worth another cut-out on every
+ * frame: a gap with them nearly all around it, or something as big as a bottle they hold up. A strip
+ * along their outside is more often the chair.
+ */
+export function missesPresenter(presenter: ArrayLike<number>, people: ArrayLike<number>, width: number, height: number): boolean {
+  const missed = new Uint8Array(width * height);
+  const found = new Uint8Array(width * height);
+  for (let i = 0; i < missed.length; i += 1) { found[i] = isOn(people, i) ? 1 : 0; missed[i] = isOn(presenter, i) && !found[i] ? 1 : 0; }
+  return partsOf(missed, found, width, height).some((part) => part.pixels.length > missed.length * 0.05
+    || (part.pixels.length > missed.length * 0.002 && part.joined >= part.edge * 0.85));
+}
+
+/**
+ * Looks for what the person model misses: someone in an added picture with their clothes, parts of
+ * the presenter, and picture cards. `glance` is shown other moments first, so that `find` can tell a
+ * card from a box that is always on the shelf.
+ */
+export async function loadCoverSearch(presenterPoint?: FramePoint) {
   const everyone = await loadPersonFinder();
   const look = await loadTouch();
-  return (source) => {
-    const people = everyone(source);
-    const touch = people && look(source, people);
-    if (!touch) return null;
-    const { width, height } = touch;
-    const seed = presenterSeed(touch.people, width, height, presenterPoint);
-    const picked = seed && touch.at(seed);
-    const own = picked && presenterMask(picked, touch.people, width, height);
-    if (!own) return null;
-    const presenter = new Uint8Array(width * height);
-    for (let i = 0; i < presenter.length; i += 1) presenter[i] = own.alpha[i * 4 + 3];
-    const other = otherPerson(touch.people, presenter, width, height);
-    if (!other) return null;
-    let best: Cover | null = null;
-    let most = 0.03;
-    for (const point of other.tries) {
-      const values = touch.at(point);
-      const gain = values ? coverGain(values, other, presenter, width, height, point) : 0;
-      if (gain > most) { most = gain; best = { ...point, ...lookOf(areaAt(values!, width, height, point)!, touch.pixels(), width * height) }; }
-    }
-    return best;
+  const lookAgain = (source: CanvasImageSource) => { const people = everyone(source); return people && look(source, people); };
+  return {
+    glance: (source: CanvasImageSource): Glance | null => { const touch = lookAgain(source); return touch ? glanceOf(touch.pixels(), touch.edges()) : null; },
+    find: (source: CanvasImageSource, before: readonly (Glance | null)[]): Cover[] => {
+      const touch = lookAgain(source);
+      if (!touch) return [];
+      const { width, height } = touch;
+      const covers: Cover[] = addedCards(glanceOf(touch.pixels(), touch.edges()), before)
+        .map((card) => ({ x: (card.left + card.right) / 2 / width, y: (card.top + card.bottom) / 2 / height, box: [card.left / width, card.top / height, card.right / width, card.bottom / height] }));
+      const seed = presenterSeed(touch.people, width, height, presenterPoint);
+      const picked = seed && touch.at(seed);
+      const own = picked && presenterMask(picked, touch.people, width, height);
+      if (!own) return covers;
+      const presenter = new Uint8Array(width * height);
+      for (let i = 0; i < presenter.length; i += 1) presenter[i] = own.alpha[i * 4 + 3];
+      if (missesPresenter(presenter, touch.people, width, height)) covers.push({ x: seed.x, y: seed.y, own: true });
+      const other = otherPerson(touch.people, presenter, width, height);
+      let best: Cover | null = null;
+      let most = 0.03;
+      for (const point of other?.tries ?? []) {
+        const values = touch.at(point);
+        const gain = values ? coverGain(values, other!, presenter, width, height, point) : 0;
+        if (gain > most) { most = gain; best = { ...point, ...lookOf(areaAt(values!, width, height, point)!, touch.pixels(), width * height) }; }
+      }
+      return best ? [best, ...covers] : covers;
+    },
   };
 }

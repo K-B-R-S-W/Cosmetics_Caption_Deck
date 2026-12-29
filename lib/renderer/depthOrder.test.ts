@@ -55,6 +55,13 @@ describe("the order things are drawn in", () => {
     expect(cover).not.toHaveBeenCalled();
     expect(order(covered, { cover: () => null }).log).toEqual(["video", "text:h", "everyone"]);
   });
+  it("on the middle step a picture card is taken out of the presenter, so the caption stays over it", () => {
+    const card = { x: 0.2, y: 0.3, box: [0.1, 0.2, 0.3, 0.4] as const };
+    const cover = vi.fn(() => mask("card"));
+    order({ ...at("middle"), covers: { a: [card, { x: 0.5, y: 0.5 }] } }, { cover });
+    expect(cover).toHaveBeenCalledTimes(1);
+    expect(cover).toHaveBeenCalledWith(source, expect.anything(), [card]);
+  });
   it("goes behind everyone when the presenter cannot be told apart", () => {
     expect(order(at("middle"), { presenter: () => null }).log).toEqual(["video", "text:h", "everyone"]);
   });

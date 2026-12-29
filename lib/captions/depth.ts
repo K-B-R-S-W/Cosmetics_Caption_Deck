@@ -30,13 +30,17 @@ export function resolveDepths(raw: unknown): Record<string, Step> {
 /**
  * A point on something the last step also goes behind, 0 to 1 of the frame: clothes and towels the
  * person model misses. `size` (share of the frame) and `color` say what was there, so it is left out
- * once the picture has gone. `hand` when it was pointed at.
+ * once the picture has gone. `hand` when it was pointed at. `box` (left, top, right, bottom) for a
+ * picture card, which needs no model. `own` for parts of the presenter the person model misses.
  */
-export type Cover = Readonly<{ x: number; y: number; size?: number; color?: readonly [number, number, number]; hand?: true }>;
+export type Cover = Readonly<{
+  x: number; y: number; size?: number; color?: readonly [number, number, number]; hand?: true;
+  box?: readonly [number, number, number, number]; own?: true;
+}>;
 /** By caption. An empty list: looked at, and nothing found. */
 export type Covers = Readonly<Record<string, readonly Cover[]>>;
 /** Each one is cut out again on every frame. */
-export const MAX_COVERS = 3;
+export const MAX_COVERS = 6;
 
 export function resolveCovers(raw: unknown): Record<string, readonly Cover[]> {
   const out: Record<string, readonly Cover[]> = {};
@@ -45,10 +49,11 @@ export function resolveCovers(raw: unknown): Record<string, readonly Cover[]> {
   for (const [key, list] of Object.entries(raw as Record<string, unknown>).slice(0, MAX_DEPTHS)) {
     if (!key || key === "__proto__" || !Array.isArray(list)) continue;
     out[key] = list.flatMap((item: unknown): Cover[] => {
-      const { x, y, size, color, hand } = (item ?? {}) as Record<string, unknown>;
+      const { x, y, size, color, hand, box, own } = (item ?? {}) as Record<string, unknown>;
       if (!upTo(x, 1) || !upTo(y, 1)) return [];
       const known = upTo(size, 1) && Array.isArray(color) && color.length === 3 && color.every((part) => upTo(part, 255));
-      return [{ x, y, ...(known ? { size, color: color as unknown as [number, number, number] } : {}), ...(hand === true ? { hand: true as const } : {}) }];
+      const boxed = Array.isArray(box) && box.length === 4 && box.every((part) => upTo(part, 1)) && box[0] < box[2] && box[1] < box[3];
+      return [{ x, y, ...(boxed ? { box: box as unknown as [number, number, number, number] } : {}), ...(own === true ? { own: true as const } : {}), ...(known ? { size, color: color as unknown as [number, number, number] } : {}), ...(hand === true ? { hand: true as const } : {}) }];
     }).slice(0, MAX_COVERS);
   }
   return out;
@@ -65,6 +70,10 @@ export const describeCover = (design: DesignSettings, key: string, cover: Cover)
 /** The covers in use: only a caption on the last step has them. */
 export const coversOf = (design: DesignSettings, keys: readonly string[]): Cover[] =>
   keys.flatMap((key) => stepOf(design, key) === "behind" ? design.covers?.[key] ?? [] : []);
+
+/** Picture cards in front of the presenter: a caption on the middle step goes over them. */
+export const cardsOf = (design: DesignSettings, keys: readonly string[]): Cover[] =>
+  keys.flatMap((key) => stepOf(design, key) === "middle" ? (design.covers?.[key] ?? []).filter((cover) => cover.box) : []);
 
 /** Where a caption (or a title, by `titleKey`) sits without a choice of its own. */
 function inheritedStep(design: DesignSettings, key: string): Step {

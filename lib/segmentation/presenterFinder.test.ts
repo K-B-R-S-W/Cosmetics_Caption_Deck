@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { coverGain, coverMask, otherPerson, presenterMask, presenterSeed, sealGaps } from "./presenterFinder";
+import { coverGain, coverMask, missesPresenter, otherPerson, presenterMask, presenterSeed, sealGaps } from "./presenterFinder";
 
 const W = 60; const H = 100;
 type Box = readonly [x: number, y: number, w: number, h: number];
@@ -95,5 +95,26 @@ describe("the clothes of someone in an added picture", () => {
     // Something pointed at by hand need not be a person.
     expect(cut({ ...onTowel, hand: true }, 0)).not.toBeNull();
     expect(cut({ ...known, hand: true }, 60)).toBeNull();
+  });
+});
+
+describe("where the two models disagree about the presenter", () => {
+  it("leaves out the room when the cut-out ran over into it", () => {
+    const people = fill(255, presenter, legs);
+    const spilled = presenterMask(fill(1, presenter, legs, [0, 30, 15, 45]), people, W, H)!;
+    expect(spilled.leaked).toBe(true);
+    expect(spilled.alpha[(50 * W + 5) * 4 + 3]).toBe(0);
+    // A bottle they hold up is kept.
+    const holding = presenterMask(fill(1, presenter, legs, [45, 50, 8, 20]), people, W, H)!;
+    expect(holding.leaked).toBe(false);
+    expect(holding.alpha[(60 * W + 48) * 4 + 3]).toBe(255);
+  });
+  it("counts a gap inside them or something big they hold, not a strip of chair", () => {
+    const own = fill(255, presenter);
+    const people = (...holes: Box[]) => { const out = fill(255, presenter); fill(1, ...holes).forEach((on, i) => { if (on) out[i] = 0; }); return out; };
+    expect(missesPresenter(own, people([25, 55, 6, 6]), W, H)).toBe(true);
+    expect(missesPresenter(own, people([15, 40, 4, 40]), W, H)).toBe(false);
+    expect(missesPresenter(own, people([15, 40, 10, 40]), W, H)).toBe(true);
+    expect(missesPresenter(own, own, W, H)).toBe(false);
   });
 });
