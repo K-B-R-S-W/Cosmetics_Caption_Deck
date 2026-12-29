@@ -10,6 +10,8 @@ const config = [
       "scratch/**",
       "coverage/**",
       "scripts/font-inventory/*.d.mts",
+      // Library files copied from node_modules.
+      "public/mediapipe/**",
     ],
   },
 ];

@@ -1,5 +1,6 @@
 /** Works out, for preview and export alike, which words a rule takes out of the normal captions. */
-import { locateRule, wordsOf, type Depth, type Rule, type RuleStyle } from "../captions/scene";
+import type { Step } from "../captions/depth";
+import { locateRule, wordsOf, type Rule, type RuleStyle } from "../captions/scene";
 import type { RenderCaption } from "./canvasRenderer";
 
 export type Piece = Readonly<{ key: string; ruleId: string; caption: RenderCaption; style: RuleStyle; start: number; end: number }>;
@@ -41,7 +42,7 @@ function liftedStyle(all: RuleStyle | undefined, own: RuleStyle, head: number | 
   delete inherited.y;
   delete inherited.keys;
   const style: RuleStyle = { ...(inherited as RuleStyle), ...own };
-  return { ...style, y: style.y ?? (style.depth === "behind" && !all ? head ?? BEHIND_Y : LIFTED_Y) };
+  return { ...style, y: style.y ?? ((style.depth === "behind" || style.depth === "middle") && !all ? head ?? BEHIND_Y : LIFTED_Y) };
 }
 
 /** Behind the person with no height of its own: just above the head measured for that caption. */
@@ -105,7 +106,10 @@ export function splitScene(rules: readonly Rule[], captions: readonly RenderCapt
 export const activePieces = (pieces: readonly Piece[], time: number) => pieces.filter((piece) => time >= piece.start && time < piece.end);
 
 /** Which side of the person a piece is on now. "Behind then to the front" swaps part way through its entrance. */
-export function pieceDepth(piece: Piece, time: number, settled: boolean): Extract<Depth, "front" | "behind"> {
+export function pieceDepth(piece: Piece, time: number, settled: boolean, depths?: Readonly<Record<string, Step>>): Step {
+  // A caption moved by hand stays where it was put.
+  const chosen = piece.caption.cueId ? depths?.[piece.caption.cueId] : undefined;
+  if (chosen) return chosen;
   const depth = piece.style.depth ?? "front";
   if (depth !== "behind-to-front") return depth;
   if (settled) return "front";

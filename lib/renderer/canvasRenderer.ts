@@ -1,4 +1,5 @@
 import { restylesCaptions, type DesignSettings } from "../captions/design";
+import { stepOf, titleKey, type Step } from "../captions/depth";
 import { MIN_PERSON_COVERAGE, zoomAt, type PersonCutout } from "./frameEffects";
 import { paintBadges, paintBehindTitle, paintDesignCaption, paintProgressBar } from "./designRenderer";
 import { activePieces, pieceDepth, splitScene, type Piece } from "./sceneSplit";
@@ -220,8 +221,10 @@ export type PaintFrameOptions = Readonly<{
   durationSec?: number;
   /** A paused preview: design entrances are shown finished. */
   settled?: boolean;
-  /** Set by paintFrame: rule-drawn words that go behind the person, and every caption for titles. */
-  behind?: Readonly<{ pieces: readonly Piece[]; captions: readonly RenderCaption[] }>;
+  /** Where only the presenter is, without people in pictures added to the video. */
+  presenter?: (source: CanvasImageSource, everyone: PersonCutout, point?: Readonly<{ x: number; y: number }>) => PersonCutout | null;
+  /** Set by paintFrame: draws what sits behind someone, and every caption for titles. */
+  under?: Readonly<{ captions: readonly RenderCaption[]; has: (step: Step) => boolean; paint: (step: Step) => void; style?: RenderStyle }>;
   /** When given, filled with where each movable thing was drawn, so it can be picked on the preview. */
   hits?: Hit[];
 }>;
@@ -278,11 +281,11 @@ function drawGradedVideo(
 
 type Rect = Readonly<{ x: number; y: number; w: number; h: number }>;
 
-let personLayer: HTMLCanvasElement | null = null;
+const cutLayers: Partial<Record<"everyone" | "presenter", HTMLCanvasElement>> = {};
 
-/** The picture as drawn so far, keeping only the person. */
-function cutPerson(ctx: CanvasRenderingContext2D, cutout: PersonCutout, rect: Rect): HTMLCanvasElement | null {
-  personLayer ??= document.createElement("canvas");
+/** The picture as drawn so far, keeping only the people in the mask. */
+function cutPerson(ctx: CanvasRenderingContext2D, cutout: PersonCutout, rect: Rect, who: "everyone" | "presenter"): HTMLCanvasElement | null {
+  const personLayer = cutLayers[who] ??= document.createElement("canvas");
   const { width, height } = ctx.canvas;
   if (personLayer.width !== width || personLayer.height !== height) { personLayer.width = width; personLayer.height = height; }
   const layer = personLayer.getContext("2d");
@@ -313,12 +316,14 @@ function drawPicture(
 ): void {
   const design = options.design;
   const zoom = design?.zoom && !options.reducedMotion ? zoomAt(options.zooms ?? [], time) : 1;
-  const everyCaption = options.behind?.captions ?? captions;
-  const pieces = options.behind?.pieces ?? [];
+  const under = options.under;
+  const everyCaption = under?.captions ?? captions;
   const title = design?.behind.find((item) => everyCaption.some((caption) => caption.cueId === item.cueId && time >= caption.s && time < caption.e));
+  const titleStep = title ? stepOf(design!, titleKey(title.cueId)) : "front";
   const background = design?.background ?? "off";
+  const sunk = Boolean(under?.has("behind") || under?.has("middle"));
   // The model only runs when something on screen needs to know where the person is.
-  const found = (title || pieces.length > 0 || background !== "off") && options.person ? options.person(source) : null;
+  const found = (title || sunk || background !== "off") && options.person ? options.person(source) : null;
   const person = found && found.coverage >= MIN_PERSON_COVERAGE ? found : null;
 
   ctx.save();
@@ -331,7 +336,11 @@ function drawPicture(
     drawn = { x: rect.x - rect.w * (zoom - 1) / 2, y: rect.y - rect.h * (zoom - 1) * 0.35, w: rect.w * zoom, h: rect.h * zoom };
   }
   drawGradedVideo(ctx, source, drawn.x, drawn.y, drawn.w, drawn.h, options.grade);
-  const layer = person ? cutPerson(ctx, person, drawn) : null;
+  const layer = person ? cutPerson(ctx, person, drawn, "everyone") : null;
+  // Only asked for when something sits between the presenter and an added picture.
+  const onlyPresenter = layer && person && (titleStep === "middle" || under?.has("middle"))
+    ? options.presenter?.(source, person, design?.presenter) ?? null : null;
+  const presenterLayer = onlyPresenter ? cutPerson(ctx, onlyPresenter, drawn, "presenter") : null;
   if (layer) {
       if (background === "dim") {
         ctx.fillStyle = "rgba(0,0,0,0.5)";
@@ -341,16 +350,33 @@ function drawPicture(
         ctx.drawImage(ctx.canvas, 0, 0);
         ctx.filter = "none";
       }
-      const caption = title ? everyCaption.find((item) => item.cueId === title.cueId) : undefined;
-      if (title && caption) {
-        const at = paintBehindTitle(ctx, canvasW, canvasH, title, time - caption.s, style, design!.look, options.reducedMotion || options.settled, design!.brand);
-        options.hits?.push({ kind: "title", id: title.cueId, cueId: title.cueId, ...at, rotation: 0 });
-      }
   }
-  // With nobody in the picture these are simply drawn on top of it, never lost.
-  for (const piece of pieces) paintPiece(ctx, canvasW, canvasH, time, piece, style, design!, options);
-  if (layer) ctx.drawImage(layer, 0, 0);
   ctx.restore();
+  const paintStep = (step: Step) => {
+    const caption = title && titleStep === step ? everyCaption.find((item) => item.cueId === title.cueId) : undefined;
+    if (layer && title && caption) {
+      const at = paintBehindTitle(ctx, canvasW, canvasH, title, time - caption.s, style, design!.look, options.reducedMotion || options.settled, design!.brand);
+      options.hits?.push({ kind: "title", id: title.cueId, cueId: title.cueId, ...at, rotation: 0 });
+    }
+    // With nobody in the picture these are simply drawn on top of it, never lost.
+    under?.paint(step);
+  };
+  const cover = (cut: HTMLCanvasElement) => {
+    ctx.save();
+    // A zoomed picture stops at its own edge, but words outside it are not cut off.
+    ctx.beginPath();
+    ctx.rect(rect.x, rect.y, rect.w, rect.h);
+    ctx.clip();
+    ctx.drawImage(cut, 0, 0);
+    ctx.restore();
+  };
+  paintStep("behind");
+  // When the presenter cannot be told apart, both steps go behind everyone.
+  if (layer && !presenterLayer) paintStep("middle");
+  if (layer) cover(layer);
+  if (!layer || presenterLayer) paintStep("middle");
+  if (presenterLayer) cover(presenterLayer);
+  if (titleStep === "front") paintStep("front");
 }
 
 function paintPiece(ctx: CanvasRenderingContext2D, canvasW: number, canvasH: number, time: number, piece: Piece, style: RenderStyle,
@@ -969,31 +995,57 @@ export function paintFrame(
   let base = captions;
   let front: Piece[] = [];
   let passOptions = options;
+  // With no picture there is nobody to go behind.
+  const video = (options.backdrop?.kind ?? "video") === "video";
+  let pieces: Piece[] = [];
   if (design && design.rules.length > 0) {
     const scene = splitScene(design.rules, captions, design.heads);
     base = scene.base;
-    const active = activePieces(scene.pieces, currentTimeSec);
-    // With no picture there is nobody to go behind.
-    const video = (options.backdrop?.kind ?? "video") === "video";
-    const isBehind = (piece: Piece) => video && pieceDepth(piece, currentTimeSec, Boolean(options.settled)) === "behind";
-    front = active.filter((piece) => !isBehind(piece));
-    passOptions = { ...options, behind: { pieces: active.filter(isBehind), captions } };
+    pieces = activePieces(scene.pieces, currentTimeSec);
+    front = pieces;
   }
+  let sunkPlacement: PaintFrameResult["captionPlacement"] = null;
+  const depths = design?.depths;
+  if (design && video && (design.rules.length > 0 || depths)) {
+    const pieceStep = (piece: Piece) => pieceDepth(piece, currentTimeSec, Boolean(options.settled), depths);
+    const cueStep = (caption: RenderCaption): Step => (caption.cueId && depths?.[caption.cueId]) || "front";
+    front = pieces.filter((piece) => pieceStep(piece) === "front");
+    const usual = base;
+    const now = (caption: RenderCaption) => currentTimeSec >= caption.s && currentTimeSec < caption.e;
+    const sunk = usual.filter((caption) => cueStep(caption) !== "front");
+    base = usual.filter((caption) => cueStep(caption) === "front");
+    passOptions = { ...options, under: {
+      captions,
+      // The picture is laid out for the caption on screen, wherever that caption is drawn.
+      style: sunk.find(now)?.style,
+      has: (step) => pieces.some((piece) => pieceStep(piece) === step) || sunk.some((caption) => cueStep(caption) === step && now(caption)),
+      paint: (step) => {
+        if (step === "front") return;
+        for (const piece of pieces) if (pieceStep(piece) === step) paintPiece(ctx, canvasW, canvasH, currentTimeSec, piece, globalStyle, design, options);
+        // One on each caption layer, back to front.
+        for (const caption of sunk) if (cueStep(caption) === step && now(caption)) {
+          const drawn = paintFramePass(ctx, videoSrc, canvasW, canvasH, currentTimeSec, [caption], globalStyle, sourceW, sourceH, { ...options, overlay: true });
+          sunkPlacement ??= drawn.captionPlacement;
+        }
+      },
+    } };
+  }
+  const placed = (result: PaintFrameResult): PaintFrameResult => (result.captionPlacement ? result : { captionPlacement: sunkPlacement });
   const extras = () => {
     if (!design) return;
     for (const piece of front) paintPiece(ctx, canvasW, canvasH, currentTimeSec, piece, globalStyle, design, options);
     // While a big title sits at the top, the top badges move below it.
     const titled = design.behind.some((title) => captions.some((caption) => caption.cueId === title.cueId && currentTimeSec >= caption.s && currentTimeSec < caption.e));
     if (design.badges.length > 0) {
-      const placed = paintBadges(ctx, canvasW, canvasH, design.badges, currentTimeSec, globalStyle, options.reducedMotion || options.settled, titled ? 0.24 : 0.07, design.badgeColor ?? design.brand?.copper);
-      for (const badge of placed) options.hits?.push({ kind: "badge", ...badge, rotation: 0 });
+      const badges = paintBadges(ctx, canvasW, canvasH, design.badges, currentTimeSec, globalStyle, options.reducedMotion || options.settled, titled ? 0.24 : 0.07, design.badgeColor ?? design.brand?.copper);
+      for (const badge of badges) options.hits?.push({ kind: "badge", ...badge, rotation: 0 });
     }
     if (design.progress) paintProgressBar(ctx, canvasW, canvasH, currentTimeSec, options.durationSec ?? 0, design.barColor ?? design.brand?.copper);
   };
   if (!base.some((caption) => caption.layer !== undefined)) {
     const single = paintFramePass(ctx, videoSrc, canvasW, canvasH, currentTimeSec, base, globalStyle, sourceW, sourceH, passOptions);
     extras();
-    return single;
+    return placed(single);
   }
   const order: number[] = [];
   for (const caption of base) {
@@ -1008,7 +1060,7 @@ export function paintFrame(
     if (!result.captionPlacement && passResult.captionPlacement) result = passResult;
   });
   extras();
-  return result;
+  return placed(result);
 }
 
 function paintFramePass(
@@ -1035,7 +1087,7 @@ function paintFramePass(
   const activeCaption = captions.find((caption) =>
     currentTimeSec >= caption.s && currentTimeSec < caption.e
   );
-  const styleInput = activeCaption?.style ?? globalStyle;
+  const styleInput = activeCaption?.style ?? options.under?.style ?? globalStyle;
   const barHeight = styleInput.lay === "bar" || styleInput.lay === "above"
     ? canvasH * styleInput.bar
     : 0;

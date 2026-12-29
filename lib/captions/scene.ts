@@ -4,7 +4,7 @@
  * `smartStyle.design`, and the renderer reads them for preview and export alike.
  */
 
-export const DEPTHS = ["front", "behind", "behind-to-front"] as const;
+export const DEPTHS = ["front", "middle", "behind", "behind-to-front"] as const;
 export const ENTRANCES = ["none", "fade", "top", "bottom", "left", "right", "zoom", "spin"] as const;
 export const EASES = ["smooth", "bounce", "linear"] as const;
 export const LOOPS = ["none", "pulse", "float", "shake", "wiggle", "blink", "glow"] as const;
@@ -21,7 +21,7 @@ export type Effect = typeof EFFECTS[number];
 export type EffectArea = typeof EFFECT_AREAS[number];
 export type KeyAnchor = typeof KEY_ANCHORS[number];
 
-export const DEPTH_LABELS: Readonly<Record<Depth, string>> = { front: "In front", behind: "Behind the person", "behind-to-front": "Behind, then to the front" };
+export const DEPTH_LABELS: Readonly<Record<Depth, string>> = { front: "In front", middle: "Behind the presenter only", behind: "Behind the person", "behind-to-front": "Behind, then to the front" };
 export const ENTRANCE_LABELS: Readonly<Record<Entrance, string>> = {
   none: "No animation", fade: "Fade", top: "From the top", bottom: "From the bottom", left: "From the left", right: "From the right", zoom: "Zoom", spin: "Spin",
 };

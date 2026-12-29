@@ -164,7 +164,7 @@ export function BehindPanel(props: DesignProps) {
     if (props.videoFile) {
       setBusy(cue.id);
       try {
-        const headTop = await headTopAt(props.videoFile, (cue.startMs + Math.min(500, (cue.endMs - cue.startMs) / 2)) / 1000);
+        const headTop = await headTopAt(props.videoFile, (cue.startMs + Math.min(500, (cue.endMs - cue.startMs) / 2)) / 1000, design.presenter);
         if (headTop === null) setError("No person was found at that moment, so the title will not show there.");
         else y = titleYFor(headTop);
       } catch {

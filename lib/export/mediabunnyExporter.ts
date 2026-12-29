@@ -21,7 +21,8 @@ import {
 import type { RenderEffects } from "@/lib/captions/renderEffects";
 import { paintFrame, RenderCaption, RenderStyle } from "../renderer/canvasRenderer";
 import { loadPersonFinder } from "../segmentation/personSegmenter";
-import { needsPersonCutout, ruleFonts } from "../captions/design";
+import { loadPresenterFinder } from "../segmentation/presenterFinder";
+import { needsPersonCutout, needsPresenter, ruleFonts } from "../captions/design";
 import type { CaptionFontId } from "../fonts/fontInventory";
 import { mixSounds, type SoundKind } from "../sound/effects";
 import { ensureFontsLoaded, ensureRenderingFontsLoaded } from "../fonts/fontLoader";
@@ -212,6 +213,7 @@ export async function exportCaptionedMp4({
     const person = !captionsOnly && design && needsPersonCutout(design)
       ? await wait(() => loadPersonFinder())
       : undefined;
+    const presenter = person && design && needsPresenter(design) ? await wait(() => loadPresenterFinder()) : undefined;
     const sounds = design?.sound && !captionsOnly ? effects?.sounds ?? [] : [];
     const soundCache = new Map<SoundKind, Float32Array>();
     const { canvas: frameCanvas, context: frameContext } = makeCanvas(width, height);
@@ -295,6 +297,7 @@ export async function exportCaptionedMp4({
           design,
           zooms: effects?.zooms,
           person,
+          presenter,
           durationSec,
           backdrop: !captionsOnly ? undefined : captionsOnly.backdrop === "key" ? { kind: "key", color: captionsOnly.color } : { kind: "transparent" },
         });

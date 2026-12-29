@@ -939,6 +939,7 @@ button.cd-shortcuts-key:hover { border-color: var(--accent); }
 .cd-cue-menu button:disabled { color: var(--text-tertiary); cursor: default; }
 .cd-cue-menu hr { border: 0; border-top: 1px solid var(--border); margin: var(--sp-1) 0; width: 100%; }
 .cd-cue-menu .cd-cue-menu-danger { color: var(--danger, var(--text-primary)); }
+.cd-cue-menu-note { margin: 0; padding: var(--sp-1) var(--sp-3); max-width: 240px; font-size: var(--fs-caption); color: var(--text-secondary); }
 .cd-cue-menu-timing { padding: var(--sp-2) var(--sp-3); }
 @keyframes cd-menu-in { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .cd-cue-menu { animation: none; } }

@@ -1,5 +1,6 @@
 "use client";
 
+import { DepthItems, useMenuPlacement, type DepthControl } from "./DepthMenu";
 import React, {
   useEffect,
   useLayoutEffect,
@@ -184,6 +185,8 @@ type TimelineProps = Readonly<{
   layers?: TimelineLayers;
   /** New UI: no row of caption buttons. Those actions live on keys and the caption's right-click menu. */
   compact?: boolean;
+  /** Where a caption sits in the picture, for its right-click menu. */
+  depthOf?: (cueId: string) => DepthControl;
   /** Player controls shown in the toolbar row (advanced editor). */
   transport?: React.ReactNode;
 }>;
@@ -226,6 +229,7 @@ function CueContextMenu(props: Readonly<{
   canCopy: boolean;
   canLayerUp: boolean;
   canLayerDown: boolean;
+  depth?: DepthControl;
   rangeActive: boolean;
   isPickingRangeEnd: boolean;
   onClose: () => void;
@@ -243,23 +247,9 @@ function CueContextMenu(props: Readonly<{
   onSetTiming: (startMs: number, endMs: number) => string | null;
   onResetTiming: () => string | null;
 }>) {
-  const ref = useRef<HTMLDivElement>(null);
   const [timing, setTiming] = useState(false);
   const { onClose } = props;
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const rect = el.getBoundingClientRect();
-    el.style.setProperty("--cd-menu-x", `${Math.max(8, Math.min(props.x, window.innerWidth - rect.width - 8))}px`);
-    el.style.setProperty("--cd-menu-y", `${Math.max(8, Math.min(props.y, window.innerHeight - rect.height - 8))}px`);
-  }, [props.x, props.y, timing]);
-  useEffect(() => {
-    const away = (event: PointerEvent) => { if (!ref.current?.contains(event.target as Node)) onClose(); };
-    const esc = (event: globalThis.KeyboardEvent) => { if (event.key === "Escape") onClose(); };
-    document.addEventListener("pointerdown", away, true);
-    document.addEventListener("keydown", esc);
-    return () => { document.removeEventListener("pointerdown", away, true); document.removeEventListener("keydown", esc); };
-  }, [onClose]);
+  const ref = useMenuPlacement(props.x, props.y, onClose, timing);
   const run = (action: () => void) => () => { onClose(); action(); };
   const item = (label: string, action: () => void, extra?: { disabled?: boolean; danger?: boolean }) => (
     <button type="button" role="menuitem" className={extra?.danger ? "cd-cue-menu-danger" : undefined}
@@ -273,6 +263,7 @@ function CueContextMenu(props: Readonly<{
       {props.canCopy && item("Copy", props.onCopy)}
       {props.canCopy && item("Paste here", props.onPaste, { disabled: !props.canPaste })}
       <hr />
+      {props.depth && <><DepthItems depth={props.depth} /><hr /></>}
       {(props.canLayerUp || props.canLayerDown) && (
         <>
           {item("Move to layer above", props.onLayerUp, { disabled: !props.canLayerUp })}
@@ -499,6 +490,7 @@ export function Timeline({
   silenceRegions = [],
   layers,
   compact = false,
+  depthOf,
   transport,
 }: TimelineProps) {
   const [captionZoom, setCaptionZoom] = useState<number | null>(null);
@@ -1192,6 +1184,7 @@ export function Timeline({
           canCopy={Boolean(onCopyCues)}
           canLayerUp={multi && activeLane > 0}
           canLayerDown={multi && activeLane >= 0 && activeLane < laneRows.length - 1}
+          depth={depthOf?.(selectedCue.id)}
           rangeActive={rangeIds.length > 0}
           isPickingRangeEnd={isPickingRangeEnd}
           onClose={() => setCueMenu(null)}

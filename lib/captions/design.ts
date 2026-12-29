@@ -5,6 +5,7 @@
  */
 
 import { isEnglishFontId, isUnicodeSinhalaFontId } from "../fonts/fontInventory";
+import { resolveDepths, stepOf, titleKey, type Step } from "./depth";
 import { SCENE_LIMITS, locateRule, resolveRuleStyle, resolveRules, type Rule, type RuleStyle } from "./scene";
 
 export const LAYOUTS = ["standard", "two-level", "one-word", "lower-bar", "stacked-left"] as const;
@@ -78,6 +79,12 @@ export type DesignSettings = Readonly<{
   barColor?: string;
   /** Per caption: the height just above the person's head, measured from the video. */
   heads?: Readonly<Record<string, number>>;
+  /** 2 when the heights are the presenter's own head, not the highest head in the picture. */
+  headsVersion?: 2;
+  /** Captions moved forward or backward by hand, by caption id; see `depth.ts`. */
+  depths?: Readonly<Record<string, Step>>;
+  /** A point on the presenter, 0 to 1 of the frame, when they were picked by hand. */
+  presenter?: Readonly<{ x: number; y: number }>;
   highlight?: HighlightMode;
   brand?: BrandKit;
 }>;
@@ -155,13 +162,20 @@ export function resolveDesign(raw: unknown): DesignSettings {
       if (cueId && typeof value === "number" && Number.isFinite(value)) heads[cueId] = Math.min(0.95, Math.max(0.05, value));
     }
   }
+  const depths = resolveDepths(d.depths);
+  const spot = d.presenter as Record<string, unknown> | null | undefined;
+  const share = (value: unknown) => (typeof value === "number" && value >= 0 && value <= 1 ? value : undefined);
+  const presenterX = share(spot?.x);
+  const presenterY = share(spot?.y);
   const highlight = HIGHLIGHT_MODES.find((mode) => mode === d.highlight && mode !== "look");
   const brand = resolveBrand(d.brand);
   const badgeColor = hex(d.badgeColor);
   const barColor = hex(d.barColor);
   return {
     ...(badgeColor ? { badgeColor } : {}), ...(barColor ? { barColor } : {}),
-    ...(Object.keys(heads).length ? { heads } : {}), ...(highlight ? { highlight } : {}), ...(brand ? { brand } : {}),
+    ...(Object.keys(heads).length ? { heads, ...(d.headsVersion === 2 ? { headsVersion: 2 as const } : {}) } : {}),
+    ...(Object.keys(depths).length ? { depths } : {}),
+    ...(presenterX !== undefined && presenterY !== undefined ? { presenter: { x: presenterX, y: presenterY } } : {}), ...(highlight ? { highlight } : {}), ...(brand ? { brand } : {}),
     rules: resolveRules(d.rules),
     versions,
     layout: pick(LAYOUTS, d.layout, "standard"),
@@ -180,11 +194,17 @@ export const isDefaultDesign = (design: DesignSettings) =>
   design.layout === "standard" && design.look === "none" && design.motion === "none" && !design.zoom && !design.progress &&
   design.background === "off" && !design.sound && design.behind.length === 0 && design.badges.length === 0 &&
   design.rules.length === 0 && design.versions.length === 0 && !design.badgeColor && !design.barColor &&
-  !design.heads && !design.highlight && !design.brand;
+  !design.heads && !design.highlight && !design.brand && !design.depths && !design.presenter;
 
 /** True when something on screen needs to know where the person is. */
 export const needsPersonCutout = (design: DesignSettings) =>
-  design.behind.length > 0 || design.background !== "off" || design.rules.some((rule) => (rule.style.depth ?? "front") !== "front");
+  design.behind.length > 0 || design.background !== "off" || design.rules.some((rule) => (rule.style.depth ?? "front") !== "front") ||
+  Object.values(design.depths ?? {}).some((step) => step !== "front");
+
+/** True when something sits between the presenter and an added picture, so the two must be told apart. */
+export const needsPresenter = (design: DesignSettings) =>
+  design.rules.some((rule) => rule.style.depth === "middle") || Object.values(design.depths ?? {}).some((step) => step === "middle") ||
+  design.behind.some((title) => stepOf(design, titleKey(title.cueId)) === "middle");
 
 /**
  * The captions whose text goes behind the person without a height of its own, so the height

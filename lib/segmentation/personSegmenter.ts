@@ -30,6 +30,19 @@ export function maskFromConfidence(values: Float32Array, width: number, height: 
   return { alpha, coverage: total / (width * height), headTop };
 }
 
+/** Longest side of the frame the models are given. They work smaller inside, and reading back a full-size mask is slow. */
+export const LONG_SIDE = 640;
+
+/** The size to look at a frame in: its own shape, no longer than `LONG_SIDE`. Null before it has a picture. */
+export function lookSize(source: CanvasImageSource): Readonly<{ width: number; height: number }> | null {
+  const video = typeof HTMLVideoElement !== "undefined" && source instanceof HTMLVideoElement ? source : null;
+  const width = video ? video.videoWidth : (source as HTMLCanvasElement).width;
+  const height = video ? video.videoHeight : (source as HTMLCanvasElement).height;
+  if (!width || !height) return null;
+  const scale = Math.min(1, LONG_SIDE / Math.max(width, height));
+  return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) };
+}
+
 let loading: Promise<PersonFinder> | null = null;
 
 async function create(): Promise<PersonFinder> {
@@ -44,6 +57,7 @@ async function create(): Promise<PersonFinder> {
   const segmenter = await ImageSegmenter.createFromOptions(files, options("GPU"))
     .catch(() => ImageSegmenter.createFromOptions(files, options("CPU")));
   const mask = document.createElement("canvas");
+  const frame = document.createElement("canvas");
   let cached: { time: number; source: CanvasImageSource; value: PersonCutout | null } | null = null;
   return (source) => {
     // A paused preview redraws the same frame many times; the model runs once for it.
@@ -52,7 +66,12 @@ async function create(): Promise<PersonFinder> {
     // No picture decoded yet: ask again on the next frame.
     if (time !== null && (source as HTMLVideoElement).readyState < 2) return null;
     let value: PersonCutout | null = null;
-    segmenter.segment(source as HTMLCanvasElement, (result) => {
+    const size = lookSize(source);
+    const frameContext = frame.getContext("2d");
+    if (!size || !frameContext) return null;
+    if (frame.width !== size.width || frame.height !== size.height) { frame.width = size.width; frame.height = size.height; }
+    frameContext.drawImage(source, 0, 0, size.width, size.height);
+    segmenter.segment(frame, (result) => {
       const confidence = result.confidenceMasks?.[0];
       if (!confidence) return;
       const { width, height } = confidence;
@@ -74,13 +93,26 @@ export function loadPersonFinder(): Promise<PersonFinder> {
 /** Where a title behind the person should sit, so the head covers only the bottom of the letters. */
 export const titleYFor = (headTop: number) => Math.min(0.45, Math.max(0.08, headTop - 0.015));
 
-/** Looks at one moment of the video to find the top of the person's head. Null when nobody is there. */
+type HeadFinder = (source: CanvasImageSource) => number | null;
+
+/** Measures the presenter's own head, not that of someone in a picture added above them. */
+async function loadHeadFinder(point?: Readonly<{ x: number; y: number }>): Promise<HeadFinder> {
+  const everyone = await loadPersonFinder();
+  // Loaded here so the two files do not need each other at start. Without it, the highest head is used.
+  const presenter = await import("./presenterFinder").then((module) => module.loadPresenterFinder()).catch(() => null);
+  return (source) => {
+    const found = everyone(source);
+    if (!found || found.coverage < 0.08) return null;
+    return (presenter?.(source, found, point) ?? found).headTop;
+  };
+}
+
 /**
  * Where the top of the head is at each moment, using one video for all of them. Null where nobody
  * is found. `onProgress` is told how many are done.
  */
-export async function headTopsAt(file: Blob, times: readonly number[], onProgress?: (done: number) => void, signal?: AbortSignal): Promise<(number | null)[]> {
-  const finder = await loadPersonFinder();
+export async function headTopsAt(file: Blob, times: readonly number[], onProgress?: (done: number) => void, signal?: AbortSignal, point?: Readonly<{ x: number; y: number }>): Promise<(number | null)[]> {
+  const finder = await loadHeadFinder(point);
   const url = URL.createObjectURL(file);
   const video = document.createElement("video");
   const out: (number | null)[] = [];
@@ -99,8 +131,7 @@ export async function headTopsAt(file: Blob, times: readonly number[], onProgres
       const seeked = ready("seeked");
       video.currentTime = Math.max(0.01, Math.min(timeSec, (video.duration || timeSec) - 0.05));
       await seeked;
-      const found = finder(video);
-      out.push(found && found.coverage >= 0.08 ? found.headTop : null);
+      out.push(finder(video));
       onProgress?.(out.length);
     }
     return out;
@@ -110,27 +141,7 @@ export async function headTopsAt(file: Blob, times: readonly number[], onProgres
   }
 }
 
-export async function headTopAt(file: Blob, timeSec: number): Promise<number | null> {
-  const finder = await loadPersonFinder();
-  const url = URL.createObjectURL(file);
-  const video = document.createElement("video");
-  try {
-    video.muted = true;
-    video.preload = "auto";
-    const ready = (event: "loadeddata" | "seeked") => new Promise<void>((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error("VIDEO_TIMEOUT")), 8_000);
-      video.addEventListener(event, () => { clearTimeout(timer); resolve(); }, { once: true });
-    });
-    const loaded = ready("loadeddata");
-    video.src = url;
-    await loaded;
-    const seeked = ready("seeked");
-    video.currentTime = Math.max(0.01, Math.min(timeSec, (video.duration || timeSec) - 0.05));
-    await seeked;
-    const found = finder(video);
-    return found && found.coverage >= 0.08 ? found.headTop : null;
-  } finally {
-    video.removeAttribute("src");
-    URL.revokeObjectURL(url);
-  }
+/** One moment of the video: the top of the presenter's head. Null when nobody is there. */
+export async function headTopAt(file: Blob, timeSec: number, point?: Readonly<{ x: number; y: number }>): Promise<number | null> {
+  return (await headTopsAt(file, [timeSec], undefined, undefined, point))[0] ?? null;
 }

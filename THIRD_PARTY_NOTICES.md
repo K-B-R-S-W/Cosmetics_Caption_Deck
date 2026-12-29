@@ -35,3 +35,10 @@ source pages, asset paths, weights, sizes, and SHA-256 hashes are recorded in
 The 29 Unicode Sinhala binaries copied from `Test/Fonts/UnicodeSinhala/` are
 covered by the owner-stated permission dated 2026-10-24 at
 `Test/evidence/font-licensing/2026-10-24-unicode-sinhala-permission.md`.
+
+## MediaPipe person and presenter models
+
+`public/models/selfie_segmenter.tflite` and `public/models/magic_touch.tflite`
+are models by Google, and the MediaPipe Tasks Vision library runs them. The
+library is licensed under the Apache License 2.0. Source:
+<https://developers.google.com/mediapipe/solutions/vision>.
