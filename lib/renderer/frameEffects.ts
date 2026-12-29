@@ -1,7 +1,8 @@
 import type { Moment } from "../captions/renderEffects";
 
 /** Where the person is in one frame: `mask` is opaque on the person. `headTop` is 0 to 1 of the height. */
-export type PersonCutout = Readonly<{ mask: CanvasImageSource; coverage: number; headTop: number }>;
+/** `pixels`: the mask as RGBA, when known; reading it back from the canvas is slow. */
+export type PersonCutout = Readonly<{ mask: CanvasImageSource; coverage: number; headTop: number; pixels?: Uint8ClampedArray }>;
 
 /** Less of the frame than this is not a person worth cutting out (a product shot, a black closing screen). */
 export const MIN_PERSON_COVERAGE = 0.08;

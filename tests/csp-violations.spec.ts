@@ -219,7 +219,8 @@ test("enforced production policy has no violations across core routes, 404, logi
   const exportButton = page.getByRole("button", { name: "Export MP4" });
   await page.locator("input.cd-hidden-file-input").setInputFiles(fixturePath());
   await expect(exportButton).toBeEnabled();
-  await expect(page.locator(".cd-scrubber-slider")).toHaveAttribute(
+  // The new editor has a timeline in place of the slider.
+  if (!NEW_UI) await expect(page.locator(".cd-scrubber-slider")).toHaveAttribute(
     "max",
     /[2-9]|\d{2,}/,
   );
@@ -227,7 +228,7 @@ test("enforced production policy has no violations across core routes, 404, logi
   await page.getByRole("button", { name: "Play", exact: true }).click();
   await page.waitForTimeout(300);
   await page.getByRole("button", { name: "Pause" }).click();
-  await page.locator(".cd-scrubber-slider").evaluate((element) => {
+  if (!NEW_UI) await page.locator(".cd-scrubber-slider").evaluate((element) => {
     const input = element as HTMLInputElement;
     input.value = "1";
     input.dispatchEvent(new Event("input", { bubbles: true }));

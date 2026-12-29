@@ -25,9 +25,10 @@ export function useMenuPlacement(x: number, y: number, onClose: () => void, chan
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const rect = el.getBoundingClientRect();
-    el.style.setProperty("--cd-menu-x", `${Math.max(8, Math.min(x, window.innerWidth - rect.width - 8))}px`);
-    el.style.setProperty("--cd-menu-y", `${Math.max(8, Math.min(y, window.innerHeight - rect.height - 8))}px`);
+    // Its own size: while it opens it is drawn smaller than it will be.
+    const { offsetWidth: width, offsetHeight: height } = el;
+    el.style.setProperty("--cd-menu-x", `${Math.max(8, Math.min(x, window.innerWidth - width - 8))}px`);
+    el.style.setProperty("--cd-menu-y", `${Math.max(8, Math.min(y, window.innerHeight - height - 8))}px`);
   }, [x, y, changed]);
   useEffect(() => {
     const away = (event: PointerEvent) => { if (!ref.current?.contains(event.target as Node)) onClose(); };

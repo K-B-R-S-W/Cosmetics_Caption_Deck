@@ -940,3 +940,10 @@
 .skin :where(h1, h2, h3, h4, legend) { text-wrap-style: balance; }
 .skin :where(textarea, input, [contenteditable="true"]) { font-feature-settings: normal; text-wrap-style: auto; }
 .skin :where(output, time, .cd-range-value) { font-variant-numeric: tabular-nums; }
+
+/* Phones: undo and redo beside the name, so the buttons have the second row to themselves. */
+@media (max-width: 760px) {
+  .skin :global(.cd-topbar) { grid-template-columns: minmax(0, 1fr) auto; }
+  .skin :global(.cd-topbar .cd-topbar-left) { grid-column: 1; }
+  .skin :global(.cd-topbar .cd-topbar-right) { grid-column: 1 / -1; }
+}

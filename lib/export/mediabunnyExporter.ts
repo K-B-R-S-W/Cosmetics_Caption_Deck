@@ -22,6 +22,7 @@ import type { RenderEffects } from "@/lib/captions/renderEffects";
 import { paintFrame, RenderCaption, RenderStyle } from "../renderer/canvasRenderer";
 import { loadPersonFinder } from "../segmentation/personSegmenter";
 import { loadCoverFinder, loadPresenterFinder } from "../segmentation/presenterFinder";
+import { AHEAD, steadyCutouts } from "../segmentation/steadyCutouts";
 import { needsCovers, needsPersonCutout, needsPresenter, ruleFonts } from "../captions/design";
 import type { CaptionFontId } from "../fonts/fontInventory";
 import { mixSounds, type SoundKind } from "../sound/effects";
@@ -150,6 +151,7 @@ export async function exportCaptionedMp4({
   let canvasClosed = false;
   let isFinalized = false;
   let disposed = false;
+  let ahead: ReturnType<VideoSampleSink["samples"]> | undefined;
   let verificationStarted: number | undefined;
   const canvases: HTMLCanvasElement[] = [];
   const disposeInput = () => {
@@ -287,19 +289,32 @@ export async function exportCaptionedMp4({
     });
     const outputAudioCodec = audioTrack ? (convertAudio ? (transparent ? "opus" : "aac") : audioTrack.codec) : null;
     const frames: FrameTiming[] = [];
+    const steady = person ? steadyCutouts({ person, presenter, cover }, width, height) : undefined;
+    // A second reading of the video, a few frames ahead of the one being written.
+    ahead = steady ? new VideoSampleSink(videoTrack).samples() : undefined;
+    let read = 0;
+    const readAhead = async () => {
+      while (ahead && read <= frameCount + AHEAD) {
+        const next = await ahead.next();
+        if (next.done) { read = Infinity; return; }
+        try { steady!.add((context) => next.value.drawWithFit(context, { fit: "fill" })); } finally { next.value.close(); }
+        read += 1;
+      }
+    };
     for await (const sample of new VideoSampleSink(videoTrack).samples()) {
       try {
         checkExportAbort(signal);
         const timestampSec = sample.timestamp;
+        if (steady) { await wait(readAhead); steady.show(frameCount); }
         if (!captionsOnly) sample.drawWithFit(frameContext, { fit: "fill" });
         paintFrame(displayContext, frameCanvas, width, height, timestampSec, captions, style, width, height, {
           motion: effects?.motion,
           grade: effects?.grade,
           design,
           zooms: effects?.zooms,
-          person,
-          presenter,
-          cover,
+          person: steady?.person,
+          presenter: steady?.presenter,
+          cover: steady?.cover,
           durationSec,
           backdrop: !captionsOnly ? undefined : captionsOnly.backdrop === "key" ? { kind: "key", color: captionsOnly.color } : { kind: "transparent" },
         });
@@ -347,6 +362,7 @@ export async function exportCaptionedMp4({
     throw safe;
   } finally {
     signal?.removeEventListener("abort", disposeInput);
+    void ahead?.return(undefined).catch(() => { /* best effort */ });
     if (canvasSource && !canvasClosed) { canvasClosed = true; try { canvasSource.close(); } catch { /* best effort */ } }
     if (audioSource && !audioClosed) { audioClosed = true; try { audioSource.close(); } catch { /* best effort */ } }
     if (output && !isFinalized && output.state !== "canceled") {

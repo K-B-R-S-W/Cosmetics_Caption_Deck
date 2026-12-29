@@ -137,3 +137,7 @@ Right-click a caption on the timeline, or anywhere on the video, to move it one 
 - When the presenter cannot be told apart, the middle step goes behind everyone.
 
 Checked on a 1080×1920 video with added pictures of people. Preview plays at about 15 frames a second while a caption is on the middle step; the export keeps every frame.
+
+### Steady outlines in exports
+
+The models look at one frame at a time, so outlines can jump and letters behind someone blink. An export reads 12 frames ahead (`lib/segmentation/steadyCutouts.ts`): where the outlines of nearby frames disagree, the frames whose picture looks the same at that point decide. In a flash of light, the outlines from just before and after are used. The preview still works one frame at a time.
