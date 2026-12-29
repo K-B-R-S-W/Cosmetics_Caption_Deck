@@ -313,7 +313,7 @@ function loadTouch() {
 function toCutout(canvas: HTMLCanvasElement, found: Readonly<{ alpha: Uint8ClampedArray<ArrayBuffer>; coverage: number; headTop: number }>, width: number, height: number): PersonCutout {
   if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
   canvas.getContext("2d")?.putImageData(new ImageData(found.alpha, width, height), 0, 0);
-  return { mask: canvas, coverage: found.coverage, headTop: found.headTop };
+  return { mask: canvas, coverage: found.coverage, headTop: found.headTop, pixels: found.alpha };
 }
 
 async function create(): Promise<PresenterFinder> {

@@ -78,7 +78,7 @@ async function create(): Promise<PersonFinder> {
       const found = maskFromConfidence(confidence.getAsFloat32Array(), width, height);
       if (mask.width !== width || mask.height !== height) { mask.width = width; mask.height = height; }
       mask.getContext("2d")?.putImageData(new ImageData(found.alpha, width, height), 0, 0);
-      value = { mask, coverage: found.coverage, headTop: found.headTop };
+      value = { mask, coverage: found.coverage, headTop: found.headTop, pixels: found.alpha };
     });
     if (time !== null && value) cached = { time, source, value };
     return value;
