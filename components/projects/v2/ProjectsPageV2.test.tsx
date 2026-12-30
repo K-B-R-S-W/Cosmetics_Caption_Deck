@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import React from "react";
+import { renderToString } from "react-dom/server";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ProjectSummary } from "@/lib/projects/projectState";
@@ -75,5 +76,21 @@ describe("projects page v2", () => {
 
   it.each([[undefined, null], [42, "0:42"], [76.8, "1:17"]])("formats %s as %s", (input, output) => {
     expect(formatDuration(input)).toBe(output);
+  });
+});
+
+describe("the time a project was changed", () => {
+  it("is drawn in UTC by the server and in the reader's own time zone in the browser", () => {
+    const zone = process.env.TZ;
+    process.env.TZ = "Asia/Colombo";
+    try {
+      const page = <ProjectsPageV2 initialPage={initialPage} userEmail="x@test" accountId="u1" deleteEnabled />;
+      expect(renderToString(page)).toMatch(/10:00/);
+      const { container } = render(page);
+      expect(container.textContent).toMatch(/15:30/);
+      expect(container.textContent).not.toMatch(/10:00/);
+    } finally {
+      if (zone === undefined) delete process.env.TZ; else process.env.TZ = zone;
+    }
   });
 });

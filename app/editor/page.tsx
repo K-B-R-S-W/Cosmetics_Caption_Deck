@@ -1,6 +1,7 @@
 import { fontImportEnabled } from "@/lib/userFonts/config";
 import { isNewUiEnabled } from "@/lib/flags/newUi";
 import { notFound } from "next/navigation";
+import { after } from "next/server";
 import { EditorClient } from "@/components/editor/EditorClient";
 import { requirePageUser } from "@/lib/auth/protectedPage";
 import {
@@ -8,6 +9,7 @@ import {
   type ProjectSnapshot,
 } from "@/lib/projects/projectDocument";
 import { projectPersistenceRepository } from "@/lib/projects/projectPersistenceServer";
+import { projectMedia } from "@/lib/projects/projectMediaServer";
 import { ProjectDocumentUnavailable } from "@/components/editor/ProjectDocumentUnavailable";
 
 export const dynamic = "force-dynamic";
@@ -37,6 +39,8 @@ export default async function EditorPage({
       notFound();
     }
   }
+  // Opening a project resets its 14 day clock, also when the browser's own request for it is lost.
+  if (project !== undefined) after(() => projectMedia.keepAlive(user.id, project));
   if (loadedProject && "reason" in loadedProject) {
     return <ProjectDocumentUnavailable reason={loadedProject.reason} />;
   }

@@ -54,6 +54,15 @@ describe("document GET/PUT direct-handler boundaries", () => {
       ["GET", "PUT", "createDocumentGET", "createDocumentPUT"].sort(),
     );
   });
+  it("tells about a save, so the 14 day clock restarts, but not about a refused one", async () => {
+    const r = repository(), saved = vi.fn();
+    const put = route.createDocumentPUT(r, verify, saved);
+    expect((await put(request(), context())).status).toBe(200);
+    expect(saved).toHaveBeenCalledExactlyOnceWith("A", id);
+    r.save.mockRejectedValue(new DocumentError("REVISION_CONFLICT"));
+    expect((await put(request(), context())).status).toBe(409);
+    expect(saved).toHaveBeenCalledTimes(1);
+  });
   it("auth happens before origin/body/UUID and any repository access", async () => {
     const r = repository(),
       denied = vi.fn(async () => {

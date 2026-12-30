@@ -115,6 +115,19 @@ describe("session response cache boundary", () => {
       } else expect(next).toHaveBeenCalledTimes(1);
     },
   );
+  it.each([
+    [{ name: "AuthRetryableFetchError", status: 0 }, false],
+    [{ name: "AuthApiError", status: 503 }, false],
+    [{ name: "AuthApiError", status: 403 }, true],
+  ])("asks for the password only when signed out, not when the check gets no answer (%j)", async (error, login) => {
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://offline.invalid");
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "publishable-test");
+    sdk.create.mockReturnValue({ auth: { getClaims: async () => ({ data: null, error }) } });
+    const next = vi.fn(() => NextResponse.next());
+    const response = await withSupabaseSession(new NextRequest("https://offline.invalid/editor"), new Headers(), next);
+    expect(response.status).toBe(login ? 307 : 200);
+    expect(next).toHaveBeenCalledTimes(login ? 0 : 1);
+  });
   it("leaves excluded API paths to their handler without constructing an SDK client", async () => {
     const response = NextResponse.json({ safe: true });
     expect(

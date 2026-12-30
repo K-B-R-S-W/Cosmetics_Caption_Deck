@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_DESIGN, isDefaultDesign, needsCovers, needsPersonCutout, needsPresenter, resolveDesign, type DesignSettings } from "./design";
-import { addCover, cardsOf, describeCover, carryDepths, copyDepth, coversOf, nextStep, stepOf, titleKey, withStep } from "./depth";
+import { addCover, cardsOf, describeCover, lookedAt, carryDepths, copyDepth, coversOf, nextStep, stepOf, titleKey, withStep } from "./depth";
 import type { CaptionCue } from "./document";
 
 const all = (depth: string): DesignSettings => resolveDesign({ rules: [{ id: "all", target: { kind: "all" }, style: { depth, color: "#ff0000" } }] });
@@ -79,9 +79,21 @@ describe("what else the last step goes behind", () => {
   it("learns what a point looks like, unless it was undone meanwhile", () => {
     const known = { x: 0.1, y: 0, size: 0.2, color: [1, 2, 3] as const, hand: true as const };
     const design = addCover(resolveDesign({}), "a", { x: 0.1, y: 0, hand: true });
-    expect(describeCover(design, "a", known).covers).toEqual({ a: [known] });
+    expect(describeCover(design, "a", known).covers).toEqual({ a: [{ ...known, early: true }] });
     expect(describeCover(resolveDesign({}), "a", known).covers).toBeUndefined();
-    expect(describeCover(addCover(resolveDesign({}), "a", { x: 0.5, y: 0 }), "a", known).covers).toEqual({ a: [{ x: 0.5, y: 0 }] });
+    expect(describeCover(addCover(resolveDesign({}), "a", { x: 0.5, y: 0 }), "a", known).covers).toEqual({ a: [{ x: 0.5, y: 0, early: true }] });
+  });
+  it("knows a caption that was only pointed at was not looked at yet", () => {
+    const pointed = addCover(resolveDesign({}), "a", { x: 0.1, y: 0, hand: true });
+    expect(lookedAt(pointed, "a")).toBe(false);
+    expect(lookedAt(resolveDesign(JSON.parse(JSON.stringify(pointed))), "a")).toBe(false);
+    expect(lookedAt(addCover(resolveDesign({ covers: { a: [] } }), "a", { x: 0.1, y: 0, hand: true }), "a")).toBe(true);
+  });
+  it("follows a split or a copy when an instruction for every caption sends them back", () => {
+    const before = { cues: [cue("a", 0, 2000)], smartStyle: { design: { rules: [{ id: "r", target: { kind: "all" }, style: { depth: "behind" } }], covers } } };
+    const after = carryDepths(before, { ...before, cues: [cue("a", 0, 1000), cue("a2", 1000, 2000)] });
+    expect(after.smartStyle.design).toEqual({ ...before.smartStyle.design, covers: { ...covers, a2: covers.a } });
+    expect((copyDepth(before, "a", "z").smartStyle.design as unknown as DesignSettings).covers).toEqual({ ...covers, z: covers.a });
   });
   it("follows a split when it was pointed at by hand", () => {
     const before = { cues: [cue("a", 0, 2000)], smartStyle: { design: { depths: { a: "behind" }, covers } } };

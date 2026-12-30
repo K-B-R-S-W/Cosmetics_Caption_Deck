@@ -20,6 +20,7 @@ import { withVerifiedUser } from "@/lib/auth/routeHandler";
 import { guardedDocument } from "@/lib/projects/projectDocumentHttp";
 import { PROJECT_HEADERS } from "@/lib/projects/projectHttp";
 
+vi.mock("next/server", async (original) => ({ ...(await original<object>()), after: vi.fn() }));
 vi.mock("@/lib/auth/session", async (original) => ({
   ...(await original<typeof import("@/lib/auth/session")>()),
   requireVerifiedUser: vi.fn(),

@@ -2,7 +2,7 @@
 import {renderHook,act,cleanup} from "@testing-library/react";
 import {afterEach,it,expect,vi} from "vitest";
 import {createProjectDocument} from "@/lib/captions/document";
-import {useSourceReconnect} from "./useSourceReconnect";
+import {authorizeSource,useSourceReconnect} from "./useSourceReconnect";
 import {confirmProjectDeleted} from "@/lib/projects/projectLocalCleanup";
 const mocks=vi.hoisted(()=>({getUser:vi.fn(),recover:vi.fn(),erase:vi.fn(),authEvent:undefined as undefined | ((event:string)=>void)}));
 vi.mock("@/lib/projects/projectPersistenceClient",()=>({getProjectSnapshot:vi.fn(async()=>({kind:"loaded",snapshot:{kind:"current"}}))}));
@@ -34,4 +34,14 @@ it("session invalidation fences only; it never releases accepted media or erases
  const c=callbacks();const {result}=renderHook(()=>useSourceReconnect(project,"A",c));await act(async()=>{});
  act(()=>mocks.authEvent!("SIGNED_OUT"));expect(result.current.state.phase).toBe("session-ended");expect(c.release).not.toHaveBeenCalled();expect(mocks.erase).not.toHaveBeenCalled();
  await act(async()=>result.current.coordinator.recover());expect(mocks.recover).toHaveBeenCalledOnce();
+});
+it("a sign-in or project check without an answer is asked again instead of ending the session",async()=>{
+ vi.useFakeTimers();
+ try{
+  mocks.getUser.mockResolvedValueOnce({data:{user:null},error:{name:"AuthRetryableFetchError",status:0}}).mockRejectedValueOnce(new Error("offline")).mockResolvedValue({data:{user:{id:"A"}},error:null});
+  const answer=authorizeSource("P","A");await vi.advanceTimersByTimeAsync(2500);
+  await expect(answer).resolves.toBe(true);expect(mocks.getUser).toHaveBeenCalledTimes(3);
+  mocks.getUser.mockClear();mocks.getUser.mockResolvedValue({data:{user:null},error:{name:"AuthApiError",status:403}});
+  await expect(authorizeSource("P","A")).resolves.toBe(false);expect(mocks.getUser).toHaveBeenCalledTimes(1);
+ }finally{vi.useRealTimers();}
 });

@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { agree, changed, missedBetween, type Say } from "./steadyCutouts";
+import { agree, calmAround, changed, lightness, missedBetween, settleAreas, type Say } from "./steadyCutouts";
 
 const GREY = [120, 120, 120, 255];
 const SKIN = [220, 170, 140, 255];
@@ -35,4 +35,30 @@ test("a flash changes most of the picture; someone moving does not", () => {
   const calm = picture(() => 90);
   expect(changed(calm, picture(() => 250))).toBe(true);
   expect(changed(calm, picture((point) => point < 30 ? 250 : 90))).toBe(false);
+});
+
+test("a frame in a flash is known by being lighter than frames on both sides", () => {
+  expect(lightness(Uint8ClampedArray.from([30, 60, 90, 255]))).toBe(60);
+  expect(calmAround([80, 90, 140, 200, 120, 85, 100], 3)).toEqual([0, 5]);
+  // Getting lighter for good: another shot.
+  expect(calmAround([80, 90, 200, 200, 205], 2)).toBeNull();
+});
+
+test("a second person who comes and goes stays as decided until nearly every frame says otherwise", () => {
+  const on = new Uint8Array(100).fill(255);
+  const off = new Uint8Array(100);
+  const settled = (masks: (Uint8Array | null)[], own: Uint8Array, last?: Uint8ClampedArray) => {
+    const alpha = new Uint8ClampedArray(400);
+    own.forEach((value, i) => { alpha[i * 4 + 3] = value; });
+    settleAreas(alpha, masks, 10, 10, last);
+    return alpha[3];
+  };
+  const seen = new Uint8ClampedArray(400).fill(255);
+  const unseen = new Uint8ClampedArray(400);
+  expect(settled([on, on, off, on, on], off)).toBe(255);
+  expect(settled([on, off, null, on, off], off, seen)).toBe(255);
+  expect(settled([on, off, on, on, off], on, unseen)).toBe(0);
+  expect(settled([on, on, off, on, on], off, unseen)).toBe(255);
+  // Someone who walks in passes each point once, and is left as found.
+  expect(settled([off, off, off, on, on], on, unseen)).toBe(255);
 });

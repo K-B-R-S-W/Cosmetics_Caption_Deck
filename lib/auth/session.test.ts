@@ -1,7 +1,7 @@
 import type { User } from "@supabase/supabase-js";
 import { describe, expect, it, vi } from "vitest";
 
-import { AuthenticationRequiredError, verifyUser } from "./session";
+import { AuthenticationRequiredError, AuthUnavailableError, verifyUser } from "./session";
 
 function verifier(user: User | null, error: unknown = null) {
   return {
@@ -25,13 +25,29 @@ describe("verifyUser", () => {
     );
   });
 
-  it("rejects an Auth transport failure without exposing its message", async () => {
+  it("asks again when the sign-in service does not answer", async () => {
+    const user = { id: "00000000-0000-4000-8000-000000000001" } as User;
+    const getUser = vi.fn()
+      .mockResolvedValueOnce({ data: { user: null }, error: { name: "AuthApiError", status: 503 } })
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValueOnce({ data: { user }, error: null });
+    await expect(verifyUser({ auth: { getUser } })).resolves.toBe(user);
+    expect(getUser).toHaveBeenCalledTimes(3);
+  });
+
+  it("does not ask again when the answer is no", async () => {
+    const client = verifier(null, { code: "session_expired", status: 403 });
+    await expect(verifyUser(client)).rejects.toBeInstanceOf(AuthenticationRequiredError);
+    expect(client.auth.getUser).toHaveBeenCalledTimes(1);
+  });
+
+  it("reports an Auth outage as such, not as signed out, without exposing its message", async () => {
     const client = {
       auth: {
         getUser: vi.fn().mockRejectedValue(new Error("private auth failure")),
       },
     };
-    await expect(verifyUser(client)).rejects.toThrow("Authentication required");
+    await expect(verifyUser(client)).rejects.toBeInstanceOf(AuthUnavailableError);
     await expect(verifyUser(client)).rejects.not.toThrow(
       "private auth failure",
     );

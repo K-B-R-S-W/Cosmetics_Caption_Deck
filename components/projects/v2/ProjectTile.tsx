@@ -1,5 +1,5 @@
 "use client";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import type { ProjectActivity } from "@/lib/projects/projectActivity";
 import { readThumbnail } from "@/lib/projects/projectThumbnails";
@@ -34,6 +34,8 @@ function useThumbnail(accountId: string | undefined, projectId: string) {
   return url;
 }
 
+const noChanges = () => () => undefined;
+
 const badges: Record<ProjectActivity, string> = {
   generating: "Generating captions",
   ready: "Ready",
@@ -54,6 +56,8 @@ export function ProjectTile({
   onDelete: (project: ProjectSummary, opener: HTMLElement | null) => void;
 }) {
   const router = useRouter();
+  // The server does not know the reader's time zone: the first drawing matches it, the next is local time.
+  const here = useSyncExternalStore(noChanges, () => true, () => false);
   // This browser's own frame first; the stored one is what other devices show.
   const thumbnail = useThumbnail(accountId, project.id) ?? storage?.thumbnailUrl ?? null;
   const duration = formatDuration(project.source.duration);
@@ -80,8 +84,8 @@ export function ProjectTile({
             <a className={styles.tileLink} href={href} title={project.title}>{project.title}</a>
           </h2>
           <p className={styles.tileMeta}>
-            <time dateTime={project.updatedAt} suppressHydrationWarning>
-              {new Date(project.updatedAt).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}
+            <time dateTime={project.updatedAt}>
+              {new Date(project.updatedAt).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: here ? undefined : "UTC" })}
             </time>
           </p>
         </div>

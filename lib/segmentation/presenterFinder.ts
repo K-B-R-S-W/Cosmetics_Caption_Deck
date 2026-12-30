@@ -7,13 +7,11 @@
 import type { PersonCutout } from "../renderer/frameEffects";
 import type { Cover } from "../captions/depth";
 import { addedCards, edgesOf, findCards, followCard, glanceOf, type Glance } from "./pictureCards";
-import { loadPersonFinder, lookSize } from "./personSegmenter";
+import { loadPersonFinder, lookSize, WASM_PATH } from "./personSegmenter";
 
 export type FramePoint = Readonly<{ x: number; y: number }>;
 export type PresenterFinder = (source: CanvasImageSource, everyone: PersonCutout, point?: FramePoint) => PersonCutout | null;
 
-/** The point model needs its own, older version of the library; see `scripts/copy-mediapipe.mjs`. */
-export const TOUCH_WASM_PATH = "/mediapipe/touch";
 export const TOUCH_MODEL_PATH = "/models/magic_touch.tflite";
 /** Less of the frame than this was not the presenter's body. */
 const MIN_COVERAGE = 0.03;
@@ -62,7 +60,7 @@ export function presenterSeed(people: ArrayLike<number>, width: number, height: 
 type Part = { pixels: number[]; top: number; joined: number; edge: number };
 
 /** Connected areas of `inside`, with how much of each one's edge lies on `beside`. */
-function partsOf(inside: Uint8Array, beside: Uint8Array | null, width: number, height: number): Part[] {
+export function partsOf(inside: Uint8Array, beside: Uint8Array | null, width: number, height: number): Part[] {
   const seen = new Uint8Array(inside.length);
   const parts: Part[] = [];
   for (let start = 0; start < inside.length; start += 1) {
@@ -267,10 +265,10 @@ let loadingTouch: Promise<(source: CanvasImageSource, everyone: PersonCutout) =>
 let loading: Promise<PresenterFinder> | null = null;
 
 async function createTouch(): Promise<(source: CanvasImageSource, everyone: PersonCutout) => Touch | null> {
-  // One after the other: the two library versions share a global while they load.
+  // One after the other: they share a global while they load.
   await loadPersonFinder();
-  const { FilesetResolver, InteractiveSegmenter } = await import("mediapipe-touch");
-  const files = await FilesetResolver.forVisionTasks(TOUCH_WASM_PATH);
+  const { FilesetResolver, InteractiveSegmenter } = await import("@mediapipe/tasks-vision");
+  const files = await FilesetResolver.forVisionTasks(WASM_PATH);
   const options = (delegate: "GPU" | "CPU") => ({
     baseOptions: { modelAssetPath: TOUCH_MODEL_PATH, delegate }, outputConfidenceMasks: true, outputCategoryMask: false,
   });
