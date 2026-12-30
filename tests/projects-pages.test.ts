@@ -11,6 +11,7 @@ import { requirePageUser } from "@/lib/auth/protectedPage";
 import { projectRepository } from "@/lib/projects/projectServer";
 import EditorPage from "@/app/editor/page";
 import { projectPersistenceRepository } from "@/lib/projects/projectPersistenceServer";
+vi.mock("next/server", async (original) => ({ ...(await original<object>()), after: vi.fn() }));
 vi.mock("@/lib/auth/protectedPage", () => ({ requirePageUser: vi.fn() }));
 vi.mock("@/lib/projects/projectServer", () => ({
   projectRepository: { list: vi.fn() },
@@ -87,7 +88,7 @@ describe("projects page boundary", () => {
     const html = renderToStaticMarkup(
       createElement(ProjectsError, {
         error: new Error("private"),
-        reset: () => {},
+        retry: () => {},
       }),
     );
     expect(html).not.toContain("private");

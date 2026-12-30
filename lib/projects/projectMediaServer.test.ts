@@ -38,6 +38,25 @@ describe("stored project video", () => {
     expect(s.admin.rows.size).toBe(0);
   });
 
+  it("saving resets the 14 day clock at most once an hour, and never for someone else's project", async () => {
+    const s = setup();
+    await s.media.keepAlive(OWNER, P1);
+    const now = "2026-12-20T12:00:00.000Z";
+    expect(s.admin.rows.get(P1)).toMatchObject({ owner_id: OWNER, last_opened_at: now });
+    const set = (at: string) => { s.admin.rows.get(P1)!.last_opened_at = at; };
+    set("2026-12-20T11:30:00.000Z");
+    await s.media.keepAlive(OWNER, P1);
+    expect(s.admin.rows.get(P1)!.last_opened_at).toBe("2026-12-20T11:30:00.000Z");
+    set("2026-12-07T12:00:00.000Z");
+    await s.media.keepAlive(OTHER, P1);
+    expect(s.admin.rows.get(P1)!.last_opened_at).toBe("2026-12-07T12:00:00.000Z");
+    await s.media.keepAlive(OWNER, P1);
+    expect(s.admin.rows.get(P1)!.last_opened_at).toBe(now);
+    set("2026-12-07T12:00:00.000Z");
+    s.admin.failNext.write = true;
+    await expect(s.media.keepAlive(OWNER, P1)).resolves.toBeUndefined();
+  });
+
   it("signs an upload for exactly this file and keeps it under the project prefix", async () => {
     const s = setup();
     const { key, uploadUrl } = await s.media.startUpload(OWNER, P1, video);

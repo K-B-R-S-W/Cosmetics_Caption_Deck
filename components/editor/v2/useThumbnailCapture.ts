@@ -1,11 +1,13 @@
 "use client";
 import { useEffect, type RefObject } from "react";
-import { captureFrame, writeThumbnail } from "@/lib/projects/projectThumbnails";
+import { captureFrame, readThumbnail, writeThumbnail } from "@/lib/projects/projectThumbnails";
 
 /**
  * Saves a poster frame for the projects page while a project's video is open.
  * Listens in the capture phase on the document because media events do not
  * bubble and the <video> element can be replaced when the source changes.
+ * The end of the video (a closing card) and nearly black frames are left out, unless there is
+ * nothing to show yet.
  */
 export function useThumbnailCapture(
   videoRef: RefObject<HTMLVideoElement | null>,
@@ -21,8 +23,12 @@ export function useThumbnailCapture(
     const onFrame = (event: Event) => {
       const video = videoRef.current;
       if (!video || event.target !== video) return;
-      void captureFrame(video).then((image) => {
-        if (image && !disposed) {
+      const atEnd = video.ended || (video.duration > 1 && video.currentTime > video.duration - 0.5);
+      void captureFrame(video).then(async (frame) => {
+        if (!frame || disposed) return;
+        const { image, dark } = frame;
+        if ((atEnd || dark) && await readThumbnail(accountId, projectId)) return;
+        if (!disposed) {
           void writeThumbnail(accountId, projectId, image);
           onCapture?.(image);
         }

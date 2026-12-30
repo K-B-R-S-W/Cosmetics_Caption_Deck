@@ -927,9 +927,8 @@
 .skin :global(.cd-word-timing-heading) { font-size: 13px; font-weight: 600; line-height: 1.3; }
 .skin :global(.cd-block) > :global(.cd-btn) { justify-self: start; }
 
-/* No caption picked: the word strip is one quiet line, title then hint, instead of two stacked rows. */
-.skin :global(.cd-word-strip):has(> :global(.cd-word-strip-empty)) { display: flex; align-items: flex-start; }
-.skin :global(.cd-word-strip):has(> :global(.cd-word-strip-empty)) > :global(.cd-word-strip-empty) { padding-inline-start: 0; }
+/* No caption picked: the hint follows the title on one line, and stays beside it when the timeline scrolls. */
+.skin :global(.cd-word-strip-header > .cd-word-strip-empty) { position: static; padding-inline: 0; }
 
 /* ---------- UI type (Inter), new UI only ----------
    cv05: a lowercase l with a tail, so l, I and 1 read differently in names and numbers.

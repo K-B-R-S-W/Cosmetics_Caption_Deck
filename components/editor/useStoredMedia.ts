@@ -14,7 +14,7 @@ export type StoredMediaStatus =
   | { phase: "idle" }
   | { phase: "restoring" | "saving"; progress: number }
   | { phase: "saved" }
-  | { phase: "error"; message: string };
+  | { phase: "error"; message: string; retry: () => void };
 
 type Args = {
   projectId: string | undefined;
@@ -28,13 +28,30 @@ type Args = {
 };
 
 const RESTORE_SETTLE_MS = 1500;
+/** Waits before asking again. Looking up what is stored matters most: without it nothing is brought back or saved. */
+const LOOKUP_WAITS_MS = [1000, 3000, 10_000, 30_000, 60_000];
+const RESTORE_WAITS_MS = [1000, 5000];
+const UPLOAD_WAITS_MS = [2000, 10_000, 30_000];
+
+/** Tries again after each wait while `wanted`, then gives up with the last error. */
+async function persist<T>(work: () => Promise<T>, waits: readonly number[], wanted: () => boolean): Promise<T> {
+  for (let attempt = 0; ; attempt += 1) {
+    try { return await work(); } catch (error) {
+      if (attempt >= waits.length || !wanted()) throw error;
+      await new Promise((resolve) => setTimeout(resolve, waits[attempt]));
+      if (!wanted()) throw error;
+    }
+  }
+}
+
 /**
  * Nothing is attached. With `useStoredWhenPermissionNeeded`, "permission-needed" counts too: this
  * browser remembers a local file it cannot read until the person clicks, but the stored copy needs
- * no click. The new editor has no reconnect bar to click, so it uses the stored copy.
+ * no click. The new editor has no reconnect bar to click, so it uses the stored copy. The same goes
+ * for "error": the remembered file was moved, deleted or cannot be read.
  */
 const nothingAttached = (phase: string, orPermission: boolean) =>
-  phase === "unavailable" || (orPermission && phase === "permission-needed");
+  phase === "unavailable" || (orPermission && (phase === "permission-needed" || phase === "error"));
 
 /**
  * Keeps a project's source video in the bucket. On a device with no local copy it downloads the
@@ -52,19 +69,31 @@ export function useStoredMedia({ projectId, videoFile, sourcePhase, pick, enable
   const fromStorage = useRef(new WeakSet<File>());
   const thumbSent = useRef(new Set<string>());
   const needThumb = useRef(new Set<string>());
-  const latest = useRef({ videoFile, sourcePhase, pick });
+  const latest = useRef({ projectId, videoFile, sourcePhase, pick });
   useEffect(() => {
-    latest.current = { videoFile, sourcePhase, pick };
+    latest.current = { projectId, videoFile, sourcePhase, pick };
   });
 
   useEffect(() => {
     if (!enabled || !projectId) return;
     const controller = new AbortController();
-    fetchMediaState(projectId, controller.signal)
+    persist(() => fetchMediaState(projectId, controller.signal), LOOKUP_WAITS_MS, () => !controller.signal.aborted)
       .then((state) => !controller.signal.aborted && setRemote({ ...state, projectId }))
-      .catch(() => {});
+      .catch(() => {
+        if (controller.signal.aborted) return;
+        setStatus({ phase: "error", message: "Couldn't check for your saved video.", retry: () => { setStatus({ phase: "idle" }); bumpReload(); } });
+      });
     return () => controller.abort();
   }, [enabled, projectId, reload]);
+
+  // Back online: whatever gave up starts again by itself.
+  const failed = useRef<(() => void) | null>(null);
+  useEffect(() => { failed.current = status.phase === "error" ? status.retry : null; });
+  useEffect(() => {
+    const again = () => failed.current?.();
+    window.addEventListener("online", again);
+    return () => window.removeEventListener("online", again);
+  }, []);
 
   const current = remote && remote.projectId === projectId && remote.enabled ? remote : null;
   const stored = current?.media ?? null;
@@ -82,7 +111,13 @@ export function useStoredMedia({ projectId, videoFile, sourcePhase, pick, enable
       started = true;
       done.add(projectId);
       setStatus({ phase: "restoring", progress: 0 });
-      downloadVideo(stored, (progress) => setStatus({ phase: "restoring", progress }), controller.signal)
+      let first = true;
+      persist(async () => {
+        // A link only works for a while, so another try gets a fresh one.
+        const from = first ? stored : (await fetchMediaState(projectId, controller.signal)).media ?? stored;
+        first = false;
+        return downloadVideo(from, (progress) => setStatus({ phase: "restoring", progress }), controller.signal);
+      }, RESTORE_WAITS_MS, () => !controller.signal.aborted && !latest.current.videoFile)
         .then((file) => {
           finished = true;
           setRestoredFor(projectId);
@@ -95,7 +130,10 @@ export function useStoredMedia({ projectId, videoFile, sourcePhase, pick, enable
           if (controller.signal.aborted) return;
           finished = true;
           setGaveUp(projectId);
-          setStatus({ phase: "error", message: "Couldn't load the saved video. Choose the video file instead." });
+          setStatus({
+            phase: "error", message: "Couldn't load the saved video. Try again, or choose the video file.",
+            retry: () => { done.delete(projectId); setGaveUp(null); setStatus({ phase: "idle" }); bumpReload(); },
+          });
         });
     }, RESTORE_SETTLE_MS);
     return () => {
@@ -117,15 +155,34 @@ export function useStoredMedia({ projectId, videoFile, sourcePhase, pick, enable
     if (sameAsStored(stored, videoFile) || !canStore(videoFile)) return;
     uploaded.current.add(videoFile);
     queueMicrotask(() => setStatus({ phase: "saving", progress: 0 }));
-    uploadVideo(projectId, videoFile, (progress) => setStatus({ phase: "saving", progress }))
+    const sent = uploaded.current;
+    const still = () => latest.current.projectId === projectId && latest.current.videoFile === videoFile;
+    persist(() => uploadVideo(projectId, videoFile, (progress) => still() && setStatus({ phase: "saving", progress })), UPLOAD_WAITS_MS, still)
       .then(() => {
+        if (latest.current.projectId !== projectId) return;
         setStatus({ phase: "saved" });
         thumbSent.current.delete(projectId);
         needThumb.current.add(projectId);
         bumpReload();
       })
-      .catch(() => setStatus({ phase: "error", message: "Couldn't save the video online. It is still on your device." }));
+      .catch(() => {
+        // Another video was chosen meanwhile; that one is being saved.
+        if (!still()) return;
+        setStatus({
+          phase: "error", message: "Couldn't save the video online. It is still on your device.",
+          retry: () => { sent.delete(videoFile); setStatus({ phase: "idle" }); bumpReload(); },
+        });
+      });
   }, [projectId, current, stored, videoFile, sourcePhase]);
+
+  // Leaving now would lose the online copy, and with it the video on the next visit.
+  const saving = status.phase === "saving";
+  useEffect(() => {
+    if (!saving) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [saving]);
 
   const sendThumbnail = useCallback(
     (image: Blob) => {

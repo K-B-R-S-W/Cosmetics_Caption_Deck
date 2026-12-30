@@ -6,7 +6,7 @@
 import type { Cover } from "../captions/depth";
 import { MIN_PERSON_COVERAGE, type PersonCutout } from "../renderer/frameEffects";
 import { lookSize, type PersonFinder } from "./personSegmenter";
-import type { CoverFinder, FramePoint, PresenterFinder } from "./presenterFinder";
+import { partsOf, presenterSeed, type CoverFinder, type FramePoint, type PresenterFinder } from "./presenterFinder";
 
 /** Which frames have a say, counted from the one being drawn. */
 export const AROUND = [-12, -9, -6, -4, -2, -1, 0, 1, 2, 4, 6, 9, 12] as const;
@@ -20,6 +20,17 @@ const OTHER = 28;
 const CLOSE = 24;
 /** A frame that finds less than this share of what frames on both sides find has missed someone, as in a flash of light. */
 const MISSED = 0.85;
+
+/** A picture card that slides in or fades away is not recognised: this many frames before and after it is, it counts as there. */
+const CARD_BEFORE = 10;
+const CARD_AFTER = 3;
+/** How much lighter (0 to 255) than the frames around it a frame in a flash of light is. */
+const FLASH = 12;
+
+/** Only areas of at least this share of the frame are voted on: a person or half of one, not a hand passing. */
+const VOTE_SHARE = 0.015;
+/** The share of the frames around that it takes to change what was decided for the frame before. */
+const VOTE_CHANGE = 0.75;
 
 /** Four points at once, for skipping what is the same: nearly all of a mask is. */
 const inFours = (points: Uint8Array) => new Uint32Array(points.buffer, points.byteOffset, points.length >> 2);
@@ -105,8 +116,61 @@ export function changed(now: Uint8ClampedArray, other: Uint8ClampedArray): boole
   return unlike > seen / 2;
 }
 
+/** The average lightness of a picture, 0 to 255. */
+export function lightness(colors: Uint8ClampedArray): number {
+  let sum = 0;
+  let seen = 0;
+  for (let p = 0; p < colors.length; p += 4 * 97) { sum += colors[p] + colors[p + 1] + colors[p + 2]; seen += 3; }
+  return sum / seen;
+}
+
+/** The darkest frames before and after one that is lighter than both, as in a flash of light; null when it is not. */
+export function calmAround(light: readonly number[], own: number): readonly [number, number] | null {
+  const darkest = (from: number, to: number) => {
+    let best = -1;
+    for (let n = from; n < to; n += 1) if (light[n] < light[own] - FLASH && (best < 0 || light[n] < light[best])) best = n;
+    return best;
+  };
+  const before = darkest(0, own);
+  const after = darkest(own + 1, light.length);
+  return before >= 0 && after >= 0 ? [before, after] : null;
+}
+
+/**
+ * Settles large areas that come and go within a few frames, such as a second person who counts as the
+ * presenter in one frame and not in the next: most of the frames around decide, and what was decided for
+ * the frame before (`last`, RGBA) stays unless nearly all of them say otherwise. An edge that moves goes
+ * past a point once, so it is left alone. `masks` are in order of time. Changes `alpha` (RGBA).
+ */
+export function settleAreas(alpha: Uint8ClampedArray, masks: readonly (Uint8Array | null)[], width: number, height: number, last?: Uint8ClampedArray | null): void {
+  if (masks.length < 3) return;
+  const size = width * height;
+  const least = size * VOTE_SHARE;
+  const votes = new Uint8Array(size);
+  const turns = new Uint8Array(size);
+  masks.forEach((mask, n) => {
+    const before = n ? masks[n - 1] : null;
+    for (let i = 0; i < size; i += 1) {
+      const on = mask !== null && mask[i] >= 128;
+      if (on) votes[i] += 1;
+      if (n && on !== (before !== null && before[i] >= 128)) turns[i] += 1;
+    }
+  });
+  const unsure = new Uint8Array(size);
+  let count = 0;
+  for (let i = 0; i < size; i += 1) if (turns[i] >= 2) { unsure[i] = 1; count += 1; }
+  if (count < least) return;
+  for (const part of partsOf(unsure, null, width, height)) {
+    if (part.pixels.length < least) continue;
+    for (const i of part.pixels) {
+      const need = !last ? 0.5 : last[i * 4 + 3] >= 128 ? 1 - VOTE_CHANGE : VOTE_CHANGE;
+      alpha[i * 4 + 3] = votes[i] > masks.length * need ? 255 : 0;
+    }
+  }
+}
+
 type Found = Readonly<{ alpha: Uint8Array; width: number; height: number; coverage: number; headTop: number }>;
-type Frame = { canvas: HTMLCanvasElement; found: Map<string, Found | null>; colors?: Uint8ClampedArray; everyone?: PersonCutout | null };
+type Frame = { canvas: HTMLCanvasElement; found: Map<string, Found | null>; colors?: Uint8ClampedArray; light?: number; everyone?: PersonCutout | null; seed?: FramePoint | null };
 
 export type Finders = Readonly<{ person: PersonFinder; presenter?: PresenterFinder; cover?: CoverFinder }>;
 export type SteadyCutouts = Finders & Readonly<{
@@ -122,6 +186,7 @@ export function steadyCutouts(finders: Finders, videoWidth: number, videoHeight:
   const spare: HTMLCanvasElement[] = [];
   const scratch = document.createElement("canvas");
   const outputs = new Map<string, HTMLCanvasElement>();
+  const decided = new Map<string, Readonly<{ key: string; index: number; alpha: Uint8ClampedArray }>>();
   let added = 0;
   let shown = 0;
   const places = new Map<string, Int32Array>();
@@ -158,6 +223,19 @@ export function steadyCutouts(finders: Finders, videoWidth: number, videoHeight:
     return found;
   };
   const colorsOf = (frame: Frame) => frame.colors ??= read(frame.canvas, width, height);
+  const lightOf = (frame: Frame) => frame.light ??= lightness(colorsOf(frame));
+  /**
+   * Where the presenter is, following the one of the frame before until the picture cuts away. Picked
+   * anew on every frame, it would jump from one person to another when there are several.
+   */
+  const seedOf = (index: number): FramePoint | null => {
+    const frame = frames.get(index)!;
+    if (frame.seed !== undefined) return frame.seed;
+    const people = ask(frame, "everyone", () => null);
+    const before = frames.get(index - 1);
+    const known = before?.seed && !changed(colorsOf(frame), colorsOf(before)) ? before.seed : undefined;
+    return frame.seed = people && presenterSeed(people.alpha, people.width, people.height, known);
+  };
   /** Where in a frame's colours each point of a mask of this size is. */
   const placesOf = (w: number, h: number): Int32Array => {
     const size = `${w}x${h}`;
@@ -171,28 +249,56 @@ export function steadyCutouts(finders: Finders, videoWidth: number, videoHeight:
     }
     return list;
   };
-  const steady = (kind: string, key: string, find: Parameters<typeof ask>[2]): PersonCutout | null => {
-    const now = frames.get(shown);
-    if (!now) return null;
-    const around = AROUND.flatMap((by) => frames.get(shown + by) ?? []);
-    const own = around.indexOf(now);
-    const found = around.map((frame) => ask(frame, key, find));
-    const like = found[own] ?? found.find((item) => item);
-    if (!like) return null;
-    const { width: w, height: h } = like;
-    let alpha: Uint8ClampedArray<ArrayBuffer>;
-    const missed = missedBetween(around.map((frame) => ask(frame, "everyone", find)?.coverage ?? 0), own, MIN_PERSON_COVERAGE);
-    // Only in a flash: someone moving is not missed.
-    if (missed?.every((n) => changed(colorsOf(now), colorsOf(around[n])))) {
-      const [before, after] = missed.map((n) => found[n]?.alpha);
-      alpha = new Uint8ClampedArray(w * h * 4);
-      for (let i = 0; i < w * h; i += 1) alpha[i * 4 + 3] = Math.max(before?.[i] ?? 0, after?.[i] ?? 0);
-    } else alpha = agree(around.map((frame, n) => ({ mask: found[n]?.alpha ?? null, colors: colorsOf(frame) })), own, placesOf(w, h));
+  const output = (kind: string, alpha: Uint8ClampedArray<ArrayBuffer>, w: number, h: number, headTop: number): PersonCutout => {
     let total = 0;
     for (let i = 3; i < alpha.length; i += 4) total += alpha[i];
     let canvas = outputs.get(kind);
     if (!canvas) outputs.set(kind, canvas = document.createElement("canvas"));
-    return { mask: toCanvas(canvas, alpha, w, h), coverage: total / 255 / (w * h), headTop: like.headTop };
+    return { mask: toCanvas(canvas, alpha, w, h), coverage: total / 255 / (w * h), headTop, pixels: alpha };
+  };
+  /** Picture cards, also just before they stand still and while they fade away. */
+  const cards = (covers: readonly Cover[]): PersonCutout | null => {
+    const key = `cover ${JSON.stringify(covers)}`;
+    const near = Array.from({ length: CARD_BEFORE + CARD_AFTER + 1 }, (_, n) => n - CARD_AFTER).sort((a, b) => Math.abs(a) - Math.abs(b));
+    for (const by of near) {
+      const frame = frames.get(shown + by);
+      const found = frame && ask(frame, key, (canvas, everyone) => finders.cover!(canvas, everyone, covers));
+      if (found) return output("cards", withAlpha(found.alpha), found.width, found.height, 0);
+    }
+    return null;
+  };
+  const steady = (kind: string, key: string, find: (canvas: HTMLCanvasElement, everyone: PersonCutout, index: number) => PersonCutout | null): PersonCutout | null => {
+    const now = frames.get(shown);
+    if (!now) return null;
+    const near = AROUND.flatMap((by) => frames.has(shown + by) ? [shown + by] : []);
+    const around = near.map((index) => frames.get(index)!);
+    const own = around.indexOf(now);
+    const found = around.map((frame, n) => ask(frame, key, (canvas, everyone) => find(canvas, everyone, near[n])));
+    const like = found[own] ?? found.find((item) => item);
+    if (!like) return null;
+    const { width: w, height: h } = like;
+    let alpha: Uint8ClampedArray<ArrayBuffer>;
+    const missed = missedBetween(around.map((frame) => ask(frame, "everyone", () => null)?.coverage ?? 0), own, MIN_PERSON_COVERAGE);
+    // Only in a flash: someone moving is not missed. A hand can be missed while most of someone is found.
+    const flash = [missed, calmAround(around.map(lightOf), own)].find((sides) => sides?.every((n) => changed(colorsOf(now), colorsOf(around[n]))));
+    if (flash) {
+      const [before, after] = flash.map((n) => found[n]?.alpha);
+      const mine = found[own]?.alpha;
+      alpha = new Uint8ClampedArray(w * h * 4);
+      for (let i = 0; i < w * h; i += 1) alpha[i * 4 + 3] = Math.max(mine?.[i] ?? 0, before?.[i] ?? 0, after?.[i] ?? 0);
+    } else alpha = agree(around.map((frame, n) => ({ mask: found[n]?.alpha ?? null, colors: colorsOf(frame) })), own, placesOf(w, h));
+    const before = decided.get(kind);
+    const last = before && before.key === key && before.index === shown - 1 && before.alpha.length === alpha.length
+      && !changed(colorsOf(now), colorsOf(frames.get(before.index)!)) ? before.alpha : null;
+    // As far each way as the picture has not cut away.
+    const same = (n: number) => n >= 0 && n < around.length && !changed(colorsOf(now), colorsOf(around[n]));
+    let from = own;
+    let to = own;
+    while (same(from - 1)) from -= 1;
+    while (same(to + 1)) to += 1;
+    if (!flash) settleAreas(alpha, found.slice(from, to + 1).map((item) => item?.alpha ?? null), w, h, last);
+    decided.set(kind, { key, index: shown, alpha });
+    return output(kind, alpha, w, h, like.headTop);
   };
 
   return {
@@ -209,9 +315,18 @@ export function steadyCutouts(finders: Finders, videoWidth: number, videoHeight:
     },
     person: () => steady("everyone", "everyone", () => null),
     presenter: finders.presenter && ((_source, _everyone, point?: FramePoint) =>
-      steady("presenter", `presenter ${point ? `${point.x},${point.y}` : ""}`, (canvas, everyone) => finders.presenter!(canvas, everyone, point))),
-    cover: finders.cover && ((_source, _everyone, covers: readonly Cover[]) =>
-      steady("cover", `cover ${JSON.stringify(covers)}`, (canvas, everyone) => finders.cover!(canvas, everyone, covers))),
+      steady("presenter", `presenter ${point ? `${point.x},${point.y}` : ""}`, (canvas, everyone, index) => finders.presenter!(canvas, everyone, point ?? seedOf(index) ?? undefined))),
+    cover: finders.cover && ((_source, _everyone, covers: readonly Cover[]) => {
+      const boxes = covers.filter((cover) => cover.box);
+      const others = covers.filter((cover) => !cover.box);
+      const card = boxes.length ? cards(boxes) : null;
+      const other = others.length ? steady("cover", `cover ${JSON.stringify(others)}`, (canvas, everyone) => finders.cover!(canvas, everyone, others)) : null;
+      if (!card || !other) return card ?? other;
+      const both = new Uint8ClampedArray(card.pixels!);
+      for (let i = 3; i < both.length; i += 4) both[i] = Math.max(both[i], other.pixels![i]);
+      const { width: w, height: h } = card.mask as HTMLCanvasElement;
+      return output("covers", both, w, h, 0);
+    }),
   };
 }
 

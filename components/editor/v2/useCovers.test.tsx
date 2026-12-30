@@ -66,3 +66,14 @@ test("a video that cannot be looked at does not hold up an export or try for eve
   expect(result.current.left).toBe(0);
   expect(lookAt).toHaveBeenCalledTimes(2);
 });
+
+test("pointing at something does not stand in for looking, and is kept", async () => {
+  const hand: Cover = { x: 0.1, y: 0.9, hand: true };
+  const { result } = setup(1, { c0: [{ ...hand, early: true }] });
+  expect(result.current.left).toBe(1);
+  await settle();
+  expect(coversOf(result.current.document).c0).toEqual([hand, PERSON]);
+  expect(result.current.left).toBe(0);
+  await settle();
+  expect(lookAt).toHaveBeenCalledTimes(1);
+});

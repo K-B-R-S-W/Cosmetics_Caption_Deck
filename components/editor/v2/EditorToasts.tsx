@@ -120,7 +120,8 @@ export function EditorToasts(props: Readonly<{
         <Toast key="media-saved" tone="success" message="Video saved for 14 days" onDismiss={props.onDismissStoredMedia} />
       )}
       {props.storedMedia.phase === "error" && (
-        <Toast key="media-error" tone="error" message={props.storedMedia.message} onDismiss={props.onDismissStoredMedia} />
+        <Toast key="media-error" tone="error" message={props.storedMedia.message}
+          action={{ label: "Try again", onClick: props.storedMedia.retry }} onDismiss={props.onDismissStoredMedia} />
       )}
       {captionNotice && (
         <Toast key={`caption:${captionNotice.code}`} tone={INFO_NOTICES.has(captionNotice.code) ? "info" : "error"}

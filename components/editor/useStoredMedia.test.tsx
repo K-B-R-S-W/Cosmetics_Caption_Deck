@@ -30,6 +30,8 @@ const settle = async () => {
   await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
 };
 
+const wait = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+
 beforeEach(() => {
   vi.useFakeTimers();
   vi.resetAllMocks();
@@ -119,6 +121,8 @@ describe("on a device with no local copy", () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(0); });
     expect(result.current.expecting).toBe(true);
     await settle();
+    expect(result.current.expecting).toBe(true);
+    await wait(7000);
     expect(result.current.expecting).toBe(false);
   });
 
@@ -129,13 +133,40 @@ describe("on a device with no local copy", () => {
     expect(result.current.expecting).toBe(false);
   });
 
+  it("asks again when looking up the saved video fails, so it still comes back", async () => {
+    m.fetchMediaState.mockRejectedValueOnce(new Error("503")).mockRejectedValueOnce(new Error("503")).mockResolvedValue(remote(stored));
+    const { pick } = mount({ videoFile: null, sourcePhase: "unavailable" });
+    await wait(1000); await wait(3000); await settle();
+    expect(pick).toHaveBeenCalledWith(local);
+  });
+
+  it("the new editor uses the stored copy when the remembered local file cannot be read any more", async () => {
+    m.fetchMediaState.mockResolvedValue(remote(stored));
+    const { pick } = mount({ videoFile: null, sourcePhase: "error", useStoredWhenPermissionNeeded: true });
+    await settle();
+    expect(pick).toHaveBeenCalledWith(local);
+  });
+
+  it("gets a fresh link for another try, and carries on when back online after giving up", async () => {
+    m.fetchMediaState.mockResolvedValueOnce(remote(stored)).mockResolvedValue(remote({ ...stored, url: "https://bucket/fresh" }));
+    m.downloadVideo.mockRejectedValue(new Error("DOWNLOAD_FAILED"));
+    const { pick, result } = mount({ videoFile: null, sourcePhase: "unavailable" });
+    await settle(); await wait(7000);
+    expect(m.downloadVideo.mock.calls[1][0].url).toBe("https://bucket/fresh");
+    expect(result.current.status).toMatchObject({ phase: "error" });
+    m.downloadVideo.mockResolvedValue(local);
+    act(() => { window.dispatchEvent(new Event("online")); });
+    await settle();
+    expect(pick).toHaveBeenCalledWith(local);
+  });
+
   it("says so and does not retry in a loop when the download fails", async () => {
     m.fetchMediaState.mockResolvedValue(remote(stored));
     m.downloadVideo.mockRejectedValue(new Error("DOWNLOAD_FAILED"));
     const { result } = mount({ videoFile: null, sourcePhase: "unavailable" });
     await settle();
-    await settle();
-    expect(m.downloadVideo).toHaveBeenCalledTimes(1);
+    await wait(60_000);
+    expect(m.downloadVideo).toHaveBeenCalledTimes(3);
     expect(result.current.status).toMatchObject({ phase: "error" });
   });
 });
@@ -188,7 +219,28 @@ describe("with a local video attached", () => {
     m.uploadVideo.mockRejectedValue(new Error("UPLOAD_FAILED"));
     const { result } = mount({ videoFile: local, sourcePhase: "attached" });
     await settle();
-    expect(result.current.status).toMatchObject({ phase: "error", message: expect.stringContaining("still on your device") });
+    await wait(60_000);
+    expect(m.uploadVideo).toHaveBeenCalledTimes(4);
+    const failed = result.current.status;
+    expect(failed).toMatchObject({ phase: "error", message: expect.stringContaining("still on your device") });
+    // "Try again" sends the same file.
+    m.uploadVideo.mockResolvedValue(undefined);
+    act(() => { if (failed.phase === "error") failed.retry(); });
+    await settle();
+    expect(m.uploadVideo).toHaveBeenCalledTimes(5);
+    expect(result.current.status).toEqual({ phase: "saved" });
+  });
+
+  it("asks before leaving while the video is being saved, and not afterwards", async () => {
+    m.fetchMediaState.mockResolvedValue(remote(null));
+    let done = () => {};
+    m.uploadVideo.mockReturnValue(new Promise((resolve) => { done = resolve; }));
+    mount({ videoFile: local, sourcePhase: "attached" });
+    await settle();
+    const leave = () => { const event = new Event("beforeunload", { cancelable: true }); window.dispatchEvent(event); return event.defaultPrevented; };
+    expect(leave()).toBe(true);
+    await act(async () => { done(); });
+    expect(leave()).toBe(false);
   });
 });
 

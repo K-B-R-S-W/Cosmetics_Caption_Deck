@@ -26,6 +26,7 @@ export type CompleteRequest = UploadRequest & { key: string };
 type Row = {
   project_id: string;
   owner_id: string;
+  last_opened_at: string;
   media_key: string | null;
   media_size: number | null;
   media_type: string | null;
@@ -42,6 +43,7 @@ export type MediaDeps = {
 };
 const defaults: MediaDeps = { admin: createAdminClient, store: defaultObjectStore, now: () => new Date(), newId: randomUUID };
 
+const KEEP_ALIVE_EVERY_MS = 60 * 60 * 1000;
 const FILE_NAME = /^[^/\\:\u0000-\u001f\u007f-\u009f]{1,255}$/;
 function fail(code: "VALIDATION" | "NOT_FOUND" | "BACKEND_FAILURE"): never {
   throw new ProjectError(code);
@@ -79,12 +81,24 @@ export function createProjectMedia(deps: Partial<MediaDeps> = {}) {
       : await table().upsert({ project_id: projectId, owner_id: ownerId, last_opened_at: opened }, { onConflict: "project_id", ignoreDuplicates: true });
     if (error) fail("BACKEND_FAILURE");
   }
+  /**
+   * Resets the 14 day clock of a project that is being worked on, at most once an hour. Opening the
+   * video list does it too, but one lost request there must not leave a project in use to be deleted.
+   */
+  async function keepAlive(ownerId: string, projectId: string): Promise<void> {
+    try {
+      const existing = await row(projectId);
+      if (existing && d.now().getTime() - new Date(existing.last_opened_at).getTime() < KEEP_ALIVE_EVERY_MS) return;
+      await touch(ownerId, projectId);
+    } catch { /* The next save or visit does it. */ }
+  }
   async function removeQuietly(store: ObjectStore, key: string | null | undefined) {
     if (key) await store.remove(key).catch(() => {});
   }
 
   return {
     touch,
+    keepAlive,
 
     async get(ownerId: string, projectId: string): Promise<MediaState> {
       const store = d.store();

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { MAX_COVERS, stepOf, type Cover } from "@/lib/captions/depth";
+import { MAX_COVERS, lookedAt, stepOf, type Cover } from "@/lib/captions/depth";
 import { lookAt } from "@/lib/segmentation/personSegmenter";
 import { loadCoverSearch, sameLook } from "@/lib/segmentation/presenterFinder";
 import { useDesign, type DesignProps } from "./DesignPanels";
@@ -33,12 +33,12 @@ export function useCovers(props: DesignProps & Readonly<{ cues: readonly Cue[] }
   const shownAt = (cue: Cue) => `${cue.startMs}-${cue.endMs}-${file?.size}`;
   // What was found belongs to the moment it was found at.
   const [seenAt, setSeenAt] = useState<ReadonlyMap<string, string>>(new Map());
-  const unseen = file ? back.filter((cue) => design.covers?.[cue.id] !== undefined && !seenAt.has(cue.id)) : [];
+  const unseen = file ? back.filter((cue) => lookedAt(design, cue.id) && !seenAt.has(cue.id)) : [];
   if (unseen.length) setSeenAt(new Map([...seenAt, ...unseen.map((cue) => [cue.id, shownAt(cue)] as const)]));
   // Tried without success for this video: not tried again, so it cannot hold up the others or an export.
   const [failed, setFailed] = useState<ReadonlySet<string>>(NONE);
   const wanted = file ? back.filter((cue) => !failed.has(`${cue.id}@${shownAt(cue)}`)
-    && (design.covers?.[cue.id] === undefined || (seenAt.has(cue.id) && seenAt.get(cue.id) !== shownAt(cue)))) : [];
+    && (!lookedAt(design, cue.id) || (seenAt.has(cue.id) && seenAt.get(cue.id) !== shownAt(cue)))) : [];
   // Only the next few: sending another caption back does not start these again.
   const key = JSON.stringify(wanted.slice(0, BATCH).map((cue) => [cue.id, cue.startMs, cue.endMs, shownAt(cue)]));
   const point = design.presenter;
@@ -69,7 +69,7 @@ export function useCovers(props: DesignProps & Readonly<{ cues: readonly Cue[] }
         const covers: Record<string, readonly Cover[]> = { ...now.covers };
         batch.forEach(([id], index) => {
           // One for each different picture the caption is shown over. What the user pointed at stays.
-          const pointedAt = (covers[id] ?? []).filter((cover) => cover.hand);
+          const pointedAt = (covers[id] ?? []).filter((cover) => cover.hand).map(({ early: _early, ...cover }) => cover);
           covers[id] = found.slice(index * EACH, (index + 1) * EACH).flat()
             .reduce<Cover[]>((list, item) => list.some((other) => sameLook(other, item)) ? list : [...list, item], pointedAt).slice(0, MAX_COVERS);
         });

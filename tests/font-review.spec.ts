@@ -2,12 +2,14 @@ import { expect, test } from "@playwright/test";
 
 for (const theme of ["light", "dark"] as const) {
   test(`Unicode Sinhala font contact sheet ${theme}`, async ({ page }) => {
+    // Checking every sign of 31 fonts takes about 30 seconds on a slower computer.
+    test.setTimeout(120_000);
     await page.addInitScript((selectedTheme) => {
       localStorage.setItem("captiondeck-theme", selectedTheme);
     }, theme);
     await page.goto("/dev/font-review");
     const gallery = page.locator('.cd-font-review-page[data-font-status="loaded"]');
-    await gallery.waitFor({ timeout: 30_000 });
+    await gallery.waitFor({ timeout: 80_000 });
     await expect(page.locator(".cd-font-review-row")).toHaveCount(31);
     await expect(gallery).toHaveAttribute("data-english-fonts-checked", "42");
     await expect(page.getByText("LOAD FAIL")).toHaveCount(0);

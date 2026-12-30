@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextRequest, NextResponse } from "next/server";
 
+import { isAuthOutage } from "@/lib/auth/authOutage";
 import { sanitizeRedirectTarget } from "@/lib/auth/redirectTarget";
 import { getPublicSupabaseConfig } from "./config";
 
@@ -68,7 +69,9 @@ export async function withSupabaseSession(
   let response: NextResponse;
 
   if (error || !data?.claims?.sub) {
-    if (isProtectedPagePath(request.nextUrl.pathname)) {
+    // When the sign-in service does not answer nobody has been signed out: the page, which checks
+    // for itself before showing anything, tries again instead of asking for the password.
+    if (!isAuthOutage(error) && isProtectedPagePath(request.nextUrl.pathname)) {
       const loginUrl = request.nextUrl.clone();
       loginUrl.pathname = "/login";
       loginUrl.search = "";

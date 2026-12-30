@@ -395,8 +395,9 @@ export function WordStrip({
   if (!cue) {
     return (
       <div className="cd-word-strip" aria-label="Word timing">
-        <div className="cd-word-strip-header"><strong title="Approximate word timing" aria-description="Approximate word timing">Word timing</strong></div>
-        <p className="cd-word-strip-empty">Select a caption to edit its word timing.</p>
+        <div className="cd-word-strip-header"><strong title="Approximate word timing" aria-description="Approximate word timing">Word timing</strong>
+          <p className="cd-word-strip-empty">Select a caption to edit its word timing.</p>
+        </div>
       </div>
     );
   }

@@ -1,3 +1,4 @@
+import { after } from "next/server";
 import { requireVerifiedUser } from "@/lib/auth/session";
 import {
   checkDocumentRequest,
@@ -10,6 +11,7 @@ import {
   projectPersistenceRepository,
   type ProjectPersistenceRepository,
 } from "@/lib/projects/projectPersistenceServer";
+import { projectMedia } from "@/lib/projects/projectMediaServer";
 
 type Context = { params: Promise<{ projectId: string }> };
 export function createDocumentGET(
@@ -25,14 +27,19 @@ export function createDocumentGET(
 export function createDocumentPUT(
   repository: ProjectPersistenceRepository = projectPersistenceRepository,
   verify = requireVerifiedUser,
+  /** Told about each save: a project being edited is in use, however long ago it was opened. */
+  onSaved: (ownerId: string, projectId: string) => void = () => {},
 ) {
-  return guardedDocument<Context>(async (request, _user, context) => {
+  return guardedDocument<Context>(async (request, user, context) => {
     checkDocumentRequest(request);
     const { projectId } = await context.params;
     if (!isUuid(projectId)) throw new DocumentError("PROJECT_NOT_FOUND");
     const input = decodeSaveInput(await documentBody(request));
-    return Response.json(await repository.save(projectId, input));
+    const receipt = await repository.save(projectId, input);
+    onSaved(user.id, projectId);
+    return Response.json(receipt);
   }, verify);
 }
 export const GET = createDocumentGET();
-export const PUT = createDocumentPUT();
+export const PUT = createDocumentPUT(undefined, undefined, (ownerId, projectId) =>
+  after(() => projectMedia.keepAlive(ownerId, projectId)));

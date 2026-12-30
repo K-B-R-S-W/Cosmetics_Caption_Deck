@@ -5,10 +5,10 @@ import { reportClientException } from "@/lib/monitoring/client";
 import { PROJECT_COPY } from "@/lib/projects/projectState";
 export default function ProjectsError({
   error,
-  reset,
+  retry,
 }: {
   error: Error;
-  reset: () => void;
+  retry: () => void;
 }) {
   useEffect(() => { reportClientException("error_boundary", error); }, [error]);
   return (
@@ -16,7 +16,7 @@ export default function ProjectsError({
       <h1>Projects</h1>
       <div role="alert">
         <p>{PROJECT_COPY.BACKEND_FAILURE}</p>
-        <Button onClick={reset}>Retry</Button>
+        <Button onClick={retry}>Retry</Button>
       </div>
     </main>
   );

@@ -1,11 +1,34 @@
 "use client";
 import { useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { getProjectSnapshot } from "@/lib/projects/projectPersistenceClient";
+import { isAuthOutage } from "@/lib/auth/authOutage";
 import { createClient } from "@/lib/supabase/client";
 import { SourceReconnectCoordinator, type SourceCandidate } from "@/lib/media/sourceReconnect";
 import type { EditableProject } from "@/lib/projects/projectSaveCoordinator";
 import type { CaptionCue } from "@/lib/captions/document";
 import { onProjectDeleted } from "@/lib/projects/projectLocalCleanup";
+
+const AUTHORIZE_WAITS_MS=[500,2000,6000];
+/**
+ * Whether this account may still open this project. No answer (offline, a busy service) is asked for
+ * again, so a hiccup while a project opens does not count as being signed out.
+ */
+export async function authorizeSource(id: string | undefined, accountId: string | undefined): Promise<boolean> {
+  if(!id || !accountId)return false;
+  for(let attempt=0;;attempt+=1){
+    try{
+      const {data,error}=await createClient().auth.getUser();
+      if(!isAuthOutage(error)){
+        if(error || data.user?.id!==accountId)return false;
+        const owned=await getProjectSnapshot(id);
+        if(owned.kind==="loaded")return owned.snapshot.kind==="empty" || owned.snapshot.kind==="current";
+        if(owned.kind==="signed-out" || owned.kind==="not-found")return false;
+      }
+    }catch{ /* No answer. */ }
+    if(attempt>=AUTHORIZE_WAITS_MS.length)return false;
+    await new Promise(resolve=>setTimeout(resolve,AUTHORIZE_WAITS_MS[attempt]));
+  }
+}
 
 const leases=new WeakMap<SourceReconnectCoordinator,number>();
 export function useSourceReconnect(project: EditableProject | undefined, accountId: string | undefined, callbacks: {
@@ -16,7 +39,7 @@ export function useSourceReconnect(project: EditableProject | undefined, account
   const channel=useRef<BroadcastChannel | null>(null);
   const id=project?.id;
   const coordinator=useMemo(()=>new SourceReconnectCoordinator({accountId:accountId??"",projectId:id??"",editable:Boolean(project && accountId),identity:project?.sourceFingerprint,summary:project?.sourceMetadata??{}},{
-    authorize:async()=>{try{const {data,error}=await createClient().auth.getUser();if(error || !accountId || data.user?.id!==accountId || !id)return false;const owned=await getProjectSnapshot(id);return owned.kind==="loaded" && (owned.snapshot.kind==="empty" || owned.snapshot.kind==="current");}catch{return false;}},
+    authorize:()=>authorizeSource(id,accountId),
     cues:callbacks.cues,attach:callbacks.attach,release:callbacks.release,
     // Account/project remount owns a new coordinator; snapshots do not replace a local draft.
   // eslint-disable-next-line react-hooks/exhaustive-deps

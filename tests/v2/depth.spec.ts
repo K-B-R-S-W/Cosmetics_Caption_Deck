@@ -85,7 +85,7 @@ test("a caption that was sent back can still be dragged on the video, and stays 
 });
 
 test("the presenter model and its files are served by the app", async ({ request }) => {
-  for (const path of ["/models/magic_touch.tflite", "/mediapipe/touch/vision_wasm_internal.wasm", "/mediapipe/touch/vision_wasm_internal.js"]) {
+  for (const path of ["/models/magic_touch.tflite", "/mediapipe/vision_wasm_internal.wasm", "/mediapipe/vision_wasm_internal.js"]) {
     expect((await request.get(path)).status(), path).toBe(200);
   }
 });

@@ -38,7 +38,18 @@ export async function clearThumbnail(accountId: string, projectId: string): Prom
   try { await run("readwrite", (store) => store.delete(key(accountId, projectId))); } catch {}
 }
 
-export function captureFrame(video: HTMLVideoElement, maxWidth = 480): Promise<Blob | null> {
+/** Whether a frame (RGBA) has next to nothing to see: a fade from or to black. */
+export function isDark(pixels: ArrayLike<number>): boolean {
+  let bright = 0;
+  let seen = 0;
+  for (let i = 0; i + 2 < pixels.length; i += 4 * 37) {
+    seen += 1;
+    if (Math.max(pixels[i], pixels[i + 1], pixels[i + 2]) > 60) bright += 1;
+  }
+  return bright < seen * 0.05;
+}
+
+export function captureFrame(video: HTMLVideoElement, maxWidth = 480): Promise<Readonly<{ image: Blob; dark: boolean }> | null> {
   if (!video.videoWidth || !video.videoHeight || video.readyState < 2) return Promise.resolve(null);
   const scale = Math.min(1, maxWidth / video.videoWidth);
   const canvas = document.createElement("canvas");
@@ -47,5 +58,6 @@ export function captureFrame(video: HTMLVideoElement, maxWidth = 480): Promise<B
   const context = canvas.getContext("2d");
   if (!context) return Promise.resolve(null);
   context.drawImage(video, 0, 0, canvas.width, canvas.height);
-  return new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.78));
+  const dark = isDark(context.getImageData(0, 0, canvas.width, canvas.height).data);
+  return new Promise((resolve) => canvas.toBlob((image) => resolve(image && { image, dark }), "image/jpeg", 0.78));
 }
